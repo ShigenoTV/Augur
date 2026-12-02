@@ -45,7 +45,7 @@ describe("signaler un bug", () => {
 
   it("modèles anglais : options traduites, mêmes champs et mêmes étiquettes", () => {
     const lire = (f: string) => readFileSync(resolve(process.cwd(), `../../.github/ISSUE_TEMPLATE/${f}`), "utf8");
-    const ids = (y: string) => [...y.matchAll(/^    id: (\w+)$/gm)].map((m) => m[1]);
+    const ids = (y: string) => [...y.matchAll(/^    id: (\w+)\r?$/gm)].map((m) => m[1]);
     const labels = (y: string) => /^labels: .*$/m.exec(y)?.[0];
     for (const [fr, en, modules] of [
       ["bug-beta.yml", "bug-en.yml", MODULES_BUG],

@@ -575,7 +575,10 @@ mod tests {
             (&FR, TEMPLATE, TEMPLATE_IDEE),
             (&EN, TEMPLATE_EN, TEMPLATE_IDEE_EN),
         ] {
-            let b = std::fs::read_to_string(dir.join(bug)).unwrap();
+            // Windows extrait les fichiers en CRLF.
+            let b = std::fs::read_to_string(dir.join(bug))
+                .unwrap()
+                .replace("\r\n", "\n");
             for l in [
                 tx.module_bug,
                 tx.etapes,
@@ -585,7 +588,9 @@ mod tests {
             ] {
                 assert!(b.contains(&format!("label: {l}\n")), "{bug} : {l}");
             }
-            let i = std::fs::read_to_string(dir.join(idee)).unwrap();
+            let i = std::fs::read_to_string(dir.join(idee))
+                .unwrap()
+                .replace("\r\n", "\n");
             for l in [tx.module_idee, tx.idee, tx.pourquoi] {
                 assert!(i.contains(&format!("label: {l}\n")), "{idee} : {l}");
             }
