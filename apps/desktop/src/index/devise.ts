@@ -6,6 +6,7 @@
  * Le choix et les taux sont gardés dans le stockage local de la WebView, partagé par la fenêtre
  * principale et l'overlay (même origine) : l'overlay affiche donc les coûts dans la même monnaie.
  */
+import { locale } from "@augur/ui";
 import { createContext, useContext, useEffect, useState } from "react";
 
 export type Devise = "exalt" | "chaos" | "divine";
@@ -26,7 +27,7 @@ export const AFFICHAGE_EX: Affichage = { devise: "exalt", taux: { exalt: 1, chao
 const CLE = "augur.devise";
 
 const nombre = (v: number, dec: number) =>
-  v.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  v.toLocaleString(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
 /**
  * Coût (en Exalted) affiché dans la monnaie choisie, arrondi selon l'ordre de grandeur. Sans taux

@@ -1,3 +1,4 @@
+import { nt } from "./i18n";
 import type { ItemDelta, PriceEstimate, ResistanceDelta, StatDelta } from "../types";
 
 /** En dessous de ce seuil (1 %), un écart n'est pas significatif. */
@@ -36,10 +37,10 @@ export function pointsTrend(delta: StatDelta): Trend {
 }
 
 const labels: Record<VerdictKind, string> = {
-  upgrade: "Amélioration",
-  downgrade: "Régression",
-  tradeoff: "Compromis",
-  sidegrade: "Équivalent",
+  upgrade: nt("Amélioration"),
+  downgrade: nt("Régression"),
+  tradeoff: nt("Compromis"),
+  sidegrade: nt("Équivalent"),
 };
 
 export function computeVerdict(delta: ItemDelta): Verdict {

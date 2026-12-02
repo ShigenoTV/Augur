@@ -1,3 +1,4 @@
+import { t, tn } from "@augur/ui";
 import type { ForgeChain } from "../bridge";
 
 /** Formulation du bilan de l'essai précédent (exportée pour les tests). */
@@ -7,25 +8,25 @@ export function texteBilan(
 ): { titre: string; detail: string } {
   const serie =
     e.essais > 0
-      ? `${e.essais} essai${e.essais > 1 ? "s" : ""} · ~${cout(e.depense)} dépensé${e.depense > 1 ? "s" : ""}`
+      ? `${tn(e.essais, "{n} essai", "{n} essais")} · ${e.depense > 1 ? t("~{montant} dépensés", { montant: cout(e.depense) }) : t("~{montant} dépensé", { montant: cout(e.depense) })}`
       : "";
   switch (e.verdict) {
     case "atteint":
-      return { titre: "Ça a marché : objet fini", detail: serie };
+      return { titre: t("Ça a marché : objet fini"), detail: serie };
     case "reussi":
       return {
-        titre: `Ça a marché, reste ${cout(e.reste)}`,
+        titre: t("Ça a marché, reste {montant}", { montant: cout(e.reste) }),
         detail: [
-          e.resteAvant != null ? `avant : ${cout(e.resteAvant)}` : "",
+          e.resteAvant != null ? t("avant : {montant}", { montant: cout(e.resteAvant) }) : "",
           serie,
         ]
           .filter(Boolean)
           .join(" · "),
       };
     case "rate":
-      return { titre: `Raté, reste ${cout(e.reste)}`, detail: serie };
+      return { titre: t("Raté, reste {montant}", { montant: cout(e.reste) }), detail: serie };
     case "memeObjet":
-      return { titre: "Même objet qu'à la copie précédente", detail: serie };
+      return { titre: t("Même objet qu'à la copie précédente"), detail: serie };
   }
 }
 

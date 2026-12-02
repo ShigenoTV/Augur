@@ -1,3 +1,4 @@
+import { locale, t, tn } from "@augur/ui";
 /** Forge PoE 1 : coût des méthodes de spam (fonctions pures, testées). */
 import type {
   ForgeActionNode,
@@ -87,7 +88,7 @@ export function chiffrer(
 }
 
 const nombre = (v: number, dec: number) =>
-  v.toLocaleString("fr-FR", {
+  v.toLocaleString(locale(), {
     minimumFractionDigits: dec,
     maximumFractionDigits: dec,
   });
@@ -110,7 +111,7 @@ export function formatEssais(n: number): string {
 /** Chance par essai : « 1 sur N » sous 1 %, pourcentage sinon. */
 export function formatChance(p: number): string {
   if (p <= 0) return "0 %";
-  if (p < 0.01) return `1 sur ${formatEssais(Math.round(1 / p))}`;
+  if (p < 0.01) return t("1 sur {n}", { n: formatEssais(Math.round(1 / p)) });
   return `${nombre(p * 100, 1)} %`;
 }
 
@@ -118,7 +119,7 @@ export function formatChance(p: number): string {
 export function libelleBase(b: ForgePoe1Base, bases: ForgePoe1Base[]): string {
   const homonymes = bases.filter((x) => x.nom === b.nom && x.classe === b.classe).length > 1;
   const imp = homonymes && b.implicites[0] ? ` : ${b.implicites[0]}` : "";
-  return `${b.nom}${imp} (niv. ${b.niveauDrop})`;
+  return `${b.nom}${imp} ${t("(niv. {n})", { n: b.niveauDrop })}`;
 }
 
 /** Situation de l'objet du joueur, telle qu'il la décrit dans le pas à pas. */
@@ -162,19 +163,18 @@ export type DecisionPoe1 = {
   passages: number;
 };
 
-const pluriel = (n: number, mot: string) => `${n} ${n > 1 ? mot.replace(/(\S+) (\S+)/, "$1s $2s") : mot}`;
 
 /** Description courte d'une situation : mods voulus présents, tiers trop bas, autres mods, metamod. */
 export function decrireEtape(e: ForgePoe1Etape, noms: string[]): string {
   const nom = (i: number) => noms[i] ?? `mod ${i + 1}`;
   const morceaux: string[] = [];
-  morceaux.push(e.voulus.length > 0 ? e.voulus.map(nom).join(" + ") : "aucun mod voulu");
-  if (e.mauvaisTiers.length > 0) morceaux.push(`tier trop bas : ${e.mauvaisTiers.map(nom).join(", ")}`);
+  morceaux.push(e.voulus.length > 0 ? e.voulus.map(nom).join(" + ") : t("aucun mod voulu"));
+  if (e.mauvaisTiers.length > 0) morceaux.push(t("tier trop bas : {mod}", { mod: e.mauvaisTiers.map(nom).join(", ") }));
   const autres: string[] = [];
-  if (e.autresPrefixes > 0) autres.push(pluriel(e.autresPrefixes, "autre préfixe"));
-  if (e.autresSuffixes > 0) autres.push(pluriel(e.autresSuffixes, "autre suffixe"));
+  if (e.autresPrefixes > 0) autres.push(tn(e.autresPrefixes, "{n} autre préfixe", "{n} autres préfixes"));
+  if (e.autresSuffixes > 0) autres.push(tn(e.autresSuffixes, "{n} autre suffixe", "{n} autres suffixes"));
   if (autres.length > 0) morceaux.push(autres.join(", "));
-  if (e.metamod) morceaux.push(`metamod « ${e.metamod} »`);
+  if (e.metamod) morceaux.push(t("metamod « {nom} »", { nom: e.metamod }));
   return morceaux.join(" · ");
 }
 
@@ -316,8 +316,11 @@ export function arbrePoe1(plan: ForgePoe1Plan, noms: string[], prix: Record<stri
     descriptions.set(
       id,
       g.length > 1
-        ? `${(["Normal", "Magique", "Rare"] as const).filter((r) => g.some((x) => x.rarete === r)).join(" ou ")} · ${g.length} situations, surtout ${decrireEtape(e, noms)}`
-        : `${e.rarete} · ${decrireEtape(e, noms)}`,
+        ? `${(["Normal", "Magique", "Rare"] as const)
+            .filter((r) => g.some((x) => x.rarete === r))
+            .map((r) => t(r))
+            .join(` ${t("ou")} `)} · ${t("{n} situations, surtout {etat}", { n: g.length, etat: decrireEtape(e, noms) })}`
+        : `${t(e.rarete)} · ${decrireEtape(e, noms)}`,
     );
   }
   nodes[FINI] = {
@@ -327,7 +330,7 @@ export function arbrePoe1(plan: ForgePoe1Plan, noms: string[], prix: Record<stri
     state: resume(null),
     expectedVisits: fini > 0 ? fini : 1,
     costToGo: 0,
-    result: "Objet fini",
+    result: t("Objet fini"),
     note: null,
   };
   const shopping = plan.monnaies.map((c) => {
@@ -349,6 +352,6 @@ export function arbrePoe1(plan: ForgePoe1Plan, noms: string[], prix: Record<stri
       mc: null,
       pricesSource: "",
     },
-    decrire: (n) => (n.kind === "terminal" ? "Objet fini" : (descriptions.get(n.id) ?? "")),
+    decrire: (n) => (n.kind === "terminal" ? t("Objet fini") : (descriptions.get(n.id) ?? "")),
   };
 }

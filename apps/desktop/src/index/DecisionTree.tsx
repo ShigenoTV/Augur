@@ -1,3 +1,4 @@
+import { nt, t } from "@augur/ui";
 import { useMemo, useState } from "react";
 import type { ForgeActionNode, ForgePlan, ForgeTerminalNode } from "../bridge";
 import { useCout } from "./devise";
@@ -31,12 +32,12 @@ export function DecisionTree({
   const cout = formatCout ?? coutPoe2;
   const [retours, setRetours] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const t = useMemo(() => arbre(plan), [plan]);
+  const arb = useMemo(() => arbre(plan), [plan]);
   const labels = plan.goal.map((g) => libelleCourt(g.label));
-  const pos = new Map(t.noeuds.map((n) => [n.id, n]));
+  const pos = new Map(arb.noeuds.map((n) => [n.id, n]));
   const etat = (n: ForgeActionNode | ForgeTerminalNode) => (decrire ? decrire(n) : decrireEtat(n.state, labels));
-  const largeur = MARGE * 2 + (t.colonnes - 1) * PAS_X + L;
-  const hauteur = MARGE * 2 + (t.lignes - 1) * PAS_Y + H + (retours ? 40 : 0);
+  const largeur = MARGE * 2 + (arb.colonnes - 1) * PAS_X + L;
+  const hauteur = MARGE * 2 + (arb.lignes - 1) * PAS_Y + H + (retours ? 40 : 0);
 
   return (
     <div className="space-y-2">
@@ -45,13 +46,13 @@ export function DecisionTree({
           <svg width="22" height="6" aria-hidden>
             <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-signal-gain)" strokeWidth="2" />
           </svg>
-          progrès
+          {t("progrès")}
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
             <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-signal-loss)" strokeWidth="2" strokeDasharray="4 3" />
           </svg>
-          recul
+          {t("recul")}
         </span>
         <label className="flex items-center gap-1.5">
           <input
@@ -60,19 +61,19 @@ export function DecisionTree({
             onChange={(e) => setRetours(e.target.checked)}
             className="accent-[var(--color-accent)]"
           />
-          retours en arrière
+          {t("retours en arrière")}
         </label>
         <span className="ml-auto flex items-center gap-1">
           {[
-            ["−", () => setZoom((z) => Math.max(0.5, z - 0.1)), "Dézoomer"],
-            ["100 %", () => setZoom(1), "Taille réelle"],
-            ["+", () => setZoom((z) => Math.min(1.5, z + 0.1)), "Zoomer"],
+            ["−", () => setZoom((z) => Math.max(0.5, z - 0.1)), nt("Dézoomer")],
+            ["100 %", () => setZoom(1), nt("Taille réelle")],
+            ["+", () => setZoom((z) => Math.min(1.5, z + 0.1)), nt("Zoomer")],
           ].map(([txt, f, aide]) => (
             <button
               key={txt as string}
               type="button"
               onClick={f as () => void}
-              aria-label={aide as string}
+              aria-label={t(aide as string)}
               className="rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800"
             >
               {txt as string}
@@ -92,7 +93,7 @@ export function DecisionTree({
                   </marker>
                 ))}
               </defs>
-              {t.liens
+              {arb.liens
                 .filter((l) => retours || !l.retour)
                 .map((l) => {
                   const a = pos.get(l.de)!;
@@ -105,7 +106,7 @@ export function DecisionTree({
                     // Arc sous l'arbre, de la sortie du nœud vers l'entrée de l'état déjà placé.
                     const x1 = x(a) + L / 2;
                     const x2 = x(b) + L / 2;
-                    const bas = MARGE + (t.lignes - 1) * PAS_Y + H + 30;
+                    const bas = MARGE + (arb.lignes - 1) * PAS_Y + H + 30;
                     d = `M${x1},${y(a) + H} C${x1},${bas} ${x2},${bas} ${x2},${y(b) + H}`;
                     lx = (x1 + x2) / 2;
                     ly = bas - 8;
@@ -148,10 +149,10 @@ export function DecisionTree({
                 })}
             </svg>
 
-            {t.noeuds.map((n) => {
+            {arb.noeuds.map((n) => {
               const but = n.node.kind === "terminal";
               const racine = n.id === plan.rootId;
-              const autres = t.autres[n.id];
+              const autres = arb.autres[n.id];
               return (
                 <div
                   key={n.id}
@@ -167,14 +168,14 @@ export function DecisionTree({
                 >
                   {n.node.kind === "terminal" ? (
                     <>
-                      <span className="font-semibold">Objectif atteint</span>
-                      <span className="text-text-subtle">{formatCount(n.node.expectedVisits)} fois par craft en moyenne</span>
+                      <span className="font-semibold">{t("Objectif atteint")}</span>
+                      <span className="text-text-subtle">{t("{n} fois par craft en moyenne", { n: formatCount(n.node.expectedVisits) })}</span>
                     </>
                   ) : (
                     <>
                       <span className="flex items-baseline gap-1">
                         <span className="min-w-0 flex-1 truncate font-semibold text-text-primary">
-                          {n.node.action.isAbandon ? "Abandonner l'objet" : n.node.action.label}
+                          {n.node.action.isAbandon ? t("Abandonner l'objet") : t(n.node.action.label)}
                         </span>
                         {n.node.repeat && n.node.repeat.expectedAttempts > 1.05 && (
                           <span className="font-mono text-text-subtle">~{formatCount(n.node.repeat.expectedAttempts)}×</span>
@@ -183,10 +184,10 @@ export function DecisionTree({
                       <span className="truncate text-text-muted">{etat(n.node)}</span>
                       <span className="mt-auto flex justify-between text-text-subtle">
                         <span>
-                          reste <span className="font-mono text-text-primary">{cout(n.node.costToGo)}</span>
+                          {t("reste")} <span className="font-mono text-text-primary">{cout(n.node.costToGo)}</span>
                         </span>
                         {autres && (
-                          <span title={`${autres.n} résultat(s) plus rare(s) non dessiné(s)`}>
+                          <span title={t("{n} résultat(s) plus rare(s) non dessiné(s)", { n: autres.n })}>
                             +{autres.n} ({formatPercent(autres.p)})
                           </span>
                         )}
@@ -200,8 +201,7 @@ export function DecisionTree({
         </div>
       </div>
       <p className="text-[11px] text-text-subtle">
-        Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état.
-        Les résultats les plus rares sont regroupés (+N) ; survole une case pour l'état complet.
+        {t("Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état. Les résultats les plus rares sont regroupés (+N) ; survole une case pour l'état complet.")}
       </p>
     </div>
   );

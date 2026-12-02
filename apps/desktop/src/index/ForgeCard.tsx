@@ -1,4 +1,4 @@
-import { StatePanel } from "@augur/ui";
+import { nt, StatePanel, t } from "@augur/ui";
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
   commands,
@@ -58,7 +58,7 @@ const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="border-ink-700 px-4 py-3 [&:not(:last-child)]:border-r">
-      <p className="text-xs text-text-subtle">{label}</p>
+      <p className="text-xs text-text-subtle">{t(label)}</p>
       <p className="font-display text-xl font-semibold text-accent">{value}</p>
       {hint && <p className="text-[11px] text-text-subtle">{hint}</p>}
     </div>
@@ -66,7 +66,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 /** Divine Orb : pas une monnaie de craft, seulement le taux d'affichage des coûts en Divine. */
-const DIVINE: ForgeCatalogueEntry = { id: "divine", nom: "Divine Orb (affichage en Divine)", genre: "monnaie" };
+const DIVINE: ForgeCatalogueEntry = { id: "divine", nom: nt("Divine Orb (affichage en Divine)"), genre: "monnaie" };
 
 /** Colonne d'affixes visables (préfixes ou suffixes) avec le tier minimum voulu. */
 export function AffixColumn({
@@ -75,7 +75,7 @@ export function AffixColumn({
   voulus,
   onToggle,
   onTier,
-  essenceHint = "Posé seulement par une Essence ou un Alloy",
+  essenceHint = nt("Posé seulement par une Essence ou un Alloy"),
 }: {
   slot: ForgeSlot;
   affixes: ForgeAffix[];
@@ -88,7 +88,7 @@ export function AffixColumn({
   return (
     <div className="min-w-0">
       <p className="mb-1 text-xs font-semibold text-text-muted">
-        {SLOT_LABEL[slot]} <span className="font-normal text-text-subtle">({liste.length})</span>
+        {t(SLOT_LABEL[slot])} <span className="font-normal text-text-subtle">({liste.length})</span>
       </p>
       <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
         {liste.map((a) => {
@@ -115,12 +115,12 @@ export function AffixColumn({
                   value={w.maxTier}
                   onChange={(e) => onTier(a, Number(e.target.value))}
                   className={`${input} py-0`}
-                  aria-label="Tier minimum"
+                  aria-label={t("Tier minimum")}
                 >
-                  <option value={TOUT_TIER}>tout tier</option>
+                  <option value={TOUT_TIER}>{t("tout tier")}</option>
                   {a.paliers.map((p) => (
                     <option key={p.tier} value={p.tier}>
-                      T{p.tier} ou mieux
+                      {t("T{n} ou mieux", { n: p.tier })}
                     </option>
                   ))}
                 </select>
@@ -129,13 +129,13 @@ export function AffixColumn({
                   className="font-mono text-[11px] text-text-subtle"
                   title={
                     a.desecre
-                      ? "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif."
+                      ? t("Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.")
                       : a.essence
-                        ? essenceHint
-                        : "Chance d'être le prochain mod de ce côté"
+                        ? t(essenceHint)
+                        : t("Chance d'être le prochain mod de ce côté")
                   }
                 >
-                  {a.desecre ? "Os" : a.essence ? "Essence" : formatPercent(a.part)}
+                  {a.desecre ? t("Os") : a.essence ? "Essence" : formatPercent(a.part)}
                 </span>
               )}
             </li>
@@ -159,7 +159,7 @@ const RARETE: Record<ForgeStartItem["rarete"], string> = { normal: "Normal", mag
 export function StartItemPicker<T extends ForgeStartItem = ForgeStartItem>({
   depart,
   onDepart,
-  analyser: lire = (t) => commands.analyzeForgeItem(t) as Promise<T>,
+  analyser: lire = (texte) => commands.analyzeForgeItem(texte) as Promise<T>,
 }: {
   depart: Depart<T> | null;
   onDepart: (d: Depart<T> | null) => void;
@@ -185,28 +185,28 @@ export function StartItemPicker<T extends ForgeStartItem = ForgeStartItem>({
   return (
     <details className="rounded-panel border border-ink-700 bg-ink-950 px-3 py-2 text-xs">
       <summary className="cursor-pointer text-sm text-text-primary">
-        Objet de départ {depart ? "(objet existant)" : "(base neuve)"}
+        {depart ? t("Objet de départ (objet existant)") : t("Objet de départ (base neuve)")}
       </summary>
       <div className="mt-2 space-y-2">
         <p className="text-text-subtle">
-          Colle le texte d'un objet déjà en ta possession (<span className="font-mono">Ctrl+Alt+C</span> en jeu) pour que le
-          plan reparte de là où tu en es, au lieu d'une base neuve. Laisse vide pour repartir d'une base neuve, comme avant.
+          {t("Colle le texte d'un objet déjà en ta possession (Ctrl+Alt+C en jeu) pour que le plan reparte de là où tu en es, au lieu d'une base neuve. Laisse vide pour repartir d'une base neuve, comme avant.")}
         </p>
         {depart ? (
           <div className="space-y-1.5">
             <p className="text-text-muted">
-              <span className="text-text-primary">{depart.objet.baseNom}</span> {RARETE[depart.objet.rarete]}
-              {depart.objet.ilvl !== null && <> · niveau {depart.objet.ilvl}</>} · {depart.objet.mods.length} mod(s)
+              <span className="text-text-primary">{depart.objet.baseNom}</span> {t(RARETE[depart.objet.rarete])}
+              {depart.objet.ilvl !== null && <> · {t("niveau {n}", { n: depart.objet.ilvl })}</>} ·{" "}
+              {t("{n} mod(s)", { n: depart.objet.mods.length })}
             </p>
             {depart.objet.mods.length > 0 && (
               <ul className="space-y-0.5">
                 {depart.objet.mods.map((m, i) => (
                   <li key={i} className="flex gap-2">
-                    <span className="w-14 shrink-0 text-text-subtle">{m.slot === "prefix" ? "Préfixe" : "Suffixe"}</span>
+                    <span className="w-14 shrink-0 text-text-subtle">{m.slot === "prefix" ? t("Préfixe") : t("Suffixe")}</span>
                     <span className={m.reconnu ? "text-text-primary" : "text-text-subtle"}>
                       {m.texte}
-                      {m.fracture && <span className="ml-1 text-accent">(fracturé)</span>}
-                      {!m.reconnu && <span className="ml-1 text-signal-warn">non reconnu : compté comme un mauvais mod</span>}
+                      {m.fracture && <span className="ml-1 text-accent">{t("(fracturé)")}</span>}
+                      {!m.reconnu && <span className="ml-1 text-signal-warn">{t("non reconnu : compté comme un mauvais mod")}</span>}
                     </span>
                   </li>
                 ))}
@@ -220,7 +220,7 @@ export function StartItemPicker<T extends ForgeStartItem = ForgeStartItem>({
               }}
               className="rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800"
             >
-              Repartir d'une base neuve
+              {t("Repartir d'une base neuve")}
             </button>
           </div>
         ) : (
@@ -229,14 +229,14 @@ export function StartItemPicker<T extends ForgeStartItem = ForgeStartItem>({
               rows={5}
               value={texte}
               onChange={(e) => setTexte(e.target.value)}
-              placeholder="Colle ici le texte de l'objet…"
+              placeholder={t("Colle ici le texte de l'objet…")}
               className={`${input} w-full font-mono`}
             />
             <div className="flex items-center gap-2">
               <button type="button" disabled={busy || !texte.trim()} onClick={() => void analyser()} className={btnSecondary}>
-                {busy ? "Analyse…" : "Analyser"}
+                {busy ? t("Analyse…") : t("Analyser")}
               </button>
-              {error && <span className="text-signal-loss">{error}</span>}
+              {error && <span className="text-signal-loss">{t(error)}</span>}
             </div>
           </>
         )}
@@ -280,7 +280,7 @@ function PriceTable({
     try {
       onPrices(await f());
       setEdits({});
-      setInfo(ok);
+      setInfo(t(ok));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -294,16 +294,16 @@ function PriceTable({
     const v = edits[e.id];
     return (
       <label key={e.id} className="flex items-center gap-2 py-0.5">
-        <span className="min-w-0 flex-1 truncate text-text-muted" title={e.nom}>
-          {e.nom}
+        <span className="min-w-0 flex-1 truncate text-text-muted" title={t(e.nom)}>
+          {t(e.nom)}
         </span>
-        {source === "joueur" && <span className="text-[10px] uppercase text-accent">corrigé</span>}
+        {source === "joueur" && <span className="text-[10px] uppercase text-accent">{t("corrigé")}</span>}
         <input
           value={v ?? ""}
           placeholder={prices.prix[e.id] === undefined ? "?" : formatEx(prices.prix[e.id]).replace(" ex", "")}
           onChange={(ev) => setEdits({ ...edits, [e.id]: ev.target.value })}
           className={`${input} w-20 text-right font-mono ${v !== undefined && v.trim() !== "" && lirePrix(v) === null ? "border-signal-loss" : ""}`}
-          aria-label={`Prix de ${e.nom} en Exalted`}
+          aria-label={t("Prix de {nom} en Exalted", { nom: t(e.nom) })}
         />
       </label>
     );
@@ -313,12 +313,12 @@ function PriceTable({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <p className="flex flex-col gap-1 text-xs text-text-subtle">
-          Ligue poe.ninja
+          {t("Ligue poe.ninja")}
           <span className="py-1.5 text-sm text-text-primary">
             {ligue}
             {onReglages && (
               <button type="button" onClick={onReglages} className="ml-2 text-xs text-accent hover:underline">
-                changer dans Réglages
+                {t("changer dans Réglages")}
               </button>
             )}
           </span>
@@ -326,15 +326,16 @@ function PriceTable({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void run(() => commands.refreshForgePrices(ligue), "Prix actualisés depuis poe.ninja.")}
+          onClick={() => void run(() => commands.refreshForgePrices(ligue), nt("Prix actualisés depuis poe.ninja."))}
           className={btnSecondary}
         >
-          Actualiser depuis poe.ninja
+          {t("Actualiser depuis poe.ninja")}
         </button>
         <span className="text-xs text-text-subtle">
           {marche
-            ? `Relevé ${marche.ligue} du ${dateReleve(marche.releveA)}${marche.manquants.length ? ` · sans cote : ${marche.manquants.length}` : ""}`
-            : "Aucun relevé : valeurs indicatives de septembre 2026."}
+            ? t("Relevé {ligue} du {date}", { ligue: marche.ligue, date: dateReleve(marche.releveA) }) +
+              (marche.manquants.length ? ` · ${t("sans cote : {n}", { n: marche.manquants.length })}` : "")
+            : t("Aucun relevé : valeurs indicatives de septembre 2026.")}
         </span>
       </div>
 
@@ -343,7 +344,10 @@ function PriceTable({
       </div>
       <details className="text-xs">
         <summary className="cursor-pointer text-text-subtle">
-          Essences et Alloys ({essences.filter((e) => prices.prix[e.id] !== undefined).length}/{essences.length} avec un prix)
+          {t("Essences et Alloys ({n}/{total} avec un prix)", {
+            n: essences.filter((e) => prices.prix[e.id] !== undefined).length,
+            total: essences.length,
+          })}
         </summary>
         <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-0.5 xl:grid-cols-3">{essences.map(ligne)}</div>
       </details>
@@ -352,25 +356,24 @@ function PriceTable({
         <button
           type="button"
           disabled={busy || invalides.length > 0 || Object.keys(saisies).length === 0}
-          onClick={() => void run(() => commands.setForgePrices(saisies), "Prix enregistrés.")}
+          onClick={() => void run(() => commands.setForgePrices(saisies), nt("Prix enregistrés."))}
           className={btnPrimary}
         >
-          Enregistrer mes prix
+          {t("Enregistrer mes prix")}
         </button>
         <button
           type="button"
           disabled={busy || Object.keys(prices.corrections).length === 0}
-          onClick={() => void run(() => commands.resetForgePrices(), "Corrections oubliées.")}
+          onClick={() => void run(() => commands.resetForgePrices(), nt("Corrections oubliées."))}
           className={btnSecondary}
         >
-          Oublier mes corrections ({Object.keys(prices.corrections).length})
+          {t("Oublier mes corrections ({n})", { n: Object.keys(prices.corrections).length })}
         </button>
         {info && <span className="text-xs text-signal-gain">{info}</span>}
-        {error && <span className="text-xs text-signal-loss">{error}</span>}
+        {error && <span className="text-xs text-signal-loss">{t(error)}</span>}
       </div>
       <p className="text-xs text-text-subtle">
-        Prix en Exalted Orbs. Ta saisie l'emporte sur poe.ninja, qui l'emporte sur les valeurs indicatives. La base neuve et sa
-        revente n'ont pas de cote : saisis-les. Une Essence ou un Alloy sans prix n'est pas proposé dans les plans.
+        {t("Prix en Exalted Orbs. Ta saisie l'emporte sur poe.ninja, qui l'emporte sur les valeurs indicatives. La base neuve et sa revente n'ont pas de cote : saisis-les. Une Essence ou un Alloy sans prix n'est pas proposé dans les plans.")}
       </p>
     </div>
   );
@@ -390,17 +393,17 @@ function HistoryView({
 }) {
   const cout = useCout();
   if (!historique || historique.entrees.length === 0) {
-    return <p className="text-xs text-text-subtle">Aucun plan calculé pour l'instant : chaque calcul s'ajoute ici.</p>;
+    return <p className="text-xs text-text-subtle">{t("Aucun plan calculé pour l'instant : chaque calcul s'ajoute ici.")}</p>;
   }
   return (
     <div className="space-y-2">
       <table className="w-full text-xs">
         <thead className="text-left text-text-subtle">
           <tr>
-            <th className="py-1 font-normal">Base</th>
-            <th className="font-normal">Affixes voulus</th>
-            <th className="text-right font-normal">Coût espéré</th>
-            <th className="text-right font-normal">Calculé le</th>
+            <th className="py-1 font-normal">{t("Base")}</th>
+            <th className="font-normal">{t("Affixes voulus")}</th>
+            <th className="text-right font-normal">{t("Coût espéré")}</th>
+            <th className="text-right font-normal">{t("Calculé le")}</th>
             <th />
           </tr>
         </thead>
@@ -408,11 +411,11 @@ function HistoryView({
           {historique.entrees.map((e) => (
             <tr key={e.id} className="border-t border-ink-800 align-top">
               <td className="py-1 pr-2 text-text-primary">
-                {e.baseNom} <span className="text-text-subtle">(niv. {e.demande.ilvl})</span>
-                {historique.suivi === e.id && <span className="ml-1 text-[10px] uppercase text-accent">suivi</span>}
+                {e.baseNom} <span className="text-text-subtle">{t("(niv. {n})", { n: e.demande.ilvl })}</span>
+                {historique.suivi === e.id && <span className="ml-1 text-[10px] uppercase text-accent">{t("suivi")}</span>}
                 {e.demande.objetDepart && (
-                  <span className="ml-1 text-[10px] uppercase text-text-subtle" title="Calculé depuis un objet déjà en possession">
-                    objet existant
+                  <span className="ml-1 text-[10px] uppercase text-text-subtle" title={t("Calculé depuis un objet déjà en possession")}>
+                    {t("objet existant")}
                   </span>
                 )}
               </td>
@@ -426,15 +429,15 @@ function HistoryView({
                   onClick={() => onReopen(e)}
                   className="rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800 disabled:opacity-50"
                 >
-                  Rouvrir
+                  {t("Rouvrir")}
                 </button>{" "}
                 <button
                   type="button"
                   onClick={() => onDelete(e)}
                   className="rounded-chip px-2 py-0.5 text-text-subtle hover:text-signal-loss"
-                  aria-label={`Supprimer le plan ${e.baseNom}`}
+                  aria-label={t("Supprimer le plan {nom}", { nom: e.baseNom })}
                 >
-                  Supprimer
+                  {t("Supprimer")}
                 </button>
               </td>
             </tr>
@@ -442,7 +445,7 @@ function HistoryView({
         </tbody>
       </table>
       <p className="text-[11px] text-text-subtle">
-        Rouvrir recalcule le plan aux prix du moment. Le plan suivi par l'overlay est gardé quand tu fermes Augur.
+        {t("Rouvrir recalcule le plan aux prix du moment. Le plan suivi par l'overlay est gardé quand tu fermes Augur.")}
       </p>
     </div>
   );
@@ -490,24 +493,24 @@ function BuyOrCraft({ result, demande }: { result: ForgePlanResult; demande: For
 
   const titre =
     comparaison?.verdict === "crafter"
-      ? `Crafter : environ ${cout(comparaison.ecart)} d'économie en moyenne`
+      ? t("Crafter : environ {montant} d'économie en moyenne", { montant: cout(comparaison.ecart) })
       : comparaison?.verdict === "acheter"
-        ? `Acheter : environ ${cout(-comparaison.ecart)} d'économie en moyenne`
-        : "Équivalent : l'écart est trop faible pour trancher";
+        ? t("Acheter : environ {montant} d'économie en moyenne", { montant: cout(-comparaison.ecart) })
+        : t("Équivalent : l'écart est trop faible pour trancher");
 
   return (
     <div className="space-y-2 rounded-panel border border-ink-700 bg-ink-950 p-3 text-xs">
       <div className="flex flex-wrap items-end gap-3">
-        <span className="text-sm font-semibold text-text-primary">Crafter ou acheter ?</span>
+        <span className="text-sm font-semibold text-text-primary">{t("Crafter ou acheter ?")}</span>
         <button type="button" onClick={() => void chercher()} className={btnSecondary}>
-          Chercher l'objet à l'achat
+          {t("Chercher l'objet à l'achat")}
         </button>
         <label className="flex items-center gap-2 text-text-subtle">
-          Prix d'achat estimé
+          {t("Prix d'achat estimé")}
           <input
             value={saisie}
             inputMode="decimal"
-            placeholder="ex. 150"
+            placeholder={t("ex. 150")}
             onChange={(e) => {
               setSaisie(e.target.value);
               garderPrixAchat(demande, e.target.value);
@@ -519,18 +522,17 @@ function BuyOrCraft({ result, demande }: { result: ForgePlanResult; demande: For
       </div>
       {recherche && (
         <p className="text-text-subtle">
-          Recherche ouverte dans ton navigateur ({recherche.filtres} filtre(s), même base, du moins cher au plus cher).
-          Reporte le prix d'un objet qui te convient.
+          {t("Recherche ouverte dans ton navigateur ({n} filtre(s), même base, du moins cher au plus cher). Reporte le prix d'un objet qui te convient.", { n: recherche.filtres })}
           {recherche.ignorees.length > 0 && (
             <span className="text-signal-warn">
               {" "}
-              Non filtré : {recherche.ignorees.map(libelleCourt).join(", ")} (vérifie-le sur l'annonce).
+              {t("Non filtré : {liste} (vérifie-le sur l'annonce).", { liste: recherche.ignorees.map(libelleCourt).join(", ") })}
             </span>
           )}
         </p>
       )}
-      {erreur && <p className="text-signal-warn">{erreur}</p>}
-      {saisie.trim() !== "" && (prix === null || prix <= 0) && <p className="text-signal-warn">Saisis un prix positif.</p>}
+      {erreur && <p className="text-signal-warn">{t(erreur)}</p>}
+      {saisie.trim() !== "" && (prix === null || prix <= 0) && <p className="text-signal-warn">{t("Saisis un prix positif.")}</p>}
       {comparaison && (
         <div className="space-y-0.5">
           <p
@@ -539,13 +541,20 @@ function BuyOrCraft({ result, demande }: { result: ForgePlanResult; demande: For
             {titre}
           </p>
           <p className="text-text-muted">
-            Craft : {cout(comparaison.coutCraft)} en moyenne{result.depart ? " depuis ton objet" : ", base neuve comprise"} · achat :{" "}
-            {cout(comparaison.coutCraft + comparaison.ecart)}.
+            {result.depart
+              ? t("Craft : {craft} en moyenne depuis ton objet · achat : {achat}.", {
+                  craft: cout(comparaison.coutCraft),
+                  achat: cout(comparaison.coutCraft + comparaison.ecart),
+                })
+              : t("Craft : {craft} en moyenne, base neuve comprise · achat : {achat}.", {
+                  craft: cout(comparaison.coutCraft),
+                  achat: cout(comparaison.coutCraft + comparaison.ecart),
+                })}
             {comparaison.chanceCraftMoinsCher !== null &&
-              ` Le craft revient moins cher que l'achat dans ${formatPercent(comparaison.chanceCraftMoinsCher)} des crafts simulés.`}
+              ` ${t("Le craft revient moins cher que l'achat dans {p} des crafts simulés.", { p: formatPercent(comparaison.chanceCraftMoinsCher) })}`}
           </p>
           <p className="text-[11px] text-text-subtle">
-            Estimation : le coût du craft dépend des prix de l'onglet Prix, le prix d'achat de ta recherche.
+            {t("Estimation : le coût du craft dépend des prix de l'onglet Prix, le prix d'achat de ta recherche.")}
           </p>
         </div>
       )}
@@ -577,28 +586,40 @@ function PlanView({
   const labels = plan.goal.map((g) => libelleCourt(g.label));
   const mc = plan.mc;
   const vues = [
-    ["arbre", "Arbre de décision"],
-    ["etapes", "Étapes"],
-    ["courses", "Liste de courses"],
+    ["arbre", nt("Arbre de décision")],
+    ["etapes", nt("Étapes")],
+    ["courses", nt("Liste de courses")],
   ] as const;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-4 rounded-panel border border-ink-700 bg-ink-950">
         {result.depart ? (
-          <Stat label="Coût moyen" value={cout(plan.expectedCost)} hint="depuis ton objet" />
+          <Stat label={nt("Coût moyen")} value={cout(plan.expectedCost)} hint={t("depuis ton objet")} />
         ) : (
-          <Stat label="Coût moyen" value={cout(plan.expectedCost + plan.baseCost)} hint={`base neuve comprise (${cout(plan.baseCost)})`} />
+          <Stat
+            label={nt("Coût moyen")}
+            value={cout(plan.expectedCost + plan.baseCost)}
+            hint={t("base neuve comprise ({montant})", { montant: cout(plan.baseCost) })}
+          />
         )}
-        <Stat label="Une fois sur deux" value={cout(mc?.medianCost)} hint={mc ? `médiane de ${formatCount(mc.trials)} crafts simulés` : undefined} />
-        <Stat label="Budget sûr (9 sur 10)" value={cout(mc?.p90Cost)} hint={mc ? `99 sur 100 : ${cout(mc.p99Cost)}` : undefined} />
         <Stat
-          label="Abandons"
+          label={nt("Une fois sur deux")}
+          value={cout(mc?.medianCost)}
+          hint={mc ? t("médiane de {n} crafts simulés", { n: formatCount(mc.trials) }) : undefined}
+        />
+        <Stat
+          label={nt("Budget sûr (9 sur 10)")}
+          value={cout(mc?.p90Cost)}
+          hint={mc ? t("99 sur 100 : {montant}", { montant: cout(mc.p99Cost) }) : undefined}
+        />
+        <Stat
+          label={nt("Abandons")}
           value={mc ? formatCount(mc.meanAbandons) : "–"}
-          hint={mc ? `${formatCount(mc.meanSteps)} étapes en moyenne` : undefined}
+          hint={mc ? t("{n} étapes en moyenne", { n: formatCount(mc.meanSteps) }) : undefined}
         />
       </div>
       {age && (
-        <PrixAnciens age={age} busy={busy} onActualiser={onActualiser} apres="Actualiser relance le calcul aux prix du jour." />
+        <PrixAnciens age={age} busy={busy} onActualiser={onActualiser} apres={nt("Actualiser relance le calcul aux prix du jour.")} />
       )}
       {mc && (
         <BudgetChance
@@ -609,8 +630,8 @@ function PlanView({
           chance={(b) => chanceSousBudget(mc, result.depart ? b : b - plan.baseCost)}
           note={
             result.depart
-              ? "Budget depuis ton objet, d'après les crafts simulés et les prix de l'onglet Prix."
-              : `Budget base neuve comprise (${cout(plan.baseCost)}), d'après les crafts simulés et les prix de l'onglet Prix.`
+              ? t("Budget depuis ton objet, d'après les crafts simulés et les prix de l'onglet Prix.")
+              : t("Budget base neuve comprise ({montant}), d'après les crafts simulés et les prix de l'onglet Prix.", { montant: cout(plan.baseCost) })
           }
         />
       )}
@@ -618,8 +639,8 @@ function PlanView({
       {demande && <BuyOrCraft key={JSON.stringify(demande)} result={result} demande={demande} />}
 
       {!result.complet && (
-        <StatePanel icon="alert" title="Coût approximatif" variant="warn">
-          {result.sansPoids} mod(s) de cette base n'ont pas de poids connu et sont écartés du calcul : le coût réel peut différer.
+        <StatePanel icon="alert" title={t("Coût approximatif")} variant="warn">
+          {t("{n} mod(s) de cette base n'ont pas de poids connu et sont écartés du calcul : le coût réel peut différer.", { n: result.sansPoids })}
         </StatePanel>
       )}
 
@@ -631,7 +652,7 @@ function PlanView({
             onClick={() => setVue(id)}
             className={`-mb-px border-b-2 pb-1.5 ${vue === id ? "border-accent font-semibold text-accent" : "border-transparent text-text-muted hover:text-text-primary"}`}
           >
-            {nom}
+            {t(nom)}
           </button>
         ))}
       </div>
@@ -642,9 +663,11 @@ function PlanView({
         <table className="w-full text-xs">
           <thead className="text-left text-text-subtle">
             <tr>
-              <th className="py-1 font-normal">Objet</th>
-              <th className="font-normal">Action</th>
-              <th className="text-right font-normal" title="Coût espéré pour finir depuis cet état">Reste</th>
+              <th className="py-1 font-normal">{t("Objet")}</th>
+              <th className="font-normal">{t("Action")}</th>
+              <th className="text-right font-normal" title={t("Coût espéré pour finir depuis cet état")}>
+                {t("Reste")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -652,9 +675,9 @@ function PlanView({
               <tr key={n.id} className="border-t border-ink-800 align-top">
                 <td className="py-1 pr-2 text-text-muted">{decrireEtat(n.state, labels)}</td>
                 <td className="py-1 pr-2 text-text-primary">
-                  {n.action.isAbandon ? "Repartir d'une base neuve" : n.action.label}
+                  {n.action.isAbandon ? t("Repartir d'une base neuve") : t(n.action.label)}
                   {n.repeat && n.repeat.expectedAttempts > 1.05 && (
-                    <span className="text-text-subtle"> · ~{formatCount(n.repeat.expectedAttempts)} essais</span>
+                    <span className="text-text-subtle"> · {t("~{n} essais", { n: formatCount(n.repeat.expectedAttempts) })}</span>
                   )}
                 </td>
                 <td className="whitespace-nowrap py-1 text-right font-mono text-text-muted">{cout(n.costToGo)}</td>
@@ -668,15 +691,15 @@ function PlanView({
         <table className="w-full max-w-xl text-xs">
           <thead className="text-left text-text-subtle">
             <tr>
-              <th className="py-1 font-normal">À acheter (en moyenne)</th>
-              <th className="text-right font-normal">Quantité</th>
-              <th className="text-right font-normal">Coût</th>
+              <th className="py-1 font-normal">{t("À acheter (en moyenne)")}</th>
+              <th className="text-right font-normal">{t("Quantité")}</th>
+              <th className="text-right font-normal">{t("Coût")}</th>
             </tr>
           </thead>
           <tbody>
             {plan.shopping.map((l) => (
               <tr key={l.id} className="border-t border-ink-800">
-                <td className="py-1 pr-2 text-text-muted">{l.label}</td>
+                <td className="py-1 pr-2 text-text-muted">{t(l.label)}</td>
                 <td className="whitespace-nowrap py-1 pr-2 text-right font-mono text-text-subtle">×{formatCount(l.expectedCount)}</td>
                 <td className="whitespace-nowrap py-1 text-right font-mono text-text-primary">{cout(l.expectedCost)}</td>
               </tr>
@@ -686,9 +709,9 @@ function PlanView({
       )}
 
       <p className="text-[11px] text-text-subtle">
-        Calcul : {formatCount(plan.solver.states)} états, {plan.solver.millis} ms
-        {mc ? `, vérifié sur ${formatCount(mc.trials)} crafts simulés (moyenne ${cout(mc.meanCost)})` : ""}. Corrige les
-        prix dans l'onglet Prix.
+        {t("Calcul : {n} états, {ms} ms", { n: formatCount(plan.solver.states), ms: plan.solver.millis })}
+        {mc ? `, ${t("vérifié sur {n} crafts simulés (moyenne {montant})", { n: formatCount(mc.trials), montant: cout(mc.meanCost) })}` : ""}.{" "}
+        {t("Corrige les prix dans l'onglet Prix.")}
       </p>
     </div>
   );
@@ -832,12 +855,12 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
   }
 
   if (!isTauri()) {
-    return <p className="text-sm text-text-subtle">Forge fonctionne dans l'application.</p>;
+    return <p className="text-sm text-text-subtle">{t("Forge fonctionne dans l'application.")}</p>;
   }
 
   const monnaies = [
     ...catalogue.filter((c) => c.genre === "monnaie" || c.genre === "omen" || c.genre === "os"),
-    { id: ESSENCES, nom: "Essences et Alloys (avec un prix)", genre: "essence" as const },
+    { id: ESSENCES, nom: nt("Essences et Alloys (avec un prix)"), genre: "essence" as const },
   ];
   return (
     <div className="space-y-4">
@@ -849,7 +872,7 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
             onClick={() => setOnglet(o)}
             className={`rounded-chip px-3 py-1 ${onglet === o ? "bg-ink-800 text-text-primary" : "text-text-subtle hover:text-text-primary"}`}
           >
-            {o === "plan" ? "Plan de craft" : o === "prix" ? "Prix" : `Historique (${historique?.entrees.length ?? 0})`}
+            {o === "plan" ? t("Plan de craft") : o === "prix" ? t("Prix") : t("Historique ({n})", { n: historique?.entrees.length ?? 0 })}
           </button>
         ))}
       </div>
@@ -857,9 +880,9 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
       {suivi && (
         <div className="flex flex-wrap items-center gap-2 rounded-chip border border-ink-700 bg-ink-950 px-3 py-2 text-xs">
           <span className="text-text-muted">
-            L'overlay suit le plan <span className="text-text-primary">{suivi.baseNom}</span> (niv. {suivi.ilvl} :{" "}
-            {suivi.labels.map(libelleCourt).join(", ")}). En jeu, <span className="font-mono">Ctrl+Alt+C</span> sur l'objet
-            en cours de craft affiche la prochaine étape.
+            {t("L'overlay suit le plan")} <span className="text-text-primary">{suivi.baseNom}</span>{" "}
+            {t("(niv. {n} : {mods}).", { n: suivi.ilvl, mods: suivi.labels.map(libelleCourt).join(", ") })}{" "}
+            {t("En jeu, Ctrl+Alt+C sur l'objet en cours de craft affiche la prochaine étape.")}
           </span>
           <button
             type="button"
@@ -871,7 +894,7 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
             }
             className="ml-auto rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800"
           >
-            Arrêter le suivi
+            {t("Arrêter le suivi")}
           </button>
         </div>
       )}
@@ -894,7 +917,7 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
         <>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs text-text-subtle">
-              Type d'objet
+              {t("Type d'objet")}
               <select
                 value={classe}
                 onChange={(e) => {
@@ -905,7 +928,7 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
                 }}
                 className={input}
               >
-                <option value="">Choisir…</option>
+                <option value="">{t("Choisir…")}</option>
                 {classes.map(([c]) => (
                   <option key={c} value={c}>
                     {c}
@@ -914,7 +937,7 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs text-text-subtle">
-              Base
+              {t("Base")}
               <select
                 value={baseId}
                 disabled={!classe}
@@ -925,16 +948,16 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
                 }}
                 className={`${input} w-56`}
               >
-                <option value="">Choisir…</option>
+                <option value="">{t("Choisir…")}</option>
                 {basesDeClasse.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.nom} (niv. {b.niveauDrop})
+                    {b.nom} {t("(niv. {n})", { n: b.niveauDrop })}
                   </option>
                 ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs text-text-subtle">
-              Niveau d'objet
+              {t("Niveau d'objet")}
               <input
                 type="number"
                 min={1}
@@ -948,7 +971,7 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
                 className={`${input} w-20`}
               />
             </label>
-            <span className="pb-1 text-xs text-text-subtle">{bases.length} bases avec des poids connus</span>
+            <span className="pb-1 text-xs text-text-subtle">{t("{n} bases avec des poids connus", { n: bases.length })}</span>
           </div>
 
           <StartItemPicker
@@ -973,13 +996,12 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
               </div>
               {affixes.sansPoids.length > 0 && (
                 <p className="text-xs text-signal-warn">
-                  {affixes.sansPoids.length} mod(s) éligibles sans poids connu : ils sont écartés, les
-                  probabilités sont approximatives.
+                  {t("{n} mod(s) éligibles sans poids connu : ils sont écartés, les probabilités sont approximatives.", { n: affixes.sansPoids.length })}
                 </p>
               )}
               <details className="text-xs text-text-muted">
                 <summary className="cursor-pointer text-text-subtle">
-                  Monnaies autorisées ({monnaies.length - exclues.length}/{monnaies.length})
+                  {t("Monnaies autorisées ({n}/{total})", { n: monnaies.length - exclues.length, total: monnaies.length })}
                 </summary>
                 <div className="mt-2 grid grid-cols-3 gap-x-4 gap-y-0.5">
                   {monnaies.map((m) => (
@@ -993,25 +1015,29 @@ export function ForgeCard({ ligue, onReglages }: { ligue: string | null; onRegla
                         }}
                         className="accent-[var(--color-accent)]"
                       />
-                      {m.nom}
+                      {t(m.nom)}
                     </label>
                   ))}
                 </div>
               </details>
               <div className="flex items-center gap-3">
                 <button type="button" disabled={busy || voulus.length === 0} onClick={() => void calculer()} className={btnPrimary}>
-                  {busy ? "Calcul en cours…" : "Calculer le plan"}
+                  {busy ? t("Calcul en cours…") : t("Calculer le plan")}
                 </button>
                 <span className="text-xs text-text-subtle">
-                  {voulus.length === 0 ? "Coche les affixes voulus (3 préfixes et 3 suffixes au plus)." : `${voulus.length} affixe(s) voulu(s), depuis ${depart ? "ton objet" : "une base neuve"}.`}
+                  {voulus.length === 0
+                    ? t("Coche les affixes voulus (3 préfixes et 3 suffixes au plus).")
+                    : depart
+                      ? t("{n} affixe(s) voulu(s), depuis ton objet.", { n: voulus.length })
+                      : t("{n} affixe(s) voulu(s), depuis une base neuve.", { n: voulus.length })}
                 </span>
               </div>
             </>
           )}
 
           {error && (
-            <StatePanel icon="alert" title="Calcul impossible" variant="warn">
-              {error}
+            <StatePanel icon="alert" title={t("Calcul impossible")} variant="warn">
+              {t(error)}
             </StatePanel>
           )}
           {result && (

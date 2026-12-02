@@ -5,41 +5,101 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
-const MEASURE_START: &str = "Démarrer une session de mesures";
-const MEASURE_STOP: &str = "Arrêter et exporter les mesures";
+use crate::settings::{Language, SettingsStore};
 
-/// Entrée du menu dont le libellé suit l'état de la session de mesures.
-struct MeasureMenuItem(MenuItem<Wry>);
+/// Libellés du menu, dans la langue de l'interface.
+struct Labels {
+    open: &'static str,
+    measure_start: &'static str,
+    measure_stop: &'static str,
+    measuring: &'static str,
+    update: &'static str,
+    quit: &'static str,
+}
 
-pub fn set_measure_active(app: &AppHandle, active: bool) {
-    if let Some(item) = app.try_state::<MeasureMenuItem>() {
-        let _ = item
-            .0
-            .set_text(if active { MEASURE_STOP } else { MEASURE_START });
-    }
-    if let Some(tray) = app.tray_by_id("augur") {
-        let tip = if active {
-            "Augur · mesures en cours"
-        } else {
-            "Augur"
-        };
-        let _ = tray.set_tooltip(Some(tip));
+fn labels(language: Language) -> Labels {
+    match language {
+        Language::Fr => Labels {
+            open: "Ouvrir Augur",
+            measure_start: "Démarrer une session de mesures",
+            measure_stop: "Arrêter et exporter les mesures",
+            measuring: "Augur · mesures en cours",
+            update: "Rechercher des mises à jour",
+            quit: "Quitter",
+        },
+        Language::En => Labels {
+            open: "Open Augur",
+            measure_start: "Start a measuring session",
+            measure_stop: "Stop and export measurements",
+            measuring: "Augur · measuring",
+            update: "Check for updates",
+            quit: "Quit",
+        },
     }
 }
 
+fn current_language(app: &AppHandle) -> Language {
+    app.try_state::<SettingsStore>()
+        .map(|s| s.get().language)
+        .unwrap_or_default()
+}
+
+/// Entrées du menu dont le libellé suit la langue ou l'état des mesures.
+struct TrayItems {
+    open: MenuItem<Wry>,
+    measure: MenuItem<Wry>,
+    update: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+    measuring: std::sync::atomic::AtomicBool,
+}
+
+fn refresh(app: &AppHandle, language: Language) {
+    let l = labels(language);
+    let Some(items) = app.try_state::<TrayItems>() else {
+        return;
+    };
+    let active = items.measuring.load(std::sync::atomic::Ordering::Relaxed);
+    let _ = items.open.set_text(l.open);
+    let _ = items.measure.set_text(if active {
+        l.measure_stop
+    } else {
+        l.measure_start
+    });
+    let _ = items.update.set_text(l.update);
+    let _ = items.quit.set_text(l.quit);
+    if let Some(tray) = app.tray_by_id("augur") {
+        let _ = tray.set_tooltip(Some(if active { l.measuring } else { "Augur" }));
+    }
+}
+
+pub fn set_measure_active(app: &AppHandle, active: bool) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        items
+            .measuring
+            .store(active, std::sync::atomic::Ordering::Relaxed);
+    }
+    refresh(app, current_language(app));
+}
+
+/// Langue changée dans Réglages : le menu suit tout de suite.
+pub fn set_language(app: &AppHandle, language: Language) {
+    refresh(app, language);
+}
+
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Ouvrir Augur", true, None::<&str>)?;
-    let measure = MenuItem::with_id(app, "measure", MEASURE_START, true, None::<&str>)?;
-    let update = MenuItem::with_id(
-        app,
-        "update",
-        "Rechercher des mises à jour",
-        true,
-        None::<&str>,
-    )?;
-    let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
+    let l = labels(current_language(app));
+    let open = MenuItem::with_id(app, "open", l.open, true, None::<&str>)?;
+    let measure = MenuItem::with_id(app, "measure", l.measure_start, true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", l.update, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", l.quit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &measure, &update, &quit])?;
-    app.manage(MeasureMenuItem(measure));
+    app.manage(TrayItems {
+        open,
+        measure,
+        update,
+        quit,
+        measuring: std::sync::atomic::AtomicBool::new(false),
+    });
 
     let mut builder = TrayIconBuilder::with_id("augur")
         .tooltip("Augur")

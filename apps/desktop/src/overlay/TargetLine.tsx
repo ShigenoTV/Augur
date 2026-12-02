@@ -1,3 +1,4 @@
+import { t } from "@augur/ui";
 import type { TargetProgress } from "../bridge";
 import { targetLine, targetMissing } from "./target";
 
@@ -16,7 +17,7 @@ export function TargetLine({ target, onSearch }: { target: TargetProgress; onSea
       ))}
       {target.status !== "reached" && (
         <button type="button" onClick={onSearch} className="mt-1 text-accent hover:underline">
-          Chercher l'objet de la cible
+          {t("Chercher l'objet de la cible")}
         </button>
       )}
     </div>

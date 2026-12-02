@@ -101,6 +101,31 @@ pub fn set_ledger_banner(
     })
 }
 
+/// Langue de l'interface, lue par chaque fenêtre à son ouverture.
+#[tauri::command]
+pub fn get_language(store: State<'_, crate::settings::SettingsStore>) -> crate::settings::Language {
+    store.get().language
+}
+
+/// Change la langue de l'interface (Réglages) : toutes les fenêtres et le
+/// menu de l'icône de notification suivent tout de suite.
+#[tauri::command]
+pub fn set_language(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    language: crate::settings::Language,
+) -> Result<crate::settings::Settings, AppError> {
+    let settings = store.update(&app, |s| s.language = language).map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Réglage non enregistré ({e})."),
+        )
+    })?;
+    let _ = app.emit(crate::settings::EVENT_LANGUAGE, language);
+    crate::tray::set_language(&app, language);
+    Ok(settings)
+}
+
 #[tauri::command]
 pub fn open_main_window(app: AppHandle) {
     crate::show_main_window(&app);

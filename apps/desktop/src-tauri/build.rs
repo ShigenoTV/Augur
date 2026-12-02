@@ -10,6 +10,8 @@ fn main() {
             "set_overlay_display",
             "set_overlay_pinned",
             "set_ledger_banner",
+            "get_language",
+            "set_language",
             "open_main_window",
             "check_for_update",
             "install_update",

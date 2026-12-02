@@ -1,3 +1,4 @@
+import { locale, t } from "@augur/ui";
 import { useContext, useEffect, useState } from "react";
 import {
   commands,
@@ -58,16 +59,16 @@ export function AchatPoe1({ demande, coutCraft }: { demande: ForgePoe1Request; c
   return (
     <div className="space-y-2 rounded-panel border border-ink-700 bg-ink-950 p-3 text-xs">
       <div className="flex flex-wrap items-end gap-3">
-        <span className="text-sm font-semibold text-text-primary">Crafter ou acheter ?</span>
+        <span className="text-sm font-semibold text-text-primary">{t("Crafter ou acheter ?")}</span>
         <button type="button" onClick={() => void chercher()} className={btnSecondary}>
-          Chercher l'objet à l'achat
+          {t("Chercher l'objet à l'achat")}
         </button>
         <label className="flex items-center gap-2 text-text-subtle">
-          Prix d'achat estimé
+          {t("Prix d'achat estimé")}
           <input
             value={saisie}
             inputMode="decimal"
-            placeholder="ex. 150"
+            placeholder={t("ex. 150")}
             onChange={(e) => setSaisie(e.target.value)}
             className={`${input} w-24 text-right font-mono`}
           />
@@ -76,29 +77,28 @@ export function AchatPoe1({ demande, coutCraft }: { demande: ForgePoe1Request; c
       </div>
       {recherche && (
         <p className="text-text-subtle">
-          Recherche ouverte dans ton navigateur ({recherche.filtres} filtre(s), même base, du moins cher au plus cher).
-          Reporte le prix d'un objet qui te convient.
+          {t("Recherche ouverte dans ton navigateur ({n} filtre(s), même base, du moins cher au plus cher). Reporte le prix d'un objet qui te convient.", { n: recherche.filtres })}
           {recherche.ignorees.length > 0 && (
             <span className="text-signal-warn">
               {" "}
-              Non filtré : {recherche.ignorees.map(libelleCourt).join(", ")} (vérifie-le sur l'annonce).
+              {t("Non filtré : {liste} (vérifie-le sur l'annonce).", { liste: recherche.ignorees.map(libelleCourt).join(", ") })}
             </span>
           )}
         </p>
       )}
-      {erreur && <p className="text-signal-warn">{erreur}</p>}
-      {saisie.trim() !== "" && (prix === null || prix <= 0) && <p className="text-signal-warn">Saisis un prix positif.</p>}
+      {erreur && <p className="text-signal-warn">{t(erreur)}</p>}
+      {saisie.trim() !== "" && (prix === null || prix <= 0) && <p className="text-signal-warn">{t("Saisis un prix positif.")}</p>}
       {comparaison && (
         <div className="space-y-0.5">
           <p className={`text-sm font-semibold ${comparaison.verdict === "equivalent" ? "text-text-primary" : "text-accent"}`}>
             {comparaison.verdict === "crafter"
-              ? `Crafter : environ ${cout(comparaison.ecart)} d'économie en moyenne`
+              ? t("Crafter : environ {montant} d'économie en moyenne", { montant: cout(comparaison.ecart) })
               : comparaison.verdict === "acheter"
-                ? `Acheter : environ ${cout(-comparaison.ecart)} d'économie en moyenne`
-                : "Équivalent : l'écart est trop faible pour trancher"}
+                ? t("Acheter : environ {montant} d'économie en moyenne", { montant: cout(-comparaison.ecart) })
+                : t("Équivalent : l'écart est trop faible pour trancher")}
           </p>
           <p className="text-text-muted">
-            Craft : {cout(coutCraft)} en moyenne (hors prix de la base) · achat : {cout(coutCraft + comparaison.ecart)}.
+            {t("Craft : {craft} en moyenne (hors prix de la base) · achat : {achat}.", { craft: cout(coutCraft), achat: cout(coutCraft + comparaison.ecart) })}
           </p>
         </div>
       )}
@@ -107,7 +107,7 @@ export function AchatPoe1({ demande, coutCraft }: { demande: ForgePoe1Request; c
 }
 
 const date = (ms: number) =>
-  new Date(ms).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /**
  * Plans PoE 1 calculés et plan suivi par l'overlay : Ctrl+Alt+C sur l'objet en cours de craft donne
@@ -131,8 +131,7 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
   if (!h || h.entrees.length === 0) {
     return (
       <p className="text-xs text-text-subtle">
-        Chaque plan calculé arrive ici. Le dernier est suivi par l'overlay : Ctrl+Alt+C sur ton objet en cours de craft
-        donne l'action à faire.
+        {t("Chaque plan calculé arrive ici. Le dernier est suivi par l'overlay : Ctrl+Alt+C sur ton objet en cours de craft donne l'action à faire.")}
       </p>
     );
   }
@@ -142,16 +141,15 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
       {suivi ? (
         <div className="flex flex-wrap items-center gap-3 rounded-chip border border-accent/40 bg-accent/5 px-2 py-1.5">
           <span className="text-text-muted">
-            L'overlay suit <span className="font-semibold text-text-primary">{suivi.baseNom}</span> (
-            {suivi.labels.map(libelleCourt).join(", ")}) : <span className="font-mono">Ctrl+Alt+C</span> sur l'objet en cours
-            de craft.
+            {t("L'overlay suit")} <span className="font-semibold text-text-primary">{suivi.baseNom}</span>{" "}
+            {t("({mods}) : Ctrl+Alt+C sur l'objet en cours de craft.", { mods: suivi.labels.map(libelleCourt).join(", ") })}
           </span>
           <button type="button" onClick={() => agir(commands.followForgePoe1Entry(null))} className="text-accent hover:underline">
-            Arrêter le suivi
+            {t("Arrêter le suivi")}
           </button>
         </div>
       ) : (
-        <p className="text-text-subtle">Aucun plan suivi par l'overlay.</p>
+        <p className="text-text-subtle">{t("Aucun plan suivi par l'overlay.")}</p>
       )}
       <ul className="divide-y divide-ink-800">
         {h.entrees.map((e) => (
@@ -161,19 +159,19 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
               <span className="text-text-primary">{e.baseNom}</span>
               <span className="text-text-subtle">
                 {" "}
-                · niv. {e.ilvl}
+                · {t("niv. {n}", { n: e.ilvl })}
                 {e.influence ? ` · ${e.influence}` : ""} · {e.labels.map(libelleCourt).join(", ")}
               </span>
             </span>
             <span className="font-mono text-text-muted">{cout(e.coutMoyen)}</span>
             {onRouvrir && (
               <button type="button" onClick={() => onRouvrir(e.demande)} className="text-accent hover:underline">
-                Rouvrir
+                {t("Rouvrir")}
               </button>
             )}
             {e.id !== h.suivi && (
               <button type="button" onClick={() => agir(commands.followForgePoe1Entry(e.id))} className="text-accent hover:underline">
-                Suivre
+                {t("Suivre")}
               </button>
             )}
             <button
@@ -181,12 +179,12 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
               onClick={() => agir(commands.deleteForgePoe1HistoryEntry(e.id))}
               className="text-text-subtle hover:text-signal-loss"
             >
-              Supprimer
+              {t("Supprimer")}
             </button>
           </li>
         ))}
       </ul>
-      {erreur && <p className="text-signal-warn">{erreur}</p>}
+      {erreur && <p className="text-signal-warn">{t(erreur)}</p>}
     </div>
   );
 }

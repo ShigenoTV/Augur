@@ -1,4 +1,4 @@
-import { StatePanel } from "@augur/ui";
+import { StatePanel, locale, t } from "@augur/ui";
 import { useContext, useEffect, useRef, useState } from "react";
 import { commands, isAppError, isTauri, on, type Settings, type StashStatus, type StashTab } from "../bridge";
 import { AffichagePoe1Context, formatPoe1 } from "./devisePoe1";
@@ -12,14 +12,14 @@ const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
 /** « 1 234 c (15,8 div) » */
 export function formatChaos(chaos: number, coursDivine: number | null): string {
-  const c = `${Math.round(chaos).toLocaleString("fr-FR")} c`;
+  const c = `${Math.round(chaos).toLocaleString(locale())} c`;
   if (!coursDivine || Math.abs(chaos) < coursDivine / 2) return c;
-  return `${c} (${(chaos / coursDivine).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} div)`;
+  return `${c} (${(chaos / coursDivine).toLocaleString(locale(), { maximumFractionDigits: 1 })} div)`;
 }
 
 const signe = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 const heure = (iso: string) =>
-  new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /**
  * Coffres de PoE 1 : connexion (compte + POESESSID), onglets suivis, relevé de leur
@@ -159,24 +159,20 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
       {(!connecte || editing) && (
         <div className="space-y-2">
           <p className="text-text-muted">
-            Augur lit tes onglets sur pathofexile.com avec ta session de connexion (cookie <code>POESESSID</code>). Elle reste
-            chiffrée sur ce PC (Gestionnaire d'identification Windows), n'est envoyée qu'à pathofexile.com, et sert
-            uniquement à lire tes coffres.
+            {t("Augur lit tes onglets sur pathofexile.com avec ta session de connexion (cookie POESESSID). Elle reste chiffrée sur ce PC (Gestionnaire d'identification Windows), n'est envoyée qu'à pathofexile.com, et sert uniquement à lire tes coffres.")}
           </p>
           <p className="text-xs text-signal-warn">
-            Cette valeur donne accès à ton compte : ne la donne à personne d'autre. Elle change quand tu te déconnectes du
-            site ; il faudra alors la recopier.
+            {t("Cette valeur donne accès à ton compte : ne la donne à personne d'autre. Elle change quand tu te déconnectes du site ; il faudra alors la recopier.")}
           </p>
           <p className="text-xs text-text-subtle">
-            Pour la trouver : connecté sur pathofexile.com, ouvre les outils du navigateur (F12) &gt; Application (ou
-            Stockage) &gt; Cookies &gt; www.pathofexile.com, et copie la valeur de <code>POESESSID</code>.
+            {t("Pour la trouver : connecté sur pathofexile.com, ouvre les outils du navigateur (F12) > Application (ou Stockage) > Cookies > www.pathofexile.com, et copie la valeur de POESESSID.")}
           </p>
           <div className="flex flex-wrap gap-2">
             <input
               value={account}
               onChange={(e) => setAccount(e.target.value)}
-              placeholder="Nom de compte, ex. Nom#1234"
-              aria-label="Nom de compte"
+              placeholder={t("Nom de compte, ex. Nom#1234")}
+              aria-label={t("Nom de compte")}
               className={`${champ} w-56`}
             />
             <input
@@ -184,7 +180,7 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
               onChange={(e) => setSession(e.target.value)}
               type="password"
               autoComplete="off"
-              placeholder={status?.hasSession ? "POESESSID (inchangée si vide)" : "POESESSID"}
+              placeholder={status?.hasSession ? t("POESESSID (inchangée si vide)") : "POESESSID"}
               aria-label="POESESSID"
               className={`${champ} w-72 font-mono text-xs`}
             />
@@ -194,11 +190,11 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
               disabled={busy || !account.trim() || (!session.trim() && !status?.hasSession)}
               className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong`}
             >
-              {busy ? "Vérification…" : "Connecter"}
+              {busy ? t("Vérification…") : t("Connecter")}
             </button>
             {editing && (
               <button type="button" onClick={() => setEditing(false)} className={`${btn} text-text-subtle hover:text-text-muted`}>
-                Annuler
+                {t("Annuler")}
               </button>
             )}
           </div>
@@ -209,18 +205,18 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
         <>
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-text-muted">
-              Compte <span className="text-text-primary">{status.account}</span>
+              {t("Compte")} <span className="text-text-primary">{status.account}</span>
             </p>
             <button type="button" onClick={() => setEditing(true)} className="text-xs text-accent hover:underline">
-              Changer de compte
+              {t("Changer de compte")}
             </button>
             <label className="flex items-center gap-2 text-text-muted">
-              Ligue
+              {t("Ligue")}
               <select
                 value={status.league}
                 disabled={busy || status.busy}
                 onChange={(e) => void choisirLigue(e.target.value)}
-                aria-label="Ligue des coffres"
+                aria-label={t("Ligue des coffres")}
                 className={`${champ} w-48 disabled:opacity-50`}
               >
                 {optionsLigues(ligues, status.league, [ligueParDefaut("poe1")]).map((l) => (
@@ -235,41 +231,39 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
               onClick={() => void run(commands.forgetPoe1StashSession).then((s) => s && setStatus(s))}
               className="text-xs text-text-subtle hover:text-text-muted"
             >
-              Oublier ma session
+              {t("Oublier ma session")}
             </button>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center gap-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
-                Onglets suivis ({status.tabs.length})
+                {t("Onglets suivis ({n})", { n: status.tabs.length })}
               </p>
               <button type="button" onClick={() => void chargerOnglets()} disabled={busy} className="text-xs text-accent hover:underline">
-                {tabs ? "Actualiser la liste" : "Choisir les onglets"}
+                {tabs ? t("Actualiser la liste") : t("Choisir les onglets")}
               </button>
             </div>
             {tabs && (
               <div className="grid max-h-56 grid-cols-3 gap-x-4 gap-y-1 overflow-y-auto rounded-chip border border-ink-700 p-2 text-xs">
-                {tabs.map((t) => (
-                  <label key={t.index} className="flex items-center gap-1.5 text-text-muted">
+                {tabs.map((o) => (
+                  <label key={o.index} className="flex items-center gap-1.5 text-text-muted">
                     <input
                       type="checkbox"
-                      checked={status.tabs.includes(t.index)}
+                      checked={status.tabs.includes(o.index)}
                       disabled={busy}
-                      onChange={() => void basculer(t.index)}
+                      onChange={() => void basculer(o.index)}
                       className="accent-[var(--color-accent)]"
                     />
-                    <span className="truncate" title={t.genre}>
-                      {t.nom || `Onglet ${t.index}`}
+                    <span className="truncate" title={o.genre}>
+                      {o.nom || t("Onglet {n}", { n: o.index })}
                     </span>
                   </label>
                 ))}
               </div>
             )}
             <p className="text-xs text-text-subtle">
-              Chaque onglet est une lecture sur le site (une toutes les 2,5 s, 20 onglets au plus). Les onglets de cartes et
-              d'uniques spéciaux peuvent revenir vides. Les onglets suivis sont propres à chaque ligue : changer de ligue
-              les décoche. La ligue choisie sert aussi aux prix.
+              {t("Chaque onglet est une lecture sur le site (une toutes les 2,5 s, 20 onglets au plus). Les onglets de cartes et d'uniques spéciaux peuvent revenir vides. Les onglets suivis sont propres à chaque ligue : changer de ligue les décoche. La ligue choisie sert aussi aux prix.")}
             </p>
           </div>
 
@@ -280,7 +274,7 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
               disabled={busy || status.busy || status.tabs.length === 0}
               className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong`}
             >
-              {busy || status.busy ? "Relevé en cours…" : "Relever mes coffres"}
+              {busy || status.busy ? t("Relevé en cours…") : t("Relever mes coffres")}
             </button>
             <label className="flex items-center gap-2 text-xs text-text-muted">
               <input
@@ -289,10 +283,10 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
                 onChange={(e) => choisirAuto(e.target.checked)}
                 className="accent-[var(--color-accent)]"
               />
-              Relevé automatique au début et à la fin d'une session Ledger
+              {t("Relevé automatique au début et à la fin d'une session Ledger")}
             </label>
             <label className="flex items-center gap-2 text-xs text-text-muted">
-              Pendant la session, relever
+              {t("Pendant la session, relever")}
               <select
                 value={status.autoMinutes ?? 10}
                 onChange={(e) =>
@@ -300,17 +294,17 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
                 }
                 className="rounded-chip border border-ink-700 bg-ink-950 px-2 py-1 text-xs text-text-primary"
               >
-                <option value={0}>jamais</option>
+                <option value={0}>{t("jamais")}</option>
                 {[5, 10, 15, 30].map((m) => (
                   <option key={m} value={m}>
-                    toutes les {m} min
+                    {t("toutes les {n} min", { n: m })}
                   </option>
                 ))}
               </select>
             </label>
             {status.autoError && (
               <p className="w-full text-xs text-signal-loss">
-                Relevé automatique arrêté pour cette session : {status.autoError} Un relevé à la main le relance.
+                {t("Relevé automatique arrêté pour cette session : {erreur} Un relevé à la main le relance.", { erreur: t(status.autoError) })}
               </p>
             )}
           </div>
@@ -319,13 +313,13 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-chip border border-ink-700 p-3">
-                  <p className="text-xs text-text-subtle">Valeur relevée</p>
+                  <p className="text-xs text-text-subtle">{t("Valeur relevée")}</p>
                   <p className="text-lg font-semibold">{montant(last.chaos)}</p>
-                  <p className="text-xs text-text-subtle">le {heure(last.at)}</p>
+                  <p className="text-xs text-text-subtle">{t("le {date}", { date: heure(last.at) })}</p>
                 </div>
                 {status.gain !== null && status.previous && (
                   <div className="rounded-chip border border-ink-700 p-3">
-                    <p className="text-xs text-text-subtle">Depuis le relevé du {heure(status.previous.at)}</p>
+                    <p className="text-xs text-text-subtle">{t("Depuis le relevé du {date}", { date: heure(status.previous.at) })}</p>
                     <p className={`text-lg font-semibold ${status.gain >= 0 ? "text-signal-gain" : "text-signal-loss"}`}>
                       {signe(status.gain)}
                       {montant(Math.abs(status.gain))}
@@ -333,15 +327,15 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
                   </div>
                 )}
                 <div className="rounded-chip border border-ink-700 p-3">
-                  <p className="text-xs text-text-subtle">Objets sans cote</p>
+                  <p className="text-xs text-text-subtle">{t("Objets sans cote")}</p>
                   <p className="text-lg font-semibold">{last.nonCotes}</p>
-                  <p className="text-xs text-text-subtle">rares, objets que poe.ninja ne suit pas</p>
+                  <p className="text-xs text-text-subtle">{t("rares, objets que poe.ninja ne suit pas")}</p>
                 </div>
               </div>
 
               {status.changes.length > 0 && (
                 <div>
-                  <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">Ce qui a bougé</p>
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">{t("Ce qui a bougé")}</p>
                   <ul className="space-y-0.5 text-xs">
                     {status.changes.map((c) => (
                       <li key={c.nom} className="flex justify-between gap-4">
@@ -360,12 +354,12 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
               )}
 
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">Plus grosses valeurs</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">{t("Plus grosses valeurs")}</p>
                 <ul className="space-y-0.5 text-xs">
                   {last.lignes.slice(0, 8).map((l) => (
                     <li key={l.nom} className="flex justify-between gap-4">
                       <span className="text-text-muted">
-                        {l.quantite > 1 && `${l.quantite.toLocaleString("fr-FR")} × `}
+                        {l.quantite > 1 && `${l.quantite.toLocaleString(locale())} × `}
                         {l.nom}
                       </span>
                       <span>{montant(l.chaos)}</span>
@@ -379,8 +373,8 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
       )}
 
       {error && (
-        <StatePanel icon="alert" title="Coffres non lus" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Coffres non lus")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { Kbd, StatePanel } from "@augur/ui";
+import { getLangue, Kbd, LANGUES, nt, setLangue, StatePanel, t, type Langue } from "@augur/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   commands,
@@ -32,6 +32,58 @@ export function optionsLigues(poeNinja: string[] | null, actuelle: string, secou
   return liste;
 }
 
+/**
+ * Langue de l'interface : seuls les textes d'Augur changent. Les noms de mods,
+ * d'objets et de monnaies restent en anglais, comme dans le jeu.
+ */
+export function LangueCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const actuelle: Langue = settings?.language ?? getLangue();
+
+  async function choisir(l: Langue) {
+    setError(null);
+    // Hors application (navigateur de développement) : la langue change localement.
+    if (!isTauri()) return setLangue(l);
+    try {
+      onSettings(await commands.setLanguage(l));
+      setLangue(l);
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+
+  return (
+    <div className="space-y-3 text-sm">
+      <div role="radiogroup" aria-label={t("Langue de l'interface")} className="flex gap-2">
+        {LANGUES.map((l) => {
+          const actif = actuelle === l.id;
+          return (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={actif}
+              disabled={isTauri() && !settings}
+              onClick={() => !actif && void choisir(l.id)}
+              className={`rounded-chip border px-3 py-1.5 text-sm disabled:opacity-50 ${actif ? "border-accent bg-accent text-accent-ink" : "border-ink-600 text-text-primary hover:bg-ink-800"}`}
+            >
+              {l.nom}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-text-subtle">
+        {t("Change les textes d'Augur (fenêtre, overlay, bandeau). Les noms de mods, d'objets et de monnaies restent en anglais, comme dans le jeu.")}
+      </p>
+      {error && (
+        <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">
+          {t(error)}
+        </StatePanel>
+      )}
+    </div>
+  );
+}
+
 /** Ligue poe.ninja utilisée pour les prix de la Forge, choisie dans une liste. */
 export function LeagueCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
   const [ligues, setLigues] = useState<string[] | null>(null);
@@ -60,8 +112,8 @@ export function LeagueCard({ settings, onSettings }: { settings: Settings | null
       onSettings(await commands.setLeague(league === parDefaut ? null : league));
       setInfo(
         game === "poe1"
-          ? "Ligue PoE 1 enregistrée."
-          : "Ligue enregistrée. Actualise les prix dans la Forge pour charger son relevé.",
+          ? t("Ligue PoE 1 enregistrée.")
+          : t("Ligue enregistrée. Actualise les prix dans la Forge pour charger son relevé."),
       );
     } catch (err) {
       setError(message(err));
@@ -72,30 +124,30 @@ export function LeagueCard({ settings, onSettings }: { settings: Settings | null
     <div className="space-y-3 text-sm">
       <p className="text-text-muted">
         {game === "poe1"
-          ? "Ligue de PoE 1 : elle servira aux prix et à la recherche sur le site de trade."
-          : "Les prix de la Forge sont relevés sur poe.ninja pour cette ligue."}
+          ? t("Ligue de PoE 1 : elle servira aux prix et à la recherche sur le site de trade.")
+          : t("Les prix de la Forge sont relevés sur poe.ninja pour cette ligue.")}
       </p>
       <select
         value={actuelle}
         disabled={!settings}
         onChange={(e) => void choisir(e.target.value)}
-        aria-label="Ligue souhaitée"
+        aria-label={t("Ligue souhaitée")}
         className={`${champ} w-64 disabled:opacity-50`}
       >
         {optionsLigues(ligues, actuelle, game === "poe1" ? [parDefaut] : LIGUES_SECOURS).map((l) => (
           <option key={l} value={l}>
             {l}
-            {l === parDefaut ? " (par défaut)" : ""}
+            {l === parDefaut ? ` ${t("(par défaut)")}` : ""}
           </option>
         ))}
       </select>
       {horsLigne && (
-        <p className="text-xs text-text-subtle">poe.ninja ne répond pas : liste réduite, réessaie plus tard.</p>
+        <p className="text-xs text-text-subtle">{t("poe.ninja ne répond pas : liste réduite, réessaie plus tard.")}</p>
       )}
       {info && <p className="text-xs text-signal-gain">{info}</p>}
       {error && (
-        <StatePanel icon="alert" title="Ligue non enregistrée" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Ligue non enregistrée")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
     </div>
@@ -115,7 +167,7 @@ export function budgetDuJeu(settings: Settings | null): { montant: number | null
   return { montant: settings.upgradeBudget, devise: "exalts" };
 }
 
-const NOM_DEVISE = { exalts: "exalts", chaos: "chaos", divine: "divines" } as const;
+const NOM_DEVISE = { exalts: nt("exalts"), chaos: nt("chaos"), divine: nt("divines") } as const;
 
 export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
   const [saisie, setSaisie] = useState<string | null>(null);
@@ -132,7 +184,7 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
     setInfo(null);
     try {
       onSettings(await commands.setUpgradeSearchTarget(cible));
-      setInfo(cible ? "Alt+U cherchera l'objet de ta cible." : "Alt+U cherchera mieux que ton objet.");
+      setInfo(cible ? t("Alt+U cherchera l'objet de ta cible.") : t("Alt+U cherchera mieux que ton objet."));
     } catch (err) {
       setError(message(err));
     }
@@ -144,14 +196,18 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
     const texte = valeur.trim();
     const budget = texte === "" ? null : Number(texte);
     if (budget !== null && (!Number.isInteger(budget) || budget < 0)) {
-      setError(`Indique un nombre entier de ${NOM_DEVISE[devise]}, ou laisse vide pour chercher sans limite.`);
+      setError(t("Indique un nombre entier de {devise}, ou laisse vide pour chercher sans limite.", { devise: t(NOM_DEVISE[devise]) }));
       return;
     }
     try {
       onSettings(await commands.setUpgradeBudget(budget || null, poe1 ? (devise as "chaos" | "divine") : null));
       setSaisie(null);
       setDevisePoe1(null);
-      setInfo(budget ? `Budget enregistré : ${budget} ${NOM_DEVISE[devise]} au plus.` : "Recherche sans limite de prix.");
+      setInfo(
+        budget
+          ? t("Budget enregistré : {n} {devise} au plus.", { n: budget, devise: t(NOM_DEVISE[devise]) })
+          : t("Recherche sans limite de prix."),
+      );
     } catch (err) {
       setError(message(err));
     }
@@ -160,7 +216,7 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
   return (
     <div className="space-y-3 text-sm">
       <p className="text-text-muted">
-        Prix maximum des objets proposés par la recherche d'upgrades (sur le site de trade, dans la ligue souhaitée).
+        {t("Prix maximum des objets proposés par la recherche d'upgrades (sur le site de trade, dans la ligue souhaitée).")}
       </p>
       <div className="flex items-center gap-2">
         <input
@@ -169,34 +225,34 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
           disabled={!settings}
           onChange={(e) => setSaisie(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void enregistrer()}
-          placeholder="sans limite"
-          aria-label={`Budget en ${NOM_DEVISE[devise]}`}
+          placeholder={t("sans limite")}
+          aria-label={t("Budget en {devise}", { devise: t(NOM_DEVISE[devise]) })}
           className={`${champ} w-32 disabled:opacity-50`}
         />
         {poe1 ? (
           <select
             value={devise}
             onChange={(e) => setDevisePoe1(e.target.value as "chaos" | "divine")}
-            aria-label="Devise du budget"
+            aria-label={t("Devise du budget")}
             className={champ}
           >
             <option value="chaos">chaos</option>
-            <option value="divine">divines</option>
+            <option value="divine">{t("divines")}</option>
           </select>
         ) : (
           <span className="text-text-muted">exalts</span>
         )}
         <button type="button" onClick={() => void enregistrer()} disabled={!settings} className={btnSecondary}>
-          Enregistrer
+          {t("Enregistrer")}
         </button>
       </div>
       <div className="space-y-1 pt-1">
-        <p className="text-text-muted">Ce que cherche le raccourci de recherche (Alt+U par défaut) :</p>
-        <div role="radiogroup" aria-label="Mode de la recherche d'upgrades" className="flex gap-2">
+        <p className="text-text-muted">{t("Ce que cherche le raccourci de recherche (Alt+U par défaut) :")}</p>
+        <div role="radiogroup" aria-label={t("Mode de la recherche d'upgrades")} className="flex gap-2">
           {(
             [
-              [false, "Mieux que mon objet"],
-              [true, "L'objet de ma cible"],
+              [false, nt("Mieux que mon objet")],
+              [true, nt("L'objet de ma cible")],
             ] as const
           ).map(([cible, nom]) => {
             const actif = (settings?.upgradeSearchTarget ?? false) === cible;
@@ -210,20 +266,19 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
                 onClick={() => void choisirMode(cible)}
                 className={`rounded-chip border px-3 py-1.5 text-sm disabled:opacity-50 ${actif ? "border-accent bg-accent text-accent-ink" : "border-ink-600 text-text-primary hover:bg-ink-800"}`}
               >
-                {nom}
+                {t(nom)}
               </button>
             );
           })}
         </div>
         <p className="text-xs text-text-subtle">
-          « L'objet de ma cible » cherche l'objet du personnage cible pour l'emplacement de l'objet copié (l'unique, ou ses mods à
-          80 % de leur valeur). Sans objet cible à cet emplacement, Alt+U cherche mieux que ton objet.
+          {t("« L'objet de ma cible » cherche l'objet du personnage cible pour l'emplacement de l'objet copié (l'unique, ou ses mods à 80 % de leur valeur). Sans objet cible à cet emplacement, Alt+U cherche mieux que ton objet.")}
         </p>
       </div>
       {info && <p className="text-xs text-signal-gain">{info}</p>}
       {error && (
-        <StatePanel icon="alert" title="Réglage non enregistré" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
     </div>
@@ -233,9 +288,9 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
 type Champ = keyof ShortcutSettings;
 
 const LIGNES: { id: Champ; action: string }[] = [
-  { id: "closeOverlay", action: "Fermer l'overlay" },
-  { id: "upgradeSearch", action: "Chercher un meilleur objet (recherche de trade pondérée)" },
-  { id: "priceCheck", action: "Coter un unique ou un rare sur le site de trade" },
+  { id: "closeOverlay", action: nt("Fermer l'overlay") },
+  { id: "upgradeSearch", action: nt("Chercher un meilleur objet (recherche de trade pondérée)") },
+  { id: "priceCheck", action: nt("Coter un unique ou un rare sur le site de trade") },
 ];
 
 /** Raccourcis de l'overlay : Échap, Alt+U et Alt+D modifiables, Ctrl+C et Ctrl+Alt+C fixés par le jeu. */
@@ -268,20 +323,20 @@ export function ShortcutsCard({ settings, onSettings }: { settings: Settings | n
     <div className="space-y-3 text-sm">
       <ul className="divide-y divide-ink-800">
         <li className="flex items-center gap-3 py-2">
-          <span className="flex-1 text-text-muted">Ouvrir l'overlay sur un objet</span>
+          <span className="flex-1 text-text-muted">{t("Ouvrir l'overlay sur un objet")}</span>
           <Kbd>Ctrl+C</Kbd>
-          <span className="w-28 text-right text-xs text-text-subtle">fixé par le jeu</span>
+          <span className="w-28 text-right text-xs text-text-subtle">{t("fixé par le jeu")}</span>
         </li>
         <li className="flex items-center gap-3 py-2">
-          <span className="flex-1 text-text-muted">Prochaine étape du plan Forge</span>
+          <span className="flex-1 text-text-muted">{t("Prochaine étape du plan Forge")}</span>
           <Kbd>Ctrl+Alt+C</Kbd>
-          <span className="w-28 text-right text-xs text-text-subtle">fixé par le jeu</span>
+          <span className="w-28 text-right text-xs text-text-subtle">{t("fixé par le jeu")}</span>
         </li>
         {LIGNES.map((l) => (
           <li key={l.id} className="flex items-center gap-3 py-2">
-            <span className="flex-1 text-text-muted">{l.action}</span>
+            <span className="flex-1 text-text-muted">{t(l.action)}</span>
             {capture === l.id ? (
-              <span className="text-xs text-accent">Tape la combinaison…</span>
+              <span className="text-xs text-accent">{t("Tape la combinaison…")}</span>
             ) : (
               <Kbd>{afficherRaccourci(actuels[l.id])}</Kbd>
             )}
@@ -296,25 +351,24 @@ export function ShortcutsCard({ settings, onSettings }: { settings: Settings | n
               onBlur={() => setCapture((c) => (c === l.id ? null : c))}
               className={`${btnSecondary} w-28`}
             >
-              {capture === l.id ? "Annuler" : "Modifier"}
+              {capture === l.id ? t("Annuler") : t("Modifier")}
             </button>
           </li>
         ))}
       </ul>
       <div className="flex items-center gap-3">
         <p className="flex-1 text-xs text-text-subtle">
-          Ces touches ne sont prises au jeu que pendant l'affichage de l'overlay. Ajoute Ctrl ou Alt à une lettre (Échap et F1 à F12
-          peuvent rester seuls).
+          {t("Ces touches ne sont prises au jeu que pendant l'affichage de l'overlay. Ajoute Ctrl ou Alt à une lettre (Échap et F1 à F12 peuvent rester seuls).")}
         </p>
         {!parDefaut && (
           <button type="button" onClick={() => void save(SHORTCUTS_PAR_DEFAUT)} className={btnSecondary}>
-            Raccourcis par défaut
+            {t("Raccourcis par défaut")}
           </button>
         )}
       </div>
       {error && (
-        <StatePanel icon="alert" title="Raccourci refusé" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Raccourci refusé")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
     </div>
@@ -361,10 +415,9 @@ export function OverlayCard({ settings, onSettings }: { settings: Settings | nul
           className="mt-1 accent-[var(--color-accent)]"
         />
         <span>
-          Overlay compact
+          {t("Overlay compact")}
           <span className="block text-xs text-text-subtle">
-            Verdict, gain principal, prix et alertes seulement. Le bouton « détails » de l'overlay déplie le reste
-            pour l'objet affiché.
+            {t("Verdict, gain principal, prix et alertes seulement. Le bouton « détails » de l'overlay déplie le reste pour l'objet affiché.")}
           </span>
         </span>
       </label>
@@ -377,11 +430,9 @@ export function OverlayCard({ settings, onSettings }: { settings: Settings | nul
           className="mt-1 accent-[var(--color-accent)]"
         />
         <span>
-          Épingler l'overlay
+          {t("Épingler l'overlay")}
           <span className="block text-xs text-text-subtle">
-            Il reste ouvert quand le curseur s'éloigne et garde sa place : glisse son bord du haut pour le déplacer.
-            Les objets copiés suivants s'y affichent. {afficherRaccourci(settings?.shortcuts.closeOverlay ?? "Escape")}{" "}
-            le ferme. Aussi réglable depuis l'overlay (bouton « épingler »).
+            {t("Il reste ouvert quand le curseur s'éloigne et garde sa place : glisse son bord du haut pour le déplacer. Les objets copiés suivants s'y affichent. {touche} le ferme. Aussi réglable depuis l'overlay (bouton « épingler »).", { touche: afficherRaccourci(settings?.shortcuts.closeOverlay ?? "Escape") })}
           </span>
         </span>
       </label>
@@ -394,17 +445,14 @@ export function OverlayCard({ settings, onSettings }: { settings: Settings | nul
           className="mt-1 accent-[var(--color-accent)]"
         />
         <span>
-          Bandeau Atlas Ledger en jeu
+          {t("Bandeau Atlas Ledger en jeu")}
           <span className="block text-xs text-text-subtle">
-            Pendant une session Atlas Ledger, une ligne fine en haut de l'écran affiche la durée, les maps, le gain et le
-            gain par heure. Les clics la traversent : elle ne gêne pas le jeu. Le gain vient des relevés de coffres faits
-            pendant la session (PoE 1, automatiques toutes les 10 minutes par défaut, réglables dans la carte des coffres) ;
-            sans relevé, le bandeau montre le rythme en maps par heure.
+            {t("Pendant une session Atlas Ledger, une ligne fine en haut de l'écran affiche la durée, les maps, le gain et le gain par heure. Les clics la traversent : elle ne gêne pas le jeu. Le gain vient des relevés de coffres faits pendant la session (PoE 1, automatiques toutes les 10 minutes par défaut, réglables dans la carte des coffres) ; sans relevé, le bandeau montre le rythme en maps par heure.")}
           </span>
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-3 text-text-muted">
-        <label htmlFor="overlay-taille">Taille</label>
+        <label htmlFor="overlay-taille">{t("Taille")}</label>
         <input
           id="overlay-taille"
           type="range"
@@ -421,13 +469,13 @@ export function OverlayCard({ settings, onSettings }: { settings: Settings | nul
         <span className="w-12 tabular-nums text-text-primary">{affichee} %</span>
         {affichee !== 100 && (
           <button type="button" onClick={() => affichage(actuel.compact, 100)} className={btnSecondary}>
-            Taille d'origine
+            {t("Taille d'origine")}
           </button>
         )}
       </div>
       {error && (
-        <StatePanel icon="alert" title="Réglage non enregistré" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
     </div>

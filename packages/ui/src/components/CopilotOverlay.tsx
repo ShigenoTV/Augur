@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CopilotView, FeatureFlags } from "../types";
 import { cx } from "../lib/cx";
+import { t } from "../lib/i18n";
 import { DeltaPanel } from "./DeltaPanel";
 import { Icon } from "./Icon";
 import { ItemHeader, ItemTooltip } from "./ItemTooltip";
@@ -94,7 +95,7 @@ export function CopilotOverlay({
       )}
     >
       <button type="button" onClick={onClose} className="flex items-center gap-1 hover:text-text-muted">
-        <Kbd>{hotkeys.close}</Kbd> fermer
+        <Kbd>{hotkeys.close}</Kbd> {t("fermer")}
       </button>
       {compactSetting && state.status === "ready" && !state.priceOnly && (
         <button
@@ -103,7 +104,7 @@ export function CopilotOverlay({
           aria-expanded={expanded}
           className="hover:text-text-muted"
         >
-          {expanded ? "réduire" : "détails"}
+          {expanded ? t("réduire") : t("détails")}
         </button>
       )}
       {coter && (
@@ -111,9 +112,9 @@ export function CopilotOverlay({
           type="button"
           onClick={onPriceCheck}
           className="ml-auto flex items-center gap-1 hover:text-text-muted"
-          title="Cherche des objets comparables sur le site de trade depuis ton PC"
+          title={t("Cherche des objets comparables sur le site de trade depuis ton PC")}
         >
-          <Kbd>{coter}</Kbd> coter
+          <Kbd>{coter}</Kbd> {t("coter")}
         </button>
       )}
       {state.status === "ready" && !state.priceOnly && state.delta && state.delta.support !== "unsupported" && (
@@ -121,9 +122,9 @@ export function CopilotOverlay({
           type="button"
           onClick={onUpgradeSearch}
           className="flex items-center gap-1 hover:text-text-muted"
-          title="Lance une recherche de trade pondérée depuis ton PC"
+          title={t("Lance une recherche de trade pondérée depuis ton PC")}
         >
-          <Icon name="search" size={11} /> <Kbd>{hotkeys.upgradeSearch}</Kbd> {compact ? "chercher" : "chercher mieux"}
+          <Icon name="search" size={11} /> <Kbd>{hotkeys.upgradeSearch}</Kbd> {compact ? t("chercher") : t("chercher mieux")}
         </button>
       )}
       {footerExtra}
@@ -135,7 +136,7 @@ export function CopilotOverlay({
     case "evaluating":
       return sh(
         <>
-          <div aria-busy="true" aria-label="Analyse de l'objet">
+          <div aria-busy="true" aria-label={t("Analyse de l'objet")}>
             {state.item ? <ItemHeader item={state.item} /> : <Shimmer className="block h-6 w-48" />}
             {divider}
             <Shimmer className="block h-4 w-24" />
@@ -152,9 +153,8 @@ export function CopilotOverlay({
         <>
           <ItemHeader item={state.item} />
           {divider}
-          <StatePanel icon="user" title="Aucun personnage importé" variant="info">
-            Importe ton personnage depuis la fenêtre Augur (connexion officielle GGG ou code Path of Building) pour
-            voir le gain de DPS et d'EHP.
+          <StatePanel icon="user" title={t("Aucun personnage importé")} variant="info">
+            {t("Importe ton personnage depuis la fenêtre Augur (connexion officielle GGG ou code Path of Building) pour voir le gain de DPS et d'EHP.")}
           </StatePanel>
           {state.pricing && flags?.tradePriceCheck !== false && (
             <>
@@ -169,9 +169,9 @@ export function CopilotOverlay({
     case "unrecognized":
       return sh(
         <>
-          <StatePanel icon="alert" title="Objet non reconnu" variant="warn">
-            {state.error.message}
-            <p className="mt-1 text-2xs text-text-subtle">Code : {state.error.code}</p>
+          <StatePanel icon="alert" title={t("Objet non reconnu")} variant="warn">
+            {t(state.error.message)}
+            <p className="mt-1 text-2xs text-text-subtle">{t("Code : {code}", { code: state.error.code })}</p>
           </StatePanel>
           {footer}
         </>,
@@ -180,8 +180,8 @@ export function CopilotOverlay({
     case "disabled":
       return sh(
         <>
-          <StatePanel icon="pause" title="Copilot en pause" variant="neutral">
-            {state.reason}
+          <StatePanel icon="pause" title={t("Copilot en pause")} variant="neutral">
+            {t(state.reason)}
           </StatePanel>
           {footer}
         </>,
@@ -207,7 +207,7 @@ export function CopilotOverlay({
           </div>
           {character && !compact && (
             <p className="mt-0.5 text-2xs text-text-subtle">
-              comparé à{" "}
+              {t("comparé à")}{" "}
               <span className="text-text-muted">
                 {character.name} ({character.class} {character.level})
               </span>
@@ -218,8 +218,8 @@ export function CopilotOverlay({
           {delta ? (
             <DeltaPanel delta={delta} price={price} exaltedPerDivine={exaltedPerDivine} compact={compact} />
           ) : (
-            <StatePanel icon="pause" title="Comparaison en pause" variant="neutral">
-              Le calcul du gain est coupé temporairement. Le prix reste disponible.
+            <StatePanel icon="pause" title={t("Comparaison en pause")} variant="neutral">
+              {t("Le calcul du gain est coupé temporairement. Le prix reste disponible.")}
             </StatePanel>
           )}
 
@@ -245,7 +245,7 @@ export function CopilotOverlay({
                 aria-expanded={showMods}
                 className="text-2xs text-text-subtle hover:text-text-muted"
               >
-                {showMods ? "Masquer" : "Afficher"} les {item.mods.length} mods
+                {showMods ? t("Masquer les {n} mods", { n: item.mods.length }) : t("Afficher les {n} mods", { n: item.mods.length })}
               </button>
               {showMods && <ItemTooltip item={item} className="mt-2" />}
             </div>

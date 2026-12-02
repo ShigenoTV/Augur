@@ -1,21 +1,25 @@
+import { t, tn } from "@augur/ui";
 import type { TargetProgress } from "../bridge";
 import { pobSlotLabel } from "../index/gap";
 
 /** Ligne « vers la cible » de l'overlay, et si l'objet copié rapproche de la cible. */
-export function targetLine(t: TargetProgress): { text: string; better: boolean | null } {
-  const slot = pobSlotLabel(t.slot).toLowerCase();
-  if (t.targetUnique) {
-    if (t.status === "reached") return { text: `C'est l'unique de ta cible (${slot}) : ${t.target ?? "?"}`, better: true };
-    return { text: `Ta cible porte ${t.target ?? "un unique"} (${slot})`, better: null };
+export function targetLine(p: TargetProgress): { text: string; better: boolean | null } {
+  const slot = pobSlotLabel(p.slot).toLowerCase();
+  if (p.targetUnique) {
+    if (p.status === "reached") return { text: t("C'est l'unique de ta cible ({slot}) : {nom}", { slot, nom: p.target ?? "?" }), better: true };
+    return { text: t("Ta cible porte {nom} ({slot})", { nom: p.target ?? t("un unique"), slot }), better: null };
   }
-  const base = `Vers la cible (${slot}) : ${t.reached} mod${t.reached > 1 ? "s" : ""} sur ${t.total}`;
-  if (t.currentReached === null) return { text: base, better: null };
-  const better = t.reached === t.currentReached ? null : t.reached > t.currentReached;
-  return { text: `${base} · ton objet : ${t.currentReached} sur ${t.total}`, better };
+  const base = tn(p.reached, "Vers la cible ({slot}) : {n} mod sur {total}", "Vers la cible ({slot}) : {n} mods sur {total}", { slot, total: p.total });
+  if (p.currentReached === null) return { text: base, better: null };
+  const better = p.reached === p.currentReached ? null : p.reached > p.currentReached;
+  return { text: `${base} · ${t("ton objet : {n} sur {total}", { n: p.currentReached, total: p.total })}`, better };
 }
 
 /** Mods de la cible qui manquent encore à l'objet copié, en lignes courtes. */
-export function targetMissing(t: TargetProgress, max = 3): string[] {
-  const lines = [...t.missingMods.map((m) => `manque ${m}`), ...t.weakerMods.map((m) => `faible : ${m.current} (cible ${m.target})`)];
-  return lines.length > max ? [...lines.slice(0, max), `… et ${lines.length - max} autre${lines.length - max > 1 ? "s" : ""}`] : lines;
+export function targetMissing(p: TargetProgress, max = 3): string[] {
+  const lines = [
+    ...p.missingMods.map((m) => t("manque {mod}", { mod: m })),
+    ...p.weakerMods.map((m) => t("faible : {actuel} (cible {cible})", { actuel: m.current, cible: m.target })),
+  ];
+  return lines.length > max ? [...lines.slice(0, max), tn(lines.length - max, "… et {n} autre", "… et {n} autres")] : lines;
 }

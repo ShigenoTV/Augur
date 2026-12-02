@@ -1,3 +1,4 @@
+import { locale, nt } from "@augur/ui";
 import type { LedgerStatus } from "../bridge";
 import { formatDuration } from "../index/ledger";
 
@@ -27,25 +28,25 @@ export function segments(
   if (!status?.active) return [];
   const maps = status.summary?.maps.length ?? 0;
   const out: Segment[] = [
-    { label: "Session", value: formatDuration(elapsedSecs(status.startedAt, now)) },
-    { label: "Maps", value: String(maps) },
+    { label: nt("Session"), value: formatDuration(elapsedSecs(status.startedAt, now)) },
+    { label: nt("Maps"), value: String(maps) },
   ];
   const gain = status.gain;
   if (gain) {
-    out.push({ label: "Gain", value: `${signe(gain.chaos)}${montant(Math.abs(gain.chaos))}`, tone: ton(gain.chaos) });
+    out.push({ label: nt("Gain"), value: `${signe(gain.chaos)}${montant(Math.abs(gain.chaos))}`, tone: ton(gain.chaos) });
     out.push({
-      label: "Par heure",
+      label: nt("Par heure"),
       value: gain.chaosPerHour == null ? "–" : `${signe(gain.chaosPerHour)}${montant(Math.abs(gain.chaosPerHour))}/h`,
       tone: gain.chaosPerHour == null ? undefined : ton(gain.chaosPerHour),
     });
   } else {
     const rate = status.summary?.mapsParHeure;
     out.push({
-      label: "Rythme",
+      label: nt("Rythme"),
       value:
         rate == null || !Number.isFinite(rate)
           ? "–"
-          : `${rate.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} maps/h`,
+          : `${rate.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} maps/h`,
     });
   }
   return out;
