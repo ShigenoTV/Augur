@@ -1,27 +1,28 @@
+import { locale, nt, t, tn } from "@augur/ui";
 import type { GapItem, GapReport } from "../bridge";
 
 /** Libellés français des emplacements de Path of Building (« Helmet » → « Casque »). */
 const SLOTS: Record<string, string> = {
-  "Weapon 1": "Arme",
-  "Weapon 2": "Main gauche",
-  Helmet: "Casque",
-  "Body Armour": "Armure",
-  Gloves: "Gants",
-  Boots: "Bottes",
-  Amulet: "Amulette",
-  "Ring 1": "Anneau gauche",
-  "Ring 2": "Anneau droit",
-  "Ring 3": "Troisième anneau",
-  Belt: "Ceinture",
+  "Weapon 1": nt("Arme"),
+  "Weapon 2": nt("Main gauche"),
+  Helmet: nt("Casque"),
+  "Body Armour": nt("Armure"),
+  Gloves: nt("Gants"),
+  Boots: nt("Bottes"),
+  Amulet: nt("Amulette"),
+  "Ring 1": nt("Anneau gauche"),
+  "Ring 2": nt("Anneau droit"),
+  "Ring 3": nt("Troisième anneau"),
+  Belt: nt("Ceinture"),
 };
 
 export function pobSlotLabel(slot: string): string {
-  if (SLOTS[slot]) return SLOTS[slot];
+  if (SLOTS[slot]) return t(SLOTS[slot]);
   const flacon = /^Flask (\d+)$/.exec(slot);
-  if (flacon) return `Flacon ${flacon[1]}`;
+  if (flacon) return t("Flacon {n}", { n: flacon[1] ?? "" });
   const charme = /^Charm (\d+)$/.exec(slot);
-  if (charme) return `Charme ${charme[1]}`;
-  if (slot.startsWith("Jewel")) return "Joyau";
+  if (charme) return t("Charme {n}", { n: charme[1] ?? "" });
+  if (slot.startsWith("Jewel")) return t("Joyau");
   return slot;
 }
 
@@ -29,9 +30,9 @@ export function pobSlotLabel(slot: string): string {
 export function formatStat(v: number | null): string {
   if (v === null || !Number.isFinite(v)) return "—";
   if (Math.abs(v) >= 1_000_000) {
-    return `${(v / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M`;
+    return `${(v / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 })} M`;
   }
-  return Math.round(v).toLocaleString("fr-FR");
+  return Math.round(v).toLocaleString(locale());
 }
 
 /** Écart en % de la cible par rapport à l'actuel (« +35 % »), ou null. */
@@ -46,15 +47,15 @@ export function percentGap(current: number | null, target: number | null): strin
 export function itemSummary(item: GapItem): string {
   switch (item.status) {
     case "reached":
-      return "Atteint";
+      return t("Atteint");
     case "otherItem":
-      return `Unique à obtenir : ${item.target ?? "?"}`;
+      return t("Unique à obtenir : {nom}", { nom: item.target ?? "?" });
     case "empty":
-      return item.targetUnique ? `Rien d'équipé, unique à obtenir : ${item.target ?? "?"}` : "Rien d'équipé";
+      return item.targetUnique ? t("Rien d'équipé, unique à obtenir : {nom}", { nom: item.target ?? "?" }) : t("Rien d'équipé");
     case "improve": {
       const parts: string[] = [];
-      if (item.missingMods.length > 0) parts.push(`${item.missingMods.length} mod${item.missingMods.length > 1 ? "s" : ""} manquant${item.missingMods.length > 1 ? "s" : ""}`);
-      if (item.weakerMods.length > 0) parts.push(`${item.weakerMods.length} plus faible${item.weakerMods.length > 1 ? "s" : ""}`);
+      if (item.missingMods.length > 0) parts.push(tn(item.missingMods.length, "{n} mod manquant", "{n} mods manquants"));
+      if (item.weakerMods.length > 0) parts.push(tn(item.weakerMods.length, "{n} plus faible", "{n} plus faibles"));
       return parts.join(", ");
     }
   }

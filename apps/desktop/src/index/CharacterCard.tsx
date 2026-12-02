@@ -1,4 +1,4 @@
-import { StatePanel } from "@augur/ui";
+import { StatePanel, t } from "@augur/ui";
 import { useEffect, useState } from "react";
 import { commands, isAppError, isTauri, on, type CharacterInfo, type Game } from "../bridge";
 import { describeSkill, describeTargetSkill } from "./character";
@@ -30,7 +30,7 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
   async function importCode() {
     setError(null);
     if (!isTauri()) {
-      setError("L'import fonctionne dans l'application.");
+      setError(t("L'import fonctionne dans l'application."));
       return;
     }
     setBusy(true);
@@ -63,25 +63,23 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
       {info && (
         <div className="space-y-1">
           <p>
-            {info.summary.class} niveau {info.summary.level}
+            {t("{classe} niveau {niveau}", { classe: info.summary.class, niveau: info.summary.level })}
           </p>
           <p className="text-text-muted">{target ? describeTargetSkill(info) : describeSkill(info)}</p>
           {info.supports.length > 0 && (
-            <p className="text-xs text-text-subtle">Supports : {info.supports.join(", ")}</p>
+            <p className="text-xs text-text-subtle">{t("Supports : {liste}", { liste: info.supports.join(", ") })}</p>
           )}
           <p className="text-xs text-text-subtle">
-            {info.equippedSlots.length} objets équipés, {info.passives} passifs
+            {t("{objets} objets équipés, {passifs} passifs", { objets: info.equippedSlots.length, passifs: info.passives })}
           </p>
           {poe1 && !target && (
             <p className="text-xs text-text-subtle">
-              PoE 1 : Path of Building tourne dans Augur. Ctrl+C sur un objet en jeu dit s'il est mieux que le tien (DPS,
-              EHP, vie, résistances).
+              {t("PoE 1 : Path of Building tourne dans Augur. Ctrl+C sur un objet en jeu dit s'il est mieux que le tien (DPS, EHP, vie, résistances).")}
             </p>
           )}
           {!poe1 && !target && !info.skillSupported && (
             <p className="text-xs text-signal-loss">
-              Augur ne calcule que les compétences qui infligent des dégâts (sorts, attaques, minions) : le gain de DPS ne sera pas affiché pour cette
-              compétence.
+              {t("Augur ne calcule que les compétences qui infligent des dégâts (sorts, attaques, minions) : le gain de DPS ne sera pas affiché pour cette compétence.")}
             </p>
           )}
           {!editing && (
@@ -91,14 +89,14 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
                 onClick={() => setEditing(true)}
                 className={`${btn} border border-ink-600 text-text-primary hover:bg-ink-800`}
               >
-                Changer
+                {t("Changer")}
               </button>
               <button
                 type="button"
                 onClick={() => void clear()}
                 className={`${btn} text-text-subtle hover:text-text-muted`}
               >
-                Oublier
+                {t("Oublier")}
               </button>
             </div>
           )}
@@ -109,17 +107,16 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
         <div className="space-y-2">
           {target && (
             <p className="text-xs text-text-subtle">
-              Le build que tu vises (le tien plus tard, ou celui d'un guide). Augur te montre l'écart avec ton personnage actuel et, en jeu, si un objet copié t'en rapproche.
+              {t("Le build que tu vises (le tien plus tard, ou celui d'un guide). Augur te montre l'écart avec ton personnage actuel et, en jeu, si un objet copié t'en rapproche.")}
             </p>
           )}
           <p className="text-xs text-text-subtle">
-            Dans Path of Building {poe1 ? "(PoE 1)" : "PoE 2"} : Import/Export Build &gt; Generate &gt; Copy, puis colle le code ici. Sur pobb.in,
-            utilise le bouton de copie du code (pas le lien).
+            {t("Dans Path of Building {jeu} : Import/Export Build > Generate > Copy, puis colle le code ici. Sur pobb.in, utilise le bouton de copie du code (pas le lien).", { jeu: poe1 ? "(PoE 1)" : "PoE 2" })}
           </p>
           <textarea
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="Code Path of Building (eNrt…)"
+            placeholder={t("Code Path of Building (eNrt…)")}
             className="h-20 w-full resize-none rounded-chip border border-ink-700 bg-ink-950 p-2 font-mono text-xs text-text-primary placeholder:text-text-subtle"
           />
           <div className="flex gap-2">
@@ -129,7 +126,7 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
               disabled={!code.trim() || busy}
               className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong disabled:opacity-50`}
             >
-              Importer
+              {t("Importer")}
             </button>
             {info && (
               <button
@@ -140,7 +137,7 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
                 }}
                 className={`${btn} text-text-subtle hover:text-text-muted`}
               >
-                Annuler
+                {t("Annuler")}
               </button>
             )}
           </div>
@@ -148,8 +145,8 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
       )}
 
       {error && (
-        <StatePanel icon="alert" title="Import refusé" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Import refusé")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
     </div>

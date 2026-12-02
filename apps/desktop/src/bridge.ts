@@ -4,6 +4,7 @@
  * bascule sur les données fictives de @augur/ui.
  */
 import type {
+  Langue,
   AppError,
   CharacterSummary,
   ItemDelta,
@@ -14,6 +15,7 @@ import type {
   UpdateProgress,
   ZoneChanged,
 } from "@augur/ui";
+import { setLangue } from "@augur/ui";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
@@ -40,6 +42,8 @@ export const EVENTS = {
   targetChanged: "augur://target-changed",
   /** Affichage de l'overlay changé (charge : OverlaySettings). */
   overlaySettings: "augur://overlay-settings",
+  /** Langue de l'interface changée (charge : Langue). */
+  languageChanged: "augur://language-changed",
 } as const;
 
 /** Raccourcis de l'overlay, au format « Alt+U », « Ctrl+Shift+F2 », « Escape » (src-tauri/src/shortcuts.rs). */
@@ -179,6 +183,8 @@ export type Settings = {
   poe1: GameSettings;
   /** Absent des anciennes versions du cœur : OVERLAY_PAR_DEFAUT. */
   overlay?: OverlaySettings;
+  /** Langue de l'interface (absente des anciennes versions du cœur : français). */
+  language?: Langue;
 };
 
 /** Recherche d'upgrades ouverte dans le navigateur (Alt+U). */
@@ -698,6 +704,8 @@ export const commands = {
   checkForUpdate: () => invoke<UpdateInfo | null>("check_for_update"),
   installUpdate: () => invoke<void>("install_update"),
   getSettings: () => invoke<Settings>("get_settings"),
+  getLanguage: () => invoke<Langue>("get_language"),
+  setLanguage: (language: Langue) => invoke<Settings>("set_language", { language }),
   setGame: (game: Game) => invoke<Settings>("set_game", { game }),
   getPoe1ItemInfo: () => invoke<Poe1ItemInfo>("get_poe1_item_info"),
   evaluatePoe1Item: () => invoke<Poe1Evaluation>("evaluate_poe1_item"),
@@ -801,6 +809,8 @@ export const on = {
   updateCheckRequested: (cb: () => void): Promise<UnlistenFn> => listen(EVENTS.updateCheckRequested, () => cb()),
   clientLogStatus: (cb: (p: ClientLogStatus) => void): Promise<UnlistenFn> =>
     listen<ClientLogStatus>(EVENTS.clientLogStatus, (e) => cb(e.payload)),
+  languageChanged: (cb: (p: Langue) => void): Promise<UnlistenFn> =>
+    listen<Langue>(EVENTS.languageChanged, (e) => cb(e.payload)),
   overlaySettings: (cb: (p: OverlaySettings) => void): Promise<UnlistenFn> =>
     listen<OverlaySettings>(EVENTS.overlaySettings, (e) => cb(e.payload)),
   measureSession: (cb: (p: MeasureStatus) => void): Promise<UnlistenFn> =>
@@ -814,3 +824,13 @@ export const on = {
   targetChanged: (cb: (p: CharacterInfo | null) => void): Promise<UnlistenFn> =>
     listen<CharacterInfo | null>(EVENTS.targetChanged, (e) => cb(e.payload)),
 };
+
+/**
+ * Langue de l'interface de cette fenêtre : lue au démarrage puis suivie
+ * quand le joueur la change dans Réglages. Hors Tauri : français.
+ */
+export function suivreLangue(): void {
+  if (!isTauri()) return;
+  void commands.getLanguage().then(setLangue).catch(() => undefined);
+  void on.languageChanged(setLangue);
+}

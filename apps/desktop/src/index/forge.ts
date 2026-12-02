@@ -1,3 +1,4 @@
+import { locale, nt, t, tn } from "@augur/ui";
 /** Forge : mise en forme des données du cœur Rust pour le panneau (fonctions pures, testées). */
 import type {
   ForgeActionNode,
@@ -17,14 +18,14 @@ export const MAX_PAR_COTE = 3;
 export const MAX_VOULUS = 6;
 
 const nombre = (v: number, dec: number) =>
-  v.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  v.toLocaleString(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
 /** Prix ou coût en Exalted Orbs, arrondi selon l'ordre de grandeur. */
 export const formatEx = (v: number | null | undefined): string => formatCout(v);
 
 export function formatPercent(p: number): string {
   if (!Number.isFinite(p)) return "–";
-  if (p > 0 && p < 0.001) return "< 0,1 %";
+  if (p > 0 && p < 0.001) return `< ${nombre(0.1, 1)} %`;
   return `${nombre(p * 100, 1)} %`;
 }
 
@@ -32,7 +33,7 @@ export function formatCount(v: number): string {
   return v >= 10 ? nombre(v, 0) : nombre(v, 1);
 }
 
-export const SLOT_LABEL: Record<ForgeSlot, string> = { prefix: "Préfixes", suffix: "Suffixes" };
+export const SLOT_LABEL: Record<ForgeSlot, string> = { prefix: nt("Préfixes"), suffix: nt("Suffixes") };
 
 /** Bases regroupées par classe, classes dans l'ordre alphabétique. */
 export function basesParClasse(bases: ForgeBase[]): [string, ForgeBase[]][] {
@@ -55,16 +56,20 @@ export function peutAjouter(affixes: ForgeAffix[], voulus: ForgeWanted[], a: For
 
 /** Libellé d'un état abstrait : rareté, voulus présents, mauvais mods. */
 export function decrireEtat(s: ForgeItemSummary, labels: string[]): string {
-  const rarete = { normal: "Normal", magic: "Magique", rare: "Rare" }[s.rarity];
+  const rarete = t({ normal: "Normal", magic: "Magique", rare: "Rare" }[s.rarity]);
   const parts = [rarete];
   const nom = (k: number) => labels[k] ?? `#${k + 1}`;
   if (s.heldWanted.length === 0 && s.badPrefixes + s.badSuffixes === 0 && s.blockedWanted.length === 0) {
-    parts.push("vierge");
+    parts.push(t("vierge"));
   }
   for (const k of s.heldWanted) parts.push(`✓ ${nom(k)}`);
-  for (const k of s.blockedWanted) parts.push(`tier trop bas : ${nom(k)}`);
-  const bad = (n: number, mot: string) => (n === 0 ? null : `${n} mauvais ${mot}${n > 1 ? "s" : ""}`);
-  for (const b of [bad(s.badPrefixes, "préfixe"), bad(s.badSuffixes, "suffixe")]) if (b) parts.push(b);
+  for (const k of s.blockedWanted) parts.push(t("tier trop bas : {mod}", { mod: nom(k) }));
+  const bad = (n: number, un: string, plusieurs: string) => (n === 0 ? null : tn(n, un, plusieurs));
+  for (const b of [
+    bad(s.badPrefixes, "{n} mauvais préfixe", "{n} mauvais préfixes"),
+    bad(s.badSuffixes, "{n} mauvais suffixe", "{n} mauvais suffixes"),
+  ])
+    if (b) parts.push(b);
   return parts.join(" · ");
 }
 
@@ -204,14 +209,14 @@ export function agePrixAnciens(releveA: number | null | undefined, maintenant = 
   if (!(age > PRIX_ANCIENS_APRES)) return null;
   const h = Math.floor(age / 3600);
   if (h < 48) return `${h} h`;
-  return `${Math.floor(h / 24)} jours`;
+  return t("{n} jours", { n: Math.floor(h / 24) });
 }
 
 /** Chance de finir, lisible : « 37 % », « moins de 1 % », « plus de 99 % ». */
 export function formatChanceBudget(p: number): string {
   if (!(p > 0)) return "0 %";
-  if (p < 0.01) return "moins de 1 %";
-  if (p > 0.99 && p < 1) return "plus de 99 %";
+  if (p < 0.01) return t("moins de 1 %");
+  if (p > 0.99 && p < 1) return t("plus de 99 %");
   return `${Math.round(p * 100)} %`;
 }
 

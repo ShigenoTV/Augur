@@ -1,0 +1,39 @@
+name: Suggest an idea (English)
+description: "An idea for Augur: new feature, improvement, comfort. Easiest way: the « Suggest an idea » button in Augur."
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your idea! This issue is **public**: never paste your password, your `POESESSID` or any personal information.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Which part of Augur?
+      options:
+        - Overlay (Ctrl+C on an item)
+        - Character (Path of Building import)
+        - Forge
+        - Atlas Ledger
+        - Prices and trade search
+        - Settings
+        - New feature
+        - Other
+  - type: textarea
+    id: idee
+    attributes:
+      label: Your idea
+      description: What you would like Augur to do, with an example if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: pourquoi
+    attributes:
+      label: Why it would be useful
+      description: The problem it solves, or the moment in game where it would help you.
+  - type: textarea
+    id: captures
+    attributes:
+      label: Screenshots, sketches, examples
+      description: Drop an image (Win+Shift+S) or a link here.

@@ -2,6 +2,7 @@
  * « Avec mon budget » : le joueur saisit ce qu'il peut dépenser et voit sa chance de finir le craft
  * en suivant le plan (lecture des crafts simulés). Commun aux Forges PoE 2 et PoE 1.
  */
+import { t } from "@augur/ui";
 import { useState } from "react";
 import { formatChanceBudget, lirePrix } from "./forge";
 
@@ -48,12 +49,12 @@ export function BudgetChance({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-panel border border-ink-700 bg-ink-950 px-3 py-2 text-xs">
       <label className="flex items-center gap-2 text-text-subtle">
-        <span className="text-sm font-semibold text-text-primary">Avec mon budget</span>
+        <span className="text-sm font-semibold text-text-primary">{t("Avec mon budget")}</span>
         <input
           value={saisie}
           inputMode="decimal"
-          placeholder="ex. 200"
-          aria-label="Budget"
+          placeholder={t("ex. 200")}
+          aria-label={t("Budget")}
           onChange={(e) => {
             setSaisie(e.target.value);
             garder(cle, e.target.value);
@@ -64,15 +65,14 @@ export function BudgetChance({
       </label>
       {p !== null ? (
         <span className="text-text-muted">
-          <span className="font-semibold text-accent">{formatChanceBudget(p)}</span> de chance de finir le craft en suivant le
-          plan
+          <span className="font-semibold text-accent">{formatChanceBudget(p)}</span> {t("de chance de finir le craft en suivant le plan")}
         </span>
       ) : saisie.trim() !== "" ? (
-        <span className="text-signal-warn">Saisis un montant positif.</span>
+        <span className="text-signal-warn">{t("Saisis un montant positif.")}</span>
       ) : (
-        <span className="text-text-subtle">Saisis ce que tu peux dépenser pour voir ta chance de finir.</span>
+        <span className="text-text-subtle">{t("Saisis ce que tu peux dépenser pour voir ta chance de finir.")}</span>
       )}
-      <span className="w-full text-[11px] text-text-subtle">{note}</span>
+      <span className="w-full text-[11px] text-text-subtle">{t(note)}</span>
     </div>
   );
 }
@@ -97,7 +97,7 @@ export function PrixAnciens({
       className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-panel border border-signal-warn/50 bg-ink-950 px-3 py-2 text-xs"
     >
       <span className="text-signal-warn">
-        Prix relevés il y a {age} : le coût moyen peut avoir changé. {apres}
+        {t("Prix relevés il y a {age} : le coût moyen peut avoir changé.", { age })} {t(apres)}
       </span>
       <button
         type="button"
@@ -105,7 +105,7 @@ export function PrixAnciens({
         onClick={onActualiser}
         className="rounded-chip border border-ink-600 px-3 py-1 text-xs font-semibold text-text-primary hover:bg-ink-800 disabled:opacity-50"
       >
-        {busy ? "Actualisation…" : "Actualiser"}
+        {busy ? t("Actualisation…") : t("Actualiser")}
       </button>
     </div>
   );

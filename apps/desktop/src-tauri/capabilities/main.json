@@ -8,6 +8,8 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "allow-get-language",
+    "allow-set-language",
     "core:app:allow-version",
     "allow-get-overlay-state",
     "allow-parse-clipboard-item",

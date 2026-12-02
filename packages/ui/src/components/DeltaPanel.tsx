@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Confidence, ItemDelta, MechanicNote, PriceEstimate, StatDelta } from "../types";
 import { cx } from "../lib/cx";
+import { nt, t } from "../lib/i18n";
 import { formatNumber, formatSignedNumber, formatSignedPercent } from "../lib/format";
 import { elementLabel, mechanicLabel, slotLabel } from "../lib/labels";
 import {
@@ -23,7 +24,7 @@ const trendColor: Record<Trend, string> = {
 };
 
 const trendIcon = { up: "up", down: "down", flat: "flat" } as const;
-const trendWord: Record<Trend, string> = { up: "hausse", down: "baisse", flat: "stable" };
+const trendWord: Record<Trend, string> = { up: nt("hausse"), down: nt("baisse"), flat: nt("stable") };
 
 const verdictStyle: Record<VerdictKind, string> = {
   upgrade: "text-signal-gain",
@@ -33,9 +34,9 @@ const verdictStyle: Record<VerdictKind, string> = {
 };
 
 const confidenceLabel: Record<Confidence, { text: string; className: string }> = {
-  confirmed: { text: "confirmé", className: "text-signal-gain" },
-  measured: { text: "mesuré", className: "text-signal-info" },
-  assumed: { text: "supposé", className: "text-signal-warn" },
+  confirmed: { text: nt("confirmé"), className: "text-signal-gain" },
+  measured: { text: nt("mesuré"), className: "text-signal-info" },
+  assumed: { text: nt("supposé"), className: "text-signal-warn" },
 };
 
 /** Lignes affichées avant « et N autres », pour garder l'overlay compact. */
@@ -52,7 +53,7 @@ function NoteRow({ note }: { note: MechanicNote }) {
         {details.length > 0 && <span className="text-text-subtle"> ({details.length})</span>}
       </span>
       <span className={cx("shrink-0", confidenceLabel[note.confidence].className)}>
-        {confidenceLabel[note.confidence].text}
+        {t(confidenceLabel[note.confidence].text)}
       </span>
     </>
   );
@@ -77,7 +78,7 @@ function NoteRow({ note }: { note: MechanicNote }) {
               {d}
             </li>
           ))}
-          {details.length > shown.length && <li>et {details.length - shown.length} autres</li>}
+          {details.length > shown.length && <li>{t("et {n} autres", { n: details.length - shown.length })}</li>}
         </ul>
       )}
     </li>
@@ -99,22 +100,22 @@ function StatRow({
   cap?: number;
   emphasis?: boolean;
 }) {
-  const t = kind === "relative" ? trend(delta) : pointsTrend(delta);
+  const tr = kind === "relative" ? trend(delta) : pointsTrend(delta);
   const diff = delta.after - delta.before;
   const capped = cap !== undefined && delta.after >= cap;
   return (
     <div
       className={cx("grid grid-cols-[1fr_auto_4.5rem] items-baseline gap-x-3", emphasis ? "text-base" : "text-sm")}
-      aria-label={`${label} : ${trendWord[t]}`}
+      aria-label={`${label}${t(" : ")}${t(trendWord[tr])}`}
     >
       <dt className="truncate text-text-muted">{label}</dt>
       <dd className="text-right tabular-nums text-text-subtle">
         {formatNumber(delta.before)} → {formatNumber(delta.after)}
         {capped && <span className="ml-1 text-2xs">(max)</span>}
       </dd>
-      <dd className={cx("flex items-center justify-end gap-1 font-semibold tabular-nums", trendColor[t])}>
-        <Icon name={trendIcon[t]} size={10} />
-        {kind === "relative" ? formatSignedPercent(ratio(delta)) : `${formatSignedNumber(diff)} pts`}
+      <dd className={cx("flex items-center justify-end gap-1 font-semibold tabular-nums", trendColor[tr])}>
+        <Icon name={trendIcon[tr]} size={10} />
+        {kind === "relative" ? formatSignedPercent(ratio(delta)) : t("{n} pts", { n: formatSignedNumber(diff) })}
       </dd>
     </div>
   );
@@ -139,7 +140,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
       return (
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
           <Icon name="ban" size={12} className="shrink-0 text-signal-loss" />
-          Archétype pas encore pris en charge.
+          {t("Archétype pas encore pris en charge.")}
         </p>
       );
     }
@@ -147,8 +148,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
       <div className="flex gap-2 rounded-panel border border-signal-loss/30 bg-signal-loss/5 p-3 text-sm text-text-muted">
         <Icon name="ban" className="mt-0.5 shrink-0 text-signal-loss" />
         <p>
-          Ton archétype n'est pas encore pris en charge{" "}: Augur préfère ne rien afficher plutôt qu'un chiffre
-          faux. Le prix reste disponible.
+          {t("Ton archétype n'est pas encore pris en charge : Augur préfère ne rien afficher plutôt qu'un chiffre faux. Le prix reste disponible.")}
         </p>
       </div>
     );
@@ -163,11 +163,11 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
   const notes = delta.mechanics.filter((m) => m.confidence !== "confirmed");
 
   return (
-    <section aria-label="Comparaison avec ton équipement" className={compact ? "space-y-2" : "space-y-3"}>
+    <section aria-label={t("Comparaison avec ton équipement")} className={compact ? "space-y-2" : "space-y-3"}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className={cx("text-xs font-semibold uppercase tracking-wider", verdictStyle[verdict.kind])}>
-            {verdict.label}
+            {t(verdict.label)}
           </p>
           <p
             className={cx("flex items-center gap-1.5 text-verdict font-bold tabular-nums", trendColor[tete.trend])}
@@ -182,7 +182,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
         {perEx !== undefined && (
           <div className="text-right">
             <p className="text-lg font-semibold tabular-nums text-accent">{formatSignedNumber(perEx)}</p>
-            <p className="text-2xs text-text-subtle">DPS par exalt</p>
+            <p className="text-2xs text-text-subtle">{t("DPS par exalt")}</p>
           </div>
         )}
       </div>
@@ -191,11 +191,11 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-subtle">
           <span>
             {slotLabel(delta.slot)}
-            {delta.weaponSet && ` · set d'armes ${delta.weaponSet === 1 ? "I" : "II"}`}
+            {delta.weaponSet && ` · ${t("set d'armes {n}", { n: delta.weaponSet === 1 ? "I" : "II" })}`}
           </span>
           {delta.equippedName && (
             <span className="truncate">
-              remplace <span className="text-text-muted">{delta.equippedName}</span>
+              {t("remplace")} <span className="text-text-muted">{delta.equippedName}</span>
             </span>
           )}
         </p>
@@ -203,7 +203,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
 
       {!compact && (
         <dl className="space-y-1">
-          <StatRow label="DPS total" delta={delta.dps} kind="relative" emphasis />
+          <StatRow label={t("DPS total")} delta={delta.dps} kind="relative" emphasis />
           {/* EHP à zéro des deux côtés : pas encore calculé, la ligne serait trompeuse. */}
           {(delta.ehp.before !== 0 || delta.ehp.after !== 0) && (
             <StatRow label="EHP" delta={delta.ehp} kind="relative" emphasis />
@@ -211,19 +211,19 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
           {delta.resistances.map((r) => (
             <StatRow key={r.element} label={elementLabel(r.element)} delta={r} kind="points" cap={r.cap} />
           ))}
-          {delta.spirit && <StatRow label="Spirit disponible" delta={delta.spirit} kind="points" />}
+          {delta.spirit && <StatRow label={t("Spirit disponible")} delta={delta.spirit} kind="points" />}
         </dl>
       )}
 
       {warnings.length > 0 && (
-        <ul className="space-y-1" aria-label="Alertes">
+        <ul className="space-y-1" aria-label={t("Alertes")}>
           {warnings.map((w) => (
             <li
               key={w.element}
               className="flex items-center gap-2 rounded-chip bg-signal-loss/10 px-2 py-1 text-xs font-medium text-signal-loss"
             >
               <Icon name="alert" size={12} className="shrink-0" />
-              {elementLabel(w.element)} sous le plafond ({w.after} / {w.cap})
+              {t("{res} sous le plafond ({after} / {cap})", { res: elementLabel(w.element), after: w.after, cap: w.cap })}
             </li>
           ))}
         </ul>
@@ -237,7 +237,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
           )}
         >
           <p className={cx("mb-0.5 flex items-center gap-1 font-semibold", approx ? "text-signal-warn" : "text-text-muted")}>
-            <Icon name="approx" size={12} /> {approx ? "Calcul approximatif" : "Mécaniques à confirmer"}
+            <Icon name="approx" size={12} /> {approx ? t("Calcul approximatif") : t("Mécaniques à confirmer")}
           </p>
           <ul className="space-y-0.5">
             {notes.map((n) => (

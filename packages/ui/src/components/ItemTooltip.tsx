@@ -1,5 +1,6 @@
 import type { ItemMod, ModKind, ParsedItem, Rarity } from "../types";
 import { cx } from "../lib/cx";
+import { nt, t } from "../lib/i18n";
 
 const rarityText: Record<Rarity, string> = {
   normal: "text-rarity-normal",
@@ -32,12 +33,12 @@ const modText: Record<ModKind, string> = {
 };
 
 const modTag: Partial<Record<ModKind, string>> = {
-  implicit: "implicite",
-  rune: "rune",
-  enchant: "enchant.",
-  crafted: "crafté",
-  fractured: "fracturé",
-  desecrated: "désacralisé",
+  implicit: nt("implicite"),
+  rune: nt("rune"),
+  enchant: nt("enchant."),
+  crafted: nt("crafté"),
+  fractured: nt("fracturé"),
+  desecrated: nt("désacralisé"),
 };
 
 /** En-tête d'objet : nom coloré par rareté, base et niveau d'objet. */
@@ -60,9 +61,9 @@ export function ItemHeader({ item, className }: { item: ParsedItem; className?: 
         {item.itemLevel !== null && (
           <span className="shrink-0 text-text-subtle">ilvl {item.itemLevel}</span>
         )}
-        {item.unidentified && <span className="shrink-0 text-text-subtle">non identifié</span>}
+        {item.unidentified && <span className="shrink-0 text-text-subtle">{t("non identifié")}</span>}
         {item.corrupted && (
-          <span className="shrink-0 font-semibold uppercase text-mod-corrupted">Corrompu</span>
+          <span className="shrink-0 font-semibold uppercase text-mod-corrupted">{t("Corrompu")}</span>
         )}
       </p>
     </header>
@@ -70,13 +71,13 @@ export function ItemHeader({ item, className }: { item: ParsedItem; className?: 
 }
 
 function ModLine({ mod }: { mod: ItemMod }) {
-  const tag = modTag[mod.kind];
+  const tag = modTag[mod.kind] ? t(modTag[mod.kind]!) : undefined;
   return (
     <li className={cx("flex items-baseline gap-2 text-sm", modText[mod.kind])}>
       <span className="min-w-0 flex-1">{mod.text}</span>
       {(tag || mod.tier !== null || mod.affix !== null) && (
         <span className="shrink-0 text-2xs text-text-subtle">
-          {[tag, mod.affix === "prefix" ? "préfixe" : mod.affix === "suffix" ? "suffixe" : null, mod.tier !== null ? `T${mod.tier}` : null]
+          {[tag, mod.affix === "prefix" ? t("préfixe") : mod.affix === "suffix" ? t("suffixe") : null, mod.tier !== null ? `T${mod.tier}` : null]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -94,7 +95,7 @@ export function ItemTooltip({ item, className }: { item: ParsedItem; className?:
   const explicits = item.mods.filter((m) => !implicits.includes(m));
   return (
     <section
-      aria-label={`Objet : ${item.name ?? item.baseType}`}
+      aria-label={t("Objet : {nom}", { nom: item.name ?? item.baseType })}
       className={cx("rounded-panel border bg-ink-900/80 p-3", rarityBorder[item.rarity], className)}
     >
       <ItemHeader item={item} />

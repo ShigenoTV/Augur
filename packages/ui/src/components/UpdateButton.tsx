@@ -1,5 +1,6 @@
 import type { UpdatePhase } from "../types";
 import { cx } from "../lib/cx";
+import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
 
 export interface UpdateButtonProps {
@@ -30,21 +31,21 @@ export function UpdateButton({
 
   const label =
     update.phase === "available"
-      ? "Installer et redémarrer"
+      ? t("Installer et redémarrer")
       : update.phase === "installing"
-        ? "Installation…"
+        ? t("Installation…")
         : update.phase === "checking"
-          ? "Vérification…"
+          ? t("Vérification…")
           : update.phase === "upToDate"
-            ? "Augur est à jour"
-            : idleLabel;
+            ? t("Augur est à jour")
+            : t(idleLabel);
 
   return (
     <button
       type="button"
       onClick={available ? onInstall : onCheck}
       disabled={busy}
-      title={available ? `Installer Augur ${update.info.version} (tu as la ${update.info.currentVersion})` : undefined}
+      title={available ? t("Installer Augur {version} (tu as la {actuelle})", { version: update.info.version, actuelle: update.info.currentVersion }) : undefined}
       className={cx(
         "rounded-chip border disabled:opacity-50",
         available
@@ -66,7 +67,7 @@ export function UpdateStatus({ update, className }: { update: UpdatePhase; class
   if (update.phase === "available") {
     return (
       <p role="status" className={cx("text-[11px] font-semibold text-accent", className)}>
-        Augur {update.info.version} est disponible
+        {t("Augur {version} est disponible", { version: update.info.version })}
       </p>
     );
   }
@@ -75,7 +76,7 @@ export function UpdateStatus({ update, className }: { update: UpdatePhase; class
     const pct = p?.total ? Math.min(100, Math.round((p.downloaded / p.total) * 100)) : undefined;
     return (
       <div role="status" className={cx("space-y-1", className)}>
-        <p className="text-[11px] text-text-primary">Installation d'Augur {update.info.version}…</p>
+        <p className="text-[11px] text-text-primary">{t("Installation d'Augur {version}…", { version: update.info.version })}</p>
         <div
           className="h-1 overflow-hidden rounded-full bg-ink-700"
           role="progressbar"
@@ -94,7 +95,7 @@ export function UpdateStatus({ update, className }: { update: UpdatePhase; class
   if (update.phase === "error") {
     return (
       <p role="status" className={cx("flex items-start gap-1 text-[11px] text-signal-warn", className)}>
-        <Icon name="alert" size={12} className="mt-0.5 shrink-0" /> {update.message}
+        <Icon name="alert" size={12} className="mt-0.5 shrink-0" /> {t(update.message)}
       </p>
     );
   }

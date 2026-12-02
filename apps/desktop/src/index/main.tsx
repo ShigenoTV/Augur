@@ -7,18 +7,22 @@ import {
   StatePanel,
   UpdateButton,
   UpdateStatus,
+  locale,
+  nt,
+  t,
+  useLangue,
   type OverlayState,
   type ParsedItem,
 } from "@augur/ui";
 import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { commands, isAppError, isTauri, on, type ClientLogStatus, type Game, type Settings } from "../bridge";
+import { commands, isAppError, isTauri, on, suivreLangue, type ClientLogStatus, type Game, type Settings } from "../bridge";
 import { JEUX, jeuActif } from "./game";
 import { CharacterCard } from "./CharacterCard";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
-import { LeagueCard, OverlayCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
+import { LangueCard, LeagueCard, OverlayCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
 import { ForgeCard } from "./ForgeCard";
@@ -56,7 +60,7 @@ function Status({ ok, label }: { ok: boolean; label: string }) {
 /** Sélecteur « POE 1 / POE 2 », en haut de la barre latérale. */
 function GameSwitch({ game, disabled, onChoose }: { game: Game; disabled: boolean; onChoose: (g: Game) => void }) {
   return (
-    <div className="flex overflow-hidden rounded-chip border border-ink-600 text-xs" role="radiogroup" aria-label="Jeu">
+    <div className="flex overflow-hidden rounded-chip border border-ink-600 text-xs" role="radiogroup" aria-label={t("Jeu")}>
       {JEUX.map((j) => {
         const actif = game === j.id;
         return (
@@ -84,18 +88,23 @@ const PAGES: { id: PageId; nom: string; desc: string; groupe: 0 | 1 }[] = [
   {
     id: "copilot",
     nom: "Copilot",
-    desc: "Ton personnage, ta cible et ce qui les sépare, les raccourcis en jeu et le dernier objet analysé.",
+    desc: nt("Ton personnage, ta cible et ce qui les sépare, les raccourcis en jeu et le dernier objet analysé."),
     groupe: 0,
   },
   {
     id: "forge",
     nom: "Forge",
-    desc: "Décris l'objet voulu : le solveur cherche la suite de monnaies au coût moyen minimal, avec ses embranchements.",
+    desc: nt("Décris l'objet voulu : le solveur cherche la suite de monnaies au coût moyen minimal, avec ses embranchements."),
     groupe: 0,
   },
-  { id: "ledger", nom: "Atlas Ledger", desc: "Suivi de tes sessions de farm de cartes et historique.", groupe: 0 },
-  { id: "outils", nom: "Outils", desc: "Session de mesures et banc d'essai du parseur.", groupe: 1 },
-  { id: "reglages", nom: "Réglages", desc: "Journal du jeu, ligue souhaitée, raccourcis, mises à jour, diagnostic et signalement de bug.", groupe: 1 },
+  { id: "ledger", nom: "Atlas Ledger", desc: nt("Suivi de tes sessions de farm de cartes et historique."), groupe: 0 },
+  { id: "outils", nom: nt("Outils"), desc: nt("Session de mesures et banc d'essai du parseur."), groupe: 1 },
+  {
+    id: "reglages",
+    nom: nt("Réglages"),
+    desc: nt("Langue, journal du jeu, ligue souhaitée, raccourcis, mises à jour, diagnostic et signalement de bug."),
+    groupe: 1,
+  },
 ];
 
 const CLE_PAGE = "augur.page";
@@ -112,6 +121,8 @@ function pageInitiale(): PageId {
 
 /** Fenêtre principale : barre latérale à gauche, une page par module. */
 function App() {
+  // Toute la fenêtre se redessine quand la langue change.
+  useLangue();
   const [state, setState] = useState<OverlayState | null>(null);
   const [clientLog, setClientLog] = useState<ClientLogStatus | null>(null);
   const [text, setText] = useState("");
@@ -202,7 +213,7 @@ function App() {
     setError(null);
     setParsed(null);
     if (!isTauri()) {
-      setError("Le banc d'essai du parseur fonctionne dans l'application.");
+      setError(t("Le banc d'essai du parseur fonctionne dans l'application."));
       return;
     }
     try {
@@ -226,7 +237,7 @@ function App() {
           : "border-transparent text-text-muted hover:bg-ink-850 hover:text-text-primary"
       }`}
     >
-      {p.nom}
+      {t(p.nom)}
     </button>
   );
 
@@ -243,15 +254,15 @@ function App() {
               {erreurJeu && <p className="mt-1.5 text-[11px] text-signal-warn">{erreurJeu}</p>}
             </div>
           </div>
-          <nav aria-label="Modules">
+          <nav aria-label={t("Modules")}>
             {PAGES.filter((p) => p.groupe === 0).map((p) => lien(p, PAGES.indexOf(p)))}
             <div className="mx-4 my-2 border-t border-ink-700" />
             {PAGES.filter((p) => p.groupe === 1).map((p) => lien(p, PAGES.indexOf(p)))}
           </nav>
 
           <div className="mt-5 px-4" hidden={poe1}>
-            <p className="mb-1.5 text-xs text-text-subtle">Coûts affichés en</p>
-            <div className="flex overflow-hidden rounded-chip border border-ink-600 text-xs" role="radiogroup" aria-label="Monnaie des coûts">
+            <p className="mb-1.5 text-xs text-text-subtle">{t("Coûts affichés en")}</p>
+            <div className="flex overflow-hidden rounded-chip border border-ink-600 text-xs" role="radiogroup" aria-label={t("Monnaie des coûts")}>
               {DEVISES.map((d) => {
                 const actif = affichage.affichage.devise === d.id;
                 const sansTaux = affichage.affichage.taux[d.id] <= 0;
@@ -262,7 +273,7 @@ function App() {
                     role="radio"
                     aria-checked={actif}
                     disabled={sansTaux}
-                    title={sansTaux ? "Ouvre la Forge pour charger les prix" : undefined}
+                    title={sansTaux ? t("Ouvre la Forge pour charger les prix") : undefined}
                     onClick={() => affichage.choisir(d.id)}
                     className={`flex-1 px-1 py-1 disabled:opacity-40 ${actif ? "bg-accent font-semibold text-accent-ink" : "text-text-muted hover:bg-ink-800"}`}
                   >
@@ -274,8 +285,8 @@ function App() {
           </div>
 
           <div className="mt-5 px-4" hidden={!poe1}>
-            <p className="mb-1.5 text-xs text-text-subtle">Coûts affichés en</p>
-            <div className="flex overflow-hidden rounded-chip border border-ink-600 text-xs" role="radiogroup" aria-label="Monnaie des coûts">
+            <p className="mb-1.5 text-xs text-text-subtle">{t("Coûts affichés en")}</p>
+            <div className="flex overflow-hidden rounded-chip border border-ink-600 text-xs" role="radiogroup" aria-label={t("Monnaie des coûts")}>
               {DEVISES_POE1.map((d) => {
                 const actif = affichagePoe1.affichage.devise === d.id;
                 const sansTaux = d.id === "divine" && affichagePoe1.affichage.divine <= 0;
@@ -286,7 +297,7 @@ function App() {
                     role="radio"
                     aria-checked={actif}
                     disabled={sansTaux}
-                    title={sansTaux ? "Ouvre la Forge pour charger les prix" : undefined}
+                    title={sansTaux ? t("Ouvre la Forge pour charger les prix") : undefined}
                     onClick={() => affichagePoe1.choisir(d.id)}
                     className={`flex-1 px-1 py-1 disabled:opacity-40 ${actif ? "bg-accent font-semibold text-accent-ink" : "text-text-muted hover:bg-ink-800"}`}
                   >
@@ -298,9 +309,9 @@ function App() {
           </div>
 
           <div className="mt-auto space-y-1.5 px-4">
-            <Status ok={Boolean(state?.gameFocused)} label={state?.gameFocused ? "Jeu au premier plan" : "Jeu non détecté"} />
-            <Status ok={logSummary.ok} label={logSummary.label} />
-            <Status ok={Boolean(versionDonnees)} label={versionDonnees ? `Données du jeu : ${versionDonnees}` : "Données du jeu indisponibles"} />
+            <Status ok={Boolean(state?.gameFocused)} label={state?.gameFocused ? t("Jeu au premier plan") : t("Jeu non détecté")} />
+            <Status ok={logSummary.ok} label={t(logSummary.label)} />
+            <Status ok={Boolean(versionDonnees)} label={versionDonnees ? t("Données du jeu : {version}", { version: versionDonnees }) : t("Données du jeu indisponibles")} />
             <div className="space-y-1.5 pt-2">
               <UpdateStatus update={updates.update} />
               <UpdateButton
@@ -315,25 +326,25 @@ function App() {
               onClick={() => allerA("signaler-bug")}
               className="w-full whitespace-nowrap rounded-chip border border-ink-600 px-1 py-1 text-[11px] text-text-primary hover:bg-ink-800"
             >
-              Signaler un bug
+              {t("Signaler un bug")}
             </button>
             <button
               type="button"
               onClick={() => allerA("proposer-idee")}
               className="w-full whitespace-nowrap rounded-chip border border-ink-600 px-1 py-1 text-[11px] text-text-primary hover:bg-ink-800"
             >
-              Proposer une idée
+              {t("Proposer une idée")}
             </button>
           </div>
         </aside>
 
         <main className="min-w-0 flex-1 space-y-5 px-8 py-6">
           <header>
-            <h1 className="font-display text-2xl font-semibold text-text-primary">{courante.nom}</h1>
+            <h1 className="font-display text-2xl font-semibold text-text-primary">{t(courante.nom)}</h1>
             <p className="mt-1 text-sm text-text-subtle">
               {page === "forge" && poe1
-                ? "Décris l'objet voulu : Forge compare les méthodes de spam (Alteration, Chaos, Alchemy, Essences, Fossiles) par coût moyen."
-                : courante.desc}
+                ? t("Décris l'objet voulu : Forge compare les méthodes de spam (Alteration, Chaos, Alchemy, Essences, Fossiles) par coût moyen.")
+                : t(courante.desc)}
             </p>
           </header>
 
@@ -341,50 +352,50 @@ function App() {
 
           <div hidden={page !== "copilot"} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <Card title={poe1 ? "Personnage PoE 1 : où j'en suis" : "Personnage : où j'en suis"}>
+              <Card title={poe1 ? t("Personnage PoE 1 : où j'en suis") : t("Personnage : où j'en suis")}>
                 <CharacterCard key={game} game={game} />
               </Card>
-              <Card title={poe1 ? "Cible PoE 1 : où je vais" : "Cible : où je vais"}>
+              <Card title={poe1 ? t("Cible PoE 1 : où je vais") : t("Cible : où je vais")}>
                 <CharacterCard key={`${game}-cible`} game={game} target />
               </Card>
             </div>
-            <Card title="Écart actuel → cible">
+            <Card title={t("Écart actuel → cible")}>
               <GapCard key={game} game={game} />
             </Card>
             <div className="grid grid-cols-2 gap-4">
-              <Card title="Raccourcis">
+              <Card title={t("Raccourcis")}>
                 <ul className="space-y-2 text-sm text-text-muted">
                   <li>
-                    <Kbd>Ctrl+C</Kbd> sur un objet en jeu : ouvre l'overlay{poe1 ? " avec sa cote poe.ninja" : ""}
+                    <Kbd>Ctrl+C</Kbd> {poe1 ? t("sur un objet en jeu : ouvre l'overlay avec sa cote poe.ninja") : t("sur un objet en jeu : ouvre l'overlay")}
                   </li>
                   <li>
-                    <Kbd>Ctrl+Alt+C</Kbd> sur l'objet en cours de craft : prochaine étape du plan Forge
+                    <Kbd>Ctrl+Alt+C</Kbd> {t("sur l'objet en cours de craft : prochaine étape du plan Forge")}
                   </li>
                   <li>
-                    <Kbd>{afficherRaccourci(raccourcis.closeOverlay)}</Kbd> ferme l'overlay (actif seulement quand il est affiché)
+                    <Kbd>{afficherRaccourci(raccourcis.closeOverlay)}</Kbd> {t("ferme l'overlay (actif seulement quand il est affiché)")}
                   </li>
                   <li>
-                    <Kbd>{afficherRaccourci(raccourcis.upgradeSearch)}</Kbd> cherche un meilleur objet pour cet emplacement (ouvre le site de trade)
+                    <Kbd>{afficherRaccourci(raccourcis.upgradeSearch)}</Kbd> {t("cherche un meilleur objet pour cet emplacement (ouvre le site de trade)")}
                   </li>
                 </ul>
                 <button type="button" onClick={() => ouvrir("reglages")} className="mt-2 text-xs text-accent hover:underline">
-                  Modifier les raccourcis
+                  {t("Modifier les raccourcis")}
                 </button>
                 <p className="mt-3 text-xs text-text-subtle">
-                  Le jeu doit être en mode « fenêtré sans bordure » pour que l'overlay s'affiche par-dessus.
+                  {t("Le jeu doit être en mode « fenêtré sans bordure » pour que l'overlay s'affiche par-dessus.")}
                 </p>
               </Card>
-              <Card title="Dernier objet analysé">
+              <Card title={t("Dernier objet analysé")}>
                 {dernier ? (
                   <div className="space-y-2">
                     <p className="text-xs text-text-subtle">
-                      Copié en jeu à {dernier.a.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                      {t("Copié en jeu à {heure}", { heure: dernier.a.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })}
                     </p>
                     <ItemTooltip item={dernier.item} />
                   </div>
                 ) : (
                   <p className="text-sm text-text-subtle">
-                    Aucun objet depuis l'ouverture d'Augur : fais <Kbd>Ctrl+C</Kbd> sur un objet en jeu, il s'affichera ici.
+                    {t("Aucun objet depuis l'ouverture d'Augur : fais")} <Kbd>Ctrl+C</Kbd> {t("sur un objet en jeu, il s'affichera ici.")}
                   </p>
                 )}
               </Card>
@@ -404,7 +415,7 @@ function App() {
             <LedgerCard key={game} />
             {poe1 && (
               <div className="mt-4">
-                <Card title="Coffres PoE 1">
+                <Card title={t("Coffres PoE 1")}>
                   <StashCard onSettings={setSettings} />
                 </Card>
               </div>
@@ -413,16 +424,16 @@ function App() {
 
           <div hidden={page !== "outils"} className="space-y-4">
             {/* Une session note le jeu actif à son début (PoE 1 ou PoE 2). */}
-            <Card title="Session de mesures">
+            <Card title={t("Session de mesures")}>
               <MeasureCard />
             </Card>
-            <Card title="Banc d'essai du parseur">
+            <Card title={t("Banc d'essai du parseur")}>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <textarea
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder="Colle ici le texte d'un objet copié en jeu (Ctrl+C)."
+                    placeholder={t("Colle ici le texte d'un objet copié en jeu (Ctrl+C).")}
                     className="h-64 w-full resize-none rounded-chip border border-ink-700 bg-ink-950 p-2 font-mono text-xs text-text-primary placeholder:text-text-subtle"
                   />
                   <button
@@ -430,14 +441,14 @@ function App() {
                     onClick={() => void tryParse()}
                     className="rounded-chip bg-accent px-3 py-1.5 text-sm font-semibold text-accent-ink hover:bg-accent-strong"
                   >
-                    Analyser
+                    {t("Analyser")}
                   </button>
                 </div>
                 <div>
                   {parsed && <ItemTooltip item={parsed} />}
                   {error && (
-                    <StatePanel icon="alert" title="Objet non reconnu" variant="warn">
-                      {error}
+                    <StatePanel icon="alert" title={t("Objet non reconnu")} variant="warn">
+                      {t(error)}
                     </StatePanel>
                   )}
                 </div>
@@ -446,22 +457,25 @@ function App() {
           </div>
 
           <div hidden={page !== "reglages"} className="space-y-4">
-            <Card title="Journal du jeu (Client.txt)">
+            <Card title={t("Langue de l'interface")}>
+              <LangueCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Journal du jeu (Client.txt)")}>
               <ClientLogCard key={game} status={clientLog} settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title="Ligue souhaitée">
+            <Card title={t("Ligue souhaitée")}>
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title="Recherche d'upgrades (Alt+U)">
+            <Card title={t("Recherche d'upgrades (Alt+U)")}>
               <UpgradeBudgetCard key={game} settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title="Raccourcis de l'overlay">
+            <Card title={t("Raccourcis de l'overlay")}>
               <ShortcutsCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title="Affichage de l'overlay">
+            <Card title={t("Affichage de l'overlay")}>
               <OverlayCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title="Mises à jour">
+            <Card title={t("Mises à jour")}>
               <div className="flex flex-wrap items-center gap-4 text-sm">
                 <UpdateButton
                   update={updates.update}
@@ -471,7 +485,7 @@ function App() {
                   className="px-3 py-1.5"
                 />
                 <span className="text-text-subtle">
-                  {updates.update.phase === "idle" && "Vérification automatique au démarrage puis toutes les 6 heures."}
+                  {updates.update.phase === "idle" && t("Vérification automatique au démarrage puis toutes les 6 heures.")}
                 </span>
                 {BETA_AVAILABLE && (
                   <label className="ml-auto flex items-center gap-2 text-text-muted">
@@ -482,21 +496,21 @@ function App() {
                       onChange={(e) => void toggleBeta(e.target.checked)}
                       className="accent-[var(--color-accent)]"
                     />
-                    Rejoindre la bêta
+                    {t("Rejoindre la bêta")}
                   </label>
                 )}
               </div>
               <p className="mt-2 text-xs text-text-subtle">
-                Les mises à jour sont signées et vérifiées avant installation. Rien ne s'installe sans ton accord.
+                {t("Les mises à jour sont signées et vérifiées avant installation. Rien ne s'installe sans ton accord.")}
               </p>
             </Card>
-            <Card title="Diagnostic">
+            <Card title={t("Diagnostic")}>
               <DiagnosticCard actif={page === "reglages"} />
             </Card>
-            <Card title="Signaler un bug" id="signaler-bug">
+            <Card title={t("Signaler un bug")} id="signaler-bug">
               <BugReportCard actif={page === "reglages"} />
             </Card>
-            <Card title="Proposer une idée" id="proposer-idee">
+            <Card title={t("Proposer une idée")} id="proposer-idee">
               <IdeaCard />
             </Card>
           </div>
@@ -506,6 +520,8 @@ function App() {
     </AffichageContext.Provider>
   );
 }
+
+suivreLangue();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

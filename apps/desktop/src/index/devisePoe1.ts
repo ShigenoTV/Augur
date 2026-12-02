@@ -4,6 +4,7 @@
  *
  * Le choix et le cours sont gardés dans le stockage local, à part de celui de PoE 2.
  */
+import { locale } from "@augur/ui";
 import { createContext, useContext, useEffect, useState } from "react";
 
 export type DevisePoe1 = "chaos" | "divine";
@@ -21,7 +22,7 @@ export const AFFICHAGE_CHAOS: AffichagePoe1 = { devise: "chaos", divine: 0 };
 const CLE = "augur.devisePoe1";
 
 const nombre = (v: number, dec: number) =>
-  v.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  v.toLocaleString(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
 /**
  * Coût en Chaos affiché dans la monnaie choisie, arrondi selon l'ordre de grandeur. Sans cours de
@@ -32,7 +33,7 @@ export function formatPoe1(v: number | null | undefined, a: AffichagePoe1 = AFFI
   const enDivine = a.devise === "divine" && a.divine > 0;
   const x = enDivine ? v / a.divine : v;
   const abs = Math.abs(x);
-  if (enDivine && abs > 0 && abs < 0.005) return "< 0,01 div";
+  if (enDivine && abs > 0 && abs < 0.005) return `< ${nombre(0.01, 2)} div`;
   const dec = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
   return `${nombre(x, dec)} ${enDivine ? "div" : "c"}`;
 }

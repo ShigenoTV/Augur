@@ -101,6 +101,31 @@ pub fn set_ledger_banner(
     })
 }
 
+/// Langue de l'interface, lue par chaque fenêtre à son ouverture.
+#[tauri::command]
+pub fn get_language(store: State<'_, crate::settings::SettingsStore>) -> crate::settings::Language {
+    store.get().language
+}
+
+/// Change la langue de l'interface (Réglages) : toutes les fenêtres et le
+/// menu de l'icône de notification suivent tout de suite.
+#[tauri::command]
+pub fn set_language(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    language: crate::settings::Language,
+) -> Result<crate::settings::Settings, AppError> {
+    let settings = store.update(&app, |s| s.language = language).map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Réglage non enregistré ({e})."),
+        )
+    })?;
+    let _ = app.emit(crate::settings::EVENT_LANGUAGE, language);
+    crate::tray::set_language(&app, language);
+    Ok(settings)
+}
+
 #[tauri::command]
 pub fn open_main_window(app: AppHandle) {
     crate::show_main_window(&app);
@@ -944,9 +969,11 @@ pub fn get_diagnostic(app: AppHandle) -> Diagnostic {
 pub fn copy_diagnostic(app: AppHandle) -> Result<(), AppError> {
     let mut text = crate::bug_report::diagnostic(&app);
     let journal = crate::diag_log::lines();
-    text.push_str("\n\nJournal :\n");
+    let en = app.state::<crate::settings::SettingsStore>().get().language
+        == crate::settings::Language::En;
+    text.push_str(if en { "\n\nLog:\n" } else { "\n\nJournal :\n" });
     if journal.is_empty() {
-        text.push_str("(vide)");
+        text.push_str(if en { "(empty)" } else { "(vide)" });
     } else {
         text.push_str(&journal.join("\n"));
     }
@@ -963,12 +990,14 @@ pub fn copy_diagnostic(app: AppHandle) -> Result<(), AppError> {
 /// Ouvre dans le navigateur le ticket GitHub prérempli (le joueur le relit et l'envoie lui-même).
 #[tauri::command]
 pub fn open_bug_report(
+    store: State<'_, crate::settings::SettingsStore>,
     report: crate::bug_report::BugReport,
 ) -> Result<crate::bug_report::BugReportOpened, AppError> {
-    let (url, truncated) = crate::bug_report::issue_url(&report)?;
+    let langue = store.get().language;
+    let (url, truncated) = crate::bug_report::issue_url(&report, langue)?;
     // Copie d'abord le rapport complet : si le navigateur n'applique pas le
     // modèle ou si un champ a été raccourci, le joueur n'a qu'à coller.
-    let rapport = crate::bug_report::rapport_complet(&report);
+    let rapport = crate::bug_report::rapport_complet(&report, langue);
     let copied = arboard::Clipboard::new()
         .and_then(|mut c| c.set_text(rapport))
         .map_err(|e| log::warn!("rapport de bug non copié : {e}"))
@@ -984,10 +1013,12 @@ pub fn open_bug_report(
 /// Ouvre dans le navigateur le ticket GitHub d'idée prérempli (le joueur le relit et l'envoie lui-même).
 #[tauri::command]
 pub fn open_idea(
+    store: State<'_, crate::settings::SettingsStore>,
     report: crate::bug_report::IdeaReport,
 ) -> Result<crate::bug_report::BugReportOpened, AppError> {
-    let (url, truncated) = crate::bug_report::idea_url(&report)?;
-    let texte = crate::bug_report::idee_complete(&report);
+    let langue = store.get().language;
+    let (url, truncated) = crate::bug_report::idea_url(&report, langue)?;
+    let texte = crate::bug_report::idee_complete(&report, langue);
     let copied = arboard::Clipboard::new()
         .and_then(|mut c| c.set_text(texte))
         .map_err(|e| log::warn!("idée non copiée : {e}"))

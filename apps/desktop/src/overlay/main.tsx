@@ -1,9 +1,9 @@
 import "@augur/ui/styles.css";
-import { CopilotOverlay, cx, fixtures, Icon, type CopilotView } from "@augur/ui";
+import { CopilotOverlay, cx, fixtures, Icon, t, tn, useLangue, type CopilotView } from "@augur/ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { commands, isAppError, isTauri, on, OVERLAY_PAR_DEFAUT, OVERLAY_SCALE_MAX, OVERLAY_SCALE_MIN, type OverlaySettings } from "../bridge";
+import { commands, isAppError, isTauri, on, suivreLangue, OVERLAY_PAR_DEFAUT, OVERLAY_SCALE_MAX, OVERLAY_SCALE_MIN, type OverlaySettings } from "../bridge";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "../index/shortcuts";
 import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
@@ -22,18 +22,20 @@ function PinButton({ pinned, compact, onToggle }: { pinned: boolean; compact: bo
       className={cx("flex items-center gap-1 hover:text-text-muted", pinned && "text-accent")}
       title={
         pinned
-          ? "Épinglé : l'overlay reste ouvert et à sa place. Glisse le bord du haut pour le déplacer."
-          : "Épingler : l'overlay reste ouvert quand le curseur s'éloigne"
+          ? t("Épinglé : l'overlay reste ouvert et à sa place. Glisse le bord du haut pour le déplacer.")
+          : t("Épingler : l'overlay reste ouvert quand le curseur s'éloigne")
       }
     >
       <Icon name="pin" size={11} />
       {/* En compact, l'icône seule : le pied tient sur une ligne. */}
-      {compact ? <span className="sr-only">{pinned ? "épinglé" : "épingler"}</span> : pinned ? "épinglé" : "épingler"}
+      {compact ? <span className="sr-only">{pinned ? t("épinglé") : t("épingler")}</span> : pinned ? t("épinglé") : t("épingler")}
     </button>
   );
 }
 
 function Overlay() {
+  // Tout l'overlay se redessine quand la langue change.
+  useLangue();
   const [view, setView] = useState<CopilotView>(
     isTauri() ? { status: "hidden" } : fixtures.overlayStates[0]!.state,
   );
@@ -64,22 +66,25 @@ function Overlay() {
   // Alt+U vise l'objet de la cible (Réglages).
   const searchTarget = useRef(false);
   const openTargetSearch = (slot: string) => {
-    setSearch({ ok: true, text: "Préparation de la recherche de l'objet cible…" });
+    setSearch({ ok: true, text: t("Préparation de la recherche de l'objet cible…") });
     void commands
       .openTargetSearch(slot)
       .then((r) =>
         setSearch({
           ok: true,
           text: r.unique
-            ? `Recherche de ${r.unique} ouverte dans ton navigateur.`
-            : `Recherche de l'objet cible ouverte dans ton navigateur : ${r.filters.length} mod${r.filters.length > 1 ? "s" : ""}${r.ignored.length > 0 ? ` (${r.ignored.length} non cherché${r.ignored.length > 1 ? "s" : ""})` : ""}.`,
+            ? t("Recherche de {nom} ouverte dans ton navigateur.", { nom: r.unique })
+            : t("Recherche de l'objet cible ouverte dans ton navigateur : {mods}{ignores}.", {
+                mods: tn(r.filters.length, "{n} mod", "{n} mods"),
+                ignores: r.ignored.length > 0 ? ` (${tn(r.ignored.length, "{n} non cherché", "{n} non cherchés")})` : "",
+              }),
         }),
       )
       .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
   };
   const openPoe1Trade = () => {
     if (poe1Shown.current?.status !== "ready") return;
-    setSearch({ ok: true, text: "Path of Building pèse les stats de cet emplacement…" });
+    setSearch({ ok: true, text: t("Path of Building pèse les stats de cet emplacement…") });
     void commands
       .openPoe1UpgradeSearch()
       .then((r) =>
@@ -87,25 +92,30 @@ function Overlay() {
           ok: true,
           text:
             r.stats.length > 0
-              ? `Recherche d'upgrades ouverte dans ton navigateur : ${r.stats.slice(0, 3).join(", ")}${r.stats.length > 3 ? "…" : ""}`
-              : "Recherche de l'objet ouverte dans ton navigateur.",
+              ? t("Recherche d'upgrades ouverte dans ton navigateur : {stats}", {
+                  stats: `${r.stats.slice(0, 3).join(", ")}${r.stats.length > 3 ? "…" : ""}`,
+                })
+              : t("Recherche de l'objet ouverte dans ton navigateur."),
         }),
       )
       .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
   };
   const openSearch = () => {
-    const t = targetShown.current;
-    if (searchTarget.current && t && t.status !== "reached") return openTargetSearch(t.slot);
+    const cible = targetShown.current;
+    if (searchTarget.current && cible && cible.status !== "reached") return openTargetSearch(cible.slot);
     if (poe1Shown.current) return openPoe1Trade();
     const v = shown.current;
     if (v.status !== "ready" || !v.delta || v.delta.support === "unsupported") return;
-    setSearch({ ok: true, text: "Préparation de la recherche…" });
+    setSearch({ ok: true, text: t("Préparation de la recherche…") });
     void commands
       .openUpgradeSearch(v.item)
       .then((r) =>
         setSearch({
           ok: true,
-          text: `Recherche ouverte dans ton navigateur${r.withDps ? "" : " (défense seule)"} : ${r.stats.slice(0, 3).join(", ")}${r.stats.length > 3 ? "…" : ""}`,
+          text: (r.withDps
+            ? t("Recherche ouverte dans ton navigateur : {stats}", { stats: r.stats.slice(0, 3).join(", ") })
+            : t("Recherche ouverte dans ton navigateur (défense seule) : {stats}", { stats: r.stats.slice(0, 3).join(", ") })) +
+            (r.stats.length > 3 ? "…" : ""),
         }),
       )
       .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
@@ -130,7 +140,7 @@ function Overlay() {
           ...v,
           price: r.price ?? undefined,
           pricing: r.price ? "done" : "unpriced",
-          priceNote: r.price ? undefined : "Aucune annonce comparable en ligne.",
+          priceNote: r.price ? undefined : t("Aucune annonce comparable en ligne."),
         });
       })
       .catch((error: unknown) => {
@@ -203,7 +213,7 @@ function Overlay() {
         // Où en est cet objet par rapport à celui de la cible (rien sans cible).
         void commands
           .getTargetProgress()
-          .then((t) => run.current === id && setTarget(t))
+          .then((cible) => run.current === id && setTarget(cible))
           .catch(() => undefined);
         const emit = (v: CopilotView) => {
           if (run.current === id) setView(v);
@@ -336,7 +346,7 @@ function Overlay() {
         // Épinglé : le bord du haut (dans la marge du panneau) sert de poignée.
         <div
           className="group absolute inset-x-0 top-0 z-10 flex h-2.5 cursor-move justify-center"
-          title="Glisser pour déplacer l'overlay épinglé"
+          title={t("Glisser pour déplacer l'overlay épinglé")}
           onMouseDown={(e) => {
             if (e.button === 0 && isTauri()) void getCurrentWindow().startDragging();
           }}
@@ -347,7 +357,7 @@ function Overlay() {
       {measuring && !poe1 && (view.status !== "hidden" || forge) && (
         <p className="mb-1 flex items-center gap-1.5 text-[11px] text-text-subtle">
           <span className="inline-block size-1.5 rounded-full bg-signal-loss" aria-hidden />
-          Mesures en cours : objet enregistré
+          {t("Mesures en cours : objet enregistré")}
         </p>
       )}
       {forgePoe1 ? (
@@ -390,16 +400,18 @@ function Overlay() {
           onClick={() => void commands.openTradeListings(trade.url).catch(() => undefined)}
           className="mt-1 block max-w-[360px] text-left text-[11px] text-text-subtle hover:text-text-muted"
         >
-          {trade.total} annonce{trade.total > 1 ? "s" : ""} comparable{trade.total > 1 ? "s" : ""} en ligne : voir sur le trade
-          {trade.ignored > 0 && ` (${trade.ignored} mod${trade.ignored > 1 ? "s" : ""} non cherché${trade.ignored > 1 ? "s" : ""})`}
+          {tn(trade.total, "{n} annonce comparable en ligne : voir sur le trade", "{n} annonces comparables en ligne : voir sur le trade")}
+          {trade.ignored > 0 && ` (${tn(trade.ignored, "{n} mod non cherché", "{n} mods non cherchés")})`}
         </button>
       )}
       {search && !forge && !forgePoe1 && (
-        <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{search.text}</p>
+        <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>
       )}
     </div>
   );
 }
+
+suivreLangue();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

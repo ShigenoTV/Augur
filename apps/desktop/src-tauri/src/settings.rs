@@ -38,7 +38,22 @@ pub struct Settings {
     pub poe1: GameSettings,
     /// Affichage de l'overlay : version compacte, taille, épinglage.
     pub overlay: OverlaySettings,
+    /// Langue de l'interface (les noms de mods et d'objets restent en anglais).
+    pub language: Language,
 }
+
+/// Langue de l'interface d'Augur. Le français reste la langue par défaut :
+/// un fichier de réglages d'avant ce réglage se relit à l'identique.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    Fr,
+    En,
+}
+
+/// Événement émis quand le joueur change la langue (charge : [`Language`]).
+pub const EVENT_LANGUAGE: &str = "augur://language-changed";
 
 /// Taille de l'overlay, en pour cent (bornes du curseur de Réglages).
 pub const OVERLAY_SCALE_MIN: u16 = 80;
@@ -232,6 +247,16 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn langue_francaise_par_defaut() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.language, Language::Fr);
+        let s: Settings = serde_json::from_str(r#"{"language":"en"}"#).unwrap();
+        assert_eq!(s.language, Language::En);
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(json["language"], "en");
+    }
 
     #[test]
     fn relit_un_fichier_partiel() {

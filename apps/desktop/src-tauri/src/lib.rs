@@ -113,6 +113,8 @@ pub fn run() {
             commands::set_overlay_display,
             commands::set_overlay_pinned,
             commands::set_ledger_banner,
+            commands::get_language,
+            commands::set_language,
             commands::open_main_window,
             commands::check_for_update,
             commands::install_update,

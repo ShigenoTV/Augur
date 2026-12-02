@@ -1,8 +1,8 @@
 import "@augur/ui/styles.css";
-import { cx } from "@augur/ui";
+import { cx, t, useLangue } from "@augur/ui";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { commands, isTauri, on, type LedgerStatus } from "../bridge";
+import { commands, isTauri, on, suivreLangue, type LedgerStatus } from "../bridge";
 import { formatPoe1, useAffichagePoe1 } from "../index/devisePoe1";
 import { segments } from "./bandeau";
 
@@ -24,6 +24,7 @@ const APERCU: LedgerStatus = {
  * passer les clics ; le cœur Rust l'affiche seulement en jeu, pendant une session, option active.
  */
 function Bandeau() {
+  useLangue();
   const [status, setStatus] = useState<LedgerStatus | null>(isTauri() ? null : APERCU);
   const [now, setNow] = useState(() => Date.now());
   // Même monnaie d'affichage que la fenêtre principale (Chaos ou Divine).
@@ -61,7 +62,7 @@ function Bandeau() {
         </span>
         {items.map((s) => (
           <span key={s.label} className="flex items-baseline gap-1">
-            <span className="text-2xs text-text-subtle">{s.label}</span>
+            <span className="text-2xs text-text-subtle">{t(s.label)}</span>
             <span
               className={cx(
                 "font-mono tabular-nums",
@@ -77,6 +78,8 @@ function Bandeau() {
     </div>
   );
 }
+
+suivreLangue();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

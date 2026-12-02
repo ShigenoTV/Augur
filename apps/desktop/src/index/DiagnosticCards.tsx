@@ -1,3 +1,4 @@
+import { t } from "@augur/ui";
 import { useEffect, useState } from "react";
 import { commands, isAppError, isTauri, type Diagnostic } from "../bridge";
 import { champManquant, diagnosticTicket, ideeManquante, messageIdee, messageTicket, MODULES_BUG, MODULES_IDEE } from "./bugReport";
@@ -24,12 +25,12 @@ export function DiagnosticCard({ actif }: { actif: boolean }) {
   async function copier() {
     setMessage(null);
     if (!isTauri()) {
-      setMessage("La copie du diagnostic fonctionne dans l'application.");
+      setMessage(t("La copie du diagnostic fonctionne dans l'application."));
       return;
     }
     try {
       await commands.copyDiagnostic();
-      setMessage("Diagnostic copié : colle-le dans un ticket ou un message à Max.");
+      setMessage(t("Diagnostic copié : colle-le dans un ticket ou un message à Max."));
       recharger();
     } catch (err) {
       setMessage(isAppError(err) ? err.message : String(err));
@@ -39,29 +40,28 @@ export function DiagnosticCard({ actif }: { actif: boolean }) {
   return (
     <div className="space-y-3 text-sm">
       <pre className="whitespace-pre-wrap rounded-chip border border-ink-700 bg-ink-950 p-2 font-mono text-xs text-text-muted">
-        {diag?.resume ?? "Diagnostic disponible dans l'application."}
+        {diag?.resume ?? t("Diagnostic disponible dans l'application.")}
       </pre>
       <div>
-        <p className="mb-1 text-xs text-text-subtle">Journal d'Augur ({diag?.journal.length ?? 0} lignes, la plus récente en bas)</p>
+        <p className="mb-1 text-xs text-text-subtle">{t("Journal d'Augur ({n} lignes, la plus récente en bas)", { n: diag?.journal.length ?? 0 })}</p>
         <pre
-          aria-label="Journal de diagnostic"
+          aria-label={t("Journal de diagnostic")}
           className="max-h-56 overflow-auto whitespace-pre-wrap rounded-chip border border-ink-700 bg-ink-950 p-2 font-mono text-[11px] text-text-muted"
         >
-          {diag?.journal.length ? diag.journal.join("\n") : "Rien d'anormal depuis le démarrage."}
+          {diag?.journal.length ? diag.journal.join("\n") : t("Rien d'anormal depuis le démarrage.")}
         </pre>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void copier()} className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong`}>
-          Copier le diagnostic
+          {t("Copier le diagnostic")}
         </button>
         <button type="button" onClick={recharger} className={`${btn} border border-ink-600 font-normal text-text-primary hover:bg-ink-800`}>
-          Actualiser
+          {t("Actualiser")}
         </button>
-        {message && <span className="text-text-subtle">{message}</span>}
+        {message && <span className="text-text-subtle">{t(message)}</span>}
       </div>
       <p className="text-xs text-text-subtle">
-        Aucune donnée personnelle : ton dossier Windows est masqué (~) et le nom de ton personnage n'apparaît pas. Rien n'est envoyé
-        par Augur.
+        {t("Aucune donnée personnelle : ton dossier Windows est masqué (~) et le nom de ton personnage n'apparaît pas. Rien n'est envoyé par Augur.")}
       </p>
     </div>
   );
@@ -87,13 +87,14 @@ export function BugReportCard({ actif }: { actif: boolean }) {
       return;
     }
     if (!isTauri()) {
-      setMessage({ ok: false, texte: "Le signalement fonctionne dans l'application." });
+      setMessage({ ok: false, texte: t("Le signalement fonctionne dans l'application.") });
       return;
     }
     try {
       const r = await commands.openBugReport({
         titre,
-        module,
+        // Option du modèle GitHub de la langue choisie (bug-en.yml en anglais).
+        module: t(module),
         etapes,
         attendu,
         objet,
@@ -112,50 +113,49 @@ export function BugReportCard({ actif }: { actif: boolean }) {
     <div className="space-y-3 text-sm">
       <div className="grid grid-cols-[2fr_1fr] gap-3">
         <label className="space-y-1">
-          <span className="text-xs text-text-subtle">Titre court</span>
-          <input value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="L'overlay reste vide sur un anneau" className={champ} />
+          <span className="text-xs text-text-subtle">{t("Titre court")}</span>
+          <input value={titre} onChange={(e) => setTitre(e.target.value)} placeholder={t("L'overlay reste vide sur un anneau")} className={champ} />
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-text-subtle">Où est le problème ?</span>
+          <span className="text-xs text-text-subtle">{t("Où est le problème ?")}</span>
           <select value={module} onChange={(e) => setModule(e.target.value)} className={champ}>
             {MODULES_BUG.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {t(m)}
               </option>
             ))}
           </select>
         </label>
       </div>
       <label className="block space-y-1">
-        <span className="text-xs text-text-subtle">Ce que tu as fait</span>
-        <textarea value={etapes} onChange={(e) => setEtapes(e.target.value)} placeholder={"1. Ctrl+C sur un anneau rare\n2. …"} className={`${champ} h-20 resize-y`} />
+        <span className="text-xs text-text-subtle">{t("Ce que tu as fait")}</span>
+        <textarea value={etapes} onChange={(e) => setEtapes(e.target.value)} placeholder={t("1. Ctrl+C sur un anneau rare\n2. …")} className={`${champ} h-20 resize-y`} />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs text-text-subtle">Ce que tu attendais, et ce qui s'est passé</span>
+        <span className="text-xs text-text-subtle">{t("Ce que tu attendais, et ce qui s'est passé")}</span>
         <textarea value={attendu} onChange={(e) => setAttendu(e.target.value)} className={`${champ} h-20 resize-y`} />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs text-text-subtle">Texte de l'objet (facultatif, Ctrl+C en jeu puis colle ici)</span>
+        <span className="text-xs text-text-subtle">{t("Texte de l'objet (facultatif, Ctrl+C en jeu puis colle ici)")}</span>
         <textarea value={objet} onChange={(e) => setObjet(e.target.value)} className={`${champ} h-16 resize-y font-mono text-xs`} />
       </label>
       <label className="flex items-center gap-2 text-text-muted">
         <input type="checkbox" checked={joindre} onChange={(e) => setJoindre(e.target.checked)} className="accent-[var(--color-accent)]" />
-        Joindre le diagnostic ci-dessous
+        {t("Joindre le diagnostic ci-dessous")}
       </label>
       {joindre && (
         <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-chip border border-ink-700 bg-ink-950 p-2 font-mono text-[11px] text-text-muted">
-          {diagnostic || "Diagnostic disponible dans l'application."}
+          {diagnostic || t("Diagnostic disponible dans l'application.")}
         </pre>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void envoyer()} className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong`}>
-          Préparer le ticket
+          {t("Préparer le ticket")}
         </button>
-        {message && <span className={message.ok ? "text-text-muted" : "text-signal-loss"}>{message.texte}</span>}
+        {message && <span className={message.ok ? "text-text-muted" : "text-signal-loss"}>{t(message.texte)}</span>}
       </div>
       <p className="text-xs text-text-subtle">
-        Augur ouvre un ticket GitHub prérempli dans ton navigateur (compte GitHub gratuit nécessaire). Rien n'est envoyé tant que tu n'as pas
-        cliqué sur « Create ». Le ticket est public : n'y mets aucune information personnelle.
+        {t("Augur ouvre un ticket GitHub prérempli dans ton navigateur (compte GitHub gratuit nécessaire). Rien n'est envoyé tant que tu n'as pas cliqué sur « Create ». Le ticket est public : n'y mets aucune information personnelle.")}
       </p>
     </div>
   );
@@ -176,11 +176,11 @@ export function IdeaCard() {
       return;
     }
     if (!isTauri()) {
-      setMessage({ ok: false, texte: "La proposition d'idée fonctionne dans l'application." });
+      setMessage({ ok: false, texte: t("La proposition d'idée fonctionne dans l'application.") });
       return;
     }
     try {
-      const r = await commands.openIdea({ titre, module, idee, pourquoi });
+      const r = await commands.openIdea({ titre, module: t(module), idee, pourquoi });
       setMessage({ ok: true, texte: messageIdee(r) });
     } catch (err) {
       setMessage({ ok: false, texte: isAppError(err) ? err.message : String(err) });
@@ -191,37 +191,36 @@ export function IdeaCard() {
     <div className="space-y-3 text-sm">
       <div className="grid grid-cols-[2fr_1fr] gap-3">
         <label className="space-y-1">
-          <span className="text-xs text-text-subtle">Titre court</span>
-          <input value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Afficher le prix dans l'overlay compact" className={champ} />
+          <span className="text-xs text-text-subtle">{t("Titre court")}</span>
+          <input value={titre} onChange={(e) => setTitre(e.target.value)} placeholder={t("Afficher le prix dans l'overlay compact")} className={champ} />
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-text-subtle">Quelle partie d'Augur ?</span>
+          <span className="text-xs text-text-subtle">{t("Quelle partie d'Augur ?")}</span>
           <select value={module} onChange={(e) => setModule(e.target.value)} className={champ}>
             {MODULES_IDEE.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {t(m)}
               </option>
             ))}
           </select>
         </label>
       </div>
       <label className="block space-y-1">
-        <span className="text-xs text-text-subtle">Ton idée</span>
+        <span className="text-xs text-text-subtle">{t("Ton idée")}</span>
         <textarea value={idee} onChange={(e) => setIdee(e.target.value)} className={`${champ} h-20 resize-y`} />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs text-text-subtle">Pourquoi ce serait utile (facultatif)</span>
+        <span className="text-xs text-text-subtle">{t("Pourquoi ce serait utile (facultatif)")}</span>
         <textarea value={pourquoi} onChange={(e) => setPourquoi(e.target.value)} className={`${champ} h-16 resize-y`} />
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void envoyer()} className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong`}>
-          Préparer le ticket
+          {t("Préparer le ticket")}
         </button>
-        {message && <span className={message.ok ? "text-text-muted" : "text-signal-loss"}>{message.texte}</span>}
+        {message && <span className={message.ok ? "text-text-muted" : "text-signal-loss"}>{t(message.texte)}</span>}
       </div>
       <p className="text-xs text-text-subtle">
-        Augur ouvre un ticket GitHub prérempli dans ton navigateur (compte GitHub gratuit nécessaire). Rien n'est envoyé tant que tu n'as pas
-        cliqué sur « Create ». Le ticket est public.
+        {t("Augur ouvre un ticket GitHub prérempli dans ton navigateur (compte GitHub gratuit nécessaire). Rien n'est envoyé tant que tu n'as pas cliqué sur « Create ». Le ticket est public.")}
       </p>
     </div>
   );

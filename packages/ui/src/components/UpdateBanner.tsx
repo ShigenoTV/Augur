@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { UpdatePhase } from "../types";
 import { cx } from "../lib/cx";
+import { locale, t } from "../lib/i18n";
 import { Icon } from "./Icon";
 
 export interface UpdateBannerProps {
@@ -16,7 +17,7 @@ function percent(downloaded: number, total: number | null): number | undefined {
 }
 
 function mb(bytes: number): string {
-  return `${(bytes / 1_048_576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+  return t("{n} Mo", { n: (bytes / 1_048_576).toLocaleString(locale(), { maximumFractionDigits: 1 }) });
 }
 
 /**
@@ -32,16 +33,16 @@ export function UpdateBanner({ update, onInstall, onLater, className }: UpdateBa
       <section
         role="status"
         className={cx("rounded-panel border border-accent/40 bg-accent/5 px-4 py-3", className)}
-        aria-label="Mise à jour disponible"
+        aria-label={t("Mise à jour disponible")}
       >
         <div className="flex flex-wrap items-center gap-3">
           <Icon name="info" size={16} className="shrink-0 text-accent" />
           <p className="text-sm">
-            <span className="font-semibold text-text-primary">Augur {info.version} est disponible</span>
+            <span className="font-semibold text-text-primary">{t("Augur {version} est disponible", { version: info.version })}</span>
             <span className="text-text-subtle">
               {" "}
-              · tu as la {info.currentVersion}
-              {info.channel === "beta" && " · canal bêta"}
+              · {t("tu as la {version}", { version: info.currentVersion })}
+              {info.channel === "beta" && ` · ${t("canal bêta")}`}
             </span>
           </p>
           <div className="ml-auto flex items-center gap-2">
@@ -52,18 +53,18 @@ export function UpdateBanner({ update, onInstall, onLater, className }: UpdateBa
                 aria-expanded={showNotes}
                 className="text-xs text-text-muted hover:text-text-primary"
               >
-                {showNotes ? "Masquer les nouveautés" : "Nouveautés"}
+                {showNotes ? t("Masquer les nouveautés") : t("Nouveautés")}
               </button>
             )}
             <button type="button" onClick={onLater} className="rounded-chip px-2.5 py-1 text-sm text-text-muted hover:bg-ink-800">
-              Plus tard
+              {t("Plus tard")}
             </button>
             <button
               type="button"
               onClick={onInstall}
               className="rounded-chip bg-accent px-3 py-1 text-sm font-semibold text-accent-ink hover:bg-accent-strong"
             >
-              Installer et redémarrer
+              {t("Installer et redémarrer")}
             </button>
           </div>
         </div>
@@ -80,7 +81,7 @@ export function UpdateBanner({ update, onInstall, onLater, className }: UpdateBa
     return (
       <section role="status" className={cx("rounded-panel border border-ink-700 bg-ink-900 px-4 py-3", className)}>
         <p className="mb-2 text-sm text-text-primary">
-          Installation d'Augur {update.info.version}… Augur redémarre tout seul à la fin.
+          {t("Installation d'Augur {version}… Augur redémarre tout seul à la fin.", { version: update.info.version })}
         </p>
         <div
           className="h-1.5 overflow-hidden rounded-full bg-ink-700"
@@ -97,7 +98,7 @@ export function UpdateBanner({ update, onInstall, onLater, className }: UpdateBa
         {p && (
           <p className="mt-1 text-2xs text-text-subtle tabular-nums">
             {mb(p.downloaded)}
-            {p.total ? ` sur ${mb(p.total)}` : ""}
+            {p.total ? ` ${t("sur {total}", { total: mb(p.total) })}` : ""}
           </p>
         )}
       </section>
@@ -107,7 +108,7 @@ export function UpdateBanner({ update, onInstall, onLater, className }: UpdateBa
   if (update.phase === "error") {
     return (
       <p role="status" className={cx("flex items-center gap-2 text-sm text-signal-warn", className)}>
-        <Icon name="alert" size={14} /> {update.message}
+        <Icon name="alert" size={14} /> {t(update.message)}
       </p>
     );
   }

@@ -1,5 +1,6 @@
 import type { PriceEstimate, PricingState, RateLimitStatus } from "../types";
 import { cx } from "../lib/cx";
+import { t } from "../lib/i18n";
 import { formatAge, formatDuration, formatPrice } from "../lib/format";
 import { priceSourceLabel } from "../lib/labels";
 import { useCountdown } from "../lib/useCountdown";
@@ -39,7 +40,7 @@ export function RateLimitNotice({ status }: { status: RateLimitStatus }) {
     return (
       <p className="flex items-center gap-1.5 text-xs text-signal-warn" role="status">
         <Icon name="pause" size={12} />
-        Limite du site de trade atteinte{" "}: reprise dans {formatDuration(blocked)}
+        {t("Limite du site de trade atteinte : reprise dans {duree}", { duree: formatDuration(blocked) })}
       </p>
     );
   }
@@ -47,8 +48,9 @@ export function RateLimitNotice({ status }: { status: RateLimitStatus }) {
   return (
     <p className="flex items-center gap-1.5 text-xs text-text-subtle" role="status">
       <Icon name="clock" size={12} />
-      {queued} recherche{queued > 1 ? "s" : ""} en file, lancée{queued > 1 ? "s" : ""} dès que le site de trade le
-      permet
+      {queued > 1
+        ? t("{n} recherches en file, lancées dès que le site de trade le permet", { n: queued })
+        : t("{n} recherche en file, lancée dès que le site de trade le permet", { n: queued })}
     </p>
   );
 }
@@ -67,23 +69,23 @@ export interface PriceTagProps {
 /** Prix médian, fourchette, âge et source. Un prix vieux est montré comme tel. */
 export function PriceTag({ pricing, price, rateLimit, note, priceCheckKey, now }: PriceTagProps) {
   if (pricing === "disabled") {
-    return <p className="text-xs text-text-subtle">Prix désactivé temporairement.</p>;
+    return <p className="text-xs text-text-subtle">{t("Prix désactivé temporairement.")}</p>;
   }
   if ((pricing === "unavailable" || pricing === "unpriced") && !price) {
     const texte =
-      note ??
+      (note && t(note)) ??
       (pricing === "unpriced"
         ? priceCheckKey
-          ? `Pas de cote automatique : ${priceCheckKey} pour coter sur le trade.`
-          : "Pas de cote automatique pour cet objet."
-        : "Prix indisponible pour l'instant.");
+          ? t("Pas de cote automatique : {touche} pour coter sur le trade.", { touche: priceCheckKey })
+          : t("Pas de cote automatique pour cet objet.")
+        : t("Prix indisponible pour l'instant."));
     return (
       <div className="space-y-1">
         <p className={cx("flex items-center gap-1.5 text-xs", pricing === "unavailable" ? "text-signal-warn" : "text-text-subtle")}>
           <Icon name="info" size={12} /> {texte}
         </p>
         {note && pricing === "unpriced" && priceCheckKey && (
-          <p className="text-2xs text-text-subtle">{priceCheckKey} pour coter sur le trade.</p>
+          <p className="text-2xs text-text-subtle">{t("{touche} pour coter sur le trade.", { touche: priceCheckKey })}</p>
         )}
         {rateLimit && <RateLimitNotice status={rateLimit} />}
       </div>
@@ -91,9 +93,9 @@ export function PriceTag({ pricing, price, rateLimit, note, priceCheckKey, now }
   }
   if (pricing === "pending" && !price) {
     return (
-      <div className="space-y-1.5" aria-busy="true" aria-label="Recherche du prix en cours">
+      <div className="space-y-1.5" aria-busy="true" aria-label={t("Recherche du prix en cours")}>
         <div className="flex items-baseline justify-between">
-          <span className="text-xs text-text-subtle">Prix</span>
+          <span className="text-xs text-text-subtle">{t("Prix")}</span>
           <Shimmer className="h-5 w-20" />
         </div>
         {rateLimit && <RateLimitNotice status={rateLimit} />}
@@ -107,23 +109,23 @@ export function PriceTag({ pricing, price, rateLimit, note, priceCheckKey, now }
   return (
     <div className="space-y-1">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-xs text-text-subtle">{pile ? `Prix de la pile (${price.quantity})` : "Prix"}</span>
+        <span className="text-xs text-text-subtle">{pile ? t("Prix de la pile ({n})", { n: price.quantity ?? 0 }) : t("Prix")}</span>
         <span className={cx("text-lg font-semibold tabular-nums", price.stale ? "text-text-muted" : "text-text-primary")}>
           {formatPrice(price.median, price.currency)}
         </span>
       </div>
       <p className="flex items-center justify-between gap-3 text-2xs text-text-subtle">
         <span className="tabular-nums">
-          {pile && price.unitPrice !== undefined && `${formatPrice(price.unitPrice, price.currency)} l'unité`}
+          {pile && price.unitPrice !== undefined && t("{prix} l'unité", { prix: formatPrice(price.unitPrice, price.currency) })}
           {!pile && plage && `${formatPrice(price.low, price.currency)} – ${formatPrice(price.high, price.currency)}`}
-          {price.source === "trade" && ` · ${price.sampleSize} annonce${price.sampleSize > 1 ? "s" : ""}`}
+          {price.source === "trade" && ` · ${price.sampleSize > 1 ? t("{n} annonces", { n: price.sampleSize }) : t("{n} annonce", { n: price.sampleSize })}`}
         </span>
         <span className={cx("flex items-center gap-1", price.stale && "text-signal-warn")}>
           {price.stale && <Icon name="clock" size={11} />}
           {priceSourceLabel(price.source)} · {formatAge(price.observedAt, now)}
         </span>
       </p>
-      {note && <p className="text-2xs text-text-subtle">{note}</p>}
+      {note && <p className="text-2xs text-text-subtle">{t(note)}</p>}
       {rateLimit && <RateLimitNotice status={rateLimit} />}
     </div>
   );

@@ -6,6 +6,7 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "allow-get-language",
     "allow-parse-clipboard-item",
     "allow-get-overlay-state",
     "allow-get-settings",

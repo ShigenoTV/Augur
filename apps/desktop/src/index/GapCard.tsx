@@ -1,4 +1,4 @@
-import { elementLabel } from "@augur/ui";
+import { elementLabel, nt, t, tn } from "@augur/ui";
 import { useCallback, useEffect, useState } from "react";
 import { commands, isTauri, on, type BuildNumbers, type Game, type GapReport } from "../bridge";
 import { formatStat, itemSummary, percentGap, pobSlotLabel, progress, sortItems } from "./gap";
@@ -38,8 +38,7 @@ export function GapCard({ game }: { game: Game }) {
   if (!report) {
     return (
       <p className="text-sm text-text-subtle">
-        Importe ton personnage actuel et un personnage cible (le build que tu vises) : Augur te montrera ce qui les sépare,
-        emplacement par emplacement.
+        {t("Importe ton personnage actuel et un personnage cible (le build que tu vises) : Augur te montrera ce qui les sépare, emplacement par emplacement.")}
       </p>
     );
   }
@@ -52,25 +51,24 @@ export function GapCard({ game }: { game: Game }) {
     <div className="space-y-4 text-sm">
       {report.otherClass && (
         <p className="text-xs text-signal-warn">
-          La cible est un autre personnage ({report.targetClass}, toi : {report.currentClass}) : l'arbre de passifs ne se compare pas
-          vraiment.
+          {t("La cible est un autre personnage ({cible}, toi : {toi}) : l'arbre de passifs ne se compare pas vraiment.", { cible: report.targetClass, toi: report.currentClass })}
         </p>
       )}
 
       <NumbersTable current={n.current} target={n.target} />
       <p className="text-xs text-text-subtle">
         {n.source === "pob"
-          ? "Chiffres de Path of Building, tels qu'exportés avec chaque code. Un « — » : réexporte le code depuis Path of Building."
-          : "Chiffres calculés par Augur, comme l'overlay (cible sans résistance, mana plein)."}
-        {n.approximate && " Approximatif : une partie des builds n'est pas encore traduite."}
+          ? t("Chiffres de Path of Building, tels qu'exportés avec chaque code. Un « — » : réexporte le code depuis Path of Building.")
+          : t("Chiffres calculés par Augur, comme l'overlay (cible sans résistance, mana plein).")}
+        {n.approximate && ` ${t("Approximatif : une partie des builds n'est pas encore traduite.")}`}
         {n.current.skill && n.target.skill && n.current.skill !== n.target.skill && (
-          <> Compétences différentes ({n.current.skill} / {n.target.skill}) : les DPS ne se comparent pas vraiment.</>
+          <> {t("Compétences différentes ({a} / {b}) : les DPS ne se comparent pas vraiment.", { a: n.current.skill, b: n.target.skill })}</>
         )}
       </p>
 
       <div className="space-y-2">
         <h3 className="font-semibold text-text-primary">
-          Équipement : {p.reached} emplacement{p.reached > 1 ? "s" : ""} atteint{p.reached > 1 ? "s" : ""} sur {p.total}
+          {tn(p.reached, "Équipement : {n} emplacement atteint sur {total}", "Équipement : {n} emplacements atteints sur {total}", { total: p.total })}
         </h3>
         <ul className="space-y-1">
           {items.map((item) => {
@@ -80,7 +78,7 @@ export function GapCard({ game }: { game: Game }) {
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="w-32 shrink-0 font-semibold text-text-primary">{pobSlotLabel(item.slot)}</span>
                 <span className={reached ? "text-signal-gain" : "text-text-muted"}>{itemSummary(item)}</span>
-                {details && <span className="text-xs text-accent">détail</span>}
+                {details && <span className="text-xs text-accent">{t("détail")}</span>}
               </span>
             );
             return (
@@ -90,16 +88,16 @@ export function GapCard({ game }: { game: Game }) {
                     <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">{head}</summary>
                     <div className="mt-1 space-y-0.5 pl-34 text-xs">
                       <p className="text-text-subtle">
-                        Actuel : {item.current ?? "rien"} · Cible : {item.target ?? "?"}
+                        {t("Actuel : {actuel} · Cible : {cible}", { actuel: item.current ?? t("rien"), cible: item.target ?? "?" })}
                       </p>
                       {item.missingMods.map((m) => (
                         <p key={`m-${m}`} className="text-signal-loss">
-                          Manque : {m}
+                          {t("Manque : {mod}", { mod: m })}
                         </p>
                       ))}
                       {item.weakerMods.map((m) => (
                         <p key={`w-${m.target}`} className="text-signal-warn">
-                          Plus faible : {m.current} (cible {m.target})
+                          {t("Plus faible : {actuel} (cible {cible})", { actuel: m.current, cible: m.target })}
                         </p>
                       ))}
                     </div>
@@ -115,31 +113,32 @@ export function GapCard({ game }: { game: Game }) {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <h3 className="font-semibold text-text-primary">Gemmes</h3>
+          <h3 className="font-semibold text-text-primary">{t("Gemmes")}</h3>
           {report.missingSkills.length === 0 && report.missingSupports.length === 0 ? (
-            <p className="text-signal-gain">Toutes les gemmes de la cible sont là.</p>
+            <p className="text-signal-gain">{t("Toutes les gemmes de la cible sont là.")}</p>
           ) : (
             <ul className="space-y-0.5 text-text-muted">
               {report.missingSkills.map((s) => (
-                <li key={`s-${s}`}>Compétence manquante : {s}</li>
+                <li key={`s-${s}`}>{t("Compétence manquante : {nom}", { nom: s })}</li>
               ))}
               {report.missingSupports.map((s) => (
                 <li key={`p-${s.skill}-${s.support}`}>
-                  {s.skill} : support {s.support} manquant
+                  {t("{competence} : support {support} manquant", { competence: s.skill, support: s.support })}
                 </li>
               ))}
             </ul>
           )}
         </div>
         <div className="space-y-1">
-          <h3 className="font-semibold text-text-primary">Passifs</h3>
+          <h3 className="font-semibold text-text-primary">{t("Passifs")}</h3>
           <p className="text-text-muted">
             {report.passives.toTake === 0 && report.passives.toRemove === 0
-              ? "Arbre identique à la cible."
-              : `${report.passives.toTake} à prendre${report.passives.toRemove > 0 ? `, ${report.passives.toRemove} à retirer` : ""}`}
+              ? t("Arbre identique à la cible.")
+              : t("{n} à prendre", { n: report.passives.toTake }) +
+                (report.passives.toRemove > 0 ? `, ${t("{n} à retirer", { n: report.passives.toRemove })}` : "")}
           </p>
           <p className="text-xs text-text-subtle">
-            {report.passives.current} passifs alloués, {report.passives.target} dans la cible
+            {t("{actuel} passifs alloués, {cible} dans la cible", { actuel: report.passives.current, cible: report.passives.target })}
           </p>
         </div>
       </div>
@@ -151,8 +150,8 @@ function NumbersTable({ current, target }: { current: BuildNumbers; target: Buil
   const rows: { label: string; a: number | null; b: number | null; pct?: boolean }[] = [
     { label: "DPS", a: current.dps, b: target.dps },
     { label: "EHP", a: current.ehp, b: target.ehp },
-    { label: "Vie", a: current.life, b: target.life },
-    { label: "Bouclier d'énergie", a: current.energyShield, b: target.energyShield },
+    { label: nt("Vie"), a: current.life, b: target.life },
+    { label: nt("Bouclier d'énergie"), a: current.energyShield, b: target.energyShield },
   ];
   const elements = ["fire", "cold", "lightning", "chaos"] as const;
   for (const e of elements) {
@@ -168,9 +167,9 @@ function NumbersTable({ current, target }: { current: BuildNumbers; target: Buil
       <thead className="text-xs text-text-subtle">
         <tr>
           <th className="font-normal" />
-          <th className="font-normal">Actuel</th>
-          <th className="font-normal">Cible</th>
-          <th className="font-normal">Écart</th>
+          <th className="font-normal">{t("Actuel")}</th>
+          <th className="font-normal">{t("Cible")}</th>
+          <th className="font-normal">{t("Écart")}</th>
         </tr>
       </thead>
       <tbody>
@@ -185,7 +184,7 @@ function NumbersTable({ current, target }: { current: BuildNumbers; target: Buil
           const behind = r.a !== null && r.b !== null && r.b > r.a;
           return (
             <tr key={r.label} className="border-t border-ink-800">
-              <td className="py-1 text-text-muted">{r.label}</td>
+              <td className="py-1 text-text-muted">{t(r.label)}</td>
               <td className="py-1 font-mono">{fmt(r.a, r.pct)}</td>
               <td className="py-1 font-mono">{fmt(r.b, r.pct)}</td>
               <td className={`py-1 font-mono ${behind ? "text-signal-warn" : "text-text-subtle"}`}>{gap ?? ""}</td>

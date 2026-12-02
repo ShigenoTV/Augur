@@ -1,16 +1,14 @@
+import { tn } from "@augur/ui";
 import type { MeasureCounts } from "../bridge";
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n > 1 ? many : one}`;
-}
 
 /** « 3 objets, 1 code PoB, 2 zones, 0 note » : ce que la session a gardé. */
 export function describeCounts(c: MeasureCounts): string {
   return [
-    plural(c.items, "objet", "objets"),
-    plural(c.pobCodes, "code PoB", "codes PoB"),
-    plural(c.zones, "zone", "zones"),
-    plural(c.notes, "note", "notes"),
+    tn(c.items, "{n} objet", "{n} objets"),
+    tn(c.pobCodes, "{n} code PoB", "{n} codes PoB"),
+    tn(c.zones, "{n} zone", "{n} zones"),
+    tn(c.notes, "{n} note", "{n} notes"),
   ].join(", ");
 }
 

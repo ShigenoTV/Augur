@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { EN } from "../../../../packages/ui/src/lib/i18n-en";
 import { describe, expect, it } from "vitest";
 import { champManquant, diagnosticTicket, ideeManquante, LIGNES_JOURNAL_TICKET, messageTicket, MODULES_BUG, MODULES_IDEE } from "./bugReport";
 
@@ -25,7 +26,7 @@ describe("signaler un bug", () => {
     for (const m of MODULES_BUG) expect(yml).toContain(`        - ${m}\n`);
   });
 
-  it.each(["bug-beta.yml", "idee.yml"])("garde le modèle %s valide (sinon GitHub ouvre un ticket vierge)", (fichier) => {
+  it.each(["bug-beta.yml", "idee.yml", "bug-en.yml", "idea-en.yml"])("garde le modèle %s valide (sinon GitHub ouvre un ticket vierge)", (fichier) => {
     const yml = readFileSync(resolve(process.cwd(), `../../.github/ISSUE_TEMPLATE/${fichier}`), "utf8");
     // Une valeur YAML sans guillemets ne peut pas contenir « : » suivi d'un espace.
     const fautives = yml
@@ -40,6 +41,22 @@ describe("signaler un bug", () => {
     for (const m of MODULES_IDEE) expect(yml).toContain(`        - ${m}\n`);
     expect(yml).toContain('labels: ["enhancement"]');
     expect(yml).not.toMatch(/labels:.*bug/);
+  });
+
+  it("modèles anglais : options traduites, mêmes champs et mêmes étiquettes", () => {
+    const lire = (f: string) => readFileSync(resolve(process.cwd(), `../../.github/ISSUE_TEMPLATE/${f}`), "utf8");
+    const ids = (y: string) => [...y.matchAll(/^    id: (\w+)\r?$/gm)].map((m) => m[1]);
+    const labels = (y: string) => /^labels: .*$/m.exec(y)?.[0];
+    for (const [fr, en, modules] of [
+      ["bug-beta.yml", "bug-en.yml", MODULES_BUG],
+      ["idee.yml", "idea-en.yml", MODULES_IDEE],
+    ] as const) {
+      const yfr = lire(fr);
+      const yen = lire(en);
+      for (const m of modules) expect(yen).toContain(`        - ${EN[m]}\n`);
+      expect(ids(yen)).toEqual(ids(yfr));
+      expect(labels(yen)).toBe(labels(yfr));
+    }
   });
 
   it("exige titre et idée", () => {

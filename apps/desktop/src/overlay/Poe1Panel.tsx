@@ -1,4 +1,4 @@
-import { cx, DeltaPanel, Kbd, StatePanel, formatNumber, slotLabel } from "@augur/ui";
+import { cx, DeltaPanel, Kbd, StatePanel, formatNumber, slotLabel, locale, nt, t, tn } from "@augur/ui";
 import { useEffect, useState } from "react";
 import type { Poe1Evaluation, Poe1ItemInfo, Poe1Line, Poe1Price } from "../bridge";
 
@@ -27,26 +27,26 @@ export function ligneGagnante(l: Poe1Line): boolean {
 export function ecart(l: Poe1Line): string {
   const d = l.after - l.before;
   const abs = Math.abs(d);
-  const txt = abs >= 100 ? formatNumber(Math.round(abs)) : abs.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  const txt = abs >= 100 ? formatNumber(Math.round(abs)) : abs.toLocaleString(locale(), { maximumFractionDigits: 1 });
   return `${d >= 0 ? "+" : "−"}${txt}`;
 }
 
 const RARETE: Record<string, string> = {
-  normal: "Normal",
-  magic: "Magique",
-  rare: "Rare",
-  unique: "Unique",
-  currency: "Devise",
-  gem: "Gemme",
-  divinationCard: "Carte de divination",
+  normal: nt("Normal"),
+  magic: nt("Magique"),
+  rare: nt("Rare"),
+  unique: nt("Unique"),
+  currency: nt("Devise"),
+  gem: nt("Gemme"),
+  divinationCard: nt("Carte de divination"),
 };
 
-const nombre = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: v < 10 ? 1 : 0 });
+const nombre = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 });
 
 /** Cote lisible : « ≈ 157 c · 2 div » ou « ≈ 10 à 25 c ». */
 export function formatCote(p: Poe1Price): string {
-  const chaos = p.chaosMax ? `${nombre(p.chaos)} à ${nombre(p.chaosMax)} c` : `${nombre(p.chaos)} c`;
-  const div = p.divine !== null && p.divine >= 0.5 ? ` · ${p.divine.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} div` : "";
+  const chaos = p.chaosMax ? t("{min} à {max} c", { min: nombre(p.chaos), max: nombre(p.chaosMax) }) : `${nombre(p.chaos)} c`;
+  const div = p.divine !== null && p.divine >= 0.5 ? ` · ${p.divine.toLocaleString(locale(), { maximumFractionDigits: 2 })} div` : "";
   return `≈ ${chaos}${div}`;
 }
 
@@ -86,10 +86,10 @@ export function Poe1Panel({
       style={{ zoom: "var(--augur-scale)" }}
     >
       <p className={cx("text-2xs font-semibold uppercase tracking-wider text-accent", compact ? "mb-1" : "mb-2")}>PoE 1</p>
-      {view.status === "loading" && <p className="text-sm text-text-subtle">Lecture de l'objet…</p>}
+      {view.status === "loading" && <p className="text-sm text-text-subtle">{t("Lecture de l'objet…")}</p>}
       {view.status === "error" && (
-        <StatePanel icon="alert" title="Objet non lu" variant="warn">
-          {view.message}
+        <StatePanel icon="alert" title={t("Objet non lu")} variant="warn">
+          {t(view.message)}
         </StatePanel>
       )}
       {view.status === "ready" && (
@@ -102,7 +102,7 @@ export function Poe1Panel({
         )}
       >
         <button type="button" onClick={onClose} className="flex items-center gap-1 hover:text-text-muted">
-          <Kbd>{fermer}</Kbd> fermer
+          <Kbd>{fermer}</Kbd> {t("fermer")}
         </button>
         {compactReglage && view.status === "ready" && (
           <button
@@ -111,12 +111,12 @@ export function Poe1Panel({
             aria-expanded={deplie}
             className="hover:text-text-muted"
           >
-            {deplie ? "réduire" : "détails"}
+            {deplie ? t("réduire") : t("détails")}
           </button>
         )}
         {view.status === "ready" && (
           <button type="button" onClick={onTrade} className="flex items-center gap-1 hover:text-text-muted">
-            <Kbd>{trade}</Kbd> {compact ? "trade" : "chercher mieux sur le trade"}
+            <Kbd>{trade}</Kbd> {compact ? t("trade") : t("chercher mieux sur le trade")}
           </button>
         )}
         {pied}
@@ -128,17 +128,17 @@ export function Poe1Panel({
 function Comparaison({ view, compact = false }: { view: Poe1EvalView; compact?: boolean }) {
   if (view.status === "none") return null;
   if (view.status === "loading") {
-    return <p className="text-2xs text-text-subtle">Comparaison avec ton build…</p>;
+    return <p className="text-2xs text-text-subtle">{t("Comparaison avec ton build…")}</p>;
   }
   if (view.status === "noCharacter") {
     return (
       <p className="text-2xs text-text-subtle">
-        Importe ton code Path of Building (page Copilot) pour savoir si cet objet est mieux que le tien.
+        {t("Importe ton code Path of Building (page Copilot) pour savoir si cet objet est mieux que le tien.")}
       </p>
     );
   }
   if (view.status === "error") {
-    return <p className="text-2xs text-signal-warn">Comparaison impossible : {view.message}</p>;
+    return <p className="text-2xs text-signal-warn">{t("Comparaison impossible : {erreur}", { erreur: t(view.message) })}</p>;
   }
   const { delta, others, lines } = view.evaluation;
   if (compact) return <DeltaPanel delta={delta} compact />;
@@ -147,20 +147,20 @@ function Comparaison({ view, compact = false }: { view: Poe1EvalView; compact?: 
     <div className="space-y-2">
       <DeltaPanel delta={delta} />
       {shown.length > 0 && (
-        <ul className="space-y-0.5 text-2xs" aria-label="Détail du calcul">
+        <ul className="space-y-0.5 text-2xs" aria-label={t("Détail du calcul")}>
           {shown.map((l) => (
             <li key={l.label} className="flex justify-between gap-2">
               <span className="text-text-muted">{l.label}</span>
               <span className={`tabular-nums ${ligneGagnante(l) ? "text-signal-gain" : "text-signal-loss"}`}>{ecart(l)}</span>
             </li>
           ))}
-          {lines.length > shown.length && <li className="text-text-subtle">et {lines.length - shown.length} autres</li>}
+          {lines.length > shown.length && <li className="text-text-subtle">{t("et {n} autres", { n: lines.length - shown.length })}</li>}
         </ul>
       )}
       {others.map((o) => (
         <p key={o.slot} className="text-2xs text-text-subtle">
-          À la place de {o.equippedName ?? slotLabel(o.slot)} ({slotLabel(o.slot)}) : DPS{" "}
-          {o.dps.before > 0 ? `${o.dps.after >= o.dps.before ? "+" : "−"}${Math.abs(((o.dps.after - o.dps.before) / o.dps.before) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %` : "inchangé"}
+          {t("À la place de {nom} ({emplacement}) : DPS", { nom: o.equippedName ?? slotLabel(o.slot), emplacement: slotLabel(o.slot) })}{" "}
+          {o.dps.before > 0 ? `${o.dps.after >= o.dps.before ? "+" : "−"}${Math.abs(((o.dps.after - o.dps.before) / o.dps.before) * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })} %` : t("inchangé")}
         </p>
       ))}
     </div>
@@ -178,11 +178,11 @@ function Contenu({
 }) {
   const separateur = <div className={cx("augur-divider", compact ? "my-2" : "my-3")} />;
   const details = [
-    RARETE[info.rarity] ?? info.rarity,
-    info.itemLevel ? `niveau d'objet ${info.itemLevel}` : null,
-    info.links >= 5 ? `${info.links} liens` : null,
+    RARETE[info.rarity] ? t(RARETE[info.rarity]!) : info.rarity,
+    info.itemLevel ? t("niveau d'objet {n}", { n: info.itemLevel }) : null,
+    info.links >= 5 ? t("{n} liens", { n: info.links }) : null,
     ...info.influences.map((i) => i.replace(/ Item$/, "")),
-    info.corrupted ? "corrompu" : null,
+    info.corrupted ? t("corrompu") : null,
   ].filter(Boolean);
   return (
     <>
@@ -208,17 +208,17 @@ function Contenu({
           <p className="text-base font-semibold text-signal-gain">{formatCote(info.price)}</p>
           {!compact && (
             <p className="text-2xs text-text-subtle">
-            Cote approximative en {info.league}
-            {info.price.annonces !== null ? `, ${info.price.annonces} annonce${info.price.annonces > 1 ? "s" : ""}` : ""}
-            {info.price.liens ? `, ${info.price.liens} liens` : ""}.
+            {t("Cote approximative en {ligue}", { ligue: info.league })}
+            {info.price.annonces !== null ? `, ${tn(info.price.annonces, "{n} annonce", "{n} annonces")}` : ""}
+            {info.price.liens ? `, ${t("{n} liens", { n: info.price.liens })}` : ""}.
           </p>
           )}
         </div>
       ) : (
-        <p className="text-2xs text-text-subtle">{info.priceNote ?? "Pas de cote."}</p>
+        <p className="text-2xs text-text-subtle">{info.priceNote ? t(info.priceNote) : t("Pas de cote.")}</p>
       )}
       {!compact && info.tradeSummary.length > 0 && (
-        <p className="mt-2 text-2xs text-text-subtle">Recherche de trade : {info.tradeSummary.join(", ")}.</p>
+        <p className="mt-2 text-2xs text-text-subtle">{t("Recherche de trade : {liste}.", { liste: info.tradeSummary.join(", ") })}</p>
       )}
     </>
   );

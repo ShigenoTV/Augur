@@ -3,6 +3,7 @@
  * Le format enregistré (« Alt+U », « Ctrl+Shift+F2 », « Escape ») est celui que lit le cœur Rust
  * (src-tauri/src/shortcuts.rs), qui fait aussi les vérifications.
  */
+import { t } from "@augur/ui";
 import type { ShortcutSettings } from "../bridge";
 
 export const SHORTCUTS_PAR_DEFAUT: ShortcutSettings = { closeOverlay: "Escape", upgradeSearch: "Alt+U", priceCheck: "Alt+D" };
@@ -21,13 +22,19 @@ export function lireTouche(e: Touche): string | null {
 }
 
 const NOMS: Record<string, string> = { ESCAPE: "Échap", ESC: "Échap", SHIFT: "Maj", CONTROL: "Ctrl", CTRL: "Ctrl", ALT: "Alt", SUPER: "Win" };
+// Touches dont le nom change avec la langue de l'interface.
+const TRADUITES = new Set(["ESCAPE", "ESC", "SHIFT"]);
 
 /** Libellé affiché : « Escape » → « Échap », « ctrl+shift+KeyU » → « Ctrl+Maj+U ». */
 export function afficherRaccourci(s: string): string {
   return s
     .split("+")
-    .map((t) => t.trim())
+    .map((k) => k.trim())
     .filter(Boolean)
-    .map((t) => NOMS[t.toUpperCase()] ?? t.replace(/^Key([A-Z])$/i, "$1").replace(/^Digit(\d)$/i, "$1").toUpperCase())
+    .map((k) => {
+      const nom = NOMS[k.toUpperCase()];
+      if (nom) return TRADUITES.has(k.toUpperCase()) ? t(nom) : nom;
+      return k.replace(/^Key([A-Z])$/i, "$1").replace(/^Digit(\d)$/i, "$1").toUpperCase();
+    })
     .join("+");
 }

@@ -1,4 +1,4 @@
-import { StatePanel } from "@augur/ui";
+import { StatePanel, t } from "@augur/ui";
 import { useState } from "react";
 import { commands, isAppError, type ClientLogStatus, type Settings } from "../bridge";
 import { cheminJournalDuJeu, exempleDossier, jeuActif } from "./game";
@@ -32,17 +32,17 @@ export function ClientLogCard({
       <p className="text-text-muted">
         {status?.watching && status.path ? (
           <>
-            Fichier suivi{"\u00a0"}: <code className="font-mono text-xs text-text-primary">{status.path}</code>
+            {t("Fichier suivi :")} <code className="font-mono text-xs text-text-primary">{status.path}</code>
           </>
         ) : (
-          "Augur n'a pas encore trouvé Client.txt."
+          t("Augur n'a pas encore trouvé Client.txt.")
         )}
       </p>
       <div className="flex gap-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={`Dossier du jeu, ex. ${exempleDossier(jeuActif(settings))}`}
+          placeholder={t("Dossier du jeu, ex. {exemple}", { exemple: exempleDossier(jeuActif(settings)) })}
           className="min-w-0 flex-1 rounded-chip border border-ink-700 bg-ink-950 px-2 py-1.5 font-mono text-xs text-text-primary placeholder:text-text-subtle"
         />
         <button
@@ -51,7 +51,7 @@ export function ClientLogCard({
           disabled={!input.trim()}
           className="rounded-chip bg-accent px-3 py-1.5 font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50"
         >
-          Utiliser ce chemin
+          {t("Utiliser ce chemin")}
         </button>
         {choisi && (
           <button
@@ -59,21 +59,21 @@ export function ClientLogCard({
             onClick={() => void save(null)}
             className="rounded-chip border border-ink-600 px-3 py-1.5 text-text-muted hover:bg-ink-800"
           >
-            Détection automatique
+            {t("Détection automatique")}
           </button>
         )}
       </div>
       <p className="text-xs text-text-subtle">
-        Tu peux coller le dossier du jeu, son dossier « logs » ou le chemin complet de Client.txt.
+        {t("Tu peux coller le dossier du jeu, son dossier « logs » ou le chemin complet de Client.txt.")}
       </p>
       {error && (
-        <StatePanel icon="alert" title="Chemin refusé" variant="warn">
-          {error}
+        <StatePanel icon="alert" title={t("Chemin refusé")} variant="warn">
+          {t(error)}
         </StatePanel>
       )}
       {!status?.watching && status && status.searched.length > 0 && (
         <details className="text-xs text-text-subtle">
-          <summary className="cursor-pointer">Emplacements essayés ({status.searched.length})</summary>
+          <summary className="cursor-pointer">{t("Emplacements essayés ({n})", { n: status.searched.length })}</summary>
           <ul className="mt-1 max-h-40 overflow-auto font-mono">
             {status.searched.map((p) => (
               <li key={p}>{p}</li>
