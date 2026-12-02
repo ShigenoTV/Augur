@@ -161,6 +161,7 @@ export const EN: Record<string, string> = {
   "Données du jeu : {version}": "Game data: {version}",
   "Données du jeu indisponibles": "Game data unavailable",
   "Signaler un bug": "Report a bug",
+  "Journal (dernières lignes) :": "Log (last lines):",
   "Proposer une idée": "Suggest an idea",
   "Décris l'objet voulu : Forge compare les méthodes de spam (Alteration, Chaos, Alchemy, Essences, Fossiles) par coût moyen.": "Describe the item you want: Forge compares spam methods (Alteration, Chaos, Alchemy, Essences, Fossils) by average cost.",
   "Personnage PoE 1 : où j'en suis": "PoE 1 character: where I am",

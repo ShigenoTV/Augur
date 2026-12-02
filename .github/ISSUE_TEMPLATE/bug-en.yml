@@ -1,0 +1,74 @@
+name: Report a bug (English)
+description: "Something doesn't work in Augur (overlay, Forge, Atlas Ledger, installation, updates). Easiest way: the « Report a bug » button in Augur."
+title: "[Bug] "
+labels: ["bêta", "bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Augur! This issue is **public**: never paste your password, your `POESESSID` or any personal information.
+        Item text, a Path of Building code or a measurement export are safe to paste.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Where is the problem?
+      options:
+        - Installation or SmartScreen / antivirus
+        - Overlay (Ctrl+C on an item)
+        - Item misread or "Item not recognised"
+        - Character (Path of Building import)
+        - Forge
+        - Measuring session
+        - Atlas Ledger
+        - Settings
+        - Updates
+        - Other
+  - type: input
+    id: version
+    attributes:
+      label: Augur version
+      description: At the top of the main window, for example v0.1.4.
+      placeholder: v0.1.4
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+  - type: textarea
+    id: etapes
+    attributes:
+      label: What you did
+      description: Step by step, so we can do exactly the same.
+      placeholder: |
+        1. Game in borderless windowed mode, Augur running
+        2. Ctrl+C on a rare ring in the stash
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: objet
+    attributes:
+      label: Item text (if an item is involved)
+      description: In game, Ctrl+C (or Ctrl+Alt+C) on the item, then paste here.
+      render: text
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Augur diagnostics
+      description: Filled in by Augur's « Report a bug » button (Settings → Diagnostics → Copy diagnostics). No personal data.
+      render: text
+  - type: textarea
+    id: captures
+    attributes:
+      label: Screenshots, measurement export, other details
+      description: Drop a screenshot (Win+Shift+S) or a file here. Antivirus name and exact message if something was blocked.

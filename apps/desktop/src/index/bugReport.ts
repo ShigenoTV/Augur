@@ -1,6 +1,7 @@
 /**
  * « Signaler un bug » : options du modèle de ticket et texte du diagnostic joint.
- * Les options doivent rester identiques à celles de .github/ISSUE_TEMPLATE/bug-beta.yml.
+ * Les options doivent rester identiques à celles de .github/ISSUE_TEMPLATE/bug-beta.yml, et leur
+ * traduction anglaise à celles de bug-en.yml (ticket ouvert dans la langue de l'interface).
  */
 import { t } from "@augur/ui";
 
@@ -23,7 +24,7 @@ export const LIGNES_JOURNAL_TICKET = 15;
 /** Texte joint au ticket : résumé technique puis les dernières lignes du journal. */
 export function diagnosticTicket(resume: string, journal: string[]): string {
   const fin = journal.slice(-LIGNES_JOURNAL_TICKET);
-  return fin.length ? `${resume}\n\nJournal (dernières lignes) :\n${fin.join("\n")}` : resume;
+  return fin.length ? `${resume}\n\n${t("Journal (dernières lignes) :")}\n${fin.join("\n")}` : resume;
 }
 
 /** Message d'erreur si le formulaire est incomplet, sinon null. */
@@ -46,7 +47,7 @@ export function messageTicket(r: { truncated: boolean; copied: boolean }): strin
     : t("Ticket ouvert dans ton navigateur. Le rapport complet est aussi dans ton presse-papiers : si une case est vide ou raccourcie (ou si GitHub n'affiche qu'une description vide), colle-le avec Ctrl+V, puis clique sur « Create ».");
 }
 
-/** Options du menu « Quelle partie d'Augur ? » : identiques à .github/ISSUE_TEMPLATE/idee.yml. */
+/** Options du menu « Quelle partie d'Augur ? » : identiques à .github/ISSUE_TEMPLATE/idee.yml (idea-en.yml en anglais). */
 export const MODULES_IDEE = [
   "Overlay (Ctrl+C sur un objet)",
   "Personnage (import Path of Building)",

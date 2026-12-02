@@ -11,17 +11,77 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::contracts::{AppError, ErrorCode, app_error};
+use crate::settings::Language;
 
 /// Page « nouveau ticket » du dépôt, avec le modèle de bug (étiquettes `bug` et `bêta`).
 const NEW_ISSUE_URL: &str = "https://github.com/ShigenoTV/Augur/issues/new";
 const TEMPLATE: &str = "bug-beta.yml";
 /// Modèle des idées d'évolution (étiquette `enhancement`, jamais `bug`).
 const TEMPLATE_IDEE: &str = "idee.yml";
+/// Mêmes modèles en anglais (mêmes identifiants de champs et étiquettes),
+/// choisis quand l'interface est en anglais.
+const TEMPLATE_EN: &str = "bug-en.yml";
+const TEMPLATE_IDEE_EN: &str = "idea-en.yml";
 /// Adresse gardée courte (Windows et certains navigateurs gèrent mal les
 /// adresses de plus de 2 048 caractères) ; le rapport complet part dans le
 /// presse-papiers.
 const MAX_URL_LEN: usize = 1900;
 const TRONQUE: &str = "\n… (tronqué : le rapport complet est dans le presse-papiers, colle-le ici)";
+const TRONQUE_EN: &str = "\n… (truncated: the full report is in your clipboard, paste it here)";
+
+/// Textes d'un ticket dans une langue : modèle, préfixe du titre, intitulés de
+/// sections (identiques aux `label` du modèle) et mention de troncature.
+struct Textes {
+    modele_bug: &'static str,
+    modele_idee: &'static str,
+    prefixe_idee: &'static str,
+    tronque: &'static str,
+    module_bug: &'static str,
+    etapes: &'static str,
+    attendu: &'static str,
+    objet: &'static str,
+    diagnostic: &'static str,
+    module_idee: &'static str,
+    idee: &'static str,
+    pourquoi: &'static str,
+}
+
+const FR: Textes = Textes {
+    modele_bug: TEMPLATE,
+    modele_idee: TEMPLATE_IDEE,
+    prefixe_idee: "[Idée]",
+    tronque: TRONQUE,
+    module_bug: "Où est le problème ?",
+    etapes: "Ce que tu as fait",
+    attendu: "Ce que tu attendais, et ce qui s'est passé",
+    objet: "Texte de l'objet (si un objet est en cause)",
+    diagnostic: "Diagnostic d'Augur",
+    module_idee: "Quelle partie d'Augur ?",
+    idee: "Ton idée",
+    pourquoi: "Pourquoi ce serait utile",
+};
+
+const EN: Textes = Textes {
+    modele_bug: TEMPLATE_EN,
+    modele_idee: TEMPLATE_IDEE_EN,
+    prefixe_idee: "[Idea]",
+    tronque: TRONQUE_EN,
+    module_bug: "Where is the problem?",
+    etapes: "What you did",
+    attendu: "What you expected, and what happened",
+    objet: "Item text (if an item is involved)",
+    diagnostic: "Augur diagnostics",
+    module_idee: "Which part of Augur?",
+    idee: "Your idea",
+    pourquoi: "Why it would be useful",
+};
+
+fn textes(langue: Language) -> &'static Textes {
+    match langue {
+        Language::Fr => &FR,
+        Language::En => &EN,
+    }
+}
 
 /// Champs saisis dans la fenêtre « Signaler un bug ».
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -62,52 +122,67 @@ pub struct BugReportOpened {
 
 /// Diagnostic technique joint au ticket, sans donnée personnelle.
 pub fn diagnostic(app: &AppHandle) -> String {
+    let en = app.state::<crate::settings::SettingsStore>().get().language == Language::En;
+    let tr = |fr: &'static str, en_: &'static str| if en { en_ } else { fr };
     let version = app.package_info().version.to_string();
     let donnees = poe2_core::forge::atelier::donnees()
         .ok()
         .map(|d| d.repoe_version.clone())
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| "indisponibles".into());
+        .unwrap_or_else(|| tr("indisponibles", "unavailable").into());
     let log = app.state::<crate::client_log::ClientLogState>().get();
     let journal = match (log.path.is_some(), log.watching) {
-        (true, true) => "trouvé, suivi actif",
-        (true, false) => "trouvé, suivi arrêté",
-        (false, _) => "introuvable",
+        (true, true) => tr("trouvé, suivi actif", "found, being followed"),
+        (true, false) => tr("trouvé, suivi arrêté", "found, not followed"),
+        (false, _) => tr("introuvable", "not found"),
     };
     let settings = app.state::<crate::settings::SettingsStore>().get();
     let perso = app
         .state::<crate::character::CharacterState>()
         .summary()
-        .map(|c| format!("{} niveau {}", c.class, c.level))
-        .unwrap_or_else(|| "aucun".into());
+        .map(|c| format!("{} {} {}", c.class, tr("niveau", "level"), c.level))
+        .unwrap_or_else(|| tr("aucun", "none").into());
     let jeu = if crate::game_window::game_is_foreground() {
-        "au premier plan"
+        tr("au premier plan", "in the foreground")
     } else {
-        "non détecté"
+        tr("non détecté", "not detected")
     };
     [
-        format!("Augur : v{version}"),
-        format!("Données du jeu : {donnees}"),
-        format!("Contrat : {}", crate::contracts::CONTRACT_VERSION),
-        format!("Système : {}", system::version()),
-        format!("Client.txt : {journal}"),
-        format!("Jeu : {} ({jeu})", settings.game.label()),
-        format!("Ligue souhaitée : {}", settings.league_for(settings.game)),
-        format!("Personnage importé : {perso}"),
+        format!("Augur{} v{version}", tr(" :", ":")),
+        format!("{} {donnees}", tr("Données du jeu :", "Game data:")),
+        format!(
+            "{} {}",
+            tr("Contrat :", "Contract:"),
+            crate::contracts::CONTRACT_VERSION
+        ),
+        format!("{} {}", tr("Système :", "System:"), system::version()),
+        format!("Client.txt{} {journal}", tr(" :", ":")),
+        format!("{} {} ({jeu})", tr("Jeu :", "Game:"), settings.game.label()),
+        format!(
+            "{} {}",
+            tr("Ligue souhaitée :", "Preferred league:"),
+            settings.league_for(settings.game)
+        ),
+        format!(
+            "{} {perso}",
+            tr("Personnage importé :", "Imported character:")
+        ),
     ]
     .join("\n")
 }
 
 /// Construit l'adresse du ticket de bug prérempli. Les champs les plus longs
 /// sont raccourcis si l'adresse dépasse la limite.
-pub fn issue_url(report: &BugReport) -> Result<(String, bool), AppError> {
+pub fn issue_url(report: &BugReport, langue: Language) -> Result<(String, bool), AppError> {
+    let tx = textes(langue);
     let titre = report.titre.trim();
     if titre.is_empty() {
         return Err(app_error(ErrorCode::Internal, "Donne un titre au bug."));
     }
     prefill(
-        TEMPLATE,
+        tx.modele_bug,
         "[Bug]",
+        tx.tronque,
         titre,
         report.module.trim(),
         vec![
@@ -120,14 +195,16 @@ pub fn issue_url(report: &BugReport) -> Result<(String, bool), AppError> {
 }
 
 /// Construit l'adresse du ticket d'idée prérempli.
-pub fn idea_url(report: &IdeaReport) -> Result<(String, bool), AppError> {
+pub fn idea_url(report: &IdeaReport, langue: Language) -> Result<(String, bool), AppError> {
+    let tx = textes(langue);
     let titre = report.titre.trim();
     if titre.is_empty() {
         return Err(app_error(ErrorCode::Internal, "Donne un titre à ton idée."));
     }
     prefill(
-        TEMPLATE_IDEE,
-        "[Idée]",
+        tx.modele_idee,
+        tx.prefixe_idee,
+        tx.tronque,
         titre,
         report.module.trim(),
         vec![
@@ -140,6 +217,7 @@ pub fn idea_url(report: &IdeaReport) -> Result<(String, bool), AppError> {
 fn prefill(
     template: &str,
     prefixe: &str,
+    tronque: &str,
     titre: &str,
     module: &str,
     mut champs: Vec<(&str, String)>,
@@ -155,14 +233,14 @@ fn prefill(
             .iter_mut()
             .max_by_key(|(_, v)| v.chars().count())
             .expect("champs non vides");
-        let garde = plus_long.trim_end_matches(TRONQUE).chars().count() * 3 / 4;
+        let garde = plus_long.trim_end_matches(tronque).chars().count() * 3 / 4;
         if garde < 20 {
             return Err(app_error(
                 ErrorCode::Internal,
                 "Texte trop long : raccourcis-le et colle le reste dans le ticket.",
             ));
         }
-        *plus_long = plus_long.chars().take(garde).collect::<String>() + TRONQUE;
+        *plus_long = plus_long.chars().take(garde).collect::<String>() + tronque;
         truncated = true;
     }
 }
@@ -183,32 +261,26 @@ fn section(s: &mut String, label: &str, valeur: &str, code: bool) {
 }
 
 /// Idée complète au format d'un ticket créé avec le modèle `idee.yml`.
-pub fn idee_complete(report: &IdeaReport) -> String {
-    let mut s = format!("[Idée] {}\n", report.titre.trim());
-    section(&mut s, "Quelle partie d'Augur ?", &report.module, false);
-    section(&mut s, "Ton idée", &report.idee, false);
-    section(&mut s, "Pourquoi ce serait utile", &report.pourquoi, false);
+pub fn idee_complete(report: &IdeaReport, langue: Language) -> String {
+    let tx = textes(langue);
+    let mut s = format!("{} {}\n", tx.prefixe_idee, report.titre.trim());
+    section(&mut s, tx.module_idee, &report.module, false);
+    section(&mut s, tx.idee, &report.idee, false);
+    section(&mut s, tx.pourquoi, &report.pourquoi, false);
     s
 }
 
 /// Rapport complet au format d'un ticket créé avec le modèle (mêmes intitulés
 /// de sections), à coller dans le ticket si un champ est vide ou raccourci.
-pub fn rapport_complet(report: &BugReport) -> String {
+pub fn rapport_complet(report: &BugReport, langue: Language) -> String {
+    let tx = textes(langue);
     let mut s = format!("[Bug] {}\n", report.titre.trim());
     let mut ajoute = |label: &str, valeur: &str, code: bool| section(&mut s, label, valeur, code);
-    ajoute("Où est le problème ?", &report.module, false);
-    ajoute("Ce que tu as fait", &report.etapes, false);
-    ajoute(
-        "Ce que tu attendais, et ce qui s'est passé",
-        &report.attendu,
-        false,
-    );
-    ajoute(
-        "Texte de l'objet (si un objet est en cause)",
-        &report.objet,
-        true,
-    );
-    ajoute("Diagnostic d'Augur", &report.diagnostic, true);
+    ajoute(tx.module_bug, &report.module, false);
+    ajoute(tx.etapes, &report.etapes, false);
+    ajoute(tx.attendu, &report.attendu, false);
+    ajoute(tx.objet, &report.objet, true);
+    ajoute(tx.diagnostic, &report.diagnostic, true);
     s
 }
 
@@ -332,7 +404,7 @@ mod tests {
 
     #[test]
     fn adresse_preremplie_sur_le_depot() {
-        let (url, truncated) = issue_url(&report()).unwrap();
+        let (url, truncated) = issue_url(&report(), Language::Fr).unwrap();
         assert!(!truncated);
         let parsed = reqwest::Url::parse(&url).unwrap();
         assert_eq!(parsed.host_str(), Some("github.com"));
@@ -353,7 +425,7 @@ mod tests {
             titre: "  ".into(),
             ..report()
         };
-        assert!(issue_url(&r).is_err());
+        assert!(issue_url(&r, Language::Fr).is_err());
     }
 
     #[test]
@@ -362,7 +434,7 @@ mod tests {
             objet: "Rarity: Rare\n".repeat(2000),
             ..report()
         };
-        let (url, truncated) = issue_url(&r).unwrap();
+        let (url, truncated) = issue_url(&r, Language::Fr).unwrap();
         assert!(truncated);
         assert!(url.len() <= MAX_URL_LEN);
         let parsed = reqwest::Url::parse(&url).unwrap();
@@ -392,7 +464,7 @@ mod tests {
                 "Augur : v0.1.32\nDonnées du jeu : 0.5.5.10\nPersonnage importé : Gemling Legionnaire niveau 95\n\nJournal (dernières lignes) :\n{journal}"
             ),
         };
-        let (url, truncated) = issue_url(&r).unwrap();
+        let (url, truncated) = issue_url(&r, Language::Fr).unwrap();
         assert!(truncated);
         assert!(url.len() < 2048, "{} caractères", url.len());
         let q: std::collections::HashMap<_, _> = reqwest::Url::parse(&url)
@@ -415,7 +487,7 @@ mod tests {
             objet: "Rarity: Rare".into(),
             ..report()
         };
-        let texte = rapport_complet(&r);
+        let texte = rapport_complet(&r, Language::Fr);
         assert!(texte.starts_with("[Bug] Overlay vide\n"));
         assert!(texte.contains("### Ce que tu as fait\n\n1. Ctrl+C sur un anneau\n2. rien\n"));
         assert!(texte.contains("### Ce que tu attendais, et ce qui s'est passé\n"));
@@ -424,7 +496,7 @@ mod tests {
         ));
         assert!(texte.contains("### Diagnostic d'Augur\n\n```text\nAugur : v0.1.16\n```"));
         // Champ vide : pas de section.
-        let sans_objet = rapport_complet(&report());
+        let sans_objet = rapport_complet(&report(), Language::Fr);
         assert!(!sans_objet.contains("Texte de l'objet"));
     }
 
@@ -436,7 +508,7 @@ mod tests {
             idee: "Un thème clair pour l'overlay".into(),
             pourquoi: String::new(),
         };
-        let (url, truncated) = idea_url(&r).unwrap();
+        let (url, truncated) = idea_url(&r, Language::Fr).unwrap();
         assert!(!truncated);
         let q: std::collections::HashMap<_, _> = reqwest::Url::parse(&url)
             .unwrap()
@@ -448,11 +520,80 @@ mod tests {
         assert_eq!(q["module"], "Overlay (Ctrl+C sur un objet)");
         assert_eq!(q["idee"], "Un thème clair pour l'overlay");
         assert!(!q.contains_key("pourquoi"));
-        let texte = idee_complete(&r);
+        let texte = idee_complete(&r, Language::Fr);
         assert!(texte.starts_with("[Idée] Thème clair\n"));
         assert!(texte.contains("### Ton idée\n\nUn thème clair pour l'overlay\n"));
         assert!(!texte.contains("Pourquoi"));
-        assert!(idea_url(&IdeaReport::default()).is_err());
+        assert!(idea_url(&IdeaReport::default(), Language::Fr).is_err());
+    }
+
+    #[test]
+    fn ticket_en_anglais_avec_le_modele_anglais() {
+        let r = BugReport {
+            module: "Overlay (Ctrl+C on an item)".into(),
+            objet: "Rarity: Rare\n".repeat(2000),
+            ..report()
+        };
+        let (url, truncated) = issue_url(&r, Language::En).unwrap();
+        assert!(truncated);
+        let q: std::collections::HashMap<_, _> = reqwest::Url::parse(&url)
+            .unwrap()
+            .query_pairs()
+            .into_owned()
+            .collect();
+        assert_eq!(q["template"], "bug-en.yml");
+        assert_eq!(q["title"], "[Bug] Overlay vide");
+        assert_eq!(q["module"], "Overlay (Ctrl+C on an item)");
+        assert!(q["objet"].ends_with(TRONQUE_EN));
+        let texte = rapport_complet(&r, Language::En);
+        assert!(texte.contains("### What you did\n"));
+        assert!(texte.contains("### Augur diagnostics\n"));
+
+        let idee = IdeaReport {
+            titre: "Light theme".into(),
+            module: "Other".into(),
+            idee: "A light theme".into(),
+            pourquoi: String::new(),
+        };
+        let (url, _) = idea_url(&idee, Language::En).unwrap();
+        let q: std::collections::HashMap<_, _> = reqwest::Url::parse(&url)
+            .unwrap()
+            .query_pairs()
+            .into_owned()
+            .collect();
+        assert_eq!(q["template"], "idea-en.yml");
+        assert_eq!(q["title"], "[Idea] Light theme");
+        assert!(idee_complete(&idee, Language::En).contains("### Your idea\n\nA light theme\n"));
+    }
+
+    /// Les intitulés des sections copiées sont ceux des modèles GitHub.
+    #[test]
+    fn sections_identiques_aux_modeles() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../.github/ISSUE_TEMPLATE");
+        for (tx, bug, idee) in [
+            (&FR, TEMPLATE, TEMPLATE_IDEE),
+            (&EN, TEMPLATE_EN, TEMPLATE_IDEE_EN),
+        ] {
+            let b = std::fs::read_to_string(dir.join(bug)).unwrap();
+            for l in [
+                tx.module_bug,
+                tx.etapes,
+                tx.attendu,
+                tx.objet,
+                tx.diagnostic,
+            ] {
+                assert!(b.contains(&format!("label: {l}\n")), "{bug} : {l}");
+            }
+            let i = std::fs::read_to_string(dir.join(idee)).unwrap();
+            for l in [tx.module_idee, tx.idee, tx.pourquoi] {
+                assert!(i.contains(&format!("label: {l}\n")), "{idee} : {l}");
+            }
+            assert!(
+                i.contains(&format!("title: \"{} \"", tx.prefixe_idee)),
+                "{idee}"
+            );
+        }
     }
 
     #[test]

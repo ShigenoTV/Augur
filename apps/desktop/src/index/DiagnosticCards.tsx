@@ -93,7 +93,8 @@ export function BugReportCard({ actif }: { actif: boolean }) {
     try {
       const r = await commands.openBugReport({
         titre,
-        module,
+        // Option du modèle GitHub de la langue choisie (bug-en.yml en anglais).
+        module: t(module),
         etapes,
         attendu,
         objet,
@@ -179,7 +180,7 @@ export function IdeaCard() {
       return;
     }
     try {
-      const r = await commands.openIdea({ titre, module, idee, pourquoi });
+      const r = await commands.openIdea({ titre, module: t(module), idee, pourquoi });
       setMessage({ ok: true, texte: messageIdee(r) });
     } catch (err) {
       setMessage({ ok: false, texte: isAppError(err) ? err.message : String(err) });
