@@ -130,8 +130,13 @@ la meilleure décision dans chaque situation et donne le coût moyen minimal pou
 - **Actions** : Transmutation, Alteration, Augmentation, Regal, Alchemy, Chaos, Essences, fossiles (depuis le
   21/11 : la meilleure combinaison par taille de Chaotic Resonator, celle des méthodes de spam, sur un objet
   Normal ou Rare sans metamod ; mods fracturés gardés), Exalted, Annulment,
-  Scouring, metamods d'établi (« Prefixes / Suffixes Cannot Be Changed », « Cannot roll Attack / Caster
-  Modifiers »), retrait du craft (1 Orb of Scouring), craft d'établi final. Un seul mod d'établi à la fois, sauf
+  Scouring, metamods d'établi (« Prefix / Suffix Modifiers cannot be changed », « Cannot roll Attack / Caster
+  Modifiers » ; depuis la 3.30, le verrou complet coûte 4 Divine plus 1 Sacred (armes), 4 Blessed (armures) ou
+  8 Exalted (bijoux), et les verrous partiels « 1 / 2 Prefix (Suffix) Modifier(s) cannot be changed », 1 ou
+  2 Divine, sont proposés quand le côté a au plus 1 ou 2 mods : ils agissent alors comme le verrou complet.
+  Règle de l'émulateur de référence : Chaos et Annulment gardent N mods du côté tirés au hasard, Scouring ne
+  les protège pas ; avec un verrou partiel, le plan ne propose donc que Chaos, Annulment ou le retrait du
+  craft. Un objet de départ dont le côté verrouillé a plus de N mods n'a pas de plan), retrait du craft (1 Orb of Scouring), craft d'établi final. Un seul mod d'établi à la fois, sauf
   pour finir (lot 3, 21/11) : « Can have up to 3 Crafted Modifiers » (2 Divine Orbs, un suffixe) puis les deux
   voulus qui manquent, craftés à l'établi, s'il reste la place de chaque côté. Le multimod ne sert pas à garder
   un verrou d'établi pendant qu'on relance. Depuis le 21/11 (lot 2) : Eldritch Chaos, Exalted et Annulment quand le joueur indique la dominance
