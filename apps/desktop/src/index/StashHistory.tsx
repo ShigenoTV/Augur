@@ -51,6 +51,101 @@ export function valeursOnglets(
     });
 }
 
+/** Tri de la liste des objets : valeur totale de la pile ou prix à l'unité. */
+export type TriObjets = "total" | "unite";
+
+/** Les `n` objets les plus précieux du relevé, avec leur prix à l'unité. */
+export function plusChers(
+  lignes: StashSnapshot["lignes"],
+  tri: TriObjets,
+  n = 20,
+): { nom: string; quantite: number; chaos: number; unite: number }[] {
+  return lignes
+    .map((l) => ({
+      ...l,
+      unite: l.quantite > 0 ? l.chaos / l.quantite : l.chaos,
+    }))
+    .sort(
+      (a, b) =>
+        (tri === "unite" ? b.unite - a.unite : b.chaos - a.chaos) ||
+        a.nom.localeCompare(b.nom),
+    )
+    .slice(0, n);
+}
+
+/** Les 20 objets les plus précieux du dernier relevé. */
+export function StashTopItems({
+  last,
+  montant,
+  montantUnite = montant,
+}: {
+  last: StashSnapshot;
+  montant: (chaos: number) => string;
+  /** Prix à l'unité : garde les décimales des petites devises (0,4 c). */
+  montantUnite?: (chaos: number) => string;
+}) {
+  const [tri, setTri] = useState<TriObjets>("total");
+  const lignes = plusChers(last.lignes, tri);
+  if (lignes.length === 0) return null;
+  const bouton = (v: TriObjets, libelle: string) => (
+    <button
+      type="button"
+      onClick={() => setTri(v)}
+      aria-pressed={tri === v}
+      className={`rounded-chip px-2 py-0.5 ${tri === v ? "bg-ink-700 text-text-primary" : "text-text-subtle hover:text-text-primary"}`}
+    >
+      {libelle}
+    </button>
+  );
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
+          {t("Les {n} objets les plus précieux", {
+            n: lignes.length.toLocaleString(locale()),
+          })}
+        </p>
+        <div className="flex gap-1 text-xs">
+          {bouton("total", t("Valeur totale"))}
+          {bouton("unite", t("Prix à l'unité"))}
+        </div>
+      </div>
+      <table className="w-full text-xs">
+        <thead className="text-text-subtle">
+          <tr>
+            <th className="w-8 py-0.5 text-left font-normal">#</th>
+            <th className="py-0.5 text-left font-normal">{t("Objet")}</th>
+            <th className="py-0.5 text-right font-normal">{t("Quantité")}</th>
+            <th className="py-0.5 text-right font-normal">
+              {t("Prix à l'unité")}
+            </th>
+            <th className="py-0.5 text-right font-normal">
+              {t("Valeur totale")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l, i) => (
+            <tr key={l.nom} className="border-t border-ink-800">
+              <td className="py-0.5 text-text-subtle tabular-nums">{i + 1}</td>
+              <td className="py-0.5 text-text-muted">{l.nom}</td>
+              <td className="py-0.5 text-right tabular-nums">
+                {l.quantite.toLocaleString(locale())}
+              </td>
+              <td className="whitespace-nowrap py-0.5 pl-4 text-right tabular-nums">
+                {montantUnite(l.unite)}
+              </td>
+              <td className="whitespace-nowrap py-0.5 pl-4 text-right tabular-nums">
+                {montant(l.chaos)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 const LARGEUR = 600;
 const HAUTEUR = 140;
 const MARGE = 8;
