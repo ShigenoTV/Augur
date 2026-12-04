@@ -32,8 +32,17 @@ export function tracer(history: StashHistoryPoint[]): PointTrace[] {
 export function valeursOnglets(
   last: StashSnapshot,
   previous: StashSnapshot | null,
-): { index: number; nom: string; chaos: number; objets: number; ecart: number | null }[] {
-  const avant = previous && previous.ligue === last.ligue ? new Map(previous.onglets.map((o) => [o.index, o.chaos])) : null;
+): {
+  index: number;
+  nom: string;
+  chaos: number;
+  objets: number;
+  ecart: number | null;
+}[] {
+  const avant =
+    previous && previous.ligue === last.ligue
+      ? new Map(previous.onglets.map((o) => [o.index, o.chaos]))
+      : null;
   return [...last.onglets]
     .sort((a, b) => b.chaos - a.chaos || a.index - b.index)
     .map((o) => {
@@ -47,7 +56,12 @@ const HAUTEUR = 140;
 const MARGE = 8;
 const signe = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 const date = (iso: string) =>
-  new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(locale(), {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 /** Valeur par onglet du dernier relevé. */
 export function StashTabValues({
@@ -64,10 +78,15 @@ export function StashTabValues({
   const max = Math.max(...lignes.map((l) => l.chaos), 1);
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">{t("Valeur par onglet")}</p>
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">
+        {t("Valeur par onglet")}
+      </p>
       <ul className="space-y-1 text-xs">
         {lignes.map((l) => (
-          <li key={l.index} className="grid grid-cols-[minmax(0,10rem)_1fr_auto_auto] items-center gap-3">
+          <li
+            key={l.index}
+            className="grid grid-cols-[minmax(0,10rem)_1fr_9rem_8rem] items-center gap-3"
+          >
             <span className="truncate text-text-muted" title={l.nom}>
               {l.nom}
             </span>
@@ -77,9 +96,11 @@ export function StashTabValues({
                 style={{ width: `${Math.max(0, (l.chaos / max) * 100)}%` }}
               />
             </span>
-            <span className="text-right tabular-nums">{montant(l.chaos)}</span>
+            <span className="whitespace-nowrap text-right tabular-nums">
+              {montant(l.chaos)}
+            </span>
             <span
-              className={`w-20 text-right tabular-nums ${
+              className={`whitespace-nowrap text-right tabular-nums ${
                 l.ecart === null || Math.round(l.ecart) === 0
                   ? "text-text-subtle"
                   : l.ecart > 0
@@ -87,7 +108,9 @@ export function StashTabValues({
                     : "text-signal-loss"
               }`}
             >
-              {l.ecart === null || Math.round(l.ecart) === 0 ? "—" : `${signe(l.ecart)}${montant(Math.abs(l.ecart))}`}
+              {l.ecart === null || Math.round(l.ecart) === 0
+                ? "—"
+                : `${signe(l.ecart)}${montant(Math.abs(l.ecart))}`}
             </span>
           </li>
         ))}
@@ -109,14 +132,22 @@ export function StashHistoryChart({
   if (pts.length < 2) {
     return (
       <div>
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">{t("Historique")}</p>
-        <p className="text-xs text-text-subtle">{t("La courbe apparaît à partir de deux relevés dans cette ligue.")}</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">
+          {t("Historique")}
+        </p>
+        <p className="text-xs text-text-subtle">
+          {t("La courbe apparaît à partir de deux relevés dans cette ligue.")}
+        </p>
       </div>
     );
   }
   const px = (x: number) => MARGE + x * (LARGEUR - 2 * MARGE);
   const py = (y: number) => HAUTEUR - MARGE - y * (HAUTEUR - 2 * MARGE);
-  const chemin = pts.map((p, i) => `${i ? "L" : "M"}${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`).join(" ");
+  const chemin = pts
+    .map(
+      (p, i) => `${i ? "L" : "M"}${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`,
+    )
+    .join(" ");
   const min = Math.min(...pts.map((p) => p.chaos));
   const max = Math.max(...pts.map((p) => p.chaos));
   const actif = survol === null ? null : (pts[survol] ?? null);
@@ -126,7 +157,8 @@ export function StashHistoryChart({
     const x = ((e.clientX - r.left) / r.width) * LARGEUR;
     let best = 0;
     for (let i = 1; i < pts.length; i++) {
-      if (Math.abs(px(pts[i]!.x) - x) < Math.abs(px(pts[best]!.x) - x)) best = i;
+      if (Math.abs(px(pts[i]!.x) - x) < Math.abs(px(pts[best]!.x) - x))
+        best = i;
     }
     setSurvol(best);
   };
@@ -135,25 +167,58 @@ export function StashHistoryChart({
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
-          {t("Historique ({n} relevés)", { n: pts.length.toLocaleString(locale()) })}
+          {t("Historique ({n} relevés)", {
+            n: pts.length.toLocaleString(locale()),
+          })}
         </p>
         <p className="text-xs tabular-nums text-text-muted">
-          {actif ? `${date(actif.at)} · ${montant(actif.chaos)}` : `${montant(min)} – ${montant(max)}`}
+          {actif
+            ? `${date(actif.at)} · ${montant(actif.chaos)}`
+            : `${montant(min)} – ${montant(max)}`}
         </p>
       </div>
-      <svg
-        viewBox={`0 0 ${LARGEUR} ${HAUTEUR}`}
-        className="h-36 w-full rounded-chip border border-ink-700"
-        role="img"
-        aria-label={t("Valeur des coffres relevé après relevé, de {min} à {max}", { min: montant(min), max: montant(max) })}
-        onMouseMove={auPlusProche}
-        onMouseLeave={() => setSurvol(null)}
-      >
-        <line x1={MARGE} x2={LARGEUR - MARGE} y1={py(0)} y2={py(0)} stroke="var(--color-ink-700)" strokeWidth={1} />
-        <line x1={MARGE} x2={LARGEUR - MARGE} y1={py(1)} y2={py(1)} stroke="var(--color-ink-700)" strokeWidth={1} strokeDasharray="3 4" />
-        <path d={chemin} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {actif && (
-          <>
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${LARGEUR} ${HAUTEUR}`}
+          preserveAspectRatio="none"
+          className="block h-36 w-full rounded-chip border border-ink-700"
+          role="img"
+          aria-label={t(
+            "Valeur des coffres relevé après relevé, de {min} à {max}",
+            { min: montant(min), max: montant(max) },
+          )}
+          onMouseMove={auPlusProche}
+          onMouseLeave={() => setSurvol(null)}
+        >
+          <line
+            x1={MARGE}
+            x2={LARGEUR - MARGE}
+            y1={py(0)}
+            y2={py(0)}
+            stroke="var(--color-ink-700)"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+          <line
+            x1={MARGE}
+            x2={LARGEUR - MARGE}
+            y1={py(1)}
+            y2={py(1)}
+            stroke="var(--color-ink-700)"
+            strokeWidth={1}
+            strokeDasharray="3 4"
+            vectorEffect="non-scaling-stroke"
+          />
+          <path
+            d={chemin}
+            fill="none"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          {actif && (
             <line
               x1={px(actif.x)}
               x2={px(actif.x)}
@@ -162,11 +227,20 @@ export function StashHistoryChart({
               stroke="var(--color-signal-neutral)"
               strokeWidth={1}
               strokeDasharray="2 3"
+              vectorEffect="non-scaling-stroke"
             />
-            <circle cx={px(actif.x)} cy={py(actif.y)} r={4} fill="var(--color-accent)" stroke="var(--color-ink-950)" strokeWidth={2} />
-          </>
+          )}
+        </svg>
+        {actif && (
+          <span
+            className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-950 bg-accent"
+            style={{
+              left: `${(px(actif.x) / LARGEUR) * 100}%`,
+              top: `${(py(actif.y) / HAUTEUR) * 100}%`,
+            }}
+          />
         )}
-      </svg>
+      </div>
       <div className="mt-0.5 flex justify-between text-[11px] text-text-subtle">
         <span>{date(pts[0]!.at)}</span>
         <span>{date(pts[pts.length - 1]!.at)}</span>

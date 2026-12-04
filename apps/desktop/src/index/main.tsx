@@ -81,7 +81,7 @@ function GameSwitch({ game, disabled, onChoose }: { game: Game; disabled: boolea
   );
 }
 
-type PageId = "copilot" | "forge" | "ledger" | "outils" | "reglages";
+type PageId = "copilot" | "forge" | "ledger" | "coffres" | "outils" | "reglages";
 
 /** Barre latérale (reprise de l'ancienne appli de craft de Max) : modules, puis outils et réglages. */
 const PAGES: { id: PageId; nom: string; desc: string; groupe: 0 | 1 }[] = [
@@ -98,6 +98,12 @@ const PAGES: { id: PageId; nom: string; desc: string; groupe: 0 | 1 }[] = [
     groupe: 0,
   },
   { id: "ledger", nom: "Atlas Ledger", desc: nt("Suivi de tes sessions de farm de cartes et historique."), groupe: 0 },
+  {
+    id: "coffres",
+    nom: nt("Coffres"),
+    desc: nt("Valeur des onglets de coffre que tu choisis, onglet par onglet, et son évolution relevé après relevé."),
+    groupe: 0,
+  },
   { id: "outils", nom: nt("Outils"), desc: nt("Session de mesures et banc d'essai du parseur."), groupe: 1 },
   {
     id: "reglages",
@@ -164,7 +170,7 @@ function App() {
     setTimeout(() => document.getElementById(carte)?.scrollIntoView({ behavior: "smooth" }), 0);
   }
 
-  // Ctrl+1 à Ctrl+5 : changer de page.
+  // Ctrl+1 à Ctrl+6 : changer de page.
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -413,12 +419,19 @@ function App() {
           <div hidden={page !== "ledger"}>
             {/* Un historique par jeu : changer de jeu recharge la carte. */}
             <LedgerCard key={game} />
-            {poe1 && (
-              <div className="mt-4">
-                <Card title={t("Coffres PoE 1")}>
-                  <StashCard onSettings={setSettings} />
-                </Card>
-              </div>
+          </div>
+
+          <div hidden={page !== "coffres"}>
+            {poe1 ? (
+              <Card title={t("Coffres PoE 1")}>
+                <StashCard onSettings={setSettings} />
+              </Card>
+            ) : (
+              <StatePanel icon="info" title={t("Pas encore disponible en PoE 2")}>
+                {t(
+                  "GGG ne donne pas encore accès aux coffres de PoE 2. Le suivi arrivera ici dès que l'API sera ouverte. En attendant, passe en POE 1 en haut à gauche.",
+                )}
+              </StatePanel>
             )}
           </div>
 
