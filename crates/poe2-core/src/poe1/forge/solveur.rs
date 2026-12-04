@@ -6,7 +6,8 @@
 //! - les spams : Transmutation, Alteration, Alchemy, Chaos, Essences ;
 //! - les ajouts : Augmentation, Regal, Exalted ;
 //! - les retraits : Annulment, Scouring ;
-//! - les metamods de l'établi : « Prefixes / Suffixes Cannot Be Changed » et
+//! - les metamods de l'établi : « Prefix / Suffix Modifiers cannot be changed », leurs versions
+//!   partielles de la 3.30 (« 1 / 2 … Modifier(s) cannot be changed », voir `Meta::partiel`) et
 //!   « Cannot roll Attack / Caster Modifiers » ;
 //! - le retrait du craft (1 Orb of Scouring) et le craft d'établi final.
 //!
@@ -108,8 +109,24 @@ const MULTIMOD: &str = "StrIntMasterItemGenerationCanHaveMultipleCraftedMods";
 
 /// Metamods de l'établi, par id de mod RePoE. Depuis la 3.30, les verrous complets existent en trois
 /// variantes de coût : armes (id seul), armures (`…B`) et bijoux (`…C`) ; voir [`metamod`].
-/// Les verrous partiels (« 1 / 2 Prefix Modifier(s) cannot be changed ») ne sont pas encore gérés.
-const METAMODS: [(&str, Meta); 4] = [
+/// Verrous partiels (3.30, « 1 / 2 Prefix Modifier(s) cannot be changed ») : voir [`Meta::partiel`].
+const METAMODS: [(&str, Meta); 8] = [
+    (
+        "StrMasterItemGenerationCannotChangeOnePrefixes",
+        Meta::VerrouUnPrefixe,
+    ),
+    (
+        "StrMasterItemGenerationCannotChangeTwoPrefixes",
+        Meta::VerrouDeuxPrefixes,
+    ),
+    (
+        "DexMasterItemGenerationCannotChangeOneSuffixes",
+        Meta::VerrouUnSuffixe,
+    ),
+    (
+        "DexMasterItemGenerationCannotChangeTwoSuffixes",
+        Meta::VerrouDeuxSuffixes,
+    ),
     (
         "StrMasterItemGenerationCannotChangePrefixes",
         Meta::VerrouPrefixes,
@@ -255,6 +272,10 @@ enum Meta {
     Aucun,
     VerrouPrefixes,
     VerrouSuffixes,
+    VerrouUnPrefixe,
+    VerrouDeuxPrefixes,
+    VerrouUnSuffixe,
+    VerrouDeuxSuffixes,
     SansAttaque,
     SansSort,
 }
@@ -264,15 +285,33 @@ impl Meta {
     fn cote(self) -> Option<usize> {
         match self {
             Meta::Aucun => None,
-            Meta::VerrouSuffixes => Some(0),
-            Meta::VerrouPrefixes | Meta::SansAttaque | Meta::SansSort => Some(1),
+            Meta::VerrouSuffixes | Meta::VerrouUnSuffixe | Meta::VerrouDeuxSuffixes => Some(0),
+            Meta::VerrouPrefixes
+            | Meta::VerrouUnPrefixe
+            | Meta::VerrouDeuxPrefixes
+            | Meta::SansAttaque
+            | Meta::SansSort => Some(1),
         }
     }
     /// Côté protégé par le metamod.
     fn verrou(self) -> Option<usize> {
         match self {
-            Meta::VerrouPrefixes => Some(0),
-            Meta::VerrouSuffixes => Some(1),
+            Meta::VerrouPrefixes | Meta::VerrouUnPrefixe | Meta::VerrouDeuxPrefixes => Some(0),
+            Meta::VerrouSuffixes | Meta::VerrouUnSuffixe | Meta::VerrouDeuxSuffixes => Some(1),
+            _ => None,
+        }
+    }
+    /// Verrou partiel (3.30) : nombre de mods protégés du côté verrouillé.
+    ///
+    /// Règle relevée dans l'émulateur Craft of Exile : un Chaos (relance) ou un Annulment garde N mods
+    /// tirés au hasard parmi ceux du côté ; un Scouring ne les protège pas. On ne pose donc un verrou
+    /// partiel que si le côté a au plus N mods : il agit alors comme le verrou complet, pour moins
+    /// cher. Ensuite, seuls Chaos, Annulment (qui n'ajoutent rien au côté) et le retrait du craft
+    /// sont proposés, pour que cela reste vrai.
+    fn partiel(self) -> Option<u8> {
+        match self {
+            Meta::VerrouUnPrefixe | Meta::VerrouUnSuffixe => Some(1),
+            Meta::VerrouDeuxPrefixes | Meta::VerrouDeuxSuffixes => Some(2),
             _ => None,
         }
     }
@@ -1076,6 +1115,13 @@ impl<'a> Modele<'a> {
             Rarete::Magique => self.cap_magique,
             Rarete::Rare => self.cap_rare,
         };
+        // Verrou partiel sur un côté qui a plus de N mods : quels mods restent est tiré au hasard,
+        // hors du modèle (voir `Meta::partiel`).
+        if let (Some(max), Some(v)) = (e.meta.partiel(), e.meta.verrou())
+            && self.n(&e, v) > max
+        {
+            return None;
+        }
         (0..2).all(|c| self.n(&e, c) <= cap[c]).then_some(e)
     }
 
@@ -1202,14 +1248,20 @@ impl<'a> Modele<'a> {
                 }
             }
             Rarete::Rare => {
+                // Avec un verrou partiel : rien qui ajoute un mod (voir `Meta::partiel`).
+                let partiel = e.meta.partiel().is_some();
                 // Ajout.
-                let un = self.un_mod(&e, e.meta.variante());
+                let un = if partiel {
+                    Vec::new()
+                } else {
+                    self.un_mod(&e, e.meta.variante())
+                };
                 if !un.is_empty() {
                     let issue = vers(self, un, a_visiter);
                     ajouter(self, Genre::Exalted, EXALTED, &[(EXALTED, 1.0)], issue);
                 }
                 // Monnaies Eldritch : seulement le côté dominant.
-                if let Some(c) = self.eldritch {
+                if let Some(c) = self.eldritch.filter(|_| !partiel) {
                     let un = self.un_mod_cote(&e, e.meta.variante(), Some(c));
                     if !un.is_empty() {
                         let issue = vers(self, un, a_visiter);
@@ -1256,7 +1308,7 @@ impl<'a> Modele<'a> {
                 }
                 // Veiled Exalted Orb : retire un mod (comme Annulment), puis pose un mod voilé d'un côté
                 // ouvert, dévoilé aussitôt.
-                if self.voulus_voiles & !e.bons != 0 {
+                if !partiel && self.voulus_voiles & !e.bons != 0 {
                     let rs = self.retraits(&e, None);
                     let pr = 1.0 / rs.len().max(1) as f64;
                     let mut loi = Vec::new();
@@ -1285,7 +1337,7 @@ impl<'a> Modele<'a> {
                 }
                 // Harvest Augment : un mod de l'étiquette, puis le retrait d'un des autres mods.
                 for j in 0..self.recoltes.len() {
-                    if !self.recoltes[j].augment {
+                    if partiel || !self.recoltes[j].augment {
                         continue;
                     }
                     let ajouts = self.un_mod(&e, self.recoltes[j].variante);
@@ -1332,21 +1384,23 @@ impl<'a> Modele<'a> {
                             &[(CHAOS, 1.0)],
                             Issue::Noeud(h),
                         );
-                        // Scouring : garde le côté verrouillé.
+                        // Scouring : garde le côté verrouillé (verrou complet seulement).
                         let mut s = self.base(Rarete::Normal);
                         s.bons |= e.bons & masque;
                         s.bloques |= e.bloques & masque;
                         s.autres[c] = e.autres[c];
                         let s = self.decape(s);
-                        let is = self.etat(s, a_visiter);
-                        let libelle = format!("{SCOURING} ({})", verrou_texte(c));
-                        ajouter(
-                            self,
-                            Genre::Scouring,
-                            &libelle,
-                            &[(SCOURING, 1.0)],
-                            Issue::Etats(vec![(is, 1.0)]),
-                        );
+                        if !partiel {
+                            let is = self.etat(s, a_visiter);
+                            let libelle = format!("{SCOURING} ({})", verrou_texte(c));
+                            ajouter(
+                                self,
+                                Genre::Scouring,
+                                &libelle,
+                                &[(SCOURING, 1.0)],
+                                Issue::Etats(vec![(is, 1.0)]),
+                            );
+                        }
                     }
                     None => {
                         let h = self.noeud(Cle::Rare, a_visiter);
@@ -1423,6 +1477,12 @@ impl<'a> Modele<'a> {
                         let (meta, texte, cout) = self.metamods[j].clone();
                         let c = meta.cote().unwrap_or(1);
                         if self.n(&e, c) >= cap[c] {
+                            continue;
+                        }
+                        // Verrou partiel : seulement si tout le côté verrouillé tient dans les N mods.
+                        if let (Some(max), Some(v)) = (meta.partiel(), meta.verrou())
+                            && self.n(&e, v) > max
+                        {
                             continue;
                         }
                         let mut s = e;

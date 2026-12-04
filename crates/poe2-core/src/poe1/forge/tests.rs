@@ -1092,3 +1092,124 @@ fn verrous_complets_par_classe_en_3_30() {
         }
     }
 }
+
+#[test]
+fn verrou_partiel_de_la_3_30() {
+    // « 1 Prefix Modifier cannot be changed » (1 Divine) sur un objet à un seul préfixe : agit comme le
+    // verrou complet (4 Divine + 4 Blessed sur une armure), donc le plan devient moins cher.
+    let pb = construire_pool(PLAQUE, 84, None).unwrap();
+    let textes = solveur::textes_metamods(&pb);
+    for t in [
+        "1 Prefix Modifier cannot be changed",
+        "2 Prefix Modifiers cannot be changed",
+        "1 Suffix Modifier cannot be changed",
+        "2 Suffix Modifiers cannot be changed",
+    ] {
+        assert!(textes.iter().any(|x| x == t), "{t} absent de {textes:?}");
+    }
+    let voulus = vec![
+        voulu(&pb.pool, "IncreasedLife8"),
+        voulu(&pb.pool, "FireResist4"),
+        voulu(&pb.pool, "ColdResist4"),
+    ];
+    let prix: std::collections::BTreeMap<String, f64> = [
+        ("Chaos Orb", 1.0),
+        ("Orb of Alchemy", 0.03),
+        ("Orb of Transmutation", 0.03),
+        ("Orb of Alteration", 0.07),
+        ("Orb of Augmentation", 0.04),
+        ("Regal Orb", 0.35),
+        ("Exalted Orb", 12.0),
+        ("Orb of Annulment", 3.0),
+        ("Orb of Scouring", 0.4),
+        ("Divine Orb", 150.0),
+        ("Blessed Orb", 1.0),
+    ]
+    .into_iter()
+    .map(|(n, p)| (n.to_string(), p))
+    .collect();
+    let demande = |objet: &str| DemandePoe1 {
+        base_id: PLAQUE.into(),
+        ilvl: 84,
+        influence: None,
+        voulus: voulus.clone(),
+        prix: prix.clone(),
+        objet_depart: Some(objet.to_string()),
+        eldritch: None,
+    };
+    let complet = planifier(&demande(PLAQUE_COPIEE)).unwrap().plan.unwrap();
+    let un = PLAQUE_COPIEE.replace(
+        "Prefix Modifiers cannot be changed (crafted)",
+        "1 Prefix Modifier cannot be changed (crafted)",
+    );
+    let partiel = planifier(&demande(&un)).unwrap().plan.unwrap();
+    let racine = partiel
+        .etapes
+        .iter()
+        .find(|e| e.id == partiel.racine)
+        .unwrap();
+    assert_eq!(
+        racine.metamod.as_deref(),
+        Some("1 Prefix Modifier cannot be changed")
+    );
+    // Même situation, même suite : le verrou partiel protège le seul préfixe comme le verrou complet.
+    assert!((partiel.cout_moyen - complet.cout_moyen).abs() < 1e-6 * complet.cout_moyen);
+    // Avec le verrou partiel, rien qui ajoute un mod ni de Scouring.
+    for e in &partiel.etapes {
+        if e.metamod.as_deref() == Some("1 Prefix Modifier cannot be changed") {
+            assert!(
+                e.action.starts_with("Chaos Orb")
+                    || e.action.starts_with("Orb of Annulment")
+                    || e.action.starts_with("Établi : retirer"),
+                "{}",
+                e.action
+            );
+        }
+    }
+    // Sans metamod : le plan pose le verrou partiel plutôt que le complet, plus cher.
+    let nu = PLAQUE_COPIEE.replace(
+        "{ Master Crafted Suffix Modifier \"of Prefixes\" (Rank: 1) }\nPrefix Modifiers cannot be changed (crafted)\n",
+        "",
+    );
+    assert_ne!(nu, PLAQUE_COPIEE);
+    let plan = planifier(&demande(&nu)).unwrap().plan.unwrap();
+    assert!(
+        plan.etapes.iter().all(|e| !e
+            .action
+            .contains("Établi : Prefix Modifiers cannot be changed")),
+        "{:?}",
+        plan.etapes.iter().map(|e| &e.action).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn verrou_partiel_sur_un_cote_trop_plein() {
+    // Deux préfixes sous « 1 Prefix Modifier cannot be changed » : celui qui reste est tiré au hasard,
+    // hors du modèle : pas de plan depuis cet objet.
+    let pb = construire_pool(PLAQUE, 84, None).unwrap();
+    let deux = PLAQUE_COPIEE
+        .replace(
+            "{ Suffix Modifier \"of the Kiln\" (Tier: 4) — Elemental, Fire, Resistance }\n+26(24-29)% to Fire Resistance\n",
+            "{ Prefix Modifier \"Reinforced\" (Tier: 8) — Defences, Armour }\n20(15-26)% increased Armour\n{ Suffix Modifier \"of the Kiln\" (Tier: 4) — Elemental, Fire, Resistance }\n+26(24-29)% to Fire Resistance\n",
+        )
+        .replace(
+            "Prefix Modifiers cannot be changed (crafted)",
+            "1 Prefix Modifier cannot be changed (crafted)",
+        );
+    let demande = DemandePoe1 {
+        base_id: PLAQUE.into(),
+        ilvl: 84,
+        influence: None,
+        voulus: vec![
+            voulu(&pb.pool, "IncreasedLife8"),
+            voulu(&pb.pool, "FireResist4"),
+            voulu(&pb.pool, "ColdResist4"),
+        ],
+        prix: [("Chaos Orb".to_string(), 1.0)].into_iter().collect(),
+        objet_depart: Some(deux),
+        eldritch: None,
+    };
+    let r = planifier(&demande).unwrap();
+    assert_eq!(r.depart.as_ref().map(Vec::len), Some(4));
+    assert!(r.plan.is_none());
+}
