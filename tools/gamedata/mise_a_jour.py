@@ -10,7 +10,8 @@ Enchaîne les outils existants, dans l'ordre :
    `--coe` (Craft of Exile, deux fichiers, rapide) et `--poe2db` (relevé poe2db, LENT :
    une page toutes les 6 s, arrêt net au premier refus) ;
 3. régénère `crates/poe2-core/data/gemmes.json`, `arbre.json` et `forge.json.gz`
-   (`import_repoe.py`, `extract_build_data.py`, `forge_data.py`) ;
+   (`import_repoe.py`, `extract_build_data.py`, `forge_data.py`), puis `trade-stats.json` et
+   `echange.json` (objets de l'échange de devises, `echange_data.py`) ;
 4. compare l'ancien et le nouveau contenu et écrit un rapport Markdown lisible : sorts, supports,
    armes, passifs, mods, bases, Essences et poids ajoutés, retirés ou modifiés, avec les points
    d'attention (sort vérifié en jeu modifié, nouvelle version d'arbre, mods sans poids).
@@ -51,6 +52,7 @@ THEORYCRAFT = RACINE / "tools" / "theorycraft"
 sys.path[:0] = [str(ICI), str(THEORYCRAFT)]
 
 import cas_mesures
+import echange_data
 import extract_build_data
 import forge_data
 import import_repoe
@@ -74,6 +76,7 @@ EMBARQUES = {
     "crates/poe2-core/data/arbre.json": "data/arbre.json",
     "crates/poe2-core/data/forge.json.gz": "data/forge.json.gz",
     "crates/poe2-core/data/trade-stats.json": "data/trade-stats.json",
+    "crates/poe2-core/data/echange.json": "data/echange.json",
 }
 POIDS = {
     "tools/theorycraft/donnees/poids-poe2db.json": "theo/poids-poe2db.json",
@@ -267,6 +270,17 @@ def regenerer(
         )
     )  # fmt: skip
     journal.append(_lancer("stats de trade", lambda _: _trade_stats(sources, travail / "data"), []))
+    # Objets de l'échange de devises : nouveaux objets ajoutés, identifiants connus conservés.
+    echange = travail / "data" / "echange.json"
+    if (racine / "crates/poe2-core/data/echange.json").exists():
+        shutil.copyfile(racine / "crates/poe2-core/data/echange.json", echange)
+    journal.append(
+        _lancer(
+            "échange de devises",
+            echange_data.main,
+            ["--base-items", str(sources / "base_items.json"), "--out", str(echange)],
+        )
+    )
     return [ligne.replace(str(travail), "…") for ligne in journal if ligne]
 
 

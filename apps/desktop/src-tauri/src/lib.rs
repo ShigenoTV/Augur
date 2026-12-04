@@ -38,6 +38,7 @@ pub mod placement;
 mod poe1_calc;
 mod poe1_items;
 mod poe1_stash;
+mod poe2_exchange;
 mod poe2_price;
 mod secret;
 mod settings;
@@ -103,6 +104,7 @@ pub fn run() {
         .manage(measures::MeasureState::default())
         .manage(poe1_items::Poe1Ninja::default())
         .manage(poe2_price::Poe2Ninja::default())
+        .manage(poe2_exchange::Poe2Exchange::default())
         .manage(trade_price::TradeBudget::default())
         .manage(poe1_calc::Poe1Calc::default())
         .invoke_handler(tauri::generate_handler![

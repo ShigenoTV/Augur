@@ -6,14 +6,42 @@ Demande de Max du 18/11/2026 (check-list d'idées du 11/11, « prix estimé »).
 
 | Objet copié | Prix | Comment |
 | --- | --- | --- |
-| Monnaies, essences, Omens, runes, Soul Cores, catalyseurs, fragments, gemmes brutes, gemmes de lignée, Idols… | automatique | cote du marché (poe.ninja), en Exalted ou en Divine dès 1 Divine ; pour une pile, prix de la pile et prix à l'unité |
+| Monnaies, essences, Omens, runes, Soul Cores, catalyseurs, fragments, gemmes brutes, gemmes de lignée, Idols… | automatique | cote du marché (échange de devises officiel de GGG, poe.ninja en secours), en Exalted ou en Divine dès 1 Divine ; pour une pile, prix de la pile et prix à l'unité |
 | Uniques et rares identifiés | sur raccourci (**Alt+D**, modifiable dans Réglages) | cote du site de trade, lancée depuis le PC du joueur |
 | Magiques, normaux, rares non identifiés | aucun | Alt+U ouvre toujours la recherche d'upgrades |
 
 Le prix ne dépend pas du personnage importé : une monnaie n'affiche que son prix, et un unique
 ou un rare reste cotable sans personnage. Aucune source n'est nommée dans l'appli (règle de Max).
 
-## Cote du marché (poe.ninja)
+## Cote du marché : échange de devises officiel, poe.ninja en secours
+
+Décision de Max du 04/12/2026 : les prix des devises PoE 2 viennent de l'échange de devises
+officiel de GGG ; poe.ninja ne sert plus que de secours. PoE 1 reste sur poe.ninja.
+
+- API publique, sans OAuth : `GET https://web.poecdn.com/api/currency-exchange/poe2/<heure>`
+  (horodatage unix tronqué à l'heure). Un « digest » par heure terminée, toutes ligues : pour chaque
+  paire d'objets (chemins `Metadata/Items/...`), volumes échangés et ratios extrêmes de l'heure.
+  L'heure en cours n'est jamais servie.
+- `crates/poe2-core/src/echange.rs` (pur) cumule les 3 dernières heures de la ligue des Réglages :
+  l'Exalted vaut 1, la Divine puis la Chaos sont cotées d'abord, puis chaque objet d'après ses
+  échanges contre ces trois devises. Prix d'un échange = rapport des volumes (prix moyen payé) ;
+  sans volume, milieu des ratios de l'heure, presque sans poids. Moyenne géométrique pondérée par
+  la valeur échangée. Les cours sont remis au format des pages poe.ninja, si bien que l'overlay, la
+  Forge et la cote trade les lisent sans changement.
+- `crates/poe2-core/data/echange.json` relie chemin interne, nom anglais, page et identifiant
+  courts (`exalted`, `divine`, `omen-of-light`…). Généré par `tools/gamedata/echange_data.py`
+  (RePoE `base_items.json`, plus les pages poe.ninja pour les identifiants), et complété à chaque
+  mise à jour des données (`mise_a_jour.py`).
+- `apps/desktop/src-tauri/src/poe2_exchange.rs` télécharge chaque heure une seule fois (une heure
+  passée ne change plus), la réduit à la ligue et la garde en mémoire : au plus une requête par
+  heure. Une heure n'est demandée que 15 minutes après sa fin (un 404 trop tôt peut rester en cache
+  chez le CDN). Requêtes sous le budget manager (`X-Rate-Limit-*`) ; au premier refus (429, 403,
+  erreur serveur), plus aucune requête pendant l'attente donnée par GGG (10 minutes par défaut).
+- Secours poe.ninja : si l'échange ne répond pas, ou ne connaît pas l'objet (overlay), ou s'il
+  manque une monnaie suivie par la Forge (le relevé Forge prend alors aussi la page poe.ninja, et
+  le cours officiel l'emporte quand il existe).
+
+### poe.ninja (secours)
 
 - `crates/poe2-core/src/cote.rs` choisit les pages « échange » à lire d'après le nom de l'objet,
   puis cherche l'objet par son nom (`items[].name`, et « Nom (Level N) » pour les gemmes brutes et
