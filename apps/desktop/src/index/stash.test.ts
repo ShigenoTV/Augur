@@ -8,3 +8,50 @@ describe("formatChaos", () => {
     expect(formatChaos(156, null)).toBe("156 c");
   });
 });
+
+import { tracer, valeursOnglets } from "./StashHistory";
+
+const releve = (at: string, chaos: number, onglets: { index: number; nom: string; chaos: number; objets: number }[] = []) => ({
+  at,
+  ligue: "Standard",
+  chaos,
+  coursDivine: null,
+  onglets,
+  lignes: [],
+  nonCotes: 0,
+});
+
+describe("tracer", () => {
+  it("place les relevés selon la date et la valeur", () => {
+    const pts = tracer([
+      releve("2026-12-04T12:00:00Z", 300),
+      releve("2026-12-04T10:00:00Z", 100),
+      releve("2026-12-04T11:00:00Z", 200),
+    ]);
+    expect(pts.map((p) => [p.x, p.y])).toEqual([
+      [0, 0],
+      [0.5, 0.5],
+      [1, 1],
+    ]);
+  });
+  it("garde une série plate au milieu", () => {
+    expect(tracer([releve("2026-12-04T10:00:00Z", 5)])[0]).toMatchObject({ x: 0.5, y: 0.5 });
+    expect(tracer([])).toEqual([]);
+  });
+});
+
+describe("valeursOnglets", () => {
+  it("trie par valeur et donne l'écart sur le relevé précédent", () => {
+    const avant = releve("a", 0, [{ index: 0, nom: "Devises", chaos: 100, objets: 3 }]);
+    const apres = releve("b", 0, [
+      { index: 0, nom: "Devises", chaos: 150, objets: 3 },
+      { index: 4, nom: "Cartes", chaos: 400, objets: 9 },
+    ]);
+    const v = valeursOnglets(apres, avant);
+    expect(v.map((o) => [o.nom, o.ecart])).toEqual([
+      ["Cartes", null],
+      ["Devises", 50],
+    ]);
+    expect(valeursOnglets(apres, null)[1]?.ecart).toBeNull();
+  });
+});

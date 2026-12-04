@@ -262,6 +262,51 @@ pub fn evaluer(
     }
 }
 
+/// Point de l'historique des relevés : date, ligue, valeur totale et valeur
+/// par onglet (sans le détail des objets, pour garder le fichier léger).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PointHistorique {
+    pub at: String,
+    pub ligue: String,
+    pub chaos: f64,
+    #[serde(default)]
+    pub cours_divine: Option<f64>,
+    #[serde(default)]
+    pub onglets: Vec<ValeurOnglet>,
+}
+
+impl From<&Releve> for PointHistorique {
+    fn from(r: &Releve) -> Self {
+        Self {
+            at: r.at.clone(),
+            ligue: r.ligue.clone(),
+            chaos: r.chaos,
+            cours_divine: r.cours_divine,
+            onglets: r.onglets.clone(),
+        }
+    }
+}
+
+/// Points gardés au plus dans l'historique (toutes ligues confondues).
+pub const MAX_HISTORIQUE: usize = 500;
+
+/// Ajoute un relevé à l'historique et retire les plus anciens au-delà de
+/// [`MAX_HISTORIQUE`]. Un relevé déjà présent (même date) n'est pas doublé.
+pub fn ajouter_historique(historique: &mut Vec<PointHistorique>, releve: &Releve) {
+    if historique
+        .iter()
+        .any(|p| p.at == releve.at && p.ligue == releve.ligue)
+    {
+        return;
+    }
+    historique.push(releve.into());
+    if historique.len() > MAX_HISTORIQUE {
+        let trop = historique.len() - MAX_HISTORIQUE;
+        historique.drain(..trop);
+    }
+}
+
 /// Écart d'un objet entre deux relevés.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -400,5 +445,33 @@ mod tests {
             }
         );
         assert_eq!(ecarts[1].quantite, 22);
+    }
+
+    #[test]
+    fn historique_borne_et_sans_doublon() {
+        let releve = |at: &str, chaos| Releve {
+            at: at.into(),
+            ligue: "Standard".into(),
+            chaos,
+            cours_divine: None,
+            onglets: vec![ValeurOnglet {
+                index: 0,
+                nom: "Devises".into(),
+                chaos,
+                objets: 3,
+            }],
+            lignes: Vec::new(),
+            non_cotes: 0,
+        };
+        let mut h = Vec::new();
+        ajouter_historique(&mut h, &releve("2026-12-04T10:00:00Z", 100.0));
+        ajouter_historique(&mut h, &releve("2026-12-04T10:00:00Z", 100.0));
+        assert_eq!(h.len(), 1);
+        assert_eq!(h[0].onglets[0].nom, "Devises");
+        for i in 0..MAX_HISTORIQUE + 5 {
+            ajouter_historique(&mut h, &releve(&format!("t{i}"), i as f64));
+        }
+        assert_eq!(h.len(), MAX_HISTORIQUE);
+        assert_eq!(h.last().unwrap().chaos, (MAX_HISTORIQUE + 4) as f64);
     }
 }
