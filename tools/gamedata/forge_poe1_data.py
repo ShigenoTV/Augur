@@ -42,6 +42,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from import_repoe import clean_text
+
 SCHEMA = 1
 REPOE = "https://repoe-fork.github.io/"
 FICHIERS = (
@@ -107,6 +109,14 @@ def telecharger(dossier: Path) -> None:
             (dossier / nom).write_bytes(r.read())
 
 
+def texte_affiche(texte: str | None) -> str:
+    """Texte d'un mod tel qu'affiché en jeu : sans retour chariot ni balises (`[Blind|Blinded]` → `Blinded`).
+
+    Depuis la 3.30, RePoE PoE 1 balise aussi les gemmes de soutien et les compétences accordées
+    (`[SupportConcentratedEffect::16|Concentrated Effect Support]`)."""
+    return clean_text((texte or "").replace("\r", ""))
+
+
 def lire_json(dossier: Path, nom: str):
     return json.loads((dossier / nom).read_text(encoding="utf-8"))
 
@@ -144,7 +154,7 @@ def bases(items: dict, table_mods: dict) -> list[dict]:
                 "tags": list(b.get("tags") or []),
                 "niveau_drop": int(b.get("drop_level") or 1),
                 "implicites": [
-                    (table_mods.get(i) or {}).get("text", "").replace("\r", "")
+                    texte_affiche((table_mods.get(i) or {}).get("text", ""))
                     for i in b.get("implicits") or []
                     if (table_mods.get(i) or {}).get("text")
                 ],
@@ -276,7 +286,7 @@ def mods(
                 "groupes": list(m.get("groups") or []),
                 "type": m.get("type") or "",
                 "niveau": int(m.get("required_level") or 1),
-                "texte": (m.get("text") or "").replace("\r", ""),
+                "texte": texte_affiche(m.get("text")),
                 "spawn": spawn,
                 # Multiplicateurs de génération (en %, première étiquette reconnue) : mods d'attaque
                 # à 50 % sur les dagues runiques, bâtons, sceptres et baguettes de sort…

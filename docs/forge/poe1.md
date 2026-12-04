@@ -26,7 +26,7 @@ mieux. Hors de ce jalon : Harvest, Eldritch, Veiled, double influence, joyaux et
 
 Une seule source : **RePoE PoE 1** (https://repoe-fork.github.io/, version notée dans le fichier), tables
 extraites des fichiers du jeu, avec les **vrais poids** de génération des mods. Pas d'estimation tierce comme en
-PoE 2. `tools/gamedata/forge_poe1_data.py` produit `crates/poe2-core/data/forge-poe1.json.gz` (environ 100 Ko) :
+PoE 2. `tools/gamedata/forge_poe1_data.py` produit `crates/poe2-core/data/forge-poe1.json.gz` (environ 170 Ko ; le texte des mods y est sans balises d'affichage, `[Blind|Blinded]` → `Blinded`) :
 
 - 24 classes d'équipement et leurs étiquettes d'influence (`item_classes.json`) ;
 - les bases publiées de ces classes, avec leurs implicites (`base_items.json`) ;
@@ -46,8 +46,8 @@ PoE 2. `tools/gamedata/forge_poe1_data.py` produit `crates/poe2-core/data/forge-
   (étiquette `drop`) ;
 - depuis le 21/11 (lot 2), les **mods voilés** (domaine `unveiled`, champ `voile`, 260 mods) : ceux qu'un
   dévoilement peut proposer, avec leurs poids au dévoilement. Poids nul dans le pool (jamais tirés par Chaos ou
-  Exalted) ; leurs tiers se comptent entre mods voilés de même famille. Pris dans RePoE 3.30.0.4 (le reste des
-  données reste en 3.29.3.6). Le panneau les propose comme objectif, comme les mods `delve` des fossiles, avec
+  Exalted) ; leurs tiers se comptent entre mods voilés de même famille. Depuis le 04/12, toutes les données sont en
+  RePoE 3.30.0.6 (ligue Covens of Umbra). Le panneau les propose comme objectif, comme les mods `delve` des fossiles, avec
   la mention « jamais tiré au hasard ».
 
 Tier d'un mod jamais tiré (Essence, établi) : celui du meilleur tier tirable de sa famille dont la première valeur
