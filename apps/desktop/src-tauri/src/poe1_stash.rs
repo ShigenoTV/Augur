@@ -17,7 +17,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use poe2_core::poe1::coffre::{self, Ecart, Onglet, Releve};
+use poe2_core::poe1::coffre::{self, Ecart, Onglet, PointHistorique, Releve};
 use poe2_core::poe1::ninja;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -43,6 +43,8 @@ const SITE: &str = "https://www.pathofexile.com/character-window/get-stash-items
 struct Fichier {
     precedent: Option<Releve>,
     dernier: Option<Releve>,
+    /// Valeur de chaque relevé (absent des fichiers d'avant la v0.1.44).
+    historique: Vec<PointHistorique>,
 }
 
 #[derive(Default)]
@@ -81,6 +83,8 @@ pub struct StashStatus {
     pub auto_minutes: u32,
     /// Relevé automatique arrêté pour la session en cours, et pourquoi.
     pub auto_error: Option<String>,
+    /// Valeur des relevés de la ligue des coffres, du plus ancien au plus récent.
+    pub history: Vec<PointHistorique>,
 }
 
 fn fichier(app: &AppHandle) -> Option<PathBuf> {
@@ -92,10 +96,16 @@ fn fichier(app: &AppHandle) -> Option<PathBuf> {
 
 impl Poe1Stash {
     pub fn load(app: &AppHandle) -> Self {
-        let f = fichier(app)
+        let mut f: Fichier = fichier(app)
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        // Fichier d'avant l'historique : on repart des deux derniers relevés.
+        if f.historique.is_empty() {
+            for r in [&f.precedent, &f.dernier].into_iter().flatten() {
+                coffre::ajouter_historique(&mut f.historique, r);
+            }
+        }
         Self {
             releves: Mutex::new(f),
             occupe: AtomicBool::new(false),
@@ -137,10 +147,17 @@ pub fn status(app: &AppHandle) -> StashStatus {
         }
         _ => (None, Vec::new()),
     };
+    let league = settings.league_for(Game::Poe1).to_string();
+    let history = f
+        .historique
+        .iter()
+        .filter(|p| p.ligue == league)
+        .cloned()
+        .collect();
     StashStatus {
         account: settings.poe1.account.clone(),
         has_session: crate::secret::lire().is_some(),
-        league: settings.league_for(Game::Poe1).to_string(),
+        league,
         tabs: settings.poe1.stash_tabs.clone(),
         busy: state.occupe.load(Ordering::Relaxed),
         last: f.dernier,
@@ -154,6 +171,7 @@ pub fn status(app: &AppHandle) -> StashStatus {
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .map(|(_, m)| m.clone()),
+        history,
     }
 }
 
@@ -445,6 +463,7 @@ pub async fn relever(app: &AppHandle) -> Result<StashStatus, AppError> {
     let (releve_ligue, releve_chaos) = (releve.ligue.clone(), releve.chaos);
     let f = {
         let mut g = state.releves.lock().unwrap_or_else(|e| e.into_inner());
+        coffre::ajouter_historique(&mut g.historique, &releve);
         g.precedent = g.dernier.take();
         g.dernier = Some(releve);
         g.clone()

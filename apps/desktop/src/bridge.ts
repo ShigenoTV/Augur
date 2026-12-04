@@ -115,6 +115,15 @@ export type StashSnapshot = {
   nonCotes: number;
 };
 
+/** Point de l'historique des relevés (poe2_core::poe1::coffre::PointHistorique). */
+export type StashHistoryPoint = {
+  at: string;
+  ligue: string;
+  chaos: number;
+  coursDivine: number | null;
+  onglets: { index: number; nom: string; chaos: number; objets: number }[];
+};
+
 /** Carte « Coffres PoE 1 » (src-tauri/src/poe1_stash.rs). */
 export type StashStatus = {
   account: string | null;
@@ -130,6 +139,8 @@ export type StashStatus = {
   autoMinutes?: number;
   /** Relevé automatique arrêté pour la session en cours (refus du site, session expirée…). */
   autoError?: string | null;
+  /** Valeur des relevés de la ligue des coffres, du plus ancien au plus récent ; absent des anciens cœurs. */
+  history?: StashHistoryPoint[];
 };
 
 /** Réglages propres à PoE 1 (ceux de PoE 2 sont à la racine de Settings). */

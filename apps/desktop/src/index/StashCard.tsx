@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { commands, isAppError, isTauri, on, type Settings, type StashStatus, type StashTab } from "../bridge";
 import { AffichagePoe1Context, formatPoe1 } from "./devisePoe1";
 import { ligueParDefaut } from "./game";
+import { StashHistoryChart, StashTabValues } from "./StashHistory";
 import { optionsLigues } from "./SettingsCards";
 
 const champ =
@@ -332,6 +333,10 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
                   <p className="text-xs text-text-subtle">{t("rares, objets que poe.ninja ne suit pas")}</p>
                 </div>
               </div>
+
+              <StashTabValues last={last} previous={status.previous} montant={montant} />
+
+              <StashHistoryChart history={status.history ?? []} montant={montant} />
 
               {status.changes.length > 0 && (
                 <div>
