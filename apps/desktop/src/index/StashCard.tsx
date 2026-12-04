@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { commands, isAppError, isTauri, on, type Settings, type StashStatus, type StashTab } from "../bridge";
 import { AffichagePoe1Context, formatPoe1 } from "./devisePoe1";
 import { ligueParDefaut } from "./game";
-import { StashHistoryChart, StashTabValues } from "./StashHistory";
+import { StashHistoryChart, StashTabValues, StashTopItems } from "./StashHistory";
 import { optionsLigues } from "./SettingsCards";
 
 const champ =
@@ -358,20 +358,11 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
                 </div>
               )}
 
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-subtle">{t("Plus grosses valeurs")}</p>
-                <ul className="space-y-0.5 text-xs">
-                  {last.lignes.slice(0, 8).map((l) => (
-                    <li key={l.nom} className="flex justify-between gap-4">
-                      <span className="text-text-muted">
-                        {l.quantite > 1 && `${l.quantite.toLocaleString(locale())} × `}
-                        {l.nom}
-                      </span>
-                      <span>{montant(l.chaos)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <StashTopItems
+                last={last}
+                montant={montant}
+                montantUnite={(v) => (affichage.devise !== "divine" && v < 10 ? formatPoe1(v) : montant(v))}
+              />
             </div>
           )}
         </>

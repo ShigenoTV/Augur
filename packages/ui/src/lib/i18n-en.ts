@@ -182,6 +182,12 @@ export const EN: Record<string, string> = {
   "Aucun objet depuis l'ouverture d'Augur : fais": "No item since Augur opened: press",
   "sur un objet en jeu, il s'affichera ici.": "on an item in game and it will show here.",
   "Coffres PoE 1": "PoE 1 stash",
+  "Coffres": "Stash",
+  "Valeur des onglets de coffre que tu choisis, onglet par onglet, et son évolution relevé après relevé.":
+    "Value of the stash tabs you pick, tab by tab, and how it changes snapshot after snapshot.",
+  "Pas encore disponible en PoE 2": "Not available in PoE 2 yet",
+  "GGG ne donne pas encore accès aux coffres de PoE 2. Le suivi arrivera ici dès que l'API sera ouverte. En attendant, passe en POE 1 en haut à gauche.":
+    "GGG does not give access to PoE 2 stashes yet. Tracking will show up here as soon as the API opens. Meanwhile, switch to POE 1 at the top left.",
   "Session de mesures": "Measuring session",
   "Banc d'essai du parseur": "Parser test bench",
   "Colle ici le texte d'un objet copié en jeu (Ctrl+C).": "Paste the text of an item copied in game (Ctrl+C) here.",
@@ -442,6 +448,9 @@ export const EN: Record<string, string> = {
   "Ce qui a bougé": "What changed",
   "Plus grosses valeurs": "Biggest values",
   "Valeur par onglet": "Value per tab",
+  "Les {n} objets les plus précieux": "Top {n} most valuable items",
+  "Valeur totale": "Total value",
+  "Prix à l'unité": "Unit price",
   "Historique": "History",
   "Historique ({n} relevés)": "History ({n} snapshots)",
   "La courbe apparaît à partir de deux relevés dans cette ligue.": "The chart appears after two snapshots in this league.",

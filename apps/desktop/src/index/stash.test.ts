@@ -55,3 +55,24 @@ describe("valeursOnglets", () => {
     expect(valeursOnglets(apres, null)[1]?.ecart).toBeNull();
   });
 });
+
+import { plusChers } from "./StashHistory";
+
+describe("plusChers", () => {
+  const lignes = [
+    { nom: "Chaos Orb", quantite: 800, chaos: 800 },
+    { nom: "Mirror Shard", quantite: 1, chaos: 550 },
+    { nom: "Divine Orb", quantite: 3, chaos: 630 },
+  ];
+  it("trie par valeur totale ou par prix à l'unité", () => {
+    expect(plusChers(lignes, "total").map((l) => l.nom)).toEqual(["Chaos Orb", "Divine Orb", "Mirror Shard"]);
+    expect(plusChers(lignes, "unite").map((l) => [l.nom, l.unite])).toEqual([
+      ["Mirror Shard", 550],
+      ["Divine Orb", 210],
+      ["Chaos Orb", 1],
+    ]);
+  });
+  it("garde au plus n objets", () => {
+    expect(plusChers(lignes, "total", 2)).toHaveLength(2);
+  });
+});
