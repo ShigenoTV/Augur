@@ -3,7 +3,7 @@
 //!
 //! La lecture des mods est celle du suivi PoE 2 (`crate::forge::suivi::lire_objet`) : en-tête avancé
 //! (`{ Prefix Modifier "Hale" (Tier: 7) — Life }`), nom d'affixe, texte, tier. Les mods artisanaux
-//! comptent comme des mods qui prennent une place, sauf un metamod (« Prefixes Cannot Be Changed »…),
+//! comptent comme des mods qui prennent une place, sauf un metamod (« Prefix Modifiers cannot be changed »…),
 //! que le plan connaît. Les mods fracturés restent sur l'objet : le plan ne les retire jamais.
 
 use serde::Serialize;

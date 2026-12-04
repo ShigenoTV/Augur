@@ -106,7 +106,9 @@ const CHOIX_DEVOILEMENT: usize = 3;
 /// Metamod « Can have up to 3 Crafted Modifiers ».
 const MULTIMOD: &str = "StrIntMasterItemGenerationCanHaveMultipleCraftedMods";
 
-/// Metamods de l'établi, par id de mod RePoE.
+/// Metamods de l'établi, par id de mod RePoE. Depuis la 3.30, les verrous complets existent en trois
+/// variantes de coût : armes (id seul), armures (`…B`) et bijoux (`…C`) ; voir [`metamod`].
+/// Les verrous partiels (« 1 / 2 Prefix Modifier(s) cannot be changed ») ne sont pas encore gérés.
 const METAMODS: [(&str, Meta); 4] = [
     (
         "StrMasterItemGenerationCannotChangePrefixes",
@@ -1950,12 +1952,21 @@ pub fn plan_depuis_objet(
     resoudre_depuis(pb, goal, prix, objet).map(|s| plan_depuis(&s))
 }
 
-/// Textes des metamods d'établi de la base (« Prefixes Cannot Be Changed »…), comme dans le pool.
+/// Textes des metamods d'établi de la base (« Prefix Modifiers cannot be changed »…), comme dans le pool.
+/// Metamod d'un mod d'établi, variantes `B` (armures) et `C` (bijoux) de la 3.30 comprises.
+fn metamod(id: &str) -> Option<Meta> {
+    let base = id.strip_suffix(['B', 'C']).unwrap_or(id);
+    METAMODS
+        .iter()
+        .find(|(m, _)| *m == id || *m == base)
+        .map(|(_, meta)| *meta)
+}
+
 pub fn textes_metamods(pb: &PoolPoe1) -> Vec<String> {
     pb.etabli
         .iter()
         .map(|c| &pb.pool.affixes[c.affixe as usize])
-        .filter(|a| METAMODS.iter().any(|(id, _)| *id == a.id))
+        .filter(|a| metamod(&a.id).is_some())
         .map(|a| a.text.clone())
         .collect()
 }
@@ -2291,8 +2302,8 @@ fn resoudre_depuis<'a>(
             multimod = Some((a.text.clone(), c.cout.clone()));
             continue;
         }
-        if let Some((_, meta)) = METAMODS.iter().find(|(id, _)| *id == a.id) {
-            metamods.push((*meta, a.text.clone(), c.cout.clone()));
+        if let Some(meta) = metamod(&a.id) {
+            metamods.push((meta, a.text.clone(), c.cout.clone()));
             continue;
         }
         if let Class::Wanted(k) = goal.classify(pool, c.affixe)

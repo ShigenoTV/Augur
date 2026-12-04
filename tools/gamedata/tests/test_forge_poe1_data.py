@@ -123,13 +123,13 @@ def _sources(tmp_path: Path) -> Path:
         "fossils.json": fossiles,
     }.items():
         (tmp_path / nom).write_text(json.dumps(contenu), encoding="utf-8")
-    (tmp_path / "version.txt").write_text("3.29.3.6\n", encoding="utf-8")
+    (tmp_path / "version.txt").write_text("3.30.0.6\n", encoding="utf-8")
     return tmp_path
 
 
 def test_construit_les_donnees(tmp_path):
     d = fd.construire(_sources(tmp_path))
-    assert d["repoe_version"] == "3.29.3.6"
+    assert d["repoe_version"] == "3.30.0.6"
     assert [b["nom"] for b in d["bases"]] == ["Two-Stone Ring"]
     assert d["bases"][0]["implicites"] == ["+(12-16)% to Fire and Lightning Resistances"]
     assert d["classes"]["Ring"]["influences"] == {"Hunter": "ring_basilisk", "Shaper": "ring_shaper"}
@@ -172,3 +172,11 @@ def test_sortie_deterministe(tmp_path):
     fd.ecrire(fd.construire(src), b)
     assert a.read_bytes() == b.read_bytes()
     assert json.loads(gzip.decompress(a.read_bytes()))["schema"] == fd.SCHEMA
+
+
+def test_texte_sans_balises():
+    # RePoE 3.30 balise les gemmes de soutien et les compétences accordées : on garde le texte affiché en jeu.
+    brut = "Socketed Gems are Supported by Level 16 [SupportConcentratedEffect::16|Concentrated Effect Support]\r\n"
+    assert fd.texte_affiche(brut) == "Socketed Gems are Supported by Level 16 Concentrated Effect Support\n"
+    assert fd.texte_affiche("(30-40)% chance to Avoid [Blind]") == "(30-40)% chance to Avoid Blind"
+    assert fd.texte_affiche(None) == ""

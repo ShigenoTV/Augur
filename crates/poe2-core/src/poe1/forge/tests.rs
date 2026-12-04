@@ -586,7 +586,7 @@ fn methodes_fossiles_par_resonateur() {
     assert!(paire.chance > 5.0 * chaos.chance);
 }
 
-/// Glorious Plate rare : vie (Athlete's), résistance au feu, metamod « Prefixes Cannot Be Changed ».
+/// Glorious Plate rare : vie (Athlete's), résistance au feu, metamod « Prefix Modifiers cannot be changed » (texte 3.30).
 const PLAQUE_COPIEE: &str = r#"Item Class: Body Armours
 Rarity: Rare
 Doom Shell
@@ -607,7 +607,7 @@ Item Level: 84
 { Suffix Modifier "of the Kiln" (Tier: 4) — Elemental, Fire, Resistance }
 +26(24-29)% to Fire Resistance
 { Master Crafted Suffix Modifier "of Prefixes" (Rank: 1) }
-Prefixes Cannot Be Changed (crafted)
+Prefix Modifiers cannot be changed (crafted)
 "#;
 
 const PLAQUE: &str = "Metadata/Items/Armours/BodyArmours/BodyStr17";
@@ -618,7 +618,10 @@ fn objet_de_depart_lu() {
     assert_eq!(o.base_id, PLAQUE);
     assert_eq!(o.ilvl, Some(84));
     assert_eq!(o.rarete, Rarity::Rare);
-    assert_eq!(o.metamod.as_deref(), Some("Prefixes Cannot Be Changed"));
+    assert_eq!(
+        o.metamod.as_deref(),
+        Some("Prefix Modifiers cannot be changed")
+    );
     let reconnus: Vec<bool> = o.mods.iter().map(|m| m.reconnu).collect();
     // Le metamod est reconnu (le plan le connaît), il ne compte pas comme un mauvais mod.
     assert_eq!(reconnus, [true, true, true]);
@@ -674,7 +677,7 @@ fn plan_depuis_l_objet_de_depart() {
     assert_eq!(racine.voulus, vec![0, 1]);
     assert_eq!(
         racine.metamod.as_deref(),
-        Some("Prefixes Cannot Be Changed")
+        Some("Prefix Modifiers cannot be changed")
     );
     assert!((racine.reste - p1.cout_moyen).abs() < 1e-6);
 
@@ -1067,5 +1070,25 @@ fn alteration_par_enumeration_retrouve_la_formule() {
         let (ce, auge) = chance_alteration_plafond(&pb.pool, &goal, 86).unwrap();
         proche(c, ce, 1e-9);
         proche(aug, auge, 1e-9);
+    }
+}
+
+#[test]
+fn verrous_complets_par_classe_en_3_30() {
+    // 3.30 : un verrou complet par famille d'objets (armes, armures `…B`, bijoux `…C`), coûts différents.
+    for base in [ANNEAU, PLAQUE] {
+        let pb = construire_pool(base, 84, None).unwrap();
+        let textes = solveur::textes_metamods(&pb);
+        for t in [
+            "Prefix Modifiers cannot be changed",
+            "Suffix Modifiers cannot be changed",
+            "Cannot roll Attack Modifiers",
+            "Cannot roll Caster Modifiers",
+        ] {
+            assert!(
+                textes.iter().any(|x| x == t),
+                "{base} : {t} absent de {textes:?}"
+            );
+        }
     }
 }
