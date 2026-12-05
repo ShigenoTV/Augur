@@ -1,16 +1,18 @@
-//! Prix estimé d'un objet de PoE 2 dans l'overlay (cote poe.ninja).
+//! Prix estimé d'un objet empilable de PoE 2 dans l'overlay (Alt+D).
 //!
-//! Seuls les objets empilables sont cotés (monnaies, essences, Omens, runes,
-//! gemmes brutes…) : poe.ninja PoE 2 ne cote ni les uniques ni les rares, et
-//! Augur n'interroge pas le site de trade (décision de Max du 18/11/2026).
-//! Une page poe.ninja est téléchargée à la demande et gardée 30 minutes :
-//! relire plusieurs objets de la même famille ne refait aucune requête.
+//! Seuls les objets empilables sont cotés ici (monnaies, essences, Omens, runes,
+//! gemmes brutes…) ; les uniques et les rares passent par `trade_price`.
+//! Source principale : l'échange de devises officiel de GGG (`poe2_exchange`,
+//! décision de Max du 04/12/2026). Secours : poe.ninja, si l'échange ne répond
+//! pas ou ne connaît pas l'objet. Une page poe.ninja est téléchargée à la
+//! demande et gardée 30 minutes.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use poe2_core::cote;
+use poe2_core::echange;
 use poe2_core::forge::ninja::API;
 use poe2_core::parser::{self, Objet};
 use serde_json::Value;
@@ -65,8 +67,15 @@ impl Poe2Ninja {
     }
 }
 
-/// Page poe.ninja des monnaies de la ligue PoE 2 (cours des devises du trade).
+/// Page des monnaies de la ligue PoE 2 (cours des devises du trade), au format poe.ninja :
+/// échange de devises officiel, sinon poe.ninja.
 pub async fn page_devises(app: &AppHandle) -> Result<Value, AppError> {
+    if let Ok((_, c)) = crate::poe2_exchange::cours(app, None).await {
+        let page = echange::page(&c.prix, Some("Currency"));
+        if cote::exalts_par_divine(&page).is_some() {
+            return Ok(page);
+        }
+    }
     let ligue = app
         .state::<crate::settings::SettingsStore>()
         .get()
@@ -107,7 +116,8 @@ fn non_cote(message: impl Into<String>) -> AppError {
     app_error(ErrorCode::Unsupported, message.into())
 }
 
-/// Cote poe.ninja de l'objet copié (ligue PoE 2 des Réglages).
+/// Cote de l'objet copié (ligue PoE 2 des Réglages) : échange de devises officiel, sinon
+/// poe.ninja.
 pub async fn estimer(app: &AppHandle, item: &ParsedItem) -> Result<PriceEstimate, AppError> {
     let objet: Objet = parser::parser(&item.raw_text)
         .map_err(|e| app_error(ErrorCode::ParseFailed, e.to_string()))?;
@@ -122,6 +132,14 @@ pub async fn estimer(app: &AppHandle, item: &ParsedItem) -> Result<PriceEstimate
         .get()
         .league_for(Game::Poe2)
         .to_string();
+    if let Ok((_, c)) = crate::poe2_exchange::cours(app, Some(&ligue)).await {
+        let page = echange::page(&c.prix, None);
+        if let Some(cote) = cote::coter(&page, &objet) {
+            let divine = c.prix.get(echange::DIVINE).copied();
+            let date = crate::time::rfc3339_from_unix(i64::try_from(c.jusqua).unwrap_or(0));
+            return Ok(estimation(&cote, divine, &ligue, date));
+        }
+    }
     let client = crate::forge_prices::client(&app.package_info().version.to_string())?;
     let ninja = app.state::<Poe2Ninja>();
     for categorie in pages {

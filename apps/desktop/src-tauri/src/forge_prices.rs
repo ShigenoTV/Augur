@@ -1,6 +1,7 @@
 //! Table de prix de Forge (`forge-prix.json` dans le dossier de configuration Augur).
 //!
-//! Prix en Exalted Orbs : corrections du joueur, sinon dernier relevé poe.ninja, sinon valeurs
+//! Prix en Exalted Orbs : corrections du joueur, sinon dernier relevé du marché (échange de devises
+//! officiel de GGG, complété par poe.ninja), sinon valeurs
 //! indicatives (`poe2_core::forge::prix`). Le fichier est écrit uniquement par le cœur Rust ; un
 //! fichier abîmé ou ancien est réparé au chargement.
 //!
@@ -14,6 +15,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use poe2_core::echange;
 use poe2_core::forge::ninja::{self, ReleveMarche};
 use poe2_core::forge::prix::TablePrix;
 use tauri::{AppHandle, Manager};
@@ -120,26 +122,60 @@ pub async fn leagues(version: &str, game: crate::game::Game) -> Result<Vec<Strin
     Ok(list)
 }
 
-/// Télécharge un relevé poe.ninja (ligue courante si `ligue` est vide).
+/// La page officielle d'une catégorie suffit-elle ? Toutes les monnaies suivies par la Forge
+/// doivent y être (Essences et Alloys : au moins une ligne, les absentes gardent leur prix précédent).
+fn couvre(page: &serde_json::Value, categorie: &str) -> bool {
+    let ids: Vec<&str> = page["lines"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|l| l["id"].as_str())
+        .collect();
+    if categorie == ninja::CATEGORIE_ESSENCES || categorie == ninja::CATEGORIE_ALLOYS {
+        return !ids.is_empty();
+    }
+    ninja::SOURCES
+        .iter()
+        .filter(|(_, c, _)| *c == categorie)
+        .all(|(_, _, id)| ids.contains(id))
+}
+
+/// Télécharge un relevé (ligue courante si `ligue` est vide) : échange de devises officiel d'abord,
+/// poe.ninja pour ce qui y manque ou s'il ne répond pas (décision de Max du 04/12/2026).
 async fn fetch(
-    version: &str,
+    app: &AppHandle,
     ligue: &str,
     precedent: Option<&ReleveMarche>,
 ) -> Result<ReleveMarche, AppError> {
-    let client = client(version)?;
+    let client = client(&app.package_info().version.to_string())?;
     let ligue = match ligue.trim() {
         "" => ninja::premiere_ligue(&get_json(&client, &format!("{}/leagues", ninja::API)).await?)
             .map_err(|e| network(e.to_string()))?,
         l => l.to_string(),
     };
+    let officiel = crate::poe2_exchange::cours(app, Some(&ligue)).await.ok();
     let mut reponses = Vec::new();
     for categorie in ninja::CATEGORIES {
-        let url = format!(
-            "{}/exchange/current/overview?league={}&type={categorie}",
-            ninja::API,
-            encode(&ligue)
-        );
-        reponses.push((categorie, get_json(&client, &url).await?));
+        let page = officiel
+            .as_ref()
+            .map(|(_, c)| echange::page(&c.prix, Some(categorie)))
+            .filter(|p| p["lines"].as_array().is_some_and(|l| !l.is_empty()));
+        if !page.as_ref().is_some_and(|p| couvre(p, categorie)) {
+            let url = format!(
+                "{}/exchange/current/overview?league={}&type={categorie}",
+                ninja::API,
+                encode(&ligue)
+            );
+            match get_json(&client, &url).await {
+                Ok(doc) => reponses.push((categorie, doc)),
+                Err(_) if page.is_some() => {}
+                Err(e) => return Err(e),
+            }
+        }
+        // Après la page poe.ninja : les cours officiels l'emportent.
+        if let Some(p) = page {
+            reponses.push((categorie, p));
+        }
     }
     ninja::releve(&ligue, now_unix(), &reponses, precedent).map_err(|e| network(e.to_string()))
 }
@@ -236,8 +272,7 @@ impl ForgePrices {
                 "Actualisation des prix déjà en cours.",
             ));
         }
-        let version = app.package_info().version.to_string();
-        let res = fetch(&version, ligue, precedent.as_ref()).await;
+        let res = fetch(app, ligue, precedent.as_ref()).await;
         self.fetching.store(false, Ordering::SeqCst);
         match res {
             Ok(releve) => {
@@ -265,6 +300,24 @@ mod tests {
         let t = read(br#"{"corrections":{"exalt":3}}"#);
         assert_eq!(t.prix["exalt"], 3.0);
         assert_eq!(t.prix.len(), TablePrix::indicative().prix.len());
+    }
+
+    #[test]
+    fn page_officielle_complete_ou_non() {
+        let page = |ids: &[&str]| serde_json::json!({ "lines": ids.iter().map(|i| serde_json::json!({ "id": i, "primaryValue": 1.0 })).collect::<Vec<_>>() });
+        let devises: Vec<&str> = ninja::SOURCES
+            .iter()
+            .filter(|(_, c, _)| *c == "Currency")
+            .map(|(_, _, id)| *id)
+            .collect();
+        assert!(couvre(&page(&devises), "Currency"));
+        // Une monnaie de la Forge absente : poe.ninja complète.
+        assert!(!couvre(&page(&devises[1..]), "Currency"));
+        assert!(couvre(
+            &page(&["essence-of-ice"]),
+            ninja::CATEGORIE_ESSENCES
+        ));
+        assert!(!couvre(&page(&[]), ninja::CATEGORIE_ESSENCES));
     }
 
     #[test]

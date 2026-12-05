@@ -1,0 +1,173 @@
+{
+ "next_change_id": 1796421600,
+ "markets": [
+  {
+   "league": "Runes of Aldur",
+   "market_id": "Metadata/Items/Currency/CurrencyRerollRare|Metadata/Items/Currency/CurrencyModValues",
+   "market_pair": [
+    "Metadata/Items/Currency/CurrencyRerollRare",
+    "Metadata/Items/Currency/CurrencyModValues"
+   ],
+   "volume_traded": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 4115,
+    "Metadata/Items/Currency/CurrencyModValues": 527
+   },
+   "lowest_stock": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 34566,
+    "Metadata/Items/Currency/CurrencyModValues": 3132
+   },
+   "highest_stock": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 36083,
+    "Metadata/Items/Currency/CurrencyModValues": 5278
+   },
+   "lowest_ratio": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 7,
+    "Metadata/Items/Currency/CurrencyModValues": 1
+   },
+   "highest_ratio": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 9,
+    "Metadata/Items/Currency/CurrencyModValues": 1
+   }
+  },
+  {
+   "league": "Runes of Aldur",
+   "market_id": "Metadata/Items/Currency/CurrencyRerollRare|Metadata/Items/Currency/CurrencyAddModToRare",
+   "market_pair": [
+    "Metadata/Items/Currency/CurrencyRerollRare",
+    "Metadata/Items/Currency/CurrencyAddModToRare"
+   ],
+   "volume_traded": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 88,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 3488
+   },
+   "lowest_stock": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 357,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 140907
+   },
+   "highest_stock": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 372,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 143119
+   },
+   "lowest_ratio": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 68
+   },
+   "highest_ratio": {
+    "Metadata/Items/Currency/CurrencyRerollRare": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 36
+   }
+  },
+  {
+   "league": "Runes of Aldur",
+   "market_id": "Metadata/Items/Currency/CurrencyModValues|Metadata/Items/Currency/CurrencyAddModToRare",
+   "market_pair": [
+    "Metadata/Items/Currency/CurrencyModValues",
+    "Metadata/Items/Currency/CurrencyAddModToRare"
+   ],
+   "volume_traded": {
+    "Metadata/Items/Currency/CurrencyModValues": 33,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 16307
+   },
+   "lowest_stock": {
+    "Metadata/Items/Currency/CurrencyModValues": 286,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 1973348
+   },
+   "highest_stock": {
+    "Metadata/Items/Currency/CurrencyModValues": 292,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 1984652
+   },
+   "lowest_ratio": {
+    "Metadata/Items/Currency/CurrencyModValues": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 624
+   },
+   "highest_ratio": {
+    "Metadata/Items/Currency/CurrencyModValues": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 471
+   }
+  },
+  {
+   "league": "Runes of Aldur",
+   "market_id": "Metadata/Items/Currency/CurrencyAddModToRare|Metadata/Items/Currency/CurrencyAddModToMagic",
+   "market_pair": [
+    "Metadata/Items/Currency/CurrencyAddModToRare",
+    "Metadata/Items/Currency/CurrencyAddModToMagic"
+   ],
+   "volume_traded": {
+    "Metadata/Items/Currency/CurrencyAddModToRare": 1,
+    "Metadata/Items/Currency/CurrencyAddModToMagic": 100
+   },
+   "lowest_stock": {
+    "Metadata/Items/Currency/CurrencyAddModToRare": 351,
+    "Metadata/Items/Currency/CurrencyAddModToMagic": 7492
+   },
+   "highest_stock": {
+    "Metadata/Items/Currency/CurrencyAddModToRare": 356,
+    "Metadata/Items/Currency/CurrencyAddModToMagic": 7492
+   },
+   "lowest_ratio": {
+    "Metadata/Items/Currency/CurrencyAddModToRare": 1,
+    "Metadata/Items/Currency/CurrencyAddModToMagic": 100
+   },
+   "highest_ratio": {
+    "Metadata/Items/Currency/CurrencyAddModToRare": 1,
+    "Metadata/Items/Currency/CurrencyAddModToMagic": 100
+   }
+  },
+  {
+   "league": "Runes of Aldur",
+   "market_id": "Metadata/Items/Currency/OmenOnChanceAncientOrb|Metadata/Items/Currency/CurrencyAddModToRare",
+   "market_pair": [
+    "Metadata/Items/Currency/OmenOnChanceAncientOrb",
+    "Metadata/Items/Currency/CurrencyAddModToRare"
+   ],
+   "volume_traded": {
+    "Metadata/Items/Currency/OmenOnChanceAncientOrb": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 12
+   },
+   "lowest_stock": {
+    "Metadata/Items/Currency/OmenOnChanceAncientOrb": 0,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 160
+   },
+   "highest_stock": {
+    "Metadata/Items/Currency/OmenOnChanceAncientOrb": 0,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 237
+   },
+   "lowest_ratio": {
+    "Metadata/Items/Currency/OmenOnChanceAncientOrb": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 12
+   },
+   "highest_ratio": {
+    "Metadata/Items/Currency/OmenOnChanceAncientOrb": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 12
+   }
+  },
+  {
+   "league": "Standard",
+   "market_id": "Metadata/Items/Currency/CurrencyModValues|Metadata/Items/Currency/CurrencyAddModToRare",
+   "market_pair": [
+    "Metadata/Items/Currency/CurrencyModValues",
+    "Metadata/Items/Currency/CurrencyAddModToRare"
+   ],
+   "volume_traded": {
+    "Metadata/Items/Currency/CurrencyModValues": 19,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 4768
+   },
+   "lowest_stock": {
+    "Metadata/Items/Currency/CurrencyModValues": 426,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 719258
+   },
+   "highest_stock": {
+    "Metadata/Items/Currency/CurrencyModValues": 447,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 726624
+   },
+   "lowest_ratio": {
+    "Metadata/Items/Currency/CurrencyModValues": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 500
+   },
+   "highest_ratio": {
+    "Metadata/Items/Currency/CurrencyModValues": 1,
+    "Metadata/Items/Currency/CurrencyAddModToRare": 230
+   }
+  }
+ ]
+}

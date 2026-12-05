@@ -255,7 +255,7 @@ function PriceTable({
 }: {
   prices: ForgePrices | null;
   catalogue: ForgeCatalogueEntry[];
-  /** Ligue poe.ninja choisie dans Réglages. */
+  /** Ligue des prix choisie dans Réglages. */
   ligue: string;
   onReglages?: () => void;
   onPrices: (p: ForgePrices) => void;
@@ -313,7 +313,7 @@ function PriceTable({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <p className="flex flex-col gap-1 text-xs text-text-subtle">
-          {t("Ligue poe.ninja")}
+          {t("Ligue des prix")}
           <span className="py-1.5 text-sm text-text-primary">
             {ligue}
             {onReglages && (
@@ -326,10 +326,10 @@ function PriceTable({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void run(() => commands.refreshForgePrices(ligue), nt("Prix actualisés depuis poe.ninja."))}
+          onClick={() => void run(() => commands.refreshForgePrices(ligue), nt("Prix actualisés."))}
           className={btnSecondary}
         >
-          {t("Actualiser depuis poe.ninja")}
+          {t("Actualiser les prix")}
         </button>
         <span className="text-xs text-text-subtle">
           {marche
@@ -373,7 +373,7 @@ function PriceTable({
         {error && <span className="text-xs text-signal-loss">{t(error)}</span>}
       </div>
       <p className="text-xs text-text-subtle">
-        {t("Prix en Exalted Orbs. Ta saisie l'emporte sur poe.ninja, qui l'emporte sur les valeurs indicatives. La base neuve et sa revente n'ont pas de cote : saisis-les. Une Essence ou un Alloy sans prix n'est pas proposé dans les plans.")}
+        {t("Prix en Exalted Orbs. Ta saisie l'emporte sur la cote du marché, qui l'emporte sur les valeurs indicatives. La base neuve et sa revente n'ont pas de cote : saisis-les. Une Essence ou un Alloy sans prix n'est pas proposé dans les plans.")}
       </p>
     </div>
   );

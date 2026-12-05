@@ -84,7 +84,7 @@ export function LangueCard({ settings, onSettings }: { settings: Settings | null
   );
 }
 
-/** Ligue poe.ninja utilisée pour les prix de la Forge, choisie dans une liste. */
+/** Ligue des prix utilisée pour les prix de la Forge, choisie dans une liste. */
 export function LeagueCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
   const [ligues, setLigues] = useState<string[] | null>(null);
   const [horsLigne, setHorsLigne] = useState(false);
@@ -125,7 +125,7 @@ export function LeagueCard({ settings, onSettings }: { settings: Settings | null
       <p className="text-text-muted">
         {game === "poe1"
           ? t("Ligue de PoE 1 : elle servira aux prix et à la recherche sur le site de trade.")
-          : t("Les prix de la Forge sont relevés sur poe.ninja pour cette ligue.")}
+          : t("Les prix des devises et de la Forge sont relevés pour cette ligue.")}
       </p>
       <select
         value={actuelle}
@@ -142,7 +142,7 @@ export function LeagueCard({ settings, onSettings }: { settings: Settings | null
         ))}
       </select>
       {horsLigne && (
-        <p className="text-xs text-text-subtle">{t("poe.ninja ne répond pas : liste réduite, réessaie plus tard.")}</p>
+        <p className="text-xs text-text-subtle">{t("Liste des ligues indisponible : liste réduite, réessaie plus tard.")}</p>
       )}
       {info && <p className="text-xs text-signal-gain">{info}</p>}
       {error && (

@@ -218,7 +218,7 @@ def test_commande_complete(tmp_path: Path) -> None:
     trade = json.loads((racine / "crates/poe2-core/data/trade-stats.json").read_text(encoding="utf-8"))
     assert "stats" in trade and "sans_stat" in trade
     premier = _embarques(racine)
-    assert len(premier) == 4
+    assert len(premier) == 5
 
     # Deuxième passage, mêmes sources : rien ne change, sortie déterministe.
     lire, _ = _faux_reseau(SKILLS, TREE)
