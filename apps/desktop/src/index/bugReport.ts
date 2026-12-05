@@ -56,6 +56,7 @@ export const MODULES_IDEE = [
   "Atlas Ledger",
   "Coffres",
   "Prix et recherche sur le trade",
+  "Outils (session de mesures, banc d'essai)",
   "Réglages",
   "Nouvelle fonction",
   "Autre",

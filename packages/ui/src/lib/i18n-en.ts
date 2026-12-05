@@ -361,6 +361,7 @@ export const EN: Record<string, string> = {
   "Atlas Ledger": "Atlas Ledger",
   "Autre": "Other",
   "Prix et recherche sur le trade": "Prices and trade search",
+  "Outils (session de mesures, banc d'essai)": "Tools (measuring session, test bench)",
   "Nouvelle fonction": "New feature",
   "La copie du diagnostic fonctionne dans l'application.": "Copying the diagnostics works in the app.",
   "Diagnostic copié : colle-le dans un ticket ou un message à Max.": "Diagnostics copied: paste them into a ticket or a message to Max.",
