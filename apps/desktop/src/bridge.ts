@@ -111,7 +111,8 @@ export type StashSnapshot = {
   chaos: number;
   coursDivine: number | null;
   onglets: { index: number; nom: string; chaos: number; objets: number }[];
-  lignes: { nom: string; quantite: number; chaos: number }[];
+  /** `onglets` : où se trouve l'objet (absent des relevés d'avant la v0.1.47). */
+  lignes: { nom: string; quantite: number; chaos: number; onglets?: string[] }[];
   nonCotes: number;
 };
 

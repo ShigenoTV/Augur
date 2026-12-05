@@ -164,6 +164,19 @@ pub struct LigneReleve {
     pub quantite: u32,
     /// Valeur totale en Chaos (quantité × cote).
     pub chaos: f64,
+    /// Onglets où se trouve l'objet, dans l'ordre des onglets du coffre.
+    /// Vide dans les relevés d'avant la v0.1.47.
+    #[serde(default)]
+    pub onglets: Vec<String>,
+}
+
+/// Nom affiché d'un onglet (son numéro, compté à partir de 1, s'il n'a pas de nom).
+fn nom_onglet(o: &Onglet) -> String {
+    if o.nom.trim().is_empty() {
+        format!("#{}", o.index + 1)
+    } else {
+        o.nom.clone()
+    }
 }
 
 /// Valeur d'un onglet.
@@ -216,7 +229,7 @@ pub fn evaluer(
     pages: &dyn Fn(Page) -> Option<Value>,
     cours_divine: Option<f64>,
 ) -> Releve {
-    let mut par_nom: BTreeMap<String, (u32, f64)> = BTreeMap::new();
+    let mut par_nom: BTreeMap<String, (u32, f64, Vec<String>)> = BTreeMap::new();
     let mut valeurs = Vec::new();
     let mut non_cotes = 0;
     let mut total = 0.0;
@@ -230,6 +243,10 @@ pub fn evaluer(
                     let e = par_nom.entry(o.libelle()).or_default();
                     e.0 += o.quantite;
                     e.1 += v;
+                    let nom = nom_onglet(onglet);
+                    if !e.2.contains(&nom) {
+                        e.2.push(nom);
+                    }
                 }
                 None => non_cotes += 1,
             }
@@ -244,10 +261,11 @@ pub fn evaluer(
     }
     let mut lignes: Vec<LigneReleve> = par_nom
         .into_iter()
-        .map(|(nom, (quantite, chaos))| LigneReleve {
+        .map(|(nom, (quantite, chaos, onglets))| LigneReleve {
             nom,
             quantite,
             chaos: (chaos * 10.0).round() / 10.0,
+            onglets,
         })
         .collect();
     lignes.sort_by(|a, b| b.chaos.total_cmp(&a.chaos).then_with(|| a.nom.cmp(&b.nom)));
@@ -407,7 +425,46 @@ mod tests {
         );
         assert_eq!(r.non_cotes, 2); // le contrat rare et la Rogue's Marker
         assert_eq!(r.lignes[0].nom, "The Covenant");
+        assert_eq!(r.lignes[0].onglets, vec!["Devises".to_string()]);
         assert_eq!(r.onglets[0].objets, 6);
+    }
+
+    #[test]
+    fn indique_les_onglets_de_chaque_objet() {
+        let doc = donnees("stash-onglet.json");
+        let objets = objets(&doc);
+        let divines: Vec<ObjetCoffre> = objets
+            .iter()
+            .filter(|o| o.objet.base == "Divine Orb")
+            .cloned()
+            .collect();
+        let onglet = |index, nom: &str| Onglet {
+            index,
+            nom: nom.into(),
+            genre: String::new(),
+        };
+        let r = evaluer(
+            "t".into(),
+            "Standard".into(),
+            &[
+                (onglet(0, "Devises"), divines.clone()),
+                (onglet(4, "Vrac"), divines.clone()),
+                (onglet(7, ""), divines.clone()),
+                (onglet(9, "Vrac"), divines),
+            ],
+            &pages,
+            None,
+        );
+        assert_eq!(r.lignes.len(), 1);
+        assert_eq!(r.lignes[0].quantite, 12);
+        assert_eq!(r.lignes[0].onglets, vec!["Devises", "Vrac", "#8"]);
+    }
+
+    #[test]
+    fn lit_un_ancien_releve_sans_onglets_par_objet() {
+        let l: LigneReleve =
+            serde_json::from_str(r#"{"nom":"Divine Orb","quantite":3,"chaos":234}"#).unwrap();
+        assert!(l.onglets.is_empty());
     }
 
     #[test]
@@ -416,6 +473,7 @@ mod tests {
             nom: nom.into(),
             quantite,
             chaos,
+            onglets: Vec::new(),
         };
         let releve = |chaos, lignes| Releve {
             at: String::new(),

@@ -76,3 +76,17 @@ describe("plusChers", () => {
     expect(plusChers(lignes, "total", 2)).toHaveLength(2);
   });
 });
+
+import { ongletsObjet } from "./StashHistory";
+
+describe("ongletsObjet", () => {
+  it("affiche les onglets de l'objet, puis le nombre restant", () => {
+    expect(ongletsObjet(["Devises"])).toBe("Devises");
+    expect(ongletsObjet(["Devises", "Vrac"])).toBe("Devises, Vrac");
+    expect(ongletsObjet(["Devises", "Vrac", "#8", "Butin"])).toBe("Devises, Vrac +2");
+  });
+  it("met un tiret pour les anciens relevés", () => {
+    expect(ongletsObjet(undefined)).toBe("—");
+    expect(ongletsObjet([])).toBe("—");
+  });
+});

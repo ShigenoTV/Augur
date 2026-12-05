@@ -433,6 +433,7 @@ export const EN: Record<string, string> = {
   "Actualiser la liste": "Refresh the list",
   "Choisir les onglets": "Choose tabs",
   "Onglet {n}": "Tab {n}",
+  "Onglet": "Tab",
   "Chaque onglet est une lecture sur le site (une toutes les 2,5 s, 20 onglets au plus). Les onglets de cartes et d'uniques spéciaux peuvent revenir vides. Les onglets suivis sont propres à chaque ligue : changer de ligue les décoche. La ligue choisie sert aussi aux prix.": "Each tab is one read on the site (one every 2.5 s, 20 tabs at most). Map and special unique tabs may come back empty. Tracked tabs are per league: changing league unticks them. The chosen league is also used for prices.",
   "Relevé en cours…": "Snapshot in progress…",
   "Relever mes coffres": "Snapshot my stash",

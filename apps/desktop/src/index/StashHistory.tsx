@@ -59,7 +59,7 @@ export function plusChers(
   lignes: StashSnapshot["lignes"],
   tri: TriObjets,
   n = 20,
-): { nom: string; quantite: number; chaos: number; unite: number }[] {
+): (StashSnapshot["lignes"][number] & { unite: number })[] {
   return lignes
     .map((l) => ({
       ...l,
@@ -71,6 +71,13 @@ export function plusChers(
         a.nom.localeCompare(b.nom),
     )
     .slice(0, n);
+}
+
+/** Onglets où se trouve l'objet : les `max` premiers, puis « +N ». */
+export function ongletsObjet(onglets: string[] | undefined, max = 2): string {
+  if (!onglets?.length) return "—";
+  const vus = onglets.slice(0, max).join(", ");
+  return onglets.length > max ? `${vus} +${onglets.length - max}` : vus;
 }
 
 /** Les 20 objets les plus précieux du dernier relevé. */
@@ -115,6 +122,7 @@ export function StashTopItems({
           <tr>
             <th className="w-8 py-0.5 text-left font-normal">#</th>
             <th className="py-0.5 text-left font-normal">{t("Objet")}</th>
+            <th className="py-0.5 pl-3 text-left font-normal">{t("Onglet")}</th>
             <th className="py-0.5 text-right font-normal">{t("Quantité")}</th>
             <th className="py-0.5 text-right font-normal">
               {t("Prix à l'unité")}
@@ -129,6 +137,12 @@ export function StashTopItems({
             <tr key={l.nom} className="border-t border-ink-800">
               <td className="py-0.5 text-text-subtle tabular-nums">{i + 1}</td>
               <td className="py-0.5 text-text-muted">{l.nom}</td>
+              <td
+                className="max-w-[10rem] truncate py-0.5 pl-3 text-text-subtle"
+                title={l.onglets?.join(", ")}
+              >
+                {ongletsObjet(l.onglets)}
+              </td>
               <td className="py-0.5 text-right tabular-nums">
                 {l.quantite.toLocaleString(locale())}
               </td>
