@@ -1,5 +1,5 @@
 name: Report a bug (English)
-description: "Something doesn't work in Augur (overlay, Forge, Atlas Ledger, installation, updates). Easiest way: the « Report a bug » button in Augur."
+description: "Something doesn't work in Augur (overlay, Forge, Atlas Ledger, stash, installation, updates). Easiest way: the « Report a bug » button in Augur."
 title: "[Bug] "
 labels: ["bêta", "bug"]
 body:
@@ -20,6 +20,7 @@ body:
         - Forge
         - Measuring session
         - Atlas Ledger
+        - Stash
         - Settings
         - Updates
         - Other
