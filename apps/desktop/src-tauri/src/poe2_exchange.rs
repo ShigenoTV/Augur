@@ -214,12 +214,7 @@ impl Poe2Exchange {
         }
         let c = Cours {
             prix,
-            jusqua: digests
-                .iter()
-                .map(|d| d.next_change_id)
-                .max()
-                .unwrap_or(heures[0])
-                + 3600,
+            jusqua: fin_des_heures(&digests, heures[0]),
         };
         // Toutes les heures lues : le calcul est réutilisable jusqu'à la prochaine heure.
         if digests.len() == heures.len() {
@@ -227,6 +222,17 @@ impl Poe2Exchange {
         }
         Ok(c)
     }
+}
+
+/// Fin de la dernière heure comptée (unix). Le digest de l'heure `h` porte
+/// `next_change_id = h + 3600` : c'est déjà la fin de l'heure, il ne faut rien y ajouter
+/// (sinon l'overlay date les cours d'une heure dans le futur et affiche « à l'instant »).
+fn fin_des_heures(digests: &[Digest], plus_recente: u64) -> u64 {
+    digests
+        .iter()
+        .map(|d| d.next_change_id)
+        .max()
+        .unwrap_or(plus_recente + 3600)
 }
 
 /// Client HTTP de l'échange (même fournisseur de chiffrement que celui de poe.ninja).
@@ -254,4 +260,30 @@ pub async fn cours(app: &AppHandle, ligue: Option<&str>) -> Result<(String, Cour
     let client = client(&app.package_info().version.to_string())?;
     let c = app.state::<Poe2Exchange>().cours(&client, &ligue).await?;
     Ok((ligue, c))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn digest(next_change_id: u64) -> Digest {
+        Digest {
+            next_change_id,
+            markets: Vec::new(),
+        }
+    }
+
+    /// Réponse réelle du 05/12/2026 : l'heure 07:00 UTC (1796454000) porte
+    /// `next_change_id` = 08:00 UTC (1796457600), la fin de l'heure.
+    #[test]
+    fn les_cours_datent_de_la_fin_de_la_derniere_heure() {
+        let digests = [digest(1_796_457_600), digest(1_796_454_000)];
+        assert_eq!(fin_des_heures(&digests, 1_796_454_000), 1_796_457_600);
+        assert!(fin_des_heures(&digests, 1_796_454_000) <= now_unix());
+    }
+
+    #[test]
+    fn sans_digest_la_fin_de_l_heure_demandee() {
+        assert_eq!(fin_des_heures(&[], 1_796_454_000), 1_796_457_600);
+    }
 }
