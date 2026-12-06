@@ -56,6 +56,7 @@ pub const VOULUS_MAX: usize = 6;
 pub const TRANSMUTATION: &str = "Orb of Transmutation";
 pub const REGAL: &str = "Regal Orb";
 pub const EXALTED: &str = "Exalted Orb";
+pub const DOMINANCE: &str = "Orb of Dominance";
 pub const ANNULMENT: &str = "Orb of Annulment";
 pub const ELDRITCH_CHAOS: &str = "Eldritch Chaos Orb";
 pub const ELDRITCH_EXALTED: &str = "Eldritch Exalted Orb";
@@ -2590,10 +2591,13 @@ fn bicgstab(a: &[Vec<(usize, f64)>], b: &[f64]) -> Option<Vec<f64>> {
     let mut z = vec![0.0; n];
     let mut t = vec![0.0; n];
     let mut sv = vec![0.0; n];
+    // Meilleur itéré : rendu si la méthode stagne près du but (grand système mal conditionné).
+    let mut meilleur: (f64, Vec<f64>) = (f64::INFINITY, Vec::new());
+    let repli = |m: (f64, Vec<f64>)| (m.0 <= 1e-8 * norme_b).then_some(m.1);
     for _ in 0..5_000 {
         let rho1 = dot(&r0, &r);
         if rho1.abs() < 1e-300 {
-            return None;
+            return repli(meilleur);
         }
         let beta = (rho1 / rho) * (alpha / omega);
         rho = rho1;
@@ -2604,7 +2608,7 @@ fn bicgstab(a: &[Vec<(usize, f64)>], b: &[f64]) -> Option<Vec<f64>> {
         mul(&y, &mut v);
         let d = dot(&r0, &v);
         if d.abs() < 1e-300 {
-            return None;
+            return repli(meilleur);
         }
         alpha = rho / d;
         for i in 0..n {
@@ -2622,7 +2626,7 @@ fn bicgstab(a: &[Vec<(usize, f64)>], b: &[f64]) -> Option<Vec<f64>> {
         mul(&z, &mut t);
         let tt = dot(&t, &t);
         if tt < 1e-300 {
-            return None;
+            return repli(meilleur);
         }
         omega = dot(&t, &sv) / tt;
         for i in 0..n {
@@ -2631,16 +2635,19 @@ fn bicgstab(a: &[Vec<(usize, f64)>], b: &[f64]) -> Option<Vec<f64>> {
         }
         let res = dot(&r, &r).sqrt();
         if !res.is_finite() || res > 1e14 * norme_b {
-            return None;
+            return repli(meilleur);
         }
         if res <= 1e-12 * norme_b {
             return Some(x);
         }
+        if res < meilleur.0 {
+            meilleur = (res, x.clone());
+        }
         if omega.abs() < 1e-300 {
-            return None;
+            return repli(meilleur);
         }
     }
-    None
+    repli(meilleur)
 }
 
 /// Politique optimale et son coût moyen.
@@ -2824,63 +2831,31 @@ fn plan_avec_conversion(
 ) -> Option<PlanPoe1> {
     let (g2, interdit) = objectif_converti(pb, goal, c)?;
     // objet qui tient déjà l'objectif de remplacement : il ne reste que le changement d'élément
-    let deja_fini = objet.is_some_and(|o| {
-        (0..goal.len()).all(|k| {
-            o.mods
-                .iter()
-                .any(|&i| g2.classify(&pb.pool, i) == Class::Wanted(k))
-        }) && !o
-            .mods
-            .iter()
-            .any(|&i| g2.classify(&pb.pool, i) == Class::Blocked(goal.len()))
-    });
     let libelle = format!("Harvest : {} → {} (à la fin)", c.autre, c.element);
-    let mut plan = if deja_fini {
-        let o = objet.expect("objet");
-        PlanPoe1 {
-            cout_moyen: 0.0,
-            depart: libelle.clone(),
-            actions: Vec::new(),
-            monnaies: Vec::new(),
-            sans_prix: Vec::new(),
-            etapes: vec![EtapePlan {
-                rarete: "Rare".into(),
-                voulus: (0..goal.len()).collect(),
-                mauvais_tiers: Vec::new(),
-                brins: 0,
-                autres_prefixes: o.inconnus[0],
-                autres_suffixes: o.inconnus[1],
-                metamod: o.metamod.clone(),
-                voulus_fractures: Vec::new(),
-                autres_fractures: 0,
-                action: libelle.clone(),
-                reste: c.cout,
-                passages: 1.0,
-                id: 0,
-                cout: c.cout,
-                relance: None,
-                issues: IssuesPlan {
-                    branches: vec![BranchePlan {
-                        vers: None,
-                        probabilite: 1.0,
-                    }],
-                    autres_issues: 0.0,
-                    nombre_autres: 0,
-                },
-            }],
-            racine: 0,
-            relances: Vec::new(),
-            simulation: None,
-        }
-    } else {
-        plan_depuis(&resoudre_interdits(pb, &g2, prix, objet, interdit)?)
+    let mut plan = match objet {
+        Some(o) if tient(pb, &g2, goal.len(), interdit, o) => plan_fini(goal, o, &libelle, c.cout),
+        _ => plan_depuis(&resoudre_interdits(pb, &g2, prix, objet, interdit)?),
     };
-    plan.cout_moyen += c.cout;
-    plan.actions.push(UsageAction {
-        action: libelle,
-        nombre: 1.0,
-    });
-    for (nom, q) in c.monnaies {
+    ajouter_fin(&mut plan, &[(libelle, 1.0)], c.cout, &c.monnaies);
+    Some(plan)
+}
+
+/// Ajoute au plan les actions faites une fois l'objectif de remplacement atteint (changement
+/// d'élément, Orb of Dominance), leur coût sûr et leurs monnaies.
+fn ajouter_fin(
+    plan: &mut PlanPoe1,
+    actions: &[(String, f64)],
+    cout: f64,
+    monnaies: &[(&str, f64)],
+) {
+    plan.cout_moyen += cout;
+    for (a, n) in actions {
+        plan.actions.push(UsageAction {
+            action: a.clone(),
+            nombre: *n,
+        });
+    }
+    for &(nom, q) in monnaies {
         match plan.monnaies.iter_mut().find(|x| x.nom == nom) {
             Some(x) => x.quantite += q,
             None => plan.monnaies.push(Conso {
@@ -2893,16 +2868,313 @@ fn plan_avec_conversion(
         .sort_by(|a, b| b.quantite.total_cmp(&a.quantite));
     plan.actions.sort_by(|a, b| b.nombre.total_cmp(&a.nombre));
     if let Some(sim) = plan.simulation.as_mut() {
-        // le changement s'ajoute à chaque craft, une fois
-        sim.moyenne += c.cout;
-        sim.mediane += c.cout;
-        sim.p90 += c.cout;
-        sim.p99 += c.cout;
+        // la fin s'ajoute à chaque craft, une fois
+        sim.moyenne += cout;
+        sim.mediane += cout;
+        sim.p90 += cout;
+        sim.p99 += cout;
         for q in sim.quantiles.iter_mut() {
-            *q += c.cout;
+            *q += cout;
         }
     }
+}
+
+/// Plan d'un objet qui tient déjà l'objectif de remplacement : une seule étape, la fin.
+fn plan_fini(goal: &Goal, o: &ObjetSolveur, libelle: &str, cout: f64) -> PlanPoe1 {
+    PlanPoe1 {
+        cout_moyen: 0.0,
+        depart: libelle.to_string(),
+        actions: Vec::new(),
+        monnaies: Vec::new(),
+        sans_prix: Vec::new(),
+        etapes: vec![EtapePlan {
+            rarete: "Rare".into(),
+            voulus: (0..goal.len()).collect(),
+            mauvais_tiers: Vec::new(),
+            brins: 0,
+            autres_prefixes: o.inconnus[0],
+            autres_suffixes: o.inconnus[1],
+            metamod: o.metamod.clone(),
+            voulus_fractures: Vec::new(),
+            autres_fractures: 0,
+            action: libelle.to_string(),
+            reste: cout,
+            passages: 1.0,
+            id: 0,
+            cout,
+            relance: None,
+            issues: IssuesPlan {
+                branches: vec![BranchePlan {
+                    vers: None,
+                    probabilite: 1.0,
+                }],
+                autres_issues: 0.0,
+                nombre_autres: 0,
+            },
+        }],
+        racine: 0,
+        relances: Vec::new(),
+        simulation: None,
+    }
+}
+
+/// L'objet tient-il l'objectif `g2` (ses `n` premiers voulus, aucun interdit) ?
+fn tient(pb: &PoolPoe1, g2: &Goal, n: usize, interdits: u8, o: &ObjetSolveur) -> bool {
+    (0..n).all(|k| {
+        o.mods
+            .iter()
+            .any(|&i| g2.classify(&pb.pool, i) == Class::Wanted(k))
+    }) && !o
+        .mods
+        .iter()
+        .any(|&i| matches!(g2.classify(&pb.pool, i), Class::Blocked(k) if interdits >> k & 1 == 1))
+}
+
+/// Mods élevés du pool (« …Maven ») : indice du mod élevé → indice de son mod d'origine.
+fn origines_elevees(pb: &PoolPoe1) -> HashMap<usize, usize> {
+    let Ok(d) = super::donnees::donnees() else {
+        return HashMap::new();
+    };
+    let par_id: HashMap<&str, usize> = pb
+        .pool
+        .affixes
+        .iter()
+        .enumerate()
+        .map(|(i, a)| (a.id.as_str(), i))
+        .collect();
+    d.mods
+        .iter()
+        .filter_map(|m| {
+            let o = m.eleve_de.as_deref()?;
+            Some((*par_id.get(m.id.as_str())?, *par_id.get(o)?))
+        })
+        .collect()
+}
+
+/// Orb of Dominance (règle relevée dans Craft of Exile) : il faut au moins deux mods d'influence ;
+/// l'orbe retire un mod d'influence au hasard (hors côté verrouillé par l'établi), puis élève un mod
+/// d'influence restant au hasard. Avec le côté du mod à élever verrouillé et ce mod seul mod
+/// d'influence de son côté, chaque orbe retire un mod d'influence de l'autre côté ; le mod visé est
+/// élevé au plus tard quand il reste seul, donc à coup sûr.
+///
+/// Objectif : viser le mod d'origine (même groupe, tier du dessous) avec au moins un mod d'influence de
+/// l'autre côté (voulu de plus, n'importe lequel) et aucun autre mod d'influence de son côté (voulu
+/// « interdit »), une place gardée de l'autre côté pour le verrou d'établi ; puis verrou et orbe.
+/// Rend la base avec la place du verrou ôtée, l'objectif, le masque des interdits et le côté du
+/// mod à élever.
+fn objectif_domine(
+    pb: &PoolPoe1,
+    goal: &Goal,
+    k: usize,
+    origines: &HashMap<usize, usize>,
+) -> Option<(PoolPoe1, Goal, u8, usize)> {
+    let pool = &pb.pool;
+    let n = goal.len();
+    if n + 2 > VOULUS_MAX + 1 || pb.influence.is_none() {
+        return None;
+    }
+    let influence = |i: usize| pb.influence_mods.get(i).is_some_and(Option::is_some);
+    let acceptes: Vec<usize> = (0..pool.affixes.len())
+        .filter(|&i| goal.classify(pool, i as AffixIdx) == Class::Wanted(k))
+        .collect();
+    // le voulu n'accepte que des mods élevés
+    let srcs: Vec<usize> = acceptes
+        .iter()
+        .map(|i| origines.get(i).copied())
+        .collect::<Option<Vec<_>>>()?;
+    let &o0 = srcs.first()?;
+    let origine = &pool.affixes[o0];
+    if srcs.iter().any(|&o| pool.affixes[o].group != origine.group) {
+        return None;
+    }
+    // un autre voulu d'influence pourrait être retiré par l'orbe
+    for j in (0..n).filter(|&j| j != k) {
+        if (0..pool.affixes.len())
+            .any(|i| goal.classify(pool, i as AffixIdx) == Class::Wanted(j) && influence(i))
+        {
+            return None;
+        }
+    }
+    let c = cote(origine.slot);
+    let o = 1 - c;
+    // groupes qui ont des mods d'influence, par côté, hors objectif : (seulement des mods d'influence ?)
+    let mut groupes: [BTreeMap<GroupId, (bool, bool)>; 2] = [BTreeMap::new(), BTreeMap::new()];
+    for (i, a) in pool.affixes.iter().enumerate() {
+        if origines.contains_key(&i) {
+            continue;
+        }
+        let x = groupes[cote(a.slot)]
+            .entry(a.group)
+            .or_insert((false, true));
+        x.0 |= influence(i);
+        x.1 &= influence(i) && a.extra_groups.is_empty();
+    }
+    let choisir = |cc: usize, purs: bool| -> Vec<GroupId> {
+        groupes[cc]
+            .iter()
+            .filter(|&(g, &(infl, pur))| {
+                infl && (pur || !purs)
+                    && *g != origine.group
+                    && goal.group_index(*g).is_none()
+                    && !groupes[1 - cc].contains_key(g)
+            })
+            .map(|(g, _)| *g)
+            .collect()
+    };
+    // De l'autre côté, seulement des groupes purs (un mod ordinaire d'un groupe mixte bloquerait le
+    // voulu). De son côté, tout groupe qui a un mod d'influence est interdit : un mod ordinaire d'un
+    // groupe mixte l'est aussi (prudence, il n'y a pas d'autre moyen de l'écarter).
+    let autres_c = choisir(c, false);
+    // Le mod d'influence de l'autre côté : le groupe pur le plus lourd. Viser « n'importe lequel » (une
+    // zone de plusieurs groupes) fausse le modèle : un 2e mod de la zone y serait impossible, alors
+    // qu'il prend une place. Un autre mod d'influence de ce côté reste possible (un « autre ») : il
+    // coûte au plus une orbe de plus, l'orbe le retirant d'abord.
+    let poids_groupe = |g: GroupId| -> u32 {
+        pool.affixes
+            .iter()
+            .filter(|a| a.group == g)
+            .map(|a| a.weight)
+            .sum()
+    };
+    let g1 = choisir(o, true)
+        .into_iter()
+        .max_by_key(|&g| poids_groupe(g))?;
+    let premier = |g: GroupId| pool.affixes.iter().find(|a| a.group == g);
+    let a1 = premier(g1)?;
+    let mut voulus = goal.wanted.clone();
+    voulus[k] = WantedAffix {
+        group: origine.group,
+        family: origine.family_id,
+        max_tier: srcs.iter().map(|&i| pool.affixes[i].tier).max()?,
+    };
+    voulus.push(WantedAffix {
+        group: g1,
+        family: a1.family_id,
+        max_tier: u8::MAX,
+    });
+    let mut interdits = 0u8;
+    if let Some(&g2) = autres_c.first() {
+        if n + 2 > VOULUS_MAX {
+            return None;
+        }
+        voulus.push(WantedAffix {
+            group: g2,
+            family: premier(g2)?.family_id,
+            max_tier: 0,
+        });
+        interdits = 1 << (n + 1);
+    }
+    // l'interdit ne prend pas de place voulue
+    let extra = match (interdits != 0, c) {
+        (false, _) => (0, 0),
+        (true, 0) => (1, 0),
+        (true, _) => (0, 1),
+    };
+    // une place de l'autre côté pour le verrou d'établi
+    let mut pb2 = pb.clone();
+    if o == 0 {
+        pb2.pool.cap_delta.0 -= 1;
+    } else {
+        pb2.pool.cap_delta.1 -= 1;
+    }
+    let mut g2 = Goal::with_extra(&pb2.pool, &voulus, extra).ok()?;
+    for (i, a) in pool.affixes.iter().enumerate() {
+        if a.group == g1 {
+            g2.accepter(pool, n, i);
+        }
+    }
+    if interdits != 0 {
+        g2.refuser_tout(n + 1);
+        for &g in &autres_c[1..] {
+            g2.ajouter_zone(n + 1, g);
+        }
+    }
+    Some((pb2, g2, interdits, c))
+}
+
+/// Plan : l'objectif de [`objectif_domine`], puis le verrou d'établi et l'Orb of Dominance.
+fn plan_avec_dominance(
+    pb: &PoolPoe1,
+    goal: &Goal,
+    prix: &BTreeMap<String, f64>,
+    objet: Option<&ObjetSolveur>,
+    k: usize,
+    origines: &HashMap<usize, usize>,
+) -> Option<PlanPoe1> {
+    let pool = &pb.pool;
+    let n = goal.len();
+    let (pb2, g2, interdits, c) = objectif_domine(pb, goal, k, origines)?;
+    let (verrou, cout_verrou) = verrou_dominance(pb, prix, c)?;
+    let p_dom = *prix.get(DOMINANCE)?;
+    let texte = &pool.affixes[verrou.affixe as usize].text;
+    let libelle = format!("Établi : {texte}, puis {DOMINANCE} (à la fin)");
+    let cout = cout_verrou + p_dom;
+    // objet déjà prêt : les autres voulus, le mod d'origine seul mod d'influence de son côté, et au
+    // moins un mod d'influence de l'autre côté
+    let pret = objet.is_some_and(|ob| {
+        let infl = |i: AffixIdx| {
+            pb.influence_mods
+                .get(i as usize)
+                .is_some_and(Option::is_some)
+        };
+        let cote_de = |i: AffixIdx| cote(pool.affixes[i as usize].slot);
+        (0..n).all(|j| {
+            ob.mods
+                .iter()
+                .any(|&i| g2.classify(pool, i) == Class::Wanted(j))
+        }) && ob
+            .mods
+            .iter()
+            .all(|&i| !infl(i) || cote_de(i) != c || g2.classify(pool, i) == Class::Wanted(k))
+            && ob.mods.iter().any(|&i| infl(i) && cote_de(i) != c)
+    });
+    let mut plan = if pret {
+        plan_fini(goal, objet.expect("objet"), &libelle, cout)
+    } else {
+        plan_depuis(&resoudre_interdits(&pb2, &g2, prix, objet, interdits)?)
+    };
+    let monnaies: Vec<(&str, f64)> = verrou
+        .cout
+        .iter()
+        .map(|(m, q)| (m.as_str(), f64::from(*q)))
+        .chain([(DOMINANCE, 1.0)])
+        .collect();
+    ajouter_fin(
+        &mut plan,
+        &[(format!("Établi : {texte}"), 1.0), (DOMINANCE.into(), 1.0)],
+        cout,
+        &monnaies,
+    );
     Some(plan)
+}
+
+/// Verrou d'établi du côté `c` (« Prefixes / Suffixes Cannot Be Changed ») le moins cher, et son coût.
+fn verrou_dominance<'a>(
+    pb: &'a PoolPoe1,
+    prix: &BTreeMap<String, f64>,
+    c: usize,
+) -> Option<(&'a super::donnees::EtabliBase, f64)> {
+    let pool = &pb.pool;
+    let voulu = if c == 0 {
+        Meta::VerrouPrefixes
+    } else {
+        Meta::VerrouSuffixes
+    };
+    pb.etabli
+        .iter()
+        .filter_map(|e| {
+            let a = &pool.affixes[e.affixe as usize];
+            (metamod(&a.id) == Some(voulu)).then(|| {
+                let cout: Option<f64> = e
+                    .cout
+                    .iter()
+                    .map(|(m, q)| prix.get(m).map(|p| p * f64::from(*q)))
+                    .sum();
+                (e, cout)
+            })
+        })
+        .filter_map(|(e, c)| Some((e, c?)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
 }
 
 /// Objet déjà en possession, d'où le plan repart (au lieu d'un objet Normal).
@@ -2945,6 +3217,19 @@ pub fn plan_depuis_objet(
                 .is_none_or(|d| p.cout_moyen < d.cout_moyen * 0.99)
         {
             meilleur = Some(p);
+        }
+    }
+    // Orb of Dominance : un voulu qui n'accepte que des mods élevés.
+    let origines = origines_elevees(pb);
+    if !origines.is_empty() {
+        for k in 0..goal.len() {
+            if let Some(p) = plan_avec_dominance(pb, goal, prix, objet, k, &origines)
+                && meilleur
+                    .as_ref()
+                    .is_none_or(|d| p.cout_moyen < d.cout_moyen * 0.99)
+            {
+                meilleur = Some(p);
+            }
         }
     }
     meilleur
@@ -3683,13 +3968,24 @@ fn resoudre_interdits<'a>(
     // Itération de politique : meilleure action de chaque état au vu des valeurs exactes de la
     // politique en cours, puis nouvelle évaluation, jusqu'à stabilité.
     for _ in 0..200 {
+        let avant = politique.clone();
         if !g.ameliorer(&vals, &x, &mut politique) {
             break;
         }
-        (vals, x) = g
-            .evaluer(&politique, &[&|a: &Action| a.cout])?
-            .into_iter()
-            .next()?;
+        // une action ex aequo peut fermer un cycle qui n'aboutit pas : on le défait
+        g.reparer(&mut politique, &vals, &x);
+        match g
+            .evaluer(&politique, &[&|a: &Action| a.cout])
+            .and_then(|r| r.into_iter().next())
+        {
+            Some(r) => (vals, x) = r,
+            // politique qui n'aboutit plus (cycle sans coût entre actions ex aequo) : on garde la
+            // dernière qui aboutit
+            None => {
+                politique = avant;
+                break;
+            }
+        }
     }
     let cout_moyen = vals[depart];
     if !cout_moyen.is_finite() || cout_moyen >= 1e8 {
@@ -4660,6 +4956,115 @@ mod tests {
             fini.actions
         );
         assert_eq!(fini.etapes.len(), 1);
+    }
+
+    /// Orb of Dominance : un mod élevé voulu (Elder, bottes) passe par son mod d'origine, un mod
+    /// d'influence de l'autre côté, le verrou d'établi et l'orbe ; le plan suit la simulation sur le
+    /// moteur exact, où l'orbe est rejouée selon la règle de Craft of Exile.
+    #[test]
+    fn orb_of_dominance_conforme_a_la_simulation() {
+        const BOTTES: &str = "Metadata/Items/Armours/Boots/BootsStr10";
+        let pb = construire_pool(BOTTES, 84, Some("Elder")).unwrap();
+        let voulus = [voulu(&pb.pool, "IncreasedDurationBootsUberMaven")];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let mut prix = cote_marche();
+        prix.insert(DOMINANCE.into(), 5.0);
+        prix.insert("Blessed Orb".into(), 0.1);
+        // le mod élevé ne se tire jamais : sans l'orbe, pas de plan
+        assert!(resoudre(&pb, &goal, &prix).is_none());
+        let plan = plan_depuis_objet(&pb, &goal, &prix, None).unwrap();
+        assert!(
+            plan.actions.iter().any(|a| a.action == DOMINANCE),
+            "{:?}",
+            plan.actions
+        );
+        let origines = origines_elevees(&pb);
+        let (pb2, g2, interdits, c) = objectif_domine(&pb, &goal, 0, &origines).unwrap();
+        let (_, cout_verrou) = verrou_dominance(&pb, &prix, c).unwrap();
+        let sol = resoudre_interdits(&pb2, &g2, &prix, None, interdits).unwrap();
+        let neuf = Objet {
+            rarete: Rarete::Normal,
+            mods: Vec::new(),
+            meta: Meta::Aucun,
+            pur: false,
+        };
+        let origine = pb
+            .pool
+            .affixes
+            .iter()
+            .position(|a| a.id == "IncreasedDurationBootsUber1")
+            .unwrap();
+        let echecs = std::cell::Cell::new(0u32);
+        let plusieurs = std::cell::Cell::new(0u32);
+        let rng = std::cell::RefCell::new(SmallRng::seed_from_u64(5));
+        let sim = simuler_fin(&sol, &pb2, 1_500, &neuf, &[], &|o: &Objet| {
+            // Règle CoE, côté `c` verrouillé : retrait d'un mod d'influence de l'autre côté, puis
+            // élévation d'un mod d'influence restant, jusqu'à élever le mod d'origine.
+            let infl = |i: &u16| pb.influence_mods[*i as usize].is_some();
+            let mut autres: Vec<u16> = o
+                .mods
+                .iter()
+                .filter(|i| infl(i) && cote(pb.pool.affixes[**i as usize].slot) != c)
+                .copied()
+                .collect();
+            let meme: Vec<u16> = o
+                .mods
+                .iter()
+                .filter(|i| infl(i) && cote(pb.pool.affixes[**i as usize].slot) == c)
+                .copied()
+                .collect();
+            if meme != [origine as u16] || autres.is_empty() {
+                echecs.set(echecs.get() + 1);
+                return f64::INFINITY;
+            }
+            if autres.len() > 1 {
+                plusieurs.set(plusieurs.get() + 1);
+            }
+            let rng = &mut *rng.borrow_mut();
+            let mut orbes = 0.0;
+            loop {
+                orbes += 1.0;
+                autres.swap_remove(rng.random_range(0..autres.len()));
+                if rng.random_range(0..=autres.len()) == autres.len() {
+                    break;
+                }
+            }
+            cout_verrou + orbes * 5.0
+        });
+        assert_eq!(echecs.get(), 0);
+        eprintln!(
+            "plan {} simulation {sim} (plusieurs mods d'influence de l'autre côté : {})",
+            plan.cout_moyen,
+            plusieurs.get()
+        );
+        assert!(
+            (plan.cout_moyen - sim).abs() / sim < 0.08,
+            "plan {} contre simulation {sim}",
+            plan.cout_moyen
+        );
+        // objet qui tient déjà l'origine, la vitesse et un mod d'influence en préfixe : la fin seule
+        let idx = |id: &str| pb.pool.affixes.iter().position(|a| a.id == id).unwrap() as u16;
+        let pref = (0..pb.pool.affixes.len())
+            .find(|&i| {
+                pb.influence_mods[i].is_some()
+                    && cote(pb.pool.affixes[i].slot) != c
+                    && pb.pool.affixes[i].weight > 0
+            })
+            .unwrap() as u16;
+        let objet = ObjetSolveur {
+            rarete: Rarity::Rare,
+            mods: vec![origine as u16, idx("MovementVelocity4"), pref],
+            inconnus: [0, 0],
+            metamod: None,
+            fractures: Vec::new(),
+        };
+        let fini = plan_depuis_objet(&pb, &goal, &prix, Some(&objet)).unwrap();
+        assert!(
+            (fini.cout_moyen - cout_verrou - 5.0).abs() < 1e-9,
+            "{} {:?}",
+            fini.cout_moyen,
+            fini.actions
+        );
     }
 
     /// Memory Strands : tiers bas coupés et Strands consommées par les monnaies ; le plan suit la

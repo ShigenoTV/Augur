@@ -140,6 +140,17 @@ impl Goal {
         self.by_group.entry(g).or_insert(k);
     }
 
+    /// Accepte le mod `idx` pour le voulu `k` (son groupe rejoint la zone du voulu s'il est libre).
+    pub fn accepter(&mut self, pool: &AffixPool, k: usize, idx: usize) {
+        self.by_group.entry(pool.affixes[idx].group).or_insert(k);
+        self.accepted[k][idx] = true;
+    }
+
+    /// Plus aucun mod accepté pour le voulu `k` (voulu « interdit » : sa zone bloque seulement).
+    pub fn refuser_tout(&mut self, k: usize) {
+        self.accepted[k].iter_mut().for_each(|x| *x = false);
+    }
+
     pub fn group_index(&self, g: GroupId) -> Option<usize> {
         self.by_group.get(&g).copied()
     }

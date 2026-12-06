@@ -397,6 +397,33 @@ vie T9+ et résistance au feu T6+, 40 000 essais) : 0 Strand 1,56 % contre 1,54 
 3,53 en simulation exacte (sans Strands : 7,46). Le calcul est plus long avec des Strands (environ 10 s au lieu
 d'une seconde). Le pas à pas indique « N+ Memory Strands » sur les situations concernées.
 
+## Orb of Dominance (lot 5, 06/12)
+
+Les mods élevés (« …Maven », 220 paires mod d'influence → mod élevé, table `coedata.mods.elevations` de Craft
+of Exile reprise dans `data/elevations-poe1.json` par `tools/gamedata/elevations_poe1.js`) sont dans le pool
+(poids nul, tier 0 au-dessus du meilleur tier), sur une base où leur mod d'origine est tirable.
+
+Règle relevée dans l'émulateur : il faut au moins deux mods d'influence ; l'orbe retire un mod d'influence au
+hasard (sauf du côté verrouillé par « Prefixes / Suffixes Cannot Be Changed »), puis élève au hasard un mod
+d'influence restant. Avec le côté du mod visé verrouillé et ce mod seul mod d'influence de son côté, chaque orbe
+retire un mod de l'autre côté et le mod visé est élevé au plus tard quand il reste seul. Vérifié dans
+l'émulateur (bottes Elder, 2 000 essais) : 1 mod de l'autre côté, réussite 100 % en 1 orbe ; 2 mods, 100 % en
+1,50 orbe en moyenne ; sans verrou, 51 %.
+
+Plan : pour un voulu qui n'accepte que des mods élevés, le solveur vise le mod d'origine, un mod d'influence de
+l'autre côté (le groupe pur le plus lourd) et aucun autre mod d'influence du côté visé (voulu « interdit » ; un
+mod ordinaire d'un groupe qui mêle influence et base l'est aussi, par prudence), une place gardée de l'autre côté
+pour le verrou ; puis verrou d'établi et une orbe (« Établi : … » et « Orb of Dominance » dans les actions). Un
+objet de départ déjà prêt n'a plus qu'une étape. Pas proposé si un autre voulu est un mod d'influence (l'orbe
+pourrait le retirer). Test `orb_of_dominance_conforme_a_la_simulation` (bottes Elder, « IncreasedDurationBootsUberMaven ») :
+plan 459,6 Chaos contre 460,2 en simulation exacte, orbe rejouée selon la règle de Craft of Exile (orbes en plus
+quand un 2e mod d'influence est sorti de l'autre côté comprises).
+
+Correctif du solveur trouvé à cette occasion : l'itération de politique pouvait tomber sur une politique qui
+n'aboutit pas (actions ex aequo) et rendre « pas de plan » ou un plan trop cher selon l'ordre des états ; elle
+répare désormais la politique à chaque pas et garde la dernière bonne, et la résolution linéaire rend son meilleur
+itéré quand elle stagne tout près du but.
+
 Écartés sur décision de Max (06/12) : Orb of Conflict (il ne touche que les implicites Eldritch, que la Forge ne
 vise pas ; le côté dominant reste à choisir dans la carte) et Hinekora's Lock (absent de Craft of Exile, rien
 pour vérifier le modèle).
