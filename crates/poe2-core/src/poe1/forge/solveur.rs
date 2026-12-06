@@ -41,7 +41,7 @@ use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use serde::Serialize;
 
-use crate::forge::{AffixIdx, AffixPool, Class, Goal, GroupId, Rarity, Slot};
+use crate::forge::{AffixIdx, AffixPool, Class, Goal, GroupId, Rarity, Slot, WantedAffix};
 
 use super::calcul::{
     ALCHEMY, ALTERATION, AUGMENTATION, CHAOS, Conso, DEUX_MODS_MAGIQUE, RESONATEURS, SCOURING,
@@ -454,10 +454,19 @@ fn classer(
     e: &mut Etat,
 ) -> Option<()> {
     let a = pool.affixes.get(i as usize)?;
+    let c = cote(a.slot);
     match goal.classify(pool, i) {
-        Class::Wanted(k) if cote(a.slot) == cotes[k] => e.bons |= 1 << k,
+        // Zone à deux groupes (changement d'élément Harvest) : un voulu à côté d'un mod qui le bloque
+        // n'est qu'un mod de plus, le voulu reste bloqué.
+        Class::Wanted(k) if e.bloques >> k & 1 == 1 => e.autres[c] += 1,
+        Class::Blocked(k) if e.bons >> k & 1 == 1 => {
+            e.bons &= !(1 << k);
+            e.bloques |= 1 << k;
+            e.autres[c] += 1;
+        }
+        Class::Wanted(k) if c == cotes[k] => e.bons |= 1 << k,
         Class::Wanted(k) | Class::Blocked(k) => e.bloques |= 1 << k,
-        Class::Other => e.autres[cote(a.slot)] += 1,
+        Class::Other => e.autres[c] += 1,
     }
     Some(())
 }
@@ -807,6 +816,9 @@ struct FossileSolveur {
 struct Modele<'a> {
     goal: &'a Goal,
     complet: u8,
+    /// Voulus « interdits » (changement d'élément Harvest : le groupe de l'élément d'arrivée) : aucun
+    /// tier accepté, l'objet fini ne doit pas en porter.
+    interdits: u8,
     cotes: Vec<usize>,
     cap_magique: [u8; 2],
     cap_rare: [u8; 2],
@@ -1379,7 +1391,7 @@ impl<'a> Modele<'a> {
     }
 
     fn reussi(&self, e: &Etat) -> bool {
-        e.bons == self.complet
+        e.bons == self.complet && e.bloques & self.interdits == 0
     }
 
     /// Tirage de Harvest Reforge More / Less Likely depuis l'objet `e` (fait une fois, à la demande).
@@ -2506,7 +2518,252 @@ struct Solution<'a> {
 
 /// Plan au coût moyen minimal. `None` si l'objectif est hors d'atteinte avec les prix connus.
 pub fn plan(pb: &PoolPoe1, goal: &Goal, prix: &BTreeMap<String, f64>) -> Option<PlanPoe1> {
-    resoudre(pb, goal, prix).map(|s| plan_depuis(&s))
+    plan_depuis_objet(pb, goal, prix, None)
+}
+
+/// Harvest « Change a modifier that grants [élément] Resistance / Damage into a similar-tier modifier
+/// that grants [autre élément] » : 300 Lifeforce de l'élément de départ + 300 de l'élément d'arrivée
+/// (émulateur de Craft of Exile, `harvestConvert`, `methods.harvest.convert`). Feu = Wild, froid =
+/// Primal, foudre = Vivid.
+const ELEMENTS: [(&str, &str); 3] = [("Fire", WILD), ("Cold", PRIMAL), ("Lightning", VIVID)];
+const CONVERSION_LIFEFORCE: f64 = 300.0;
+
+/// Mods de même tier d'un élément à l'autre (listes alignées), relevés par
+/// `tools/gamedata/equivalences_poe1.js`.
+type Equivalences = HashMap<String, (&'static str, HashMap<&'static str, String>)>;
+
+/// Par mod : son élément et ses équivalents dans les autres éléments.
+fn equivalences() -> &'static Equivalences {
+    static T: std::sync::OnceLock<Equivalences> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/equivalences-poe1.json"))
+                .expect("equivalences-poe1.json");
+        let liste = |e: &str| -> Vec<Option<String>> {
+            v[e].as_array()
+                .map(|a| a.iter().map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default()
+        };
+        let listes: Vec<(&'static str, Vec<Option<String>>)> =
+            ELEMENTS.iter().map(|(e, _)| (*e, liste(e))).collect();
+        let mut t: Equivalences = HashMap::new();
+        for (e, l) in &listes {
+            for (i, id) in l.iter().enumerate() {
+                let Some(id) = id else { continue };
+                for (autre, l2) in &listes {
+                    if autre != e
+                        && let Some(Some(cible)) = l2.get(i)
+                    {
+                        t.entry(id.clone())
+                            .or_insert_with(|| (e, HashMap::new()))
+                            .1
+                            .insert(autre, cible.clone());
+                    }
+                }
+            }
+        }
+        t
+    })
+}
+
+/// Un voulu d'un élément que l'on vise dans un autre élément, changé à la fin par Harvest.
+struct Conversion {
+    k: usize,
+    /// Élément voulu, élément visé à la place.
+    element: &'static str,
+    autre: &'static str,
+    /// Voulu de remplacement : même tier, autre élément.
+    voulu: WantedAffix,
+    /// Mods acceptés du remplacement (indices).
+    idx: Vec<usize>,
+    cout: f64,
+    monnaies: [(&'static str, f64); 2],
+}
+
+/// Remplacements possibles : pour chaque voulu d'un élément (résistance, dégâts), les mods de même
+/// identifiant dans un autre élément, sur le même côté, dans un groupe que l'objectif ne prend pas.
+fn conversions(pb: &PoolPoe1, goal: &Goal, prix: &BTreeMap<String, f64>) -> Vec<Conversion> {
+    let pool = &pb.pool;
+    let table = equivalences();
+    let par_id: HashMap<&str, usize> = pool
+        .affixes
+        .iter()
+        .enumerate()
+        .map(|(i, a)| (a.id.as_str(), i))
+        .collect();
+    let mut out = Vec::new();
+    for k in 0..goal.len() {
+        let w = &goal.wanted[k];
+        let natifs: Vec<usize> = (0..pool.affixes.len())
+            .filter(|&i| goal.classify(pool, i as AffixIdx) == Class::Wanted(k))
+            .filter(|&i| pool.affixes[i].group == w.group)
+            .collect();
+        let Some(&premier) = natifs.first() else {
+            continue;
+        };
+        let Some((element, _)) = table.get(&pool.affixes[premier].id) else {
+            continue;
+        };
+        let Some(&(element, lf_arrivee)) = ELEMENTS.iter().find(|(e, _)| e == element) else {
+            continue;
+        };
+        for &(autre, lf_depart) in ELEMENTS.iter().filter(|(e, _)| *e != element) {
+            let idx: Vec<usize> = natifs
+                .iter()
+                .filter_map(|&i| {
+                    let a = &pool.affixes[i];
+                    let j = *par_id.get(table.get(&a.id)?.1.get(autre)?.as_str())?;
+                    let b = &pool.affixes[j];
+                    (b.slot == a.slot && b.group != a.group && goal.group_index(b.group).is_none())
+                        .then_some(j)
+                })
+                .collect();
+            let (Some(pd), Some(pa)) = (prix.get(lf_depart), prix.get(lf_arrivee)) else {
+                continue;
+            };
+            let Some(&j0) = idx.first() else {
+                continue;
+            };
+            let b = &pool.affixes[j0];
+            if idx.iter().any(|&j| pool.affixes[j].group != b.group) {
+                continue;
+            }
+            let voulu = WantedAffix {
+                group: b.group,
+                family: b.family_id,
+                max_tier: idx.iter().map(|&j| pool.affixes[j].tier).max().unwrap_or(0),
+            };
+            out.push(Conversion {
+                k,
+                element,
+                autre,
+                voulu,
+                idx,
+                cout: CONVERSION_LIFEFORCE * (pd + pa),
+                monnaies: [
+                    (lf_depart, CONVERSION_LIFEFORCE),
+                    (lf_arrivee, CONVERSION_LIFEFORCE),
+                ],
+            });
+        }
+    }
+    out
+}
+
+/// Objectif de remplacement : le voulu `c.k` dans l'autre élément, et son groupe d'origine en voulu
+/// « interdit » (Craft of Exile refuse le changement si l'objet porte déjà un mod de l'élément
+/// d'arrivée). Rend aussi le masque des interdits.
+fn objectif_converti(pb: &PoolPoe1, goal: &Goal, c: &Conversion) -> Option<(Goal, u8)> {
+    let n = goal.len();
+    if n >= VOULUS_MAX {
+        return None;
+    }
+    let mut voulus = goal.wanted.clone();
+    let natif = voulus[c.k];
+    voulus[c.k] = c.voulu;
+    voulus.push(WantedAffix {
+        max_tier: 0,
+        ..natif
+    });
+    // l'interdit ne prend pas de place voulue : une place de plus de son côté pour la vérification
+    let extra = if goal.slots[c.k] == Slot::Prefix {
+        (1, 0)
+    } else {
+        (0, 1)
+    };
+    let g2 = Goal::with_extra(&pb.pool, &voulus, extra).ok()?;
+    Some((g2, 1 << n))
+}
+
+/// Plan qui vise le voulu `c.k` dans un autre élément puis le change par Harvest à la fin (coût sûr :
+/// l'objet fini porte toujours le mod de l'autre élément).
+fn plan_avec_conversion(
+    pb: &PoolPoe1,
+    goal: &Goal,
+    prix: &BTreeMap<String, f64>,
+    objet: Option<&ObjetSolveur>,
+    c: &Conversion,
+) -> Option<PlanPoe1> {
+    let (g2, interdit) = objectif_converti(pb, goal, c)?;
+    // objet qui tient déjà l'objectif de remplacement : il ne reste que le changement d'élément
+    let deja_fini = objet.is_some_and(|o| {
+        (0..goal.len()).all(|k| {
+            o.mods
+                .iter()
+                .any(|&i| g2.classify(&pb.pool, i) == Class::Wanted(k))
+        }) && !o
+            .mods
+            .iter()
+            .any(|&i| g2.classify(&pb.pool, i) == Class::Blocked(goal.len()))
+    });
+    let libelle = format!("Harvest : {} → {} (à la fin)", c.autre, c.element);
+    let mut plan = if deja_fini {
+        let o = objet.expect("objet");
+        PlanPoe1 {
+            cout_moyen: 0.0,
+            depart: libelle.clone(),
+            actions: Vec::new(),
+            monnaies: Vec::new(),
+            sans_prix: Vec::new(),
+            etapes: vec![EtapePlan {
+                rarete: "Rare".into(),
+                voulus: (0..goal.len()).collect(),
+                mauvais_tiers: Vec::new(),
+                autres_prefixes: o.inconnus[0],
+                autres_suffixes: o.inconnus[1],
+                metamod: o.metamod.clone(),
+                voulus_fractures: Vec::new(),
+                autres_fractures: 0,
+                action: libelle.clone(),
+                reste: c.cout,
+                passages: 1.0,
+                id: 0,
+                cout: c.cout,
+                relance: None,
+                issues: IssuesPlan {
+                    branches: vec![BranchePlan {
+                        vers: None,
+                        probabilite: 1.0,
+                    }],
+                    autres_issues: 0.0,
+                    nombre_autres: 0,
+                },
+            }],
+            racine: 0,
+            relances: Vec::new(),
+            simulation: None,
+        }
+    } else {
+        plan_depuis(&resoudre_interdits(pb, &g2, prix, objet, interdit)?)
+    };
+    plan.cout_moyen += c.cout;
+    plan.actions.push(UsageAction {
+        action: libelle,
+        nombre: 1.0,
+    });
+    for (nom, q) in c.monnaies {
+        match plan.monnaies.iter_mut().find(|x| x.nom == nom) {
+            Some(x) => x.quantite += q,
+            None => plan.monnaies.push(Conso {
+                nom: nom.to_string(),
+                quantite: q,
+            }),
+        }
+    }
+    plan.monnaies
+        .sort_by(|a, b| b.quantite.total_cmp(&a.quantite));
+    plan.actions.sort_by(|a, b| b.nombre.total_cmp(&a.nombre));
+    if let Some(sim) = plan.simulation.as_mut() {
+        // le changement s'ajoute à chaque craft, une fois
+        sim.moyenne += c.cout;
+        sim.mediane += c.cout;
+        sim.p90 += c.cout;
+        sim.p99 += c.cout;
+        for q in sim.quantiles.iter_mut() {
+            *q += c.cout;
+        }
+    }
+    Some(plan)
 }
 
 /// Objet déjà en possession, d'où le plan repart (au lieu d'un objet Normal).
@@ -2530,7 +2787,28 @@ pub fn plan_depuis_objet(
     prix: &BTreeMap<String, f64>,
     objet: Option<&ObjetSolveur>,
 ) -> Option<PlanPoe1> {
-    resoudre_depuis(pb, goal, prix, objet).map(|s| plan_depuis(&s))
+    let mut meilleur = resoudre_depuis(pb, goal, prix, objet).map(|s| plan_depuis(&s));
+    // Changement d'élément Harvest : par voulu, l'autre élément au changement le moins cher (ou celui
+    // que l'objet porte déjà), un voulu à la fois.
+    let cs = conversions(pb, goal, prix);
+    for k in 0..goal.len() {
+        let porte = |c: &&Conversion| {
+            objet.is_some_and(|o| o.mods.iter().any(|&i| c.idx.contains(&(i as usize))))
+        };
+        let choix = cs
+            .iter()
+            .filter(|c| c.k == k)
+            .min_by(|a, b| porte(b).cmp(&porte(a)).then(a.cout.total_cmp(&b.cout)));
+        let Some(c) = choix else { continue };
+        if let Some(p) = plan_avec_conversion(pb, goal, prix, objet, c)
+            && meilleur
+                .as_ref()
+                .is_none_or(|d| p.cout_moyen < d.cout_moyen * 0.99)
+        {
+            meilleur = Some(p);
+        }
+    }
+    meilleur
 }
 
 /// Textes des metamods d'établi de la base (« Prefix Modifiers cannot be changed »…), comme dans le pool.
@@ -2735,8 +3013,14 @@ fn etapes(
 ) -> (Vec<EtapePlan>, Vec<IssuesPlan>) {
     let indices = |masque: u8| -> Vec<usize> {
         (0..m.goal.len())
-            .filter(|k| masque & (1 << k) != 0)
+            .filter(|k| masque & !m.interdits & (1 << k) != 0)
             .collect()
+    };
+    // un mod « interdit » est montré comme un autre mod de son côté
+    let interdits_cote = |e: &Etat, c: usize| -> u8 {
+        (0..m.goal.len())
+            .filter(|&k| e.bloques & m.interdits & (1 << k) != 0 && m.cotes[k] == c)
+            .count() as u8
     };
     let mut sortie: Vec<EtapePlan> = visites
         .iter()
@@ -2754,8 +3038,8 @@ fn etapes(
                 .to_string(),
                 voulus: indices(e.bons),
                 mauvais_tiers: indices(e.bloques),
-                autres_prefixes: e.autres[0],
-                autres_suffixes: e.autres[1],
+                autres_prefixes: e.autres[0] + interdits_cote(&e, 0),
+                autres_suffixes: e.autres[1] + interdits_cote(&e, 1),
                 metamod: m
                     .metamods
                     .iter()
@@ -2830,6 +3114,7 @@ fn issues(m: &Modele, loi: &[(usize, f64)], gardes: &HashSet<usize>) -> IssuesPl
     sortie
 }
 
+#[cfg(test)]
 fn resoudre<'a>(
     pb: &PoolPoe1,
     goal: &'a Goal,
@@ -2843,6 +3128,17 @@ fn resoudre_depuis<'a>(
     goal: &'a Goal,
     prix: &'a BTreeMap<String, f64>,
     objet: Option<&ObjetSolveur>,
+) -> Option<Solution<'a>> {
+    resoudre_interdits(pb, goal, prix, objet, 0)
+}
+
+/// `interdits` : voulus qui ne doivent pas être sur l'objet fini (voir `Modele::interdits`).
+fn resoudre_interdits<'a>(
+    pb: &PoolPoe1,
+    goal: &'a Goal,
+    prix: &'a BTreeMap<String, f64>,
+    objet: Option<&ObjetSolveur>,
+    interdits: u8,
 ) -> Option<Solution<'a>> {
     let pool = &pb.pool;
     let ilvl = pb.ilvl;
@@ -3088,7 +3384,8 @@ fn resoudre_depuis<'a>(
         .unwrap_or_default();
     let mut m = Modele {
         goal,
-        complet: ((1u16 << n) - 1) as u8,
+        complet: ((1u16 << n) - 1) as u8 & !interdits,
+        interdits,
         cotes,
         cap_magique: [mp, ms],
         cap_rare: [rp, rs],
@@ -3285,12 +3582,7 @@ mod tests {
         e.meta = o.meta;
         e.pur = o.pur;
         for &i in &o.mods {
-            let a = &pool.affixes[i as usize];
-            match m.goal.classify(pool, i) {
-                Class::Wanted(k) if cote(a.slot) == m.cotes[k] => e.bons |= 1 << k,
-                Class::Wanted(k) | Class::Blocked(k) => e.bloques |= 1 << k,
-                Class::Other => e.autres[cote(a.slot)] += 1,
-            }
+            classer(m.goal, &m.cotes, pool, i, &mut e);
         }
         e
     }
@@ -3537,6 +3829,18 @@ mod tests {
         n: usize,
         depart: &Objet,
         fixes0: &[u16],
+    ) -> f64 {
+        simuler_fin(sol, pb, n, depart, fixes0, &|_| 0.0)
+    }
+
+    /// Même simulation, avec un coût `fin` payé sur l'objet fini (changement d'élément Harvest).
+    fn simuler_fin(
+        sol: &Solution,
+        pb: &PoolPoe1,
+        n: usize,
+        depart: &Objet,
+        fixes0: &[u16],
+        fin: &dyn Fn(&Objet) -> f64,
     ) -> f64 {
         let pool = &pb.pool;
         let ilvl = pb.ilvl;
@@ -3888,6 +4192,7 @@ mod tests {
                     Genre::Finition => break,
                 }
             }
+            total += fin(&o);
         }
         total / n as f64
     }
@@ -4066,6 +4371,79 @@ mod tests {
             "solveur {} contre simulation {sim}",
             sol.cout_moyen
         );
+    }
+
+    /// Changement d'élément Harvest : la résistance au froid voulue accepte aussi feu et foudre, changés
+    /// à la fin ; le plan est moins cher et suit la simulation sur le moteur exact.
+    #[test]
+    fn changement_d_element_conforme_a_la_simulation() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife8"),
+            voulu(&pb.pool, "ColdResist5"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let mut prix = cote_marche();
+        for n in [WILD, VIVID, PRIMAL] {
+            prix.insert(n.into(), 0.001);
+        }
+        let direct = resoudre(&pb, &goal, &prix).unwrap().cout_moyen;
+        let cs = conversions(&pb, &goal, &prix);
+        assert_eq!(cs.iter().filter(|c| c.k == 1).count(), 2);
+        let c = cs.iter().find(|c| c.k == 1 && c.autre == "Fire").unwrap();
+        let plan = plan_avec_conversion(&pb, &goal, &prix, None, c).unwrap();
+        assert!(
+            plan.actions
+                .iter()
+                .any(|a| a.action.contains("Fire → Cold")),
+            "{:?}",
+            plan.actions
+        );
+        // simulation du plan de remplacement, changement payé sur chaque objet fini
+        let (g2, interdit) = objectif_converti(&pb, &goal, c).unwrap();
+        let sol = resoudre_interdits(&pb, &g2, &prix, None, interdit).unwrap();
+        let neuf = Objet {
+            rarete: Rarete::Normal,
+            mods: Vec::new(),
+            meta: Meta::Aucun,
+            pur: false,
+        };
+        let conflits = std::cell::Cell::new(0u32);
+        let groupe_froid = voulus[1].group;
+        let sim = simuler_fin(&sol, &pb, 4_000, &neuf, &[], &|o: &Objet| {
+            if o.mods
+                .iter()
+                .any(|&i| pb.pool.affixes[i as usize].group == groupe_froid)
+            {
+                conflits.set(conflits.get() + 1);
+            }
+            c.cout
+        });
+        // l'interdit tient : jamais de résistance au froid à côté du feu au moment du changement
+        assert_eq!(conflits.get(), 0);
+        eprintln!("plan {} direct {direct} simulation {sim}", plan.cout_moyen);
+        assert!(
+            (plan.cout_moyen - sim).abs() / sim < 0.08,
+            "plan {} contre simulation {sim}",
+            plan.cout_moyen
+        );
+        // objet qui porte déjà la vie et une résistance au feu de même tier : un changement suffit
+        let idx = |id: &str| pb.pool.affixes.iter().position(|a| a.id == id).unwrap() as u16;
+        let objet = ObjetSolveur {
+            rarete: Rarity::Rare,
+            mods: vec![idx("IncreasedLife8"), idx("FireResist5")],
+            inconnus: [0, 0],
+            metamod: None,
+            fractures: Vec::new(),
+        };
+        let fini = plan_depuis_objet(&pb, &goal, &prix, Some(&objet)).unwrap();
+        assert!(
+            (fini.cout_moyen - 600.0 * 0.001).abs() < 1e-9,
+            "{} {:?}",
+            fini.cout_moyen,
+            fini.actions
+        );
+        assert_eq!(fini.etapes.len(), 1);
     }
 
     /// Joyau (Rare 2/2, 3 ou 4 mods) et flacon (Magique seulement) : le plan suit la simulation.

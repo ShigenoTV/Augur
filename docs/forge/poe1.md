@@ -359,3 +359,20 @@ Plan conforme à la simulation sur le moteur exact (test `reforge_more_likely_co
 contre 7,84 % ± 0,19 ; More avec un voulu et deux autres 1,49 % contre 1,79 % ± 0,09 ; Less avec trois autres
 2,25 % contre 2,34 % ± 0,11. Le Chaos de référence est lui-même 9 % sous l'émulateur (1,56 % contre 1,71 %) :
 l'écart vient surtout du modèle « champ moyen » du Rare, repris au lot 7.
+
+## Changement d'élément Harvest (lot 5, 06/12)
+
+« Change a modifier that grants [élément] Resistance / Damage into a similar-tier modifier that grants [autre
+élément] » : 300 Lifeforce de l'élément de départ + 300 de l'élément d'arrivée (feu = Wild, froid = Primal,
+foudre = Vivid). Le mod de même tier vient de la table d'équivalences de Craft of Exile
+(`data/equivalences-poe1.json`, 335 rangs : résistances, dégâts ajoutés, pénétration, multiplicateurs…). Le
+changement est refusé si l'objet porte déjà un mod du groupe d'arrivée (vérifié dans l'émulateur :
+« No valid modifier to convert! »).
+
+Modèle exact : pour chaque voulu d'un élément, le solveur refait le plan en visant le même tier dans l'élément
+au changement le moins cher (ou celui que l'objet de départ porte déjà), avec le groupe d'origine en voulu
+« interdit » (l'objet fini ne doit pas en porter ; `Modele::interdits`), puis ajoute le coût du changement. Le
+plan retenu est le moins cher des deux (« Harvest : Fire → Cold (à la fin) » dans les actions). Un objet qui
+tient déjà l'objectif dans l'autre élément n'a plus qu'une étape. Test `changement_d_element_conforme_a_la_simulation` :
+plan 1,463 contre 1,458 en simulation sur le moteur exact, aucun conflit au moment du changement. Limite : un seul
+voulu changé par plan (pas deux à la fois), et pas de stratégie « l'un ou l'autre élément ».
