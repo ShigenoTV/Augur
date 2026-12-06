@@ -58,6 +58,7 @@ FICHIERS = (
 )
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "crates" / "poe2-core" / "data" / "forge-poe1.json.gz"
+ELEVATIONS = RACINE / "crates" / "poe2-core" / "data" / "elevations-poe1.json"
 
 # Classes que la Forge PoE 1 sait calculer : équipement (Rare 3 préfixes / 3 suffixes, 4 à 6 mods),
 # joyaux et joyaux abyssaux (Rare 2/2, 3 ou 4 mods), flacons et teintures (Magiques seulement).
@@ -275,7 +276,10 @@ def mods(
     garantis: set[str],
     artisanaux: set[str] = frozenset(),
     de_fossiles: set[str] = frozenset(),
+    eleves: dict[str, str] | None = None,
 ) -> list[dict]:
+    """`eleves` : mod élevé par l'Orb of Dominance -> mod d'influence d'origine."""
+    eleves = eleves or {}
     sortie = []
     for mid, m in table.items():
         if m.get("generation_type") not in ("prefix", "suffix"):
@@ -293,7 +297,7 @@ def mods(
         spawn = [[s["tag"], int(s["weight"])] for s in m.get("spawn_weights") or []]
         if artisanal:
             spawn = []
-        elif mid not in garantis and not any(w > 0 for _, w in spawn):
+        elif mid not in garantis and mid not in eleves and not any(w > 0 for _, w in spawn):
             continue
         sortie.append(
             {
@@ -315,6 +319,8 @@ def mods(
                 "artisanal": artisanal,
                 "fossile": fossile,
                 "voile": voile,
+                # Mod élevé (Orb of Dominance) : jamais tiré, obtenu depuis ce mod d'influence.
+                "eleve_de": eleves.get(mid),
                 # Étiquettes du mod : metamods « Cannot roll Attack/Caster Modifiers » et fossiles.
                 "tags": sorted(m.get("implicit_tags") or []),
                 # Première stat (min, max) : sert à classer un mod d'Essence ou d'établi parmi les tiers.
@@ -341,12 +347,18 @@ def construire(dossier: Path) -> dict:
     if absents := sorted(de_fossiles - set(table_mods)):
         raise ValueError(f"mods de fossiles absents de mods.json : {', '.join(absents)}")
     version = (dossier / "version.txt").read_text(encoding="utf-8").strip()
+    # mods élevés de l'Orb of Dominance, gardés seulement si les deux mods sont dans cette version
+    eleves = {
+        b: a
+        for a, b in json.loads(ELEVATIONS.read_text(encoding="utf-8"))["elevations"]
+        if a in table_mods and b in table_mods
+    }
     return {
         "schema": SCHEMA,
         "repoe_version": version,
         "classes": classes(lire_json(dossier, "item_classes.json")),
         "bases": bases(items, table_mods),
-        "mods": mods(table_mods, garantis, artisanaux, de_fossiles),
+        "mods": mods(table_mods, garantis, artisanaux, de_fossiles, eleves),
         "essences": ess,
         "etabli": crafts,
         "fossiles": fos,

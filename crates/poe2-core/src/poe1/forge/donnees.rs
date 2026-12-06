@@ -147,6 +147,9 @@ pub struct ModPoe1 {
     /// Orb, Veiled Exalted Orb). `spawn` donne ses poids au dévoilement.
     #[serde(default)]
     pub voile: bool,
+    /// Mod élevé par l'Orb of Dominance : jamais tiré, obtenu depuis ce mod d'influence.
+    #[serde(default)]
+    pub eleve_de: Option<String>,
     /// Première stat (min, max), pour classer un mod d'Essence ou d'établi parmi les tiers.
     #[serde(default)]
     pub valeur: Option<(i64, i64)>,
@@ -324,10 +327,16 @@ pub fn construire_pool(
 
     // Mods retenus : tirables sur la base, garantis par une Essence ou craftables à l'établi pour la
     // classe.
+    let par_id: HashMap<&str, &ModPoe1> = d.mods.iter().map(|m| (m.id.as_str(), m)).collect();
     let retenus: Vec<(&ModPoe1, u32)> = d
         .mods
         .iter()
         .filter_map(|m| {
+            if let Some(o) = &m.eleve_de {
+                // mod élevé : sur la base si son mod d'origine y est tirable
+                let origine = par_id.get(o.as_str())?;
+                return (b.domaine == "item" && poids_mod(origine, &tags) > 0).then_some((m, 0));
+            }
             if m.fossile || m.voile {
                 // mods de fossile (gemmes, châsse abyssale) et voilés : équipement seulement
                 return (b.domaine == "item" && poids_mod(m, &tags) > 0).then_some((m, 0));
@@ -381,7 +390,10 @@ pub fn construire_pool(
                 .get(&(g, m.voile, m.famille.as_str()))
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
-            let tier = if *w > 0 || m.voile {
+            let tier = if m.eleve_de.is_some() {
+                // au-dessus du meilleur tier tiré : T0
+                0
+            } else if *w > 0 || m.voile {
                 niveaux
                     .iter()
                     .position(|&(n, _)| n <= m.niveau)
@@ -439,6 +451,22 @@ pub fn construire_pool(
                 avec.push(t);
                 (poids_mod(m, &avec) > 0).then(|| inf.to_string())
             })
+        })
+        .collect();
+    // un mod élevé dépend de l'influence de son mod d'origine
+    let rang: HashMap<&str, usize> = retenus
+        .iter()
+        .enumerate()
+        .map(|(i, (m, _))| (m.id.as_str(), i))
+        .collect();
+    let influence_mods: Vec<Option<String>> = retenus
+        .iter()
+        .enumerate()
+        .map(|(i, (m, _))| match &m.eleve_de {
+            Some(o) => rang
+                .get(o.as_str())
+                .and_then(|&j| influence_mods[j].clone()),
+            None => influence_mods[i].clone(),
         })
         .collect();
 
