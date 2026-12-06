@@ -134,6 +134,12 @@ impl Goal {
         v
     }
 
+    /// Ajoute le groupe `g` à la zone du voulu `k` : ses mods (non acceptés) le bloquent. PoE 1 : le
+    /// changement d'élément Harvest échoue si l'objet porte déjà un mod du groupe d'arrivée.
+    pub fn ajouter_zone(&mut self, k: usize, g: GroupId) {
+        self.by_group.entry(g).or_insert(k);
+    }
+
     pub fn group_index(&self, g: GroupId) -> Option<usize> {
         self.by_group.get(&g).copied()
     }

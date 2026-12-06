@@ -97,7 +97,7 @@ Relevées dans le code de Craft of Exile pour PoE 1 (`packages/package.js`, 14/1
   mod de l'étiquette (tiré au poids parmi les mods qui la portent), puis 4, 5 ou 6 mods au total ;
   **Augment [étiquette]** ajoute un mod de l'étiquette puis retire au hasard un des mods d'avant (hors côté
   verrouillé et mods fracturés). Seules les étiquettes portées par un mod voulu sont proposées. Prix : Wild,
-  Vivid et Primal Crystallised Lifeforce (page Currency de poe.ninja). Écartés : « Reforge More/Less Likely »
+  Vivid et Primal Crystallised Lifeforce (page Currency de poe.ninja). Écartés au lot 4 : « Reforge More/Less Likely » (ajouté au lot 5, voir plus bas)
   (dépend des mods exacts de l'objet), changement de résistance (l'état du solveur ne sait pas quels autres mods
   sont des résistances), changement d'influence et enchantements.
 
@@ -196,7 +196,7 @@ monnaies qui refont tout l'objet.
 | P1-06 | Au dévoilement, les trois choix excluent les groupes de tous les mods de l'objet | 20 dévoilements sur un objet qui porte déjà un mod du groupe |
 ## Suite possible (sur décision de Max)
 
-Awakener's Orb, multimod avec verrou, Harvest More/Less Likely et changement de résistance, mise à jour PoE 1 dans `mise_a_jour.py`.
+Awakener's Orb, multimod avec verrou, changement de résistance Harvest, mise à jour PoE 1 dans `mise_a_jour.py`.
 
 ## Dispersion du coût et budget (21/11, idée n°6 validée par Max)
 
@@ -344,3 +344,35 @@ Recoupement avec l'émulateur de Craft of Exile (`exporter_test_complet_poe1` av
 deux mods, Chaos, fossile, Harvest Reforge sur Crimson Jewel, Mycelium Core, Hypnotic Eye Jewel, flacons de vie,
 de mana, hybride, utilitaire, teinture), tous dans le bruit (|écart| ≤ 1,9 σ). Plan d'un joyau et d'un flacon
 conforme à la simulation sur le moteur exact (test `joyau_et_flacon_conformes_a_la_simulation`, écart < 2 %).
+
+## Harvest Reforge More / Less Likely (lot 5, 06/12)
+
+Règle relevée dans l'émulateur de Craft of Exile (`harvestSpecial`, `getModulationForTags`,
+`reforgeMoreLikelyEffect` = 10, `reforgeLessLikelyEffect` = 0,1) : l'objet Rare est refait comme par un Chaos,
+mais les groupes des mods qu'il portait avant pèsent ×10 (More) ou ×0,1 (Less). Coût : 200 Wild Crystallised
+Lifeforce. Proposé sur un objet Rare sans verrou d'établi, quand le prix de la Wild Lifeforce est connu.
+
+Modèle (`tirage_probable`) : les voulus déjà présents (bon ou mauvais tier) pèsent ×10 / ×0,1 ; les autres mods de
+l'objet, dont le groupe n'est pas suivi, comptent chacun comme un groupe de poids moyen (Σw² / Σw) de leur côté.
+Plan conforme à la simulation sur le moteur exact (test `reforge_more_likely_conforme_a_la_simulation`, < 1 %).
+Émulateur (20 000 essais, armure ilvl 84, vie + résistance au feu) : More avec les deux voulus présents 7,46 %
+contre 7,84 % ± 0,19 ; More avec un voulu et deux autres 1,49 % contre 1,79 % ± 0,09 ; Less avec trois autres
+2,25 % contre 2,34 % ± 0,11. Le Chaos de référence est lui-même 9 % sous l'émulateur (1,56 % contre 1,71 %) :
+l'écart vient surtout du modèle « champ moyen » du Rare, repris au lot 7.
+
+## Changement d'élément Harvest (lot 5, 06/12)
+
+« Change a modifier that grants [élément] Resistance / Damage into a similar-tier modifier that grants [autre
+élément] » : 300 Lifeforce de l'élément de départ + 300 de l'élément d'arrivée (feu = Wild, froid = Primal,
+foudre = Vivid). Le mod de même tier vient de la table d'équivalences de Craft of Exile
+(`data/equivalences-poe1.json`, 335 rangs : résistances, dégâts ajoutés, pénétration, multiplicateurs…). Le
+changement est refusé si l'objet porte déjà un mod du groupe d'arrivée (vérifié dans l'émulateur :
+« No valid modifier to convert! »).
+
+Modèle exact : pour chaque voulu d'un élément, le solveur refait le plan en visant le même tier dans l'élément
+au changement le moins cher (ou celui que l'objet de départ porte déjà), avec le groupe d'origine en voulu
+« interdit » (l'objet fini ne doit pas en porter ; `Modele::interdits`), puis ajoute le coût du changement. Le
+plan retenu est le moins cher des deux (« Harvest : Fire → Cold (à la fin) » dans les actions). Un objet qui
+tient déjà l'objectif dans l'autre élément n'a plus qu'une étape. Test `changement_d_element_conforme_a_la_simulation` :
+plan 1,463 contre 1,458 en simulation sur le moteur exact, aucun conflit au moment du changement. Limite : un seul
+voulu changé par plan (pas deux à la fois), et pas de stratégie « l'un ou l'autre élément ».

@@ -76,6 +76,13 @@ async function main() {
           case 'harvest_reforge': ok = Emulator.harvestReforge(['harvest', 'reforge', harvest('reforge', tag)]); break;
           case 'lynx': ok = Emulator.prefixToSuffix(); break;
           case 'wolf': ok = Emulator.suffixToPrefix(); break;
+          case 'harvest_special': {
+            // Reforge More / Less Likely : « more » ou « less » (handler reforge_more_likely / _less_).
+            const i = coedata.methods.harvest.special.findIndex((x) => x.handler === `reforge_${tag}_likely`);
+            const t = ['harvest', 'special', i];
+            ok = Emulator.harvestSpecial(Emulator.harvestSpecialParameters(t), t);
+            break;
+          }
           case 'harvest_augment': ok = Emulator.harvestAugment(['harvest', 'augment', harvest('augment', tag)]); break;
         }
         if (ok !== true) { echecs++; continue; }
