@@ -1623,6 +1623,62 @@ impl Model {
                     v.clear();
                 }
             }
+            // Vaal Orb (pari de fin de craft) : une issue sur 4 (3 avec l'Omen of Corruption) relance 1 à
+            // 3 mods (retraits puis autant d'ajouts) ; l'objet est corrompu : réussi, ou à abandonner.
+            Vaal | VaalCorruption if s.rarity == Rarity::Rare => {
+                let issues = if cur.kind == Vaal { 4.0 } else { 3.0 };
+                let mut fini: Vec<(MacroState, f64)> = Vec::new();
+                for k in 1..=3usize {
+                    // (état, mods retirés)
+                    let mut dist: Vec<(MacroState, usize, f64)> = vec![(s, 0, 1.0)];
+                    for _ in 0..k {
+                        let mut next = Vec::new();
+                        for (st, r, p) in dist {
+                            let mut rm = Vec::new();
+                            if self.remove_outcomes(st, None, Removal::Random, &mut rm) {
+                                next.extend(rm.into_iter().map(|(t, q)| (t, r + 1, p * q)));
+                            } else {
+                                next.push((st, r, p));
+                            }
+                        }
+                        dist = next;
+                    }
+                    for (st, r, p) in dist {
+                        let mut d = vec![(st, p)];
+                        for _ in 0..r {
+                            let mut next = Vec::new();
+                            for (t, q) in d {
+                                let mut ad = Vec::new();
+                                if self.add_outcomes(t, w, &mut ad) {
+                                    next.extend(ad.into_iter().map(|(u, x)| (u, q * x)));
+                                } else {
+                                    next.push((t, q));
+                                }
+                            }
+                            merge(&mut next);
+                            d = next;
+                        }
+                        let part = 1.0 / issues / 3.0;
+                        fini.extend(
+                            d.into_iter()
+                                .filter(|(t, _)| self.is_goal(t))
+                                .map(|(t, q)| (t, part * q)),
+                        );
+                    }
+                }
+                let p: f64 = fini.iter().map(|x| x.1).sum();
+                if p > 0.0 {
+                    v.extend(fini);
+                    if p < 1.0 {
+                        out.push(Tr {
+                            to: self.restart,
+                            p: 1.0 - p,
+                            extra: self.abandon_extra,
+                            abandon: true,
+                        });
+                    }
+                }
+            }
             _ => {}
         }
         merge(&mut v);
