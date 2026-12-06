@@ -47,7 +47,11 @@ export const EVENTS = {
 } as const;
 
 /** Raccourcis de l'overlay, au format « Alt+U », « Ctrl+Shift+F2 », « Escape » (src-tauri/src/shortcuts.rs). */
-export type ShortcutSettings = { closeOverlay: string; upgradeSearch: string; priceCheck: string };
+export type ShortcutSettings = {
+  closeOverlay: string;
+  upgradeSearch: string;
+  priceCheck: string;
+};
 
 /** Cote trade d'un unique ou d'un rare (src-tauri/src/trade_price.rs). */
 export type TradePriceCheck = {
@@ -90,7 +94,12 @@ export type Poe1ItemInfo = {
 };
 
 /** Ligne de comparaison de Path of Building (src-tauri/src/poe1_calc.rs). */
-export type Poe1Line = { label: string; before: number; after: number; lowerIsBetter: boolean };
+export type Poe1Line = {
+  label: string;
+  before: number;
+  after: number;
+  lowerIsBetter: boolean;
+};
 
 /** « Cet objet est-il mieux ? » en PoE 1, calculé par Path of Building embarqué. */
 export type Poe1Evaluation = {
@@ -112,7 +121,12 @@ export type StashSnapshot = {
   coursDivine: number | null;
   onglets: { index: number; nom: string; chaos: number; objets: number }[];
   /** `onglets` : où se trouve l'objet (absent des relevés d'avant la v0.1.47). */
-  lignes: { nom: string; quantite: number; chaos: number; onglets?: string[] }[];
+  lignes: {
+    nom: string;
+    quantite: number;
+    chaos: number;
+    onglets?: string[];
+  }[];
   nonCotes: number;
 };
 
@@ -230,8 +244,17 @@ export type ClientLogStatus = {
 };
 
 /** Session de mesures (apps/desktop/src-tauri/src/measures.rs). */
-export type MeasureCounts = { items: number; pobCodes: number; zones: number; notes: number };
-export type MeasureExport = { jsonPath: string; markdownPath: string; counts: MeasureCounts };
+export type MeasureCounts = {
+  items: number;
+  pobCodes: number;
+  zones: number;
+  notes: number;
+};
+export type MeasureExport = {
+  jsonPath: string;
+  markdownPath: string;
+  counts: MeasureCounts;
+};
 export type MeasureStatus = {
   active: boolean;
   startedAt: string | null;
@@ -252,7 +275,12 @@ export type LedgerMapRun = {
   entrees: number;
   sousZones: number;
 };
-export type LedgerTime = { map: number; hideout: number; ville: number; autre: number };
+export type LedgerTime = {
+  map: number;
+  hideout: number;
+  ville: number;
+  autre: number;
+};
 export type LedgerSummary = {
   debut: number | null;
   fin: number | null;
@@ -313,7 +341,11 @@ export type CharacterInfo = {
 };
 
 /** Écart actuel → cible (apps/desktop/src-tauri/src/gap.rs). */
-export type GapResistance = { element: "fire" | "cold" | "lightning" | "chaos"; value: number; cap: number | null };
+export type GapResistance = {
+  element: "fire" | "cold" | "lightning" | "chaos";
+  value: number;
+  cap: number | null;
+};
 export type BuildNumbers = {
   skill: string | null;
   dps: number | null;
@@ -335,14 +367,24 @@ export type GapItem = {
   weakerMods: { target: string; current: string }[];
 };
 export type GapReport = {
-  numbers: { source: "augur" | "pob"; approximate: boolean; current: BuildNumbers; target: BuildNumbers };
+  numbers: {
+    source: "augur" | "pob";
+    approximate: boolean;
+    current: BuildNumbers;
+    target: BuildNumbers;
+  };
   otherClass: boolean;
   currentClass: string;
   targetClass: string;
   items: GapItem[];
   missingSkills: string[];
   missingSupports: { skill: string; support: string }[];
-  passives: { toTake: number; toRemove: number; current: number; target: number };
+  passives: {
+    toTake: number;
+    toRemove: number;
+    current: number;
+    target: number;
+  };
 };
 
 /** Objet copié face à l'objet cible de son emplacement (overlay). */
@@ -358,14 +400,40 @@ export type TargetProgress = {
   currentReached: number | null;
 };
 /** Recherche de l'objet cible ouverte (Alt+U « vers la cible »). */
-export type TargetSearch = { url: string; slot: string; unique: string | null; filters: string[]; ignored: string[] };
+export type TargetSearch = {
+  url: string;
+  slot: string;
+  unique: string | null;
+  filters: string[];
+  ignored: string[];
+};
 
 /** Forge (crates/poe2-core/src/forge/atelier.rs, prix.rs, ninja.rs, solveur/plan.rs). */
 export type ForgeSlot = "prefix" | "suffix";
 export type ForgeRarity = "normal" | "magic" | "rare";
-export type ForgeAttribution = { source: string; licence: string; dateReleve: string; repoeVersion: string };
-export type ForgeBase = { id: string; nom: string; classe: string; niveauDrop: number; page: string };
-export type ForgeTier = { tier: number; niveau: number; texte: string; poids: number };
+export type ForgeAttribution = {
+  source: string;
+  licence: string;
+  dateReleve: string;
+  repoeVersion: string;
+};
+export type ForgeBase = {
+  id: string;
+  nom: string;
+  classe: string;
+  niveauDrop: number;
+  page: string;
+  /** Aucun poids mesuré pour cette classe : tous les mods au même poids. */
+  approximatif?: boolean;
+  /** Mods au plus par côté : 3, 2 pour un joyau, 1 pour un flacon ou un charme. */
+  maxParCote?: number;
+};
+export type ForgeTier = {
+  tier: number;
+  niveau: number;
+  texte: string;
+  poids: number;
+};
 export type ForgeAffix = {
   group: number;
   family: number;
@@ -395,7 +463,12 @@ export type ForgePoe1Base = {
   implicites: string[];
   influences: string[];
 };
-export type ForgePoe1Affixes = { baseId: string; ilvl: number; influence: string | null; affixes: ForgeAffix[] };
+export type ForgePoe1Affixes = {
+  baseId: string;
+  ilvl: number;
+  influence: string | null;
+  affixes: ForgeAffix[];
+};
 export type ForgePoe1Request = {
   baseId: string;
   ilvl: number;
@@ -453,7 +526,11 @@ export type ForgePoe1Simulation = {
 /** Issue de l'action conseillée : situation d'arrivée (null : objet fini) et probabilité. */
 export type ForgePoe1Branche = { vers: number | null; probabilite: number };
 /** Issues d'une action vers les situations du plan ; les situations trop rares sont regroupées. */
-export type ForgePoe1Issues = { branches: ForgePoe1Branche[]; autresIssues: number; nombreAutres: number };
+export type ForgePoe1Issues = {
+  branches: ForgePoe1Branche[];
+  autresIssues: number;
+  nombreAutres: number;
+};
 export type ForgePoe1Etape = {
   rarete: "Normal" | "Magique" | "Rare";
   /** Mods voulus présents (indices dans la liste demandée). */
@@ -488,9 +565,17 @@ export type ForgePoe1Result = {
   depart: ForgeReadMod[] | null;
 };
 /** Objet de départ PoE 1 lu par la Forge (poe1::forge::depart). */
-export type ForgePoe1StartItem = ForgeStartItem & { influence: string | null; metamod: string | null };
+export type ForgePoe1StartItem = ForgeStartItem & {
+  influence: string | null;
+  metamod: string | null;
+};
 /** `releveA` : heure du relevé poe.ninja (secondes unix). */
-export type ForgePoe1Prices = { league: string; prix: Record<string, number>; erreur: string | null; releveA: number };
+export type ForgePoe1Prices = {
+  league: string;
+  prix: Record<string, number>;
+  erreur: string | null;
+  releveA: number;
+};
 
 /** Conseil de l'overlay pour l'objet en cours de craft, plan PoE 1 suivi (poe1::forge::suivi). */
 export type ForgePoe1Tip = {
@@ -530,8 +615,15 @@ export type ForgePoe1HistoryEntry = {
   coutMoyen: number;
   demande: ForgePoe1Request;
 };
-export type ForgePoe1History = { entrees: ForgePoe1HistoryEntry[]; suivi: number | null };
-export type ForgeCatalogueEntry = { id: string; nom: string; genre: "base" | "monnaie" | "omen" | "os" | "essence" };
+export type ForgePoe1History = {
+  entrees: ForgePoe1HistoryEntry[];
+  suivi: number | null;
+};
+export type ForgeCatalogueEntry = {
+  id: string;
+  nom: string;
+  genre: "base" | "monnaie" | "omen" | "os" | "essence";
+};
 export type ForgePriceSource = "joueur" | "poeNinja" | "indicatif";
 export type ForgeMarket = {
   ligue: string;
@@ -563,8 +655,17 @@ export type ForgeItemSummary = {
   badPrefixes: number;
   badSuffixes: number;
 };
-export type ForgeActionInfo = { id: string; label: string; unitCost: number; isAbandon: boolean };
-export type ForgeRepeat = { selfLoopProbability: number; expectedAttempts: number; p90Attempts: number };
+export type ForgeActionInfo = {
+  id: string;
+  label: string;
+  unitCost: number;
+  isAbandon: boolean;
+};
+export type ForgeRepeat = {
+  selfLoopProbability: number;
+  expectedAttempts: number;
+  p90Attempts: number;
+};
 export type ForgeBranch = {
   id: string;
   kind: "success" | "failure";
@@ -597,7 +698,13 @@ export type ForgeTerminalNode = {
   result: string;
   note: string | null;
 };
-export type ForgeShoppingLine = { id: string; label: string; expectedCount: number; unitCost: number; expectedCost: number };
+export type ForgeShoppingLine = {
+  id: string;
+  label: string;
+  expectedCount: number;
+  unitCost: number;
+  expectedCost: number;
+};
 export type ForgeVerify = {
   trials: number;
   meanCost: number;
@@ -613,13 +720,25 @@ export type ForgeVerify = {
 export type ForgePlan = {
   baseId: string;
   ilvl: number;
-  goal: { label: string; slot: ForgeSlot; group: number; familyId: number; maxTier: number }[];
+  goal: {
+    label: string;
+    slot: ForgeSlot;
+    group: number;
+    familyId: number;
+    maxTier: number;
+  }[];
   rootId: string;
   nodes: Record<string, ForgeActionNode | ForgeTerminalNode>;
   expectedCost: number;
   baseCost: number;
   shopping: ForgeShoppingLine[];
-  solver: { states: number; sweeps: number; converged: boolean; millis: number; costFromVisits: number };
+  solver: {
+    states: number;
+    sweeps: number;
+    converged: boolean;
+    millis: number;
+    costFromVisits: number;
+  };
   mc: ForgeVerify | null;
   pricesSource: string;
 };
@@ -627,6 +746,7 @@ export type ForgePlanResult = {
   plan: ForgePlan;
   complet: boolean;
   sansPoids: number;
+  poidsApproximatifs?: boolean;
   prix: { id: string; prix: number; source: ForgePriceSource }[];
   ligue: string | null;
   attribution: ForgeAttribution;
@@ -634,7 +754,12 @@ export type ForgePlanResult = {
   depart: ForgeReadMod[] | null;
 };
 
-export type ForgeAdviceOutcome = { label: string; probability: number; kind: "success" | "failure"; costToGo: number | null };
+export type ForgeAdviceOutcome = {
+  label: string;
+  probability: number;
+  kind: "success" | "failure";
+  costToGo: number | null;
+};
 export type ForgeAdvice = {
   stateKey: string;
   state: ForgeItemSummary;
@@ -683,14 +808,22 @@ export type ForgeHistoryEntry = {
   labels: string[];
   cout: number;
 };
-export type ForgeHistory = { entrees: ForgeHistoryEntry[]; suivi: number | null };
+export type ForgeHistory = {
+  entrees: ForgeHistoryEntry[];
+  suivi: number | null;
+};
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
 export function isAppError(value: unknown): value is AppError {
-  return typeof value === "object" && value !== null && "code" in value && "message" in value;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    "message" in value
+  );
 }
 
 /** Diagnostic de Réglages (apps/desktop/src-tauri/src/commands.rs). */
@@ -707,22 +840,33 @@ export type BugReport = {
 };
 
 /** Ticket d'idée prérempli (apps/desktop/src-tauri/src/bug_report.rs). */
-export type IdeaReport = { titre: string; module: string; idee: string; pourquoi: string };
+export type IdeaReport = {
+  titre: string;
+  module: string;
+  idee: string;
+  pourquoi: string;
+};
 
 export const commands = {
-  parseClipboardItem: (text: string) => invoke<ParsedItem>("parse_clipboard_item", { text }),
+  parseClipboardItem: (text: string) =>
+    invoke<ParsedItem>("parse_clipboard_item", { text }),
   getOverlayState: () => invoke<OverlayState>("get_overlay_state"),
   hideOverlay: () => invoke<void>("hide_overlay"),
-  fitOverlay: (width: number, height: number) => invoke<void>("fit_overlay", { width, height }),
-  setOverlayDisplay: (compact: boolean, scale: number) => invoke<Settings>("set_overlay_display", { compact, scale }),
-  setOverlayPinned: (pinned: boolean) => invoke<Settings>("set_overlay_pinned", { pinned }),
-  setLedgerBanner: (enabled: boolean) => invoke<Settings>("set_ledger_banner", { enabled }),
+  fitOverlay: (width: number, height: number) =>
+    invoke<void>("fit_overlay", { width, height }),
+  setOverlayDisplay: (compact: boolean, scale: number) =>
+    invoke<Settings>("set_overlay_display", { compact, scale }),
+  setOverlayPinned: (pinned: boolean) =>
+    invoke<Settings>("set_overlay_pinned", { pinned }),
+  setLedgerBanner: (enabled: boolean) =>
+    invoke<Settings>("set_ledger_banner", { enabled }),
   openMainWindow: () => invoke<void>("open_main_window"),
   checkForUpdate: () => invoke<UpdateInfo | null>("check_for_update"),
   installUpdate: () => invoke<void>("install_update"),
   getSettings: () => invoke<Settings>("get_settings"),
   getLanguage: () => invoke<Langue>("get_language"),
-  setLanguage: (language: Langue) => invoke<Settings>("set_language", { language }),
+  setLanguage: (language: Langue) =>
+    invoke<Settings>("set_language", { language }),
   setGame: (game: Game) => invoke<Settings>("set_game", { game }),
   getPoe1ItemInfo: () => invoke<Poe1ItemInfo>("get_poe1_item_info"),
   evaluatePoe1Item: () => invoke<Poe1Evaluation>("evaluate_poe1_item"),
@@ -730,100 +874,152 @@ export const commands = {
   getPoe1Stash: () => invoke<StashStatus>("get_poe1_stash"),
   connectPoe1Stash: (account: string, session: string | null) =>
     invoke<StashTab[]>("connect_poe1_stash", { account, session }),
-  forgetPoe1StashSession: () => invoke<StashStatus>("forget_poe1_stash_session"),
+  forgetPoe1StashSession: () =>
+    invoke<StashStatus>("forget_poe1_stash_session"),
   listPoe1StashTabs: () => invoke<StashTab[]>("list_poe1_stash_tabs"),
-  setPoe1StashTabs: (tabs: number[]) => invoke<StashStatus>("set_poe1_stash_tabs", { tabs }),
+  setPoe1StashTabs: (tabs: number[]) =>
+    invoke<StashStatus>("set_poe1_stash_tabs", { tabs }),
   takePoe1StashSnapshot: () => invoke<StashStatus>("take_poe1_stash_snapshot"),
-  setPoe1StashAuto: (minutes: number) => invoke<StashStatus>("set_poe1_stash_auto", { minutes }),
-  setUpdateChannel: (beta: boolean) => invoke<Settings>("set_update_channel", { beta }),
+  setPoe1StashAuto: (minutes: number) =>
+    invoke<StashStatus>("set_poe1_stash_auto", { minutes }),
+  setUpdateChannel: (beta: boolean) =>
+    invoke<Settings>("set_update_channel", { beta }),
   getClientLogStatus: () => invoke<ClientLogStatus>("get_client_log_status"),
-  setClientLogPath: (path: string | null) => invoke<Settings>("set_client_log_path", { path }),
+  setClientLogPath: (path: string | null) =>
+    invoke<Settings>("set_client_log_path", { path }),
   getLeagues: () => invoke<string[]>("get_leagues"),
-  setLeague: (league: string | null) => invoke<Settings>("set_league", { league }),
+  setLeague: (league: string | null) =>
+    invoke<Settings>("set_league", { league }),
   /** Budget du jeu actif (PoE 2 en exalts ; PoE 1 en chaos ou en divines). */
-  setUpgradeBudget: (budget: number | null, currency: "chaos" | "divine" | null = null) =>
-    invoke<Settings>("set_upgrade_budget", { budget, currency }),
-  setShortcuts: (shortcuts: ShortcutSettings) => invoke<Settings>("set_shortcuts", { shortcuts }),
+  setUpgradeBudget: (
+    budget: number | null,
+    currency: "chaos" | "divine" | null = null,
+  ) => invoke<Settings>("set_upgrade_budget", { budget, currency }),
+  setShortcuts: (shortcuts: ShortcutSettings) =>
+    invoke<Settings>("set_shortcuts", { shortcuts }),
   getMeasureStatus: () => invoke<MeasureStatus>("get_measure_status"),
   startMeasureSession: () => invoke<MeasureStatus>("start_measure_session"),
   stopMeasureSession: () => invoke<MeasureStatus>("stop_measure_session"),
-  addMeasureNote: (text: string) => invoke<MeasureStatus>("add_measure_note", { text }),
+  addMeasureNote: (text: string) =>
+    invoke<MeasureStatus>("add_measure_note", { text }),
   copyMeasureExport: () => invoke<void>("copy_measure_export"),
   getDiagnostic: () => invoke<Diagnostic>("get_diagnostic"),
   copyDiagnostic: () => invoke<void>("copy_diagnostic"),
-  openBugReport: (report: BugReport) => invoke<{ truncated: boolean; copied: boolean }>("open_bug_report", { report }),
-  openIdea: (report: IdeaReport) => invoke<{ truncated: boolean; copied: boolean }>("open_idea", { report }),
+  openBugReport: (report: BugReport) =>
+    invoke<{ truncated: boolean; copied: boolean }>("open_bug_report", {
+      report,
+    }),
+  openIdea: (report: IdeaReport) =>
+    invoke<{ truncated: boolean; copied: boolean }>("open_idea", { report }),
   getLedgerStatus: () => invoke<LedgerStatus>("get_ledger_status"),
   startLedgerSession: () => invoke<LedgerStatus>("start_ledger_session"),
   stopLedgerSession: () => invoke<LedgerStatus>("stop_ledger_session"),
   setLedgerStrategy: (id: number | null, strategy: LedgerStrategy) =>
     invoke<LedgerStatus>("set_ledger_strategy", { id, strategy }),
-  listLedgerSessions: (limit: number) => invoke<LedgerSessionRow[]>("list_ledger_sessions", { limit }),
-  getLedgerSession: (id: number) => invoke<LedgerSession>("get_ledger_session", { id }),
-  deleteLedgerSession: (id: number) => invoke<void>("delete_ledger_session", { id }),
+  listLedgerSessions: (limit: number) =>
+    invoke<LedgerSessionRow[]>("list_ledger_sessions", { limit }),
+  getLedgerSession: (id: number) =>
+    invoke<LedgerSession>("get_ledger_session", { id }),
+  deleteLedgerSession: (id: number) =>
+    invoke<void>("delete_ledger_session", { id }),
   getCharacter: () => invoke<CharacterInfo | null>("get_character"),
-  importPobCode: (code: string) => invoke<CharacterInfo>("import_pob_code", { code }),
+  importPobCode: (code: string) =>
+    invoke<CharacterInfo>("import_pob_code", { code }),
   clearCharacter: () => invoke<void>("clear_character"),
   getTarget: () => invoke<CharacterInfo | null>("get_target"),
-  importTargetCode: (code: string) => invoke<CharacterInfo>("import_target_code", { code }),
+  importTargetCode: (code: string) =>
+    invoke<CharacterInfo>("import_target_code", { code }),
   clearTarget: () => invoke<void>("clear_target"),
   getGap: () => invoke<GapReport | null>("get_gap"),
   getTargetProgress: () => invoke<TargetProgress | null>("get_target_progress"),
-  openTargetSearch: (slot: string | null) => invoke<TargetSearch>("open_target_search", { slot }),
-  setUpgradeSearchTarget: (enabled: boolean) => invoke<Settings>("set_upgrade_search_target", { enabled }),
+  openTargetSearch: (slot: string | null) =>
+    invoke<TargetSearch>("open_target_search", { slot }),
+  setUpgradeSearchTarget: (enabled: boolean) =>
+    invoke<Settings>("set_upgrade_search_target", { enabled }),
   getForgeBases: () => invoke<ForgeBase[]>("get_forge_bases"),
   getForgePoe1Bases: () => invoke<ForgePoe1Base[]>("get_forge_poe1_bases"),
-  getForgePoe1Affixes: (baseId: string, ilvl: number, influence: string | null) =>
-    invoke<ForgePoe1Affixes>("get_forge_poe1_affixes", { baseId, ilvl, influence }),
-  planForgePoe1: (demande: ForgePoe1Request) => invoke<ForgePoe1Result>("plan_forge_poe1", { demande }),
-  analyzeForgePoe1Item: (texte: string) => invoke<ForgePoe1StartItem>("analyze_forge_poe1_item", { texte }),
+  getForgePoe1Affixes: (
+    baseId: string,
+    ilvl: number,
+    influence: string | null,
+  ) =>
+    invoke<ForgePoe1Affixes>("get_forge_poe1_affixes", {
+      baseId,
+      ilvl,
+      influence,
+    }),
+  planForgePoe1: (demande: ForgePoe1Request) =>
+    invoke<ForgePoe1Result>("plan_forge_poe1", { demande }),
+  analyzeForgePoe1Item: (texte: string) =>
+    invoke<ForgePoe1StartItem>("analyze_forge_poe1_item", { texte }),
   getForgePoe1Prices: () => invoke<ForgePoe1Prices>("get_forge_poe1_prices"),
-  getForgePoe1Advice: () => invoke<ForgePoe1Tip | null>("get_forge_poe1_advice"),
+  getForgePoe1Advice: () =>
+    invoke<ForgePoe1Tip | null>("get_forge_poe1_advice"),
   getForgePoe1History: () => invoke<ForgePoe1History>("get_forge_poe1_history"),
-  deleteForgePoe1HistoryEntry: (id: number) => invoke<ForgePoe1History>("delete_forge_poe1_history_entry", { id }),
-  followForgePoe1Entry: (id: number | null) => invoke<ForgePoe1History>("follow_forge_poe1_entry", { id }),
+  deleteForgePoe1HistoryEntry: (id: number) =>
+    invoke<ForgePoe1History>("delete_forge_poe1_history_entry", { id }),
+  followForgePoe1Entry: (id: number | null) =>
+    invoke<ForgePoe1History>("follow_forge_poe1_entry", { id }),
   openForgePoe1BuySearch: (demande: ForgePoe1Request) =>
     invoke<ForgeBuySearch>("open_forge_poe1_buy_search", { demande }),
-  getForgeAffixes: (baseId: string, ilvl: number) => invoke<ForgeAffixes>("get_forge_affixes", { baseId, ilvl }),
-  analyzeForgeItem: (texte: string) => invoke<ForgeStartItem>("analyze_forge_item", { texte }),
-  openForgeBuySearch: (demande: ForgePlanRequest) => invoke<ForgeBuySearch>("open_forge_buy_search", { demande }),
+  getForgeAffixes: (baseId: string, ilvl: number) =>
+    invoke<ForgeAffixes>("get_forge_affixes", { baseId, ilvl }),
+  analyzeForgeItem: (texte: string) =>
+    invoke<ForgeStartItem>("analyze_forge_item", { texte }),
+  openForgeBuySearch: (demande: ForgePlanRequest) =>
+    invoke<ForgeBuySearch>("open_forge_buy_search", { demande }),
   getForgeCatalogue: () => invoke<ForgeCatalogueEntry[]>("get_forge_catalogue"),
-  planForgeCraft: (demande: ForgePlanRequest) => invoke<ForgePlanResult>("plan_forge_craft", { demande }),
+  planForgeCraft: (demande: ForgePlanRequest) =>
+    invoke<ForgePlanResult>("plan_forge_craft", { demande }),
   getForgeAdvice: () => invoke<ForgeTip | null>("get_forge_advice"),
   getForgeTracking: () => invoke<ForgeTracking | null>("get_forge_tracking"),
   stopForgeTracking: () => invoke<void>("stop_forge_tracking"),
   getForgeHistory: () => invoke<ForgeHistory>("get_forge_history"),
-  deleteForgeHistoryEntry: (id: number) => invoke<ForgeHistory>("delete_forge_history_entry", { id }),
+  deleteForgeHistoryEntry: (id: number) =>
+    invoke<ForgeHistory>("delete_forge_history_entry", { id }),
   getForgePrices: () => invoke<ForgePrices>("get_forge_prices"),
-  setForgePrices: (prix: Record<string, number>) => invoke<ForgePrices>("set_forge_prices", { prix }),
+  setForgePrices: (prix: Record<string, number>) =>
+    invoke<ForgePrices>("set_forge_prices", { prix }),
   resetForgePrices: () => invoke<ForgePrices>("reset_forge_prices"),
-  refreshForgePrices: (ligue: string | null) => invoke<ForgePrices>("refresh_forge_prices", { ligue }),
+  refreshForgePrices: (ligue: string | null) =>
+    invoke<ForgePrices>("refresh_forge_prices", { ligue }),
   // Commandes du chantier Architecture / moteur, branchées dès leur fusion.
-  evaluateItem: (item: ParsedItem) => invoke<ItemDelta>("evaluate_item", { item }),
-  openUpgradeSearch: (item: ParsedItem) => invoke<UpgradeSearch>("open_upgrade_search", { item }),
+  evaluateItem: (item: ParsedItem) =>
+    invoke<ItemDelta>("evaluate_item", { item }),
+  openUpgradeSearch: (item: ParsedItem) =>
+    invoke<UpgradeSearch>("open_upgrade_search", { item }),
   /** PoE 1, Alt+U : recherche pondérée par Path of Building pour l'objet copié. */
-  openPoe1UpgradeSearch: () => invoke<UpgradeSearch>("open_poe1_upgrade_search"),
-  estimatePrice: (item: ParsedItem) => invoke<PriceEstimate>("estimate_price", { item }),
+  openPoe1UpgradeSearch: () =>
+    invoke<UpgradeSearch>("open_poe1_upgrade_search"),
+  estimatePrice: (item: ParsedItem) =>
+    invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (uniques et rares), une fois par appui sur le raccourci du joueur. */
-  tradePriceCheck: (item: ParsedItem) => invoke<TradePriceCheck>("trade_price_check", { item }),
-  openTradeListings: (url: string) => invoke<void>("open_trade_listings", { url }),
+  tradePriceCheck: (item: ParsedItem) =>
+    invoke<TradePriceCheck>("trade_price_check", { item }),
+  openTradeListings: (url: string) =>
+    invoke<void>("open_trade_listings", { url }),
 };
 
 export const on = {
   /** Contrat : la charge est l'objet déjà parsé par le cœur Rust. */
   itemCopied: (cb: (p: ParsedItem) => void): Promise<UnlistenFn> =>
     listen<ParsedItem>(EVENTS.itemCopied, (e) => cb(e.payload)),
-  zoneChanged: (cb: (p: ZoneChanged) => void): Promise<UnlistenFn> => listen<ZoneChanged>(EVENTS.zoneChanged, (e) => cb(e.payload)),
+  zoneChanged: (cb: (p: ZoneChanged) => void): Promise<UnlistenFn> =>
+    listen<ZoneChanged>(EVENTS.zoneChanged, (e) => cb(e.payload)),
   itemUnrecognized: (cb: (p: AppError) => void): Promise<UnlistenFn> =>
     listen<AppError>(EVENTS.itemUnrecognized, (e) => cb(e.payload)),
-  overlayHidden: (cb: () => void): Promise<UnlistenFn> => listen(EVENTS.overlayHidden, () => cb()),
-  upgradeSearchRequested: (cb: () => void): Promise<UnlistenFn> => listen(EVENTS.upgradeSearchRequested, () => cb()),
-  priceCheckRequested: (cb: () => void): Promise<UnlistenFn> => listen(EVENTS.priceCheckRequested, () => cb()),
+  overlayHidden: (cb: () => void): Promise<UnlistenFn> =>
+    listen(EVENTS.overlayHidden, () => cb()),
+  upgradeSearchRequested: (cb: () => void): Promise<UnlistenFn> =>
+    listen(EVENTS.upgradeSearchRequested, () => cb()),
+  priceCheckRequested: (cb: () => void): Promise<UnlistenFn> =>
+    listen(EVENTS.priceCheckRequested, () => cb()),
   updateAvailable: (cb: (p: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>(EVENTS.updateAvailable, (e) => cb(e.payload)),
   updateProgress: (cb: (p: UpdateProgress) => void): Promise<UnlistenFn> =>
     listen<UpdateProgress>(EVENTS.updateProgress, (e) => cb(e.payload)),
-  updateCheckRequested: (cb: () => void): Promise<UnlistenFn> => listen(EVENTS.updateCheckRequested, () => cb()),
+  updateCheckRequested: (cb: () => void): Promise<UnlistenFn> =>
+    listen(EVENTS.updateCheckRequested, () => cb()),
   clientLogStatus: (cb: (p: ClientLogStatus) => void): Promise<UnlistenFn> =>
     listen<ClientLogStatus>(EVENTS.clientLogStatus, (e) => cb(e.payload)),
   languageChanged: (cb: (p: Langue) => void): Promise<UnlistenFn> =>
@@ -836,7 +1032,9 @@ export const on = {
     listen<LedgerStatus>(EVENTS.ledgerSession, (e) => cb(e.payload)),
   poe1Stash: (cb: (p: StashStatus) => void): Promise<UnlistenFn> =>
     listen<StashStatus>(EVENTS.poe1Stash, (e) => cb(e.payload)),
-  characterChanged: (cb: (p: CharacterInfo | null) => void): Promise<UnlistenFn> =>
+  characterChanged: (
+    cb: (p: CharacterInfo | null) => void,
+  ): Promise<UnlistenFn> =>
     listen<CharacterInfo | null>(EVENTS.characterChanged, (e) => cb(e.payload)),
   targetChanged: (cb: (p: CharacterInfo | null) => void): Promise<UnlistenFn> =>
     listen<CharacterInfo | null>(EVENTS.targetChanged, (e) => cb(e.payload)),
@@ -848,6 +1046,9 @@ export const on = {
  */
 export function suivreLangue(): void {
   if (!isTauri()) return;
-  void commands.getLanguage().then(setLangue).catch(() => undefined);
+  void commands
+    .getLanguage()
+    .then(setLangue)
+    .catch(() => undefined);
   void on.languageChanged(setLangue);
 }

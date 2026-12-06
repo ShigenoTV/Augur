@@ -290,6 +290,9 @@ pub struct AffixPool {
     /// (max préfixes, max suffixes) d'un objet Rare de cette classe avant décalage : 3/3 en général,
     /// 2/2 pour un joyau (Path of Building, Item.lua : `affixLimit` 4 pour un Rare de type Jewel).
     pub rare_cap: (u8, u8),
+    /// Classe qui ne devient jamais Rare (flacons et charmes : Normal, Magique ou Unique) : toute
+    /// monnaie qui rend l'objet Rare ou demande un Rare est sans effet.
+    pub magique_seulement: bool,
 }
 
 impl Default for AffixPool {
@@ -304,6 +307,7 @@ impl AffixPool {
             affixes,
             cap_delta: (0, 0),
             rare_cap: Rarity::Rare.cap(),
+            magique_seulement: false,
         }
     }
 
@@ -718,6 +722,9 @@ impl AffixPool {
         };
         let n = item.len();
         if item.corrupted {
+            return Outcome::NotApplicable;
+        }
+        if self.magique_seulement && !matches!(c.kind, Transmute | Augment | Annul) {
             return Outcome::NotApplicable;
         }
         match c.kind {

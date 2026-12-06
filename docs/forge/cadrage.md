@@ -299,3 +299,30 @@ PoE 1, 24 classes × 4 crafts plus six bases expérimentales de Heist (`exporter
   18 cas dans le bruit de l'émulateur.
 - L'émulateur donne un poids double à la première entrée de son pool de liche (biais de son tirage, pas
   une règle du jeu) : non repris.
+
+## Classes ajoutées : talismans, joyaux, flacons, charmes, pièges (06/12/2026)
+
+- **Domaine des mods par classe** (`donnees::domaine_classe`) : `misc` pour les joyaux, `flask` pour les flacons
+  et les charmes, `item` pour le reste. Les mods de flacon portent l'étiquette `default` : sans ce filtre, ils
+  entreraient dans le pool de toutes les bases.
+- **Poids** : talismans mesurés (complément Craft of Exile). Joyaux, flacons, charmes et pièges n'ont aucun poids
+  mesuré (pages poe2db vides) : tous leurs mods prennent le poids 1, comme dans l'émulateur. La base est marquée
+  `approximatif` et l'appli prévient que probabilités et coûts sont très approximatifs.
+- **Plafonds** : joyau Rare 2 préfixes / 2 suffixes ; flacons et charmes Magiques seulement
+  (`AffixPool::magique_seulement` : seules Transmutation, Augmentation et Annulment s'appliquent). L'appli limite
+  les mods voulus par côté en conséquence (`maxParCote`).
+- **Désécration des joyaux** : les mods `AbyssModJewel…` (Preserved Cranium) n'appartiennent à aucune liche et
+  partagent un seul groupe. Le modèle du solveur ne les écarte plus avec les mods normaux déjà posés (groupes
+  Désécrés « propres », `Model::desec_own`) : avant, l'option de liche disparaissait du modèle (6,95 % au lieu
+  de 4,20 % sur le moteur). Aucun changement sur les autres classes (vérifié sur les 27 classes).
+- **Pièges** : Craft of Exile n'a pas de classe Piège ; non recoupés.
+
+Recoupement avec l'émulateur (`coe_test_complet_poe2.js`, 20 000 essais, ilvl 82) : talismans dans le bruit
+(|z| ≤ 1,8) ; joyaux et flacons dans le bruit une fois écarté un biais de l'émulateur, qui **double la
+première entrée de chaque côté de son pool** (invisible avec de vrais poids, net avec des poids uniformes :
+29,3 % au lieu de 25,9 % sur l'Augmentation d'un flacon visant cette famille, exactement (6+1)/24). L'export
+vise donc le dernier groupe ex aequo quand les poids sont uniformes. Joyau, Alchemy : 6,47 % contre 5,97 %
+(+3σ, en partie ce même biais).
+
+Limite connue (lot 7) : sur un joyau visant le mod abyssal et un autre préfixe (côté plein), le solveur
+surestime le coût d'environ 10 % ; avec un suffixe, l'écart est de 3 %.

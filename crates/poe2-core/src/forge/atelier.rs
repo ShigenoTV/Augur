@@ -160,6 +160,10 @@ pub struct BaseForge {
     pub niveau_drop: u32,
     /// Page de poids poe2db utilisée.
     pub page: String,
+    /// Aucun poids mesuré pour cette classe : tous les mods au même poids.
+    pub approximatif: bool,
+    /// Mods au plus par côté (préfixes / suffixes) : 3, 2 pour un joyau, 1 pour un flacon ou un charme.
+    pub max_par_cote: u8,
 }
 
 /// Bases écartées malgré des poids : leur pool ne correspond pas à celui de Craft of Exile (contrôle
@@ -190,15 +194,20 @@ fn calculables(d: &DonneesForge) -> Vec<BaseForge> {
         .filter(|b| !ecartee(&b.nom))
         .filter_map(|b| {
             let page = d.releve.page_de(b)?;
-            let complete = d.releve.page_utilisable(&page)
-                && construire_pool(&d.mods, b, 100, &d.releve)
-                    .is_ok_and(|pb| pb.sans_poids.is_empty());
+            let pb = construire_pool(&d.mods, b, 100, &d.releve).ok()?;
+            let complete = pb.sans_poids.is_empty() && !pb.pool.affixes.is_empty();
             complete.then(|| BaseForge {
                 id: b.id.clone(),
                 nom: b.nom.clone(),
                 classe: b.classe.clone(),
                 niveau_drop: b.niveau_drop,
                 page,
+                approximatif: pb.poids_approximatifs,
+                max_par_cote: if pb.pool.magique_seulement {
+                    1
+                } else {
+                    pb.pool.rare_cap.0.min(pb.pool.rare_cap.1)
+                },
             })
         })
         .collect();
@@ -428,6 +437,8 @@ pub struct ResultatPlan {
     /// Faux si des mods sans poids ont été écartés du pool : coût sous-estimé ou surestimé.
     pub complet: bool,
     pub sans_poids: usize,
+    /// Classe sans poids mesuré : tous les mods au même poids (coût très approximatif).
+    pub poids_approximatifs: bool,
     /// Poids venus du complément Craft of Exile.
     pub poids_complement: usize,
     pub prix: Vec<PrixUtilise>,
@@ -794,6 +805,16 @@ pub fn planifier(
     ));
     acts.extend(actions_os(classe, demande.ilvl, table, &demande.exclues));
     acts.extend(abandon);
+    if pool.magique_seulement {
+        // flacon ou charme : seules les monnaies d'un objet Magique servent
+        acts.retain(|a| match &a.kind {
+            ActionKind::Currency(c) => matches!(
+                c.kind,
+                CurrencyKind::Transmute | CurrencyKind::Augment | CurrencyKind::Annul
+            ),
+            ActionKind::Abandon => true,
+        });
+    }
     let (prix_base, revente) = table.base();
     let goal_items: Vec<GoalItem> = demande
         .voulus
@@ -887,6 +908,7 @@ pub fn planifier(
 
     let resultat = ResultatPlan {
         complet: pb.complet(),
+        poids_approximatifs: pb.poids_approximatifs,
         sans_poids: pb.sans_poids.len(),
         poids_complement: pb.poids_complement,
         prix,
@@ -937,6 +959,46 @@ mod tests {
         }
     }
 
+    /// Classes ajoutées au lot 4 : talismans (poids mesurés), joyaux, flacons, charmes et pièges
+    /// (aucun poids mesuré : poids uniforme, signalé approximatif).
+    #[test]
+    fn classes_du_lot_4() {
+        let b = bases().unwrap();
+        let d = donnees().unwrap();
+        for (classe, approx) in [
+            ("Talisman", false),
+            ("Jewel", true),
+            ("LifeFlask", true),
+            ("ManaFlask", true),
+            ("UtilityFlask", true),
+            ("TrapTool", true),
+        ] {
+            let v: Vec<_> = b.iter().filter(|x| x.classe == classe).collect();
+            assert!(!v.is_empty(), "{classe}");
+            assert!(v.iter().all(|x| x.approximatif == approx), "{classe}");
+            let (_, pb) = pool(&v[0].id, 82).unwrap();
+            eprintln!(
+                "{classe} {} : {} mods, page {}",
+                v[0].nom,
+                pb.pool.affixes.len(),
+                pb.page
+            );
+            assert_eq!(
+                pb.pool.magique_seulement,
+                classe.ends_with("Flask"),
+                "{classe}"
+            );
+            let cap = if classe == "Jewel" { (2, 2) } else { (3, 3) };
+            assert_eq!(pb.pool.rare_cap, cap, "{classe}");
+            // pas de mod de flacon sur un objet qui n'en est pas un
+            let flacon = classe.ends_with("Flask");
+            assert!(pb.pool.affixes.iter().filter(|a| !a.desecrated).all(|a| {
+                let m = d.mods.mods.iter().find(|m| m.id == a.id).unwrap();
+                (m.domaine == "flask") == flacon
+            }));
+        }
+    }
+
     /// Toutes les Essences cotées (relevé poe.ninja réel du 08/11/2026) : le calcul reste rapide et le
     /// moteur exact confirme le coût du solveur.
     #[test]
@@ -977,6 +1039,12 @@ mod tests {
         };
         let debut = std::time::Instant::now();
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
+        for l in &r.plan.shopping {
+            eprintln!(
+                "{} {:.2} x {:.2} = {:.1}",
+                l.id, l.expected_count, l.unit_cost, l.expected_cost
+            );
+        }
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
@@ -1101,6 +1169,12 @@ mod tests {
             ess.iter().map(|e| &e.id).collect::<Vec<_>>()
         );
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
+        for l in &r.plan.shopping {
+            eprintln!(
+                "{} {:.2} x {:.2} = {:.1}",
+                l.id, l.expected_count, l.unit_cost, l.expected_cost
+            );
+        }
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
@@ -1185,6 +1259,12 @@ mod tests {
             saisie.iter().map(|(k, v)| (k.to_string(), *v)).collect();
         table.saisir(&saisie).unwrap();
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
+        for l in &r.plan.shopping {
+            eprintln!(
+                "{} {:.2} x {:.2} = {:.1}",
+                l.id, l.expected_count, l.unit_cost, l.expected_cost
+            );
+        }
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
@@ -1206,6 +1286,63 @@ mod tests {
         );
         let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
         assert!(achats.contains(&"altered_collarbone"), "{achats:?}");
+    }
+
+    /// Charme (Magique seulement) : un préfixe et un suffixe, par Transmutation, Augmentation, Annulment
+    /// et bases neuves, jamais une monnaie de Rare.
+    #[test]
+    fn plan_charme_magique_seulement() {
+        let base = bases()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.nom == "Ruby Charm")
+            .unwrap();
+        let (_, pb) = pool(&base.id, 82).unwrap();
+        let premier = |slot: Slot| {
+            pb.pool
+                .affixes
+                .iter()
+                .filter(|a| a.slot == slot && a.weight > 0)
+                .min_by_key(|a| (a.req_ilvl, a.id.clone()))
+                .unwrap()
+                .id
+                .clone()
+        };
+        let (p, s) = (premier(Slot::Prefix), premier(Slot::Suffix));
+        let r = plan_ids(&base.id, 82, &[&p, &s], &[]);
+        for l in &r.plan.shopping {
+            assert!(
+                l.id == "__base"
+                    || l.id.split('+').all(|m| ["transmute", "augment", "annul"]
+                        .iter()
+                        .any(|x| m.starts_with(x))),
+                "{}",
+                l.id
+            );
+        }
+        assert!(r.poids_approximatifs);
+    }
+
+    /// Joyau : le mod abyssal (Désécration, Preserved Cranium) et un suffixe normal, plafond 2/2.
+    #[test]
+    fn plan_joyau_avec_mod_abyssal() {
+        let base = bases()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.nom == "Emerald")
+            .unwrap();
+        assert_eq!(base.max_par_cote, 2);
+        let r = plan_ids(
+            &base.id,
+            82,
+            &["AbyssModJewelPrefixColdDamageAndPen", "JewelAilmentChance"],
+            &[("preserved_cranium", 1.0)],
+        );
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(
+            achats.iter().any(|a| a.starts_with("preserved_cranium")),
+            "{achats:?}"
+        );
     }
 
     /// Anneau : deux mods de liche ne tiennent ensemble que par l'Omen of Putrefaction (un seul mod
@@ -1984,9 +2121,18 @@ mod recoupement {
                 *e = b;
             }
         }
+        // CLASSES=Jewel,Talisman : seulement ces classes
+        let filtre = std::env::var("CLASSES").ok();
         let mut out = Vec::new();
         for (classe, b) in &classes {
+            if filtre
+                .as_deref()
+                .is_some_and(|f| !f.split(',').any(|c| c == classe))
+            {
+                continue;
+            }
             let (_, pb) = pool(&b.id, ILVL).unwrap();
+            let uniforme = pb.poids_approximatifs;
             let p = Arc::new(pb.pool);
             // familles tirables, de la plus fréquente à la plus rare, par côté
             let familles = |slot: Slot| {
@@ -1997,11 +2143,20 @@ mod recoupement {
                     *f.entry((a.group, a.family_id)).or_default() += a.weight as u64;
                 }
                 let mut v: Vec<((GroupId, u16), u64)> = f.into_iter().collect();
-                v.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+                // poids uniformes : ex aequo du dernier au premier groupe (l'émulateur double la première
+                // entrée de son pool, biais à ne pas mesurer)
+                v.sort_by(|x, y| {
+                    y.1.cmp(&x.1).then(if uniforme {
+                        y.0.cmp(&x.0)
+                    } else {
+                        x.0.cmp(&y.0)
+                    })
+                });
                 v.into_iter().map(|x| x.0).collect::<Vec<_>>()
             };
             let (fp, fs) = (familles(Slot::Prefix), familles(Slot::Suffix));
-            if fp.len() < 4 || fs.len() < 4 {
+            let min = if p.magique_seulement { 2 } else { 4 };
+            if fp.len() < min || fs.len() < min {
                 continue;
             }
             // un palier tirable d'une famille (le plus bas) et tous ses paliers accessibles
@@ -2033,38 +2188,58 @@ mod recoupement {
                 }
             };
             type Craft<'a> = (&'a str, Currency, Rarity, Vec<AffixIdx>, (GroupId, u16));
-            let mut crafts: Vec<Craft> = vec![
-                ("alchemy", monnaie("alchemy"), Rarity::Normal, vec![], fp[0]),
-                (
-                    "transmute",
-                    monnaie("transmute"),
-                    Rarity::Normal,
-                    vec![],
-                    fs[1],
-                ),
-                (
-                    "exalt",
-                    monnaie("exalt"),
-                    Rarity::Rare,
-                    vec![palier(fp[3]), palier(fs[3])],
-                    fp[1],
-                ),
-                (
-                    "exalt_greater",
-                    monnaie("exalt_greater"),
-                    Rarity::Rare,
-                    vec![palier(fp[3]), palier(fs[3])],
-                    fs[0],
-                ),
-                (
-                    "chaos",
-                    monnaie("chaos"),
-                    Rarity::Rare,
-                    vec![palier(fp[2]), palier(fp[3]), palier(fs[2]), palier(fs[3])],
-                    fs[0],
-                ),
-            ];
-            if let Some(t) = type_os(classe) {
+            let mut crafts: Vec<Craft> = if p.magique_seulement {
+                // flacon ou charme : Magique seulement
+                vec![
+                    (
+                        "transmute",
+                        monnaie("transmute"),
+                        Rarity::Normal,
+                        vec![],
+                        fs[1],
+                    ),
+                    (
+                        "augment",
+                        monnaie("augment"),
+                        Rarity::Magic,
+                        vec![palier(fp[1])],
+                        fs[0],
+                    ),
+                ]
+            } else {
+                vec![
+                    ("alchemy", monnaie("alchemy"), Rarity::Normal, vec![], fp[0]),
+                    (
+                        "transmute",
+                        monnaie("transmute"),
+                        Rarity::Normal,
+                        vec![],
+                        fs[1],
+                    ),
+                    (
+                        "exalt",
+                        monnaie("exalt"),
+                        Rarity::Rare,
+                        vec![palier(fp[3]), palier(fs[3])],
+                        fp[1],
+                    ),
+                    (
+                        "exalt_greater",
+                        monnaie("exalt_greater"),
+                        Rarity::Rare,
+                        vec![palier(fp[3]), palier(fs[3])],
+                        fs[0],
+                    ),
+                    (
+                        "chaos",
+                        monnaie("chaos"),
+                        Rarity::Rare,
+                        vec![palier(fp[2]), palier(fp[3]), palier(fs[2]), palier(fs[3])],
+                        fs[0],
+                    ),
+                ]
+            };
+            if let Some(t) = type_os(classe).filter(|_| !p.magique_seulement) {
                 let os = OS
                     .iter()
                     .find(|o| o.os == t && o.id.starts_with("preserved"))

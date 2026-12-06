@@ -124,6 +124,10 @@ pub struct Model {
     desec_other_pos: std::collections::HashMap<(GroupId, Slot), usize>,
     desec_surv_p: Vec<Vec<f64>>,
     desec_surv_s: Vec<Vec<f64>>,
+    /// Groupes que seuls des mods Désécrés occupent (aucun mod normal du pool) : les mods normaux déjà
+    /// posés ne les écartent jamais, et un objet n'a qu'un mod Désécré (ex. le groupe unique des mods
+    /// abyssaux de joyau).
+    desec_own: std::collections::HashSet<GroupId>,
     /// Mods garantis inutiles des remplisseurs gardés (voir `Model::new`), suivis un par un dans
     /// `MacroState::ess` (bit i = `tracked[i]`) : (groupe, slot).
     pub tracked: Vec<(GroupId, Slot)>,
@@ -312,6 +316,18 @@ impl Model {
         let (other_pos, surv_p, surv_s) = other_tables(&pool, &goal, ilvl, false, extra);
         let (desec_other_pos, desec_surv_p, desec_surv_s) =
             other_tables(&pool, &goal, ilvl, true, extra);
+        let normaux: std::collections::HashSet<GroupId> = pool
+            .affixes
+            .iter()
+            .filter(|a| !a.desecrated)
+            .flat_map(|a| a.groups())
+            .collect();
+        let desec_own = pool
+            .affixes
+            .iter()
+            .filter(|a| a.desecrated && !a.breach && !a.groups().any(|g| normaux.contains(&g)))
+            .map(|a| a.group)
+            .collect();
 
         let mut m = Self {
             pool,
@@ -333,6 +349,7 @@ impl Model {
             desec_other_pos,
             desec_surv_p,
             desec_surv_s,
+            desec_own,
             tracked: Vec::new(),
             pruned: Vec::new(),
             levels: Levels::default(),
@@ -561,7 +578,13 @@ impl Model {
             )
                 .hash(&mut h);
         }
-        (self.pool.cap_delta, self.pool.rare_cap, self.ilvl).hash(&mut h);
+        (
+            self.pool.cap_delta,
+            self.pool.rare_cap,
+            self.pool.magique_seulement,
+            self.ilvl,
+        )
+            .hash(&mut h);
         for w in &self.goal.wanted {
             (w.group, w.family, w.max_tier).hash(&mut h);
         }
@@ -696,6 +719,8 @@ impl Model {
         let mut w = AddW::default();
         let mut gp = vec![0.0f64; surv_p.first().map_or(0, |r| r.len())];
         let mut gs = vec![0.0f64; surv_s.first().map_or(0, |r| r.len())];
+        // groupes Désécrés propres : jamais écartés par les mods normaux posés
+        let (mut propre_p, mut propre_s) = (0.0f64, 0.0f64);
         let sous_min = self.pool.sous_niveau_min(self.ilvl, c.min_mod_level);
         for (i, a) in self.pool.affixes.iter().enumerate() {
             if a.weight == 0
@@ -712,6 +737,10 @@ impl Model {
             match self.goal.classify(&self.pool, i as AffixIdx) {
                 Class::Wanted(k) => w.good[k] += wt,
                 Class::Blocked(k) => w.blocked[k] += wt,
+                Class::Other if desecrate && self.desec_own.contains(&a.group) => match a.slot {
+                    Slot::Prefix => propre_p += wt,
+                    Slot::Suffix => propre_s += wt,
+                },
                 Class::Other => {
                     let pos = other_pos[&(a.group, a.slot)];
                     match a.slot {
@@ -722,10 +751,10 @@ impl Model {
             }
         }
         for (k, row) in surv_p.iter().enumerate() {
-            w.other_p[k] = gp.iter().enumerate().map(|(j, g)| g * row[j]).sum();
+            w.other_p[k] = propre_p + gp.iter().enumerate().map(|(j, g)| g * row[j]).sum::<f64>();
         }
         for (k, row) in surv_s.iter().enumerate() {
-            w.other_s[k] = gs.iter().enumerate().map(|(j, g)| g * row[j]).sum();
+            w.other_s[k] = propre_s + gs.iter().enumerate().map(|(j, g)| g * row[j]).sum::<f64>();
         }
         w
     }
