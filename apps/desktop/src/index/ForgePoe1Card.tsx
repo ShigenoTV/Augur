@@ -569,6 +569,8 @@ export function ForgePoe1Card() {
   const [ilvl, setIlvl] = useState(84);
   const [influence, setInfluence] = useState<string | null>(null);
   const [eldritch, setEldritch] = useState<"exarch" | "eater" | null>(null);
+  /** Base sans influence : l'influence choisie se pose par son Exalted Orb (Shaper's, Elder's…). */
+  const [sansInfluence, setSansInfluence] = useState(false);
   const [influence1, influence2] = separerInfluences(influence);
   const [affixes, setAffixes] = useState<ForgePoe1Affixes | null>(null);
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
@@ -654,6 +656,7 @@ export function ForgePoe1Card() {
         prix: envoyes,
         objetDepart: depart?.texte ?? null,
         eldritch: influence ? null : eldritch,
+        sansInfluence: influence1 != null && influence2 == null && sansInfluence,
       };
       setResult(await commands.planForgePoe1(demande));
       setDemandeCalcul(demande);
@@ -687,6 +690,7 @@ export function ForgePoe1Card() {
     setIlvl(d.ilvl);
     setInfluence(d.influence);
     setEldritch(d.eldritch ?? null);
+    setSansInfluence(d.sansInfluence ?? false);
     setVoulus(d.voulus);
     setDepart(null);
     setCleDepart((k) => k + 1);
@@ -835,6 +839,23 @@ export function ForgePoe1Card() {
           </select>
         </label>
       </div>
+
+      {influence1 != null && influence2 == null && (
+        <label
+          className="flex items-center gap-2 text-xs text-text-subtle"
+          title={t("Le plan part d'une base sans influence : les mods {inf} ne sortent qu'après le {orbe}, qui pose l'influence et un mod {inf} sur un objet Rare.", { inf: influence1, orbe: `${influence1}'s Exalted Orb` })}
+        >
+          <input
+            type="checkbox"
+            checked={sansInfluence}
+            onChange={(e) => {
+              setSansInfluence(e.target.checked);
+              setResult(null);
+            }}
+          />
+          {t("Base sans influence (influence posée par le {orbe})", { orbe: `${influence1}'s Exalted Orb` })}
+        </label>
+      )}
 
       {base && base.implicites.length > 0 && (
         <p className="text-xs text-text-subtle">{t("Implicite : {liste}", { liste: base.implicites.join(" · ") })}</p>

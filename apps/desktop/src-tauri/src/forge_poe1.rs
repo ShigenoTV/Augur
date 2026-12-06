@@ -253,6 +253,7 @@ mod tests {
                 prix: Default::default(),
                 objet_depart: None,
                 eldritch: None,
+                sans_influence: false,
             },
         }
     }

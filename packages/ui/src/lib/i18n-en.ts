@@ -675,6 +675,9 @@ export const EN: Record<string, string> = {
   "Implicites Eldritch": "Eldritch implicits",
   "Aucun": "None",
   "Exarch dominant (préfixes)": "Exarch dominant (prefixes)",
+  "Le plan part d'une base sans influence : les mods {inf} ne sortent qu'après le {orbe}, qui pose l'influence et un mod {inf} sur un objet Rare.":
+    "The plan starts from a base without influence: {inf} modifiers only appear after the {orbe}, which adds the influence and one {inf} modifier to a Rare item.",
+  "Base sans influence (influence posée par le {orbe})": "Base without influence (influence added by the {orbe})",
   "Eater dominant (suffixes)": "Eater dominant (suffixes)",
   "Implicite : {liste}": "Implicit: {liste}",
   "Metamod d'établi sur l'objet : {nom}.": "Bench metamod on the item: {nom}.",

@@ -101,6 +101,19 @@ Relevées dans le code de Craft of Exile pour PoE 1 (`packages/package.js`, 14/1
   (dépend des mods exacts de l'objet), changement de résistance (l'état du solveur ne sait pas quels autres mods
   sont des résistances), changement d'influence et enchantements.
 
+- **Exalted d'influence** (Shaper's, Elder's, Crusader's, Redeemer's, Hunter's, Warlord's Exalted Orb ;
+  `conqueror` de l'émulateur) : sur un objet Rare sans influence, sans mod fracturé ni implicite Eldritch, pose
+  l'influence puis ajoute un mod tiré **parmi les seuls mods de cette influence**. Proposé quand le joueur coche
+  « Base sans influence » (une seule influence choisie) : jusque-là, l'objet est « pur » et les mods de
+  l'influence ne sortent pas ; ensuite, il reste influencé (Scouring et Annulment ne retirent pas l'influence).
+  Le pool de l'Exalted d'influence est identique à celui de l'émulateur (Shaper sur Glorious Plate : 9 400 de
+  poids total, +1 gemmes 400, soit 4,255 %).
+- **Foulborn** Exalted Orb, Regal Orb et Orb of Augmentation (3.30d ; `foulbornParameters`) : même tirage que la
+  monnaie normale, sans la moitié basse des tiers de chaque famille de mods (par influence) : parmi les `n` tiers
+  tirables au niveau d'objet, les `⌊n / 2⌋` plus bas ne sortent plus (note de tier 100 de l'émulateur,
+  `1 − 1/(1 + 1)`). Le pool Foulborn est identique à celui de l'émulateur (Glorious Plate ilvl 84 : 43 mods,
+  mêmes poids).
+
 ## Calcul
 
 - **Magique : exact.** Formule fermée sur les poids ; un test la compare à l'énumération complète sur le moteur
