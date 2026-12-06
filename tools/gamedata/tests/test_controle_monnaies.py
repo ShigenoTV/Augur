@@ -39,7 +39,7 @@ def test_table_sources_lue_dans_ninja_rs() -> None:
     assert ("divine", "divine") in sources["Currency"]
     assert ("exalt", "exalted") in sources["Currency"]
     assert ("gnawed_jawbone", "gnawed-jawbone") in sources["Abyss"]
-    assert sum(len(v) for v in sources.values()) == 53  # taille de `SOURCES`
+    assert sum(len(v) for v in sources.values()) == 55  # taille de `SOURCES`
 
 
 def test_essences_lues_dans_forge() -> None:
@@ -96,7 +96,7 @@ def test_page_vide_debut_de_ligue() -> None:
 def test_ligne_de_commande_depuis_dossier_et_referencer(tmp_path: Path, monkeypatch) -> None:
     dossier = tmp_path / "pages"
     dossier.mkdir()
-    pages = _pages(Currency=_page({"exalted": 1, "vaal": 1}))
+    pages = _pages(Currency=_page({"exalted": 1, "vaal-cultivation-orb": 1}))
     for cat, page in pages.items():
         (dossier / f"{cat}.json").write_text(json.dumps(page), encoding="utf-8")
     deja = tmp_path / "deja.json"
@@ -104,7 +104,7 @@ def test_ligne_de_commande_depuis_dossier_et_referencer(tmp_path: Path, monkeypa
     rapport = tmp_path / "r.md"
     code = cm.main(["--depuis", str(dossier), "--rapport", str(rapport), "--referencer", "--date", "2026-12-11"])
     assert code == 1  # monnaies de Forge sans cote dans ces pages presque vides
-    assert "vaal" in json.loads(deja.read_text(encoding="utf-8"))["categories"]["Currency"]
+    assert "vaal-cultivation-orb" in json.loads(deja.read_text(encoding="utf-8"))["categories"]["Currency"]
     # Après --referencer, les mêmes pages ne signalent plus que les pages vides.
     cm.main(["--depuis", str(dossier), "--rapport", str(rapport), "--date", "2026-12-11"])
     texte = rapport.read_text(encoding="utf-8")

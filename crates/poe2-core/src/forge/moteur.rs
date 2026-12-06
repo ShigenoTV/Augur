@@ -194,6 +194,12 @@ pub enum CurrencyKind {
     /// Craft of Exile, `getRevealPicks`). Un objet portant déjà un mod Désécré ne peut pas l'être une
     /// deuxième fois.
     Desecrate,
+    /// Vaal Orb sur un objet d'équipement (émulateur de Craft of Exile, `poe2_vaal`) : une issue sur
+    /// quatre parmi rien, 1 à 3 mods relancés (retirés puis autant d'ajoutés), implicite corrompu,
+    /// châsse ; l'objet est corrompu.
+    Vaal,
+    /// Vaal Orb avec l'Omen of Corruption : l'issue « rien » est retirée (une sur trois).
+    VaalCorruption,
 }
 
 /// Une « action de craft » : monnaie (éventuellement Greater/Perfect) + Omen éventuel.
@@ -942,6 +948,24 @@ impl AffixPool {
                     crafted: false,
                     desecrated: true,
                 });
+            }
+            Vaal | VaalCorruption if item.rarity == Rarity::Rare => {
+                let issues = if c.kind == Vaal { 4 } else { 3 };
+                if rng.random_range(0..issues) == 0 {
+                    // relance : 1 à 3 retraits, puis autant d'ajouts (`corrupted_reroll_modifiers`)
+                    let k = rng.random_range(1..=3);
+                    let mut retires = 0;
+                    for _ in 0..k {
+                        if self.remove_random(item, None, false, false, rng) {
+                            retires += 1;
+                        }
+                    }
+                    let f = DrawFilter::default();
+                    for _ in 0..retires {
+                        self.add_random(item, &f, rng);
+                    }
+                }
+                item.corrupted = true;
             }
             _ => return Outcome::NotApplicable,
         }

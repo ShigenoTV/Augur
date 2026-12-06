@@ -140,6 +140,7 @@ fn lire(
             .filter(|m| m.fractured)
             .map(|m| m.idx)
             .collect(),
+        corrompu: objet.corrompu,
     };
     Ok((lu.mods, objet_solveur))
 }

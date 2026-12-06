@@ -456,6 +456,10 @@ pub(crate) fn actives(exclues: &[String], prix: &BTreeMap<String, f64>) -> BTree
     let a_un_prix = |id: &str| prix.get(id).is_some_and(|p| p.is_finite() && *p >= 0.0);
     let mut a = BTreeSet::new();
     for m in MONNAIES.iter().filter(|m| ok(m.id)) {
+        // Vaal Orb (pari de fin de craft) : proposé seulement s'il a un prix
+        if m.genre == CurrencyKind::Vaal && !a_un_prix(m.id) {
+            continue;
+        }
         a.insert(m.id.to_string());
         for omens in combinaisons(m.genre) {
             if omens.iter().all(|o| ok(o.id) && a_un_prix(o.id)) {
@@ -946,9 +950,9 @@ mod tests {
         assert!(b.iter().any(|b| b.classe == "Dagger"));
         assert!(!b.iter().any(|b| ecartee(&b.nom)));
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
-        // 35 + 8 Omens de Désécration (Putrefaction comprise) et Omen of Light + 11 os (Altered
-        // Collarbone compris)
-        assert_eq!(catalogue().len(), 35 + 8 + 11 + d.essences.len());
+        // 35 + Vaal Orb et Omen of Corruption + 8 Omens de Désécration (Putrefaction comprise) et
+        // Omen of Light + 11 os (Altered Collarbone compris)
+        assert_eq!(catalogue().len(), 35 + 2 + 8 + 11 + d.essences.len());
         assert!(d.essences.len() > 90);
         assert_eq!(d.essences.iter().filter(|e| e.genre == "alloy").count(), 13);
         // chaque mod garanti est dans les tables embarquées

@@ -49,7 +49,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 53] = [
+pub const SOURCES: [(&str, &str, &str); 55] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -76,6 +76,7 @@ pub const SOURCES: [(&str, &str, &str); 53] = [
     ("chaos_perfect", "Currency", "perfect-chaos-orb"),
     ("annul", "Currency", "annul"),
     ("fracture", "Currency", "fracturing-orb"),
+    ("vaal", "Currency", "vaal"),
     // Pas une monnaie de craft : sert à afficher les coûts en Divine.
     (super::prix::DIVINE, "Currency", "divine"),
     (
@@ -157,6 +158,7 @@ pub const SOURCES: [(&str, &str, &str); 53] = [
     ("omen_blackblooded", "Ritual", "omen-of-the-blackblooded"),
     ("omen_abyssal_echoes", "Ritual", "omen-of-abyssal-echoes"),
     ("omen_putrefaction", "Ritual", "omen-of-putrefaction"),
+    ("omen_corruption", "Ritual", "omen-of-corruption"),
     ("gnawed_jawbone", CATEGORIE_OS, "gnawed-jawbone"),
     ("preserved_jawbone", CATEGORIE_OS, "preserved-jawbone"),
     ("ancient_jawbone", CATEGORIE_OS, "ancient-jawbone"),
@@ -354,7 +356,8 @@ mod tests {
         let monnaies = fixture("ninja-currency.json");
         assert_eq!(monnaies["core"]["primary"], "divine");
         let (prix, manquants) = extraire(&monnaies, "Currency", "Forbidden Rites").unwrap();
-        assert!(manquants.is_empty(), "{manquants:?}");
+        // Vaal Orb ajouté le 06/12/2026, absent du relevé enregistré
+        assert_eq!(manquants, ["vaal"], "{manquants:?}");
         assert_eq!(prix.len(), 19);
         // 1 Divine = 1 / 0,001575 Exalted (≈ 635), pour l'affichage des coûts en Divine.
         assert!((prix["divine"] - 1.0 / 0.001575).abs() < 1e-6);
@@ -405,7 +408,7 @@ mod tests {
 
     /// Omens ajoutés au catalogue le 21/11/2026, absents du relevé enregistré le 07/11 (le relevé
     /// enregistré ne garde que les Omens cotés alors par Forge).
-    const ABSENTS_DU_RELEVE_DU_07_11: [&str; 17] = [
+    const ABSENTS_DU_RELEVE_DU_07_11: [&str; 18] = [
         "omen_greater_exaltation",
         "omen_greater_annulment",
         "omen_whittling",
@@ -423,6 +426,8 @@ mod tests {
         "omen_blackblooded",
         "omen_abyssal_echoes",
         "omen_putrefaction",
+        // Omen of Corruption (06/12/2026)
+        "omen_corruption",
     ];
 
     #[test]
@@ -434,8 +439,10 @@ mod tests {
         let r = releve("Forbidden Rites", 1000, &reponses, None).unwrap();
         // les os (catégorie Abyss) ne sont pas dans ces réponses
         let hors_os = SOURCES.iter().filter(|s| s.1 != CATEGORIE_OS).count();
-        assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len());
+        // + le Vaal Orb (06/12/2026), absent du relevé enregistré
+        assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len() - 1);
         let mut absents = ABSENTS_DU_RELEVE_DU_07_11.to_vec();
+        absents.push("vaal");
         absents.sort_unstable();
         assert_eq!(r.manquants, absents);
 
@@ -453,7 +460,7 @@ mod tests {
             (r.prix["chaos"], 1000)
         );
         assert_eq!(r2.dates["exalt"], 4600);
-        assert!(r2.manquants.is_empty());
+        assert_eq!(r2.manquants, ["vaal"]);
 
         // autre ligue : on repart de zéro
         let r3 = releve("Standard", 4600, &[("Currency", sans_chaos)], Some(&r)).unwrap();

@@ -66,7 +66,7 @@ const fn monnaie(
     }
 }
 
-pub const MONNAIES: [Monnaie; 18] = {
+pub const MONNAIES: [Monnaie; 19] = {
     use CurrencyKind::*;
     [
         monnaie("transmute", "Orb of Transmutation", Transmute, 0),
@@ -107,6 +107,8 @@ pub const MONNAIES: [Monnaie; 18] = {
         monnaie("chaos_perfect", "Perfect Chaos Orb", Chaos, 50),
         monnaie("annul", "Orb of Annulment", Annul, 0),
         monnaie("fracture", "Fracturing Orb", Fracture, 0),
+        // pari de fin de craft : une issue sur quatre relance 1 à 3 mods, l'objet est corrompu
+        monnaie("vaal", "Vaal Orb", Vaal, 0),
     ]
 };
 
@@ -135,9 +137,9 @@ const fn omen(
 /// Omens de craft d'affixes (hors Désécration). Pas au catalogue : Homogenising Exaltation /
 /// Coronation (le mod ajouté partage une étiquette avec un mod présent : l'état abstrait du solveur ne
 /// connaît pas les étiquettes des mods hors objectif), Catalysing Exaltation (qualité de catalyseur, que
-/// Forge ne suit pas), et ceux qui ne touchent pas aux affixes (Sanctification, Blessed, Corruption,
-/// Chance, Ancients…).
-pub const OMENS: [Omen; 23] = {
+/// Forge ne suit pas), et ceux qui ne touchent pas aux affixes (Sanctification, Blessed,
+/// Chance, Ancients…). L'Omen of Corruption est au catalogue (Vaal Orb).
+pub const OMENS: [Omen; 24] = {
     use CurrencyKind::*;
     use Slot::*;
     [
@@ -291,6 +293,8 @@ pub const OMENS: [Omen; 23] = {
                 None,
             )
         },
+        // Omen of Corruption : l'issue « rien » du Vaal Orb est retirée (voir `avec_omens`)
+        omen("omen_corruption", "Omen of Corruption", Vaal, None, None),
         Omen {
             putrefaction: true,
             ..omen(
@@ -472,6 +476,9 @@ pub fn avec_omens(c: &Currency, omens: &[&Omen]) -> Currency {
         c.require_tag = o.liche.or(c.require_tag);
         c.reveal_twice |= o.echos;
         c.putrefaction |= o.putrefaction;
+        if o.s_applique_a == CurrencyKind::Vaal && c.kind == CurrencyKind::Vaal {
+            c.kind = CurrencyKind::VaalCorruption;
+        }
         c.id = format!("{}+{}", c.id, o.id);
         c.label = format!("{} + {}", c.label, o.nom);
     }
@@ -591,9 +598,9 @@ mod tests {
     #[test]
     fn catalogue_complet() {
         let a = actions(&tous_les_prix(1.0), None).unwrap();
-        // 18 monnaies + Exalt×3 (3 Omens, 2 paires) + Chaos×3 (3 Omens) + Annul (4 Omens, 2 paires)
+        // 19 monnaies (Vaal Orb compris) + Vaal (Omen of Corruption) + Exalt×3 (3 Omens, 2 paires) + Chaos×3 (3 Omens) + Annul (4 Omens, 2 paires)
         // + Regal×3 (2 Omens) + Alchemy (2 Omens) + abandon ; les os (Désécration) dépendent de la classe
-        assert_eq!(a.len(), 18 + 3 * 5 + 3 * 3 + 6 + 3 * 2 + 2 + 1);
+        assert_eq!(a.len(), 19 + 1 + 3 * 5 + 3 * 3 + 6 + 3 * 2 + 2 + 1);
         let deux = a
             .iter()
             .find(|x| x.id == "exalt+omen_greater_exaltation+omen_dextral_exaltation")

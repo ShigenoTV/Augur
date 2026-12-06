@@ -65,6 +65,9 @@ pub const VEILED_CHAOS: &str = "Veiled Chaos Orb";
 pub const VEILED_EXALTED: &str = "Veiled Exalted Orb";
 /// Fracturing Orb : sur un Rare d'au moins 4 mods sans mod fracturé.
 pub const FRACTURING: &str = "Fracturing Orb";
+pub const VAAL: &str = "Vaal Orb";
+pub const TAINTED_CHAOS: &str = "Tainted Chaos Orb";
+pub const TAINTED_EXALTED: &str = "Tainted Exalted Orb";
 const FRACTURE_MODS_MIN: usize = 4;
 /// Bestiaire (crafts d'Einhar) : bêtes consommées.
 pub const CRAICIC_CROAKER: &str = "Craicic Croaker";
@@ -96,6 +99,7 @@ pub const BETES_INFLUENCE: [(&str, &str); 6] = [
 
 /// Action « on repart d'une base neuve » (sans monnaie).
 const NOUVELLE_BASE: &str = "Nouvelle base (l'objet fracturé est laissé)";
+const NOUVELLE_BASE_CORROMPU: &str = "Nouvelle base (l'objet corrompu est laissé)";
 
 /// Monnaies Foulborn (3.30d) : comme l'Augmentation, le Regal et l'Exalted, sans la moitié basse des
 /// tiers de chaque famille (`donnees::masque_foulborn`).
@@ -402,6 +406,8 @@ struct Etat {
     imp: Option<Empreinte>,
     /// Memory Strands restantes : rang dans `NIVEAUX_BRINS`.
     brins: u8,
+    /// Objet corrompu (Vaal Orb) : seules les monnaies Tainted le touchent encore.
+    corrompu: bool,
 }
 
 /// Objet Magique gardé par une empreinte du Bestiaire.
@@ -440,6 +446,7 @@ impl Etat {
             fx: Fx::default(),
             imp: None,
             brins: 0,
+            corrompu: false,
         }
     }
 }
@@ -790,8 +797,16 @@ enum Genre {
     /// Bestiaire : empreinte de l'objet Magique (Craicic Croaker), puis son retour.
     Empreinte,
     RestaurerEmpreinte,
-    /// Objet abandonné après une fracture : on repart d'une base neuve (prix de la base non compté).
+    /// Objet abandonné après une fracture ou une corruption : on repart d'une base neuve (prix de la
+    /// base non compté).
     NouvelleBase,
+    /// Vaal Orb sur un Rare d'équipement : aucun affixe ne change (issues de Craft of Exile : rien,
+    /// implicite corrompu, châsses), l'objet est corrompu.
+    Vaal,
+    /// Tainted Chaos Orb (objet corrompu) : une fois sur deux tous les mods partent, sinon Chaos.
+    TaintedChaos,
+    /// Tainted Exalted Orb (objet corrompu) : une fois sur deux un mod ajouté, sinon un retiré.
+    TaintedExalted,
     Meta(Meta),
     RetirerMeta,
     Finition,
@@ -932,6 +947,8 @@ struct Modele<'a> {
     brins_de: Vec<Vec<usize>>,
     /// Nœuds de relance avec la consommation de Memory Strands : (nœud, consommation max) -> nœud.
     noeuds_brins: HashMap<(usize, u8), usize>,
+    /// Loi d'un Chaos devenue celle d'un Tainted Chaos (nœud d'origine → nœud corrompu).
+    noeuds_teintes: HashMap<usize, usize>,
     /// Bêtes « Add a Mod to a … Item » des influences de l'objet : (libellé, bête).
     betes_influence: Vec<(String, &'static str)>,
 
@@ -1493,6 +1510,7 @@ impl<'a> Modele<'a> {
             e.meta = self.metamods.iter().find(|(_, texte, _)| texte == t)?.0;
         }
         e.autres = o.inconnus;
+        e.corrompu = o.corrompu;
         for &i in &o.mods {
             classer(self.goal, &self.cotes, pool, i, &mut e)?;
         }
@@ -1573,6 +1591,10 @@ impl<'a> Modele<'a> {
             )
         };
 
+        if e.corrompu {
+            self.actions_corrompu(&e, &mut out, a_visiter);
+            return out;
+        }
         match e.rarete {
             Rarete::Normal => {
                 let h = self.noeud(Cle::Magique, a_visiter);
@@ -1950,6 +1972,20 @@ impl<'a> Modele<'a> {
                     None => {
                         let h = self.noeud(Cle::Rare, a_visiter);
                         ajouter(self, Genre::Chaos, CHAOS, &[(CHAOS, 1.0)], Issue::Noeud(h));
+                        // Vaal Orb : ouvre les monnaies Tainted (sans metamod ni Memory Strands ; pas
+                        // sur un objet de départ fracturé, qu'une base neuve ne remplacerait pas).
+                        if e.meta == Meta::Aucun && e.brins == 0 && self.fixe.fx == Fx::default() {
+                            let mut s = e;
+                            s.corrompu = true;
+                            let is = self.etat(s, a_visiter);
+                            ajouter(
+                                self,
+                                Genre::Vaal,
+                                VAAL,
+                                &[(VAAL, 1.0)],
+                                Issue::Etats(vec![(is, 1.0)]),
+                            );
+                        }
                         if !e.pur && self.probable.is_some() {
                             for plus in [true, false] {
                                 let v = self.tirage_probable(plus, &e);
@@ -2195,6 +2231,113 @@ impl<'a> Modele<'a> {
             });
         }
         out
+    }
+
+    /// Actions sur un objet corrompu : Tainted Chaos et Tainted Exalted Orbs (règles de Craft of
+    /// Exile), ou une base neuve.
+    fn actions_corrompu(&mut self, e: &Etat, out: &mut Vec<Action>, a_visiter: &mut Vec<usize>) {
+        let mut pousser = |m: &mut Self, genre: Genre, nom: &str, issue: Issue| {
+            let monnaies: &[(&str, f64)] = if genre == Genre::NouvelleBase {
+                &[]
+            } else {
+                &[(nom, 1.0)]
+            };
+            if let Some((cout, conso)) = m.payer(monnaies) {
+                let libelle = m.libelle(nom);
+                out.push(Action {
+                    genre,
+                    libelle,
+                    cout,
+                    conso,
+                    issue,
+                });
+            }
+        };
+        let corrompre = |m: &mut Self, l: Vec<(usize, f64)>, a_visiter: &mut Vec<usize>| {
+            l.into_iter()
+                .map(|(t, p)| {
+                    let mut s = m.etats[t];
+                    s.corrompu = true;
+                    (m.etat(s, a_visiter), p)
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut vide = self.base(Rarete::Normal);
+        vide.corrompu = true;
+        let vide = self.decape(vide);
+        if e.rarete == Rarete::Rare {
+            // Tainted Chaos : la moitié du temps l'objet perd tous ses mods (mods fracturés gardés).
+            let h = self.noeud(Cle::Rare, a_visiter);
+            let ht = match self.noeuds_teintes.get(&h) {
+                Some(&ht) => ht,
+                None => {
+                    let l = self.noeuds[h].clone();
+                    let mut l: Vec<(usize, f64)> = corrompre(self, l, a_visiter)
+                        .into_iter()
+                        .map(|(t, p)| (t, p / 2.0))
+                        .collect();
+                    l.push((self.etat(vide, a_visiter), 0.5));
+                    self.noeuds.push(l);
+                    let ht = self.noeuds.len() - 1;
+                    self.noeuds_teintes.insert(h, ht);
+                    ht
+                }
+            };
+            pousser(self, Genre::TaintedChaos, TAINTED_CHAOS, Issue::Noeud(ht));
+            // Tainted Exalted : sans mod, un ajout ; plein, un retrait ; sinon l'un ou l'autre.
+            let n = self.n(e, 0) + self.n(e, 1);
+            let plein = (0..2).all(|c| self.n(e, c) >= self.cap_rare[c]);
+            let ajout: Vec<(f64, Etat)> = if plein { Vec::new() } else { self.un_mod(e, 0) };
+            let retrait = if n == 0 {
+                Vec::new()
+            } else {
+                match self.annuler(e, a_visiter) {
+                    Issue::Etats(l) => l,
+                    _ => Vec::new(),
+                }
+            };
+            let mut l: Vec<(usize, f64)> = Vec::new();
+            let part_ajout = match (ajout.is_empty(), retrait.is_empty()) {
+                (true, true) => 0.0,
+                (false, true) => 1.0,
+                (true, false) => 0.0,
+                (false, false) => 0.5,
+            };
+            if part_ajout > 0.0 {
+                let total: f64 = ajout.iter().map(|x| x.0).sum();
+                for (w, mut s) in ajout {
+                    s.corrompu = true;
+                    l.push((self.etat(s, a_visiter), part_ajout * w / total));
+                }
+            }
+            if part_ajout < 1.0 && !retrait.is_empty() {
+                for (t, p) in corrompre(self, retrait, a_visiter) {
+                    l.push((t, (1.0 - part_ajout) * p));
+                }
+            }
+            if !l.is_empty() {
+                let mut fusion: BTreeMap<usize, f64> = BTreeMap::new();
+                for (t, p) in l {
+                    *fusion.entry(t).or_default() += p;
+                }
+                pousser(
+                    self,
+                    Genre::TaintedExalted,
+                    TAINTED_EXALTED,
+                    Issue::Etats(fusion.into_iter().collect()),
+                );
+            }
+        }
+        // l'objet corrompu est laissé : base neuve
+        let mut s = Etat::vide(Rarete::Normal);
+        s.pur = self.influence_seule.is_some();
+        let is = self.etat(s, a_visiter);
+        pousser(
+            self,
+            Genre::NouvelleBase,
+            NOUVELLE_BASE_CORROMPU,
+            Issue::Etats(vec![(is, 1.0)]),
+        );
     }
 
     /// Objet Rare avant le tirage des fossiles `j` : mods fracturés de l'état en cours, plus le mod
@@ -3189,6 +3332,8 @@ pub struct ObjetSolveur {
     pub metamod: Option<String>,
     /// Mods fracturés (indices, aussi présents dans `mods`) : ils restent sur l'objet quoi qu'on fasse.
     pub fractures: Vec<AffixIdx>,
+    /// Objet corrompu : seules les monnaies Tainted le touchent encore.
+    pub corrompu: bool,
 }
 
 /// Plan au coût moyen minimal depuis un objet donné (`None` : objet Normal neuf).
@@ -3199,6 +3344,10 @@ pub fn plan_depuis_objet(
     objet: Option<&ObjetSolveur>,
 ) -> Option<PlanPoe1> {
     let mut meilleur = resoudre_depuis(pb, goal, prix, objet).map(|s| plan_depuis(&s));
+    // objet corrompu : ni Harvest ni Orb of Dominance
+    if objet.is_some_and(|o| o.corrompu) {
+        return meilleur;
+    }
     // Changement d'élément Harvest : par voulu, l'autre élément au changement le moins cher (ou celui
     // que l'objet porte déjà), un voulu à la fois.
     let cs = conversions(pb, goal, prix);
@@ -3900,6 +4049,7 @@ fn resoudre_interdits<'a>(
         coupe: std::cell::Cell::new(true),
         brins_de,
         noeuds_brins: HashMap::new(),
+        noeuds_teintes: HashMap::new(),
         betes_influence,
         etats: Vec::new(),
         index: HashMap::new(),
@@ -3972,12 +4122,16 @@ fn resoudre_interdits<'a>(
         if !g.ameliorer(&vals, &x, &mut politique) {
             break;
         }
+        let eval = |p: &[usize]| {
+            g.evaluer(p, &[&|a: &Action| a.cout])
+                .and_then(|r| r.into_iter().next())
+        };
         // une action ex aequo peut fermer un cycle qui n'aboutit pas : on le défait
-        g.reparer(&mut politique, &vals, &x);
-        match g
-            .evaluer(&politique, &[&|a: &Action| a.cout])
-            .and_then(|r| r.into_iter().next())
-        {
+        let r = eval(&politique).or_else(|| {
+            g.reparer(&mut politique, &vals, &x);
+            eval(&politique)
+        });
+        match r {
             Some(r) => (vals, x) = r,
             // politique qui n'aboutit plus (cycle sans coût entre actions ex aequo) : on garde la
             // dernière qui aboutit
@@ -4374,11 +4528,13 @@ mod tests {
             // Mods fracturés (Fracturing Orb en cours de craft) et empreinte gardée.
             let mut fixes_v: Vec<u16> = fixes0.to_vec();
             let mut empreinte: Option<Objet> = None;
+            let mut corrompu = false;
             for _pas in 0..100_000 {
                 let fixes = fixes_v.clone();
                 let nf = fixes.len() as u8;
                 let mut e = abstrait_complet(m, pool, &o, &fixes, empreinte.as_ref());
                 e.brins = niveau_brins(brins);
+                e.corrompu = corrompu;
                 let pool_tir = if o.pur { &pool_pur } else { pool };
                 let pool_foul_tir = if o.pur { &pool_foul_pur } else { &pool_foul };
                 if m.reussi(&e) {
@@ -4659,7 +4815,41 @@ mod tests {
                         let x = rng.random_range(0..o.mods.len());
                         fixes_v.push(o.mods[x]);
                     }
+                    Genre::Vaal => corrompu = true,
+                    Genre::TaintedChaos => {
+                        if rng.random::<bool>() {
+                            o.mods = fixes.to_vec();
+                            o.rarete = rarete_decape(o.mods.len());
+                        } else {
+                            let nb = nombre_rare(&mut rng, m.mods_rare)
+                                .saturating_sub(fixes.len() as u8);
+                            o.mods = fixes.to_vec();
+                            o.rarete = Rarete::Rare;
+                            for _ in 0..nb {
+                                ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
+                            }
+                        }
+                    }
+                    Genre::TaintedExalted => {
+                        let libres: Vec<usize> = (0..o.mods.len())
+                            .filter(|&i| !fixes.contains(&o.mods[i]))
+                            .collect();
+                        let n_cote = |o: &Objet, c: usize| {
+                            o.mods
+                                .iter()
+                                .filter(|&&i| cote(pool.affixes[i as usize].slot) == c)
+                                .count() as u8
+                        };
+                        let plein = (0..2).all(|c| n_cote(&o, c) >= rare[c]);
+                        let ajout = !plein && (o.mods.is_empty() || rng.random::<bool>());
+                        if ajout {
+                            ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
+                        } else if !libres.is_empty() {
+                            o.mods.remove(libres[rng.random_range(0..libres.len())]);
+                        }
+                    }
                     Genre::NouvelleBase => {
+                        corrompu = false;
                         fixes_v.clear();
                         empreinte = None;
                         o = Objet {
@@ -4947,6 +5137,7 @@ mod tests {
             inconnus: [0, 0],
             metamod: None,
             fractures: Vec::new(),
+            corrompu: false,
         };
         let fini = plan_depuis_objet(&pb, &goal, &prix, Some(&objet)).unwrap();
         assert!(
@@ -5057,6 +5248,7 @@ mod tests {
             inconnus: [0, 0],
             metamod: None,
             fractures: Vec::new(),
+            corrompu: false,
         };
         let fini = plan_depuis_objet(&pb, &goal, &prix, Some(&objet)).unwrap();
         assert!(
@@ -5064,6 +5256,45 @@ mod tests {
             "{} {:?}",
             fini.cout_moyen,
             fini.actions
+        );
+    }
+
+    /// Corruption : Vaal Orb puis Tainted Chaos / Exalted Orbs, proposés quand ils sont bon marché ;
+    /// le plan suit la simulation sur le moteur exact.
+    #[test]
+    fn monnaies_tainted_conformes_a_la_simulation() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife8"),
+            voulu(&pb.pool, "FireResist5"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let mut prix = cote_marche();
+        let sans = resoudre(&pb, &goal, &prix).unwrap().cout_moyen;
+        prix.insert(VAAL.into(), 0.5);
+        prix.insert(TAINTED_CHAOS.into(), 0.05);
+        prix.insert(TAINTED_EXALTED.into(), 0.01);
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let actions: Vec<(String, f64)> = plan_depuis(&sol)
+            .actions
+            .into_iter()
+            .map(|u| (u.action, u.nombre))
+            .collect();
+        assert!(
+            actions.iter().any(|(a, _)| a == TAINTED_EXALTED),
+            "{actions:?}"
+        );
+        eprintln!("avec {} sans {sans} {actions:?}", sol.cout_moyen);
+        assert!(sol.cout_moyen < sans);
+        let sim = simuler(&sol, &pb, 4_000);
+        eprintln!(
+            "solveur {} simulation {sim} (sans : {sans}) {actions:?}",
+            sol.cout_moyen
+        );
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.08,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
         );
     }
 
@@ -6317,6 +6548,7 @@ mod tests {
             inconnus: [0, 0],
             metamod: None,
             fractures: vec![vie],
+            corrompu: false,
         };
         let sol = resoudre_depuis(&pb, &goal, &prix, Some(&objet)).expect("plan");
         // Aucun état du modèle n'a perdu la vie fracturée.

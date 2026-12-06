@@ -326,3 +326,19 @@ vise donc le dernier groupe ex aequo quand les poids sont uniformes. Joyau, Alch
 
 Limite connue (lot 7) : sur un joyau visant le mod abyssal et un autre préfixe (côté plein), le solveur
 surestime le coût d'environ 10 % ; avec un suffixe, l'écart est de 3 %.
+
+## Vaal Orb et Omen of Corruption (06/12/2026, lot 6)
+
+Règle de l'émulateur de Craft of Exile (`poe2_vaal`, équipement) : une issue sur quatre parmi rien, relance de
+1 à 3 mods (`corrupted_reroll_modifiers` : 1 à 3 Annulment, puis autant de mods ajoutés), implicite corrompu,
+châsse ; l'objet est corrompu. L'Omen of Corruption retire l'issue « rien » (une sur trois). Vérifié dans
+l'émulateur (armure Rare à 4 mods, 4 000 essais) : affixes changés 24,9 % sans Omen, 32,6 % avec.
+
+Dans Forge, le Vaal Orb est un **pari de fin de craft** sur un Rare : l'objet est réussi (la relance donne
+l'objectif) ou corrompu et abandonné (base neuve), comme l'Omen of Putrefaction. Le modèle compose les retraits
+et les ajouts du solveur (`CurrencyKind::Vaal` / `VaalCorruption`). Test `vaal_orb_pari_meme_cout_que_le_moteur` :
+V = 42,571 contre 42,519 sur le moteur exact. Le Vaal Orb n'est proposé que s'il a un prix (Currency `vaal` sur
+poe.ninja) ; l'Omen of Corruption n'est pas coté par poe.ninja (prix à saisir).
+
+Non retenus : Architect's Orb et Orbs of Sacrifice du Temple (n'ajoutent qu'un implicite corrompu ou montent un
+mod en version corrompue en retirant un autre au hasard : hors objectif de tiers), Vaal Infusers (qualité).

@@ -975,3 +975,47 @@ fn revelation_liche_n_ecarte_pas_le_pool_normal() {
     let part = avec as f64 / n as f64;
     assert!((0.5..0.7).contains(&part), "part {part}");
 }
+
+/// Vaal Orb (pari de fin de craft) : une relance de 1 à 3 mods une fois sur 4 (3 avec l'Omen of
+/// Corruption), sinon l'objet corrompu est abandonné ; le plan qui s'en sert suit le moteur exact.
+#[test]
+fn vaal_orb_pari_meme_cout_que_le_moteur() {
+    let extra = vec![
+        cur("vaal", CurrencyKind::Vaal, 0.02),
+        cur("vaal+omen_corruption", CurrencyKind::VaalCorruption, 0.03),
+    ];
+    let (m, s) = build(40, 2, extra);
+    let root = start_id(&m, &s);
+    let (m0, s0) = build(40, 2, vec![]);
+    let v_plain = s0.value[start_id(&m0, &s0)];
+    assert!(s.value[root] < v_plain, "{} >= {v_plain}", s.value[root]);
+    let vaal = (0..m.actions.len())
+        .filter(|&a| m.actions[a].id.starts_with("vaal"))
+        .collect::<Vec<_>>();
+    assert!(
+        s.policy.iter().any(|&p| vaal.contains(&(p as usize))),
+        "le plan n'utilise pas le Vaal Orb"
+    );
+    let mc = verify_policy(
+        &m,
+        &s,
+        ItemState::new(Rarity::Normal, 80),
+        40_000,
+        5_000,
+        7,
+        |_, _| true,
+    )
+    .unwrap();
+    let rel = (mc.mean_cost - s.value[root]).abs() / s.value[root];
+    eprintln!(
+        "V={:.3} MC={:.3} sans Vaal {v_plain:.3} abandons {:.2}",
+        s.value[root], mc.mean_cost, mc.mean_abandons
+    );
+    assert!(
+        rel < 0.07,
+        "V={:.3} MC={:.3} (écart {:.1} %)",
+        s.value[root],
+        mc.mean_cost,
+        rel * 100.0
+    );
+}
