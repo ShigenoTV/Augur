@@ -484,6 +484,8 @@ export type ForgePoe1Request = {
   eldritch?: "exarch" | "eater" | null;
   /** Base sans influence : l'influence choisie se pose en cours de craft par son Exalted Orb. */
   sansInfluence?: boolean;
+  /** Memory Strands de l'objet au départ (0 à 100). */
+  brins?: number;
 };
 export type ForgePoe1Conso = { nom: string; quantite: number };
 export type ForgePoe1Method = {
@@ -541,6 +543,8 @@ export type ForgePoe1Etape = {
   mauvaisTiers: number[];
   autresPrefixes: number;
   autresSuffixes: number;
+  /** Memory Strands restantes, au moins (0 : aucune). */
+  brins?: number;
   metamod: string | null;
   /** Mods fracturés par une Fracturing Orb pendant le craft : voulus (indices), autres mods. */
   voulusFractures?: number[];

@@ -244,6 +244,8 @@ pub struct PoolPoe1 {
     /// L'objet part d'une base sans influence : l'influence demandée (une seule) s'obtient en cours de
     /// craft par son Exalted Orb (Shaper's, Elder's, Crusader's…). Jusque-là, ses mods ne sortent pas.
     pub sans_influence: bool,
+    /// Memory Strands de l'objet au départ (0 à 100).
+    pub brins: u8,
 }
 
 /// Un craft d'établi utilisable sur la base.
@@ -497,6 +499,7 @@ pub fn construire_pool(
         eldritch: None,
         influence_mods,
         sans_influence: false,
+        brins: 0,
     })
 }
 
@@ -660,6 +663,31 @@ pub const FOULBORN_COUPE: f64 = 0.5;
 /// parmi les tiers tirables à ce niveau d'objet rangés du plus bas au plus haut, les
 /// `⌊n × FOULBORN_COUPE⌋` premiers ne sortent plus ; une famille à un seul tier le garde.
 pub fn masque_foulborn(pb: &PoolPoe1) -> Vec<bool> {
+    masque_coupe(pb, |n| (n as f64 * FOULBORN_COUPE).floor() as usize)
+}
+
+/// Part des tiers gardés avec `n` Memory Strands (émulateur Craft of Exile PoE 1,
+/// `memoryStrandCutPercentage`).
+pub fn part_brins(n: u8) -> f64 {
+    100.0 / (2.5 * f64::from(n) + 147.5)
+}
+
+/// Affixes écartés d'un tirage sur un objet à `n` Memory Strands : par famille, des `c` tiers tirables
+/// à ce niveau d'objet, seuls les `⌊part × (c − 1)⌋ + 1` plus hauts restent (Craft of Exile).
+pub fn masque_brins(pb: &PoolPoe1, n: u8) -> Vec<bool> {
+    if n == 0 {
+        return vec![false; pb.pool.affixes.len()];
+    }
+    let part = part_brins(n);
+    masque_coupe(pb, |c| {
+        let gardes = (part * (c.saturating_sub(1)) as f64).floor() as usize + 1;
+        c.saturating_sub(gardes)
+    })
+}
+
+/// Écarte, par famille de mods (et par influence), les `coupe(c)` tiers les plus bas des `c` tiers
+/// tirables à ce niveau d'objet.
+fn masque_coupe(pb: &PoolPoe1, coupe: impl Fn(usize) -> usize) -> Vec<bool> {
     let affixes = &pb.pool.affixes;
     let mut familles: HashMap<(GroupId, u16, Option<&str>), Vec<usize>> = HashMap::new();
     for (i, a) in affixes.iter().enumerate() {
@@ -675,8 +703,7 @@ pub fn masque_foulborn(pb: &PoolPoe1) -> Vec<bool> {
     let mut masque = vec![false; affixes.len()];
     for v in familles.values_mut() {
         v.sort_by_key(|&i| (affixes[i].req_ilvl, i));
-        let coupe = (v.len() as f64 * FOULBORN_COUPE).floor() as usize;
-        for &i in v.iter().take(coupe) {
+        for &i in v.iter().take(coupe(v.len())) {
             masque[i] = true;
         }
     }
