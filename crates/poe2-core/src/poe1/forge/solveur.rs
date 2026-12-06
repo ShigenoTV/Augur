@@ -261,6 +261,8 @@ pub struct EtapePlan {
     pub autres_suffixes: u8,
     /// Metamod d'établi présent (texte), s'il y en a un.
     pub metamod: Option<String>,
+    /// Memory Strands restantes, au moins (0 : aucune).
+    pub brins: u8,
     /// Mods fracturés par une Fracturing Orb en cours de craft : voulus (indices), autres mods.
     pub voulus_fractures: Vec<usize>,
     pub autres_fractures: u8,
@@ -397,6 +399,8 @@ struct Etat {
     fx: Fx,
     /// Empreinte gardée (Craicic Croaker) : l'objet Magique qu'elle rendra.
     imp: Option<Empreinte>,
+    /// Memory Strands restantes : rang dans `NIVEAUX_BRINS`.
+    brins: u8,
 }
 
 /// Objet Magique gardé par une empreinte du Bestiaire.
@@ -434,8 +438,58 @@ impl Etat {
             pur: false,
             fx: Fx::default(),
             imp: None,
+            brins: 0,
         }
     }
+}
+
+/// Memory Strands suivies par le solveur (valeur basse de chaque palier : coupe et consommation un peu
+/// prudentes). La moindre Strand compte (2/3 des tiers gardés), d'où le palier 1.
+const NIVEAUX_BRINS: [u8; 7] = [0, 1, 10, 25, 50, 75, 100];
+
+fn niveau_brins(n: u8) -> u8 {
+    NIVEAUX_BRINS.iter().rposition(|&v| v <= n).unwrap_or(0) as u8
+}
+
+/// Rangs de Memory Strands après une monnaie qui en consomme jusqu'à `max`, depuis le rang `b` (Strands
+/// réparties uniformément dans le palier, consommation uniforme de 0 à `max`).
+fn loi_brins(b: u8, max: u8) -> Vec<(u8, f64)> {
+    let b = usize::from(b);
+    let bas = NIVEAUX_BRINS[b];
+    let haut = NIVEAUX_BRINS.get(b + 1).map_or(bas, |h| h - 1);
+    let mut loi = [0.0; NIVEAUX_BRINS.len()];
+    let q = 1.0 / f64::from(max + 1) / f64::from(haut - bas + 1);
+    for r in bas..=haut {
+        for u in 0..=max {
+            loi[usize::from(niveau_brins(r.saturating_sub(u)))] += q;
+        }
+    }
+    loi.iter()
+        .enumerate()
+        .filter(|(_, p)| **p > 0.0)
+        .map(|(i, p)| (i as u8, *p))
+        .collect()
+}
+
+/// Memory Strands consommées au plus par une monnaie (tirage uniforme de 0 à ce nombre, émulateur
+/// Craft of Exile `gameConstants.memoryStrands`) ; `None` : la monnaie n'en consomme pas et ne coupe
+/// pas les tiers. `mods` : mods explicites avant l'action (Exalted Orbs).
+fn conso_brins(genre: Genre, mods: u8) -> Option<u8> {
+    const EXALTED: [u8; 6] = [16, 16, 22, 26, 32, 34];
+    const FOULBORN_EXALTED: [u8; 6] = [46, 46, 52, 56, 60, 62];
+    let i = usize::from(mods).min(5);
+    Some(match genre {
+        Genre::Transmutation | Genre::Alteration | Genre::Augmentation => 8,
+        Genre::FoulbornAugmentation => 32,
+        Genre::Regal => 16,
+        Genre::FoulbornRegal => 48,
+        Genre::Alchemy | Genre::Chaos => 50,
+        Genre::Essence(_) | Genre::VeiledChaos => 80,
+        Genre::EldritchChaos => 60,
+        Genre::Exalted | Genre::EldritchExalted | Genre::ExaltedInfluence => EXALTED[i],
+        Genre::FoulbornExalted => FOULBORN_EXALTED[i],
+        _ => return None,
+    })
 }
 
 fn cote(s: Slot) -> usize {
@@ -869,13 +923,21 @@ struct Modele<'a> {
     fx_courant: Fx,
     /// Empreinte de l'état dont on calcule les actions (gardée par les relances).
     imp_courant: Option<Empreinte>,
+    /// Memory Strands de l'état dont on calcule les actions (rang), et si le tirage en cours les
+    /// applique (monnaies de `conso_brins` seulement).
+    brins_courant: u8,
+    coupe: std::cell::Cell<bool>,
+    /// Par rang de Memory Strands, tirage à utiliser à la place de chaque tirage (tiers bas coupés).
+    brins_de: Vec<Vec<usize>>,
+    /// Nœuds de relance avec la consommation de Memory Strands : (nœud, consommation max) -> nœud.
+    noeuds_brins: HashMap<(usize, u8), usize>,
     /// Bêtes « Add a Mod to a … Item » des influences de l'objet : (libellé, bête).
     betes_influence: Vec<(String, &'static str)>,
 
     etats: Vec<Etat>,
     index: HashMap<Etat, usize>,
     noeuds: Vec<Vec<(usize, f64)>>,
-    index_noeuds: HashMap<(Cle, bool, Fx, Option<Empreinte>), usize>,
+    index_noeuds: HashMap<(Cle, bool, Fx, Option<Empreinte>, u8), usize>,
     libelles: Vec<String>,
     index_libelles: HashMap<String, usize>,
     monnaies: Vec<String>,
@@ -911,16 +973,63 @@ impl<'a> Modele<'a> {
         e.fx = fx;
         e.pur = self.pur_courant;
         e.imp = self.imp_courant;
+        e.brins = self.brins_courant;
         e
     }
 
     /// Tirage à utiliser pour cet état : sur un objet encore sans influence, sa version sans les mods
     /// de l'influence.
     fn var(&self, e: &Etat, variante: usize) -> usize {
-        if e.pur {
+        let v = if e.pur {
             self.pur_de.get(variante).copied().unwrap_or(variante)
         } else {
             variante
+        };
+        if e.brins > 0 && self.coupe.get() {
+            self.brins_de
+                .get(usize::from(e.brins))
+                .and_then(|t| t.get(v))
+                .copied()
+                .unwrap_or(v)
+        } else {
+            v
+        }
+    }
+
+    /// Issue d'une monnaie qui consomme jusqu'à `max` Memory Strands : chaque objet obtenu, avec ses
+    /// Strands restantes (tirage uniforme de 0 à `max` depuis la valeur basse du rang).
+    fn consommer(&mut self, issue: Issue, max: u8, a_visiter: &mut Vec<usize>) -> Issue {
+        let etaler = |m: &mut Self, l: &[(usize, f64)], a_visiter: &mut Vec<usize>| {
+            let mut fusion: BTreeMap<usize, f64> = BTreeMap::new();
+            for &(i, p) in l {
+                let s = m.etats[i];
+                if s.brins == 0 {
+                    *fusion.entry(i).or_default() += p;
+                    continue;
+                }
+                for (b, q) in loi_brins(s.brins, max) {
+                    let mut t = s;
+                    t.brins = b;
+                    let j = m.etat(t, a_visiter);
+                    *fusion.entry(j).or_default() += p * q;
+                }
+            }
+            fusion.into_iter().collect::<Vec<_>>()
+        };
+        match issue {
+            Issue::Noeud(h) => {
+                if let Some(&h2) = self.noeuds_brins.get(&(h, max)) {
+                    return Issue::Noeud(h2);
+                }
+                let l = self.noeuds[h].clone();
+                let l2 = etaler(self, &l, a_visiter);
+                self.noeuds.push(l2);
+                let h2 = self.noeuds.len() - 1;
+                self.noeuds_brins.insert((h, max), h2);
+                Issue::Noeud(h2)
+            }
+            Issue::Etats(l) => Issue::Etats(etaler(self, &l, a_visiter)),
+            autre => autre,
         }
     }
 
@@ -1138,6 +1247,18 @@ impl<'a> Modele<'a> {
 
     fn loi(&self, cle: &Cle) -> HashMap<Etat, f64> {
         let mut sortie = HashMap::new();
+        // Memory Strands : seules les monnaies de `conso_brins` coupent les tiers bas
+        let avant = self.coupe.get();
+        self.coupe.set(!matches!(
+            cle,
+            Cle::Fossiles(_) | Cle::Recolte(_) | Cle::Probable(_)
+        ));
+        self.loi_brute(cle, &mut sortie);
+        self.coupe.set(avant);
+        sortie
+    }
+
+    fn loi_brute(&self, cle: &Cle, sortie: &mut HashMap<Etat, f64>) {
         match *cle {
             // Les mods fracturés restent : on tire le nombre de mods total moins ceux gardés.
             Cle::Magique => {
@@ -1149,7 +1270,7 @@ impl<'a> Modele<'a> {
                     0,
                     None,
                     1.0 - DEUX_MODS_MAGIQUE,
-                    &mut sortie,
+                    &mut *sortie,
                 );
                 self.tirer(
                     vide,
@@ -1157,7 +1278,7 @@ impl<'a> Modele<'a> {
                     0,
                     None,
                     DEUX_MODS_MAGIQUE,
-                    &mut sortie,
+                    &mut *sortie,
                 );
             }
             Cle::Rare => {
@@ -1169,7 +1290,7 @@ impl<'a> Modele<'a> {
                         0,
                         None,
                         p,
-                        &mut sortie,
+                        &mut *sortie,
                     );
                 }
             }
@@ -1179,7 +1300,7 @@ impl<'a> Modele<'a> {
                 e.bons |= 1 << k;
                 let f = self.nb_fixes();
                 for &(n, p) in self.mods_rare {
-                    self.tirer(e, n.saturating_sub(1 + f), 0, None, p, &mut sortie);
+                    self.tirer(e, n.saturating_sub(1 + f), 0, None, p, &mut *sortie);
                 }
             }
             Cle::Fossiles(j) => {
@@ -1195,7 +1316,7 @@ impl<'a> Modele<'a> {
                         f.variante,
                         None,
                         p,
-                        &mut sortie,
+                        &mut *sortie,
                     );
                 }
             }
@@ -1206,7 +1327,7 @@ impl<'a> Modele<'a> {
                 e.autres[c] = e.autres[c].max(autres);
                 let gardes = self.n(&e, 0) + self.n(&e, 1);
                 for &(n, p) in self.mods_rare {
-                    self.tirer(e, n.saturating_sub(gardes), 0, None, p, &mut sortie);
+                    self.tirer(e, n.saturating_sub(gardes), 0, None, p, &mut *sortie);
                 }
             }
             // Seul le côté `c` est refait ; l'autre côté, le metamod et les mods fracturés restent.
@@ -1225,7 +1346,7 @@ impl<'a> Modele<'a> {
                         meta.variante(),
                         Some(c),
                         p,
-                        &mut sortie,
+                        &mut *sortie,
                     );
                 }
             }
@@ -1239,7 +1360,7 @@ impl<'a> Modele<'a> {
                         v,
                         None,
                         p,
-                        &mut sortie,
+                        &mut *sortie,
                     );
                 }
             }
@@ -1257,7 +1378,7 @@ impl<'a> Modele<'a> {
                 let gardes = self.nb_fixes() + 1;
                 for (e, p) in premier {
                     for &(n, q) in self.mods_rare {
-                        self.tirer(e, n.saturating_sub(gardes), 0, None, p * q, &mut sortie);
+                        self.tirer(e, n.saturating_sub(gardes), 0, None, p * q, &mut *sortie);
                     }
                 }
             }
@@ -1269,7 +1390,7 @@ impl<'a> Modele<'a> {
                     .collect();
                 if ouverts.is_empty() {
                     sortie.insert(e0, 1.0);
-                    return sortie;
+                    return;
                 }
                 let gardes = self.nb_fixes() + 1;
                 let pc = 1.0 / ouverts.len() as f64;
@@ -1288,7 +1409,6 @@ impl<'a> Modele<'a> {
                 }
             }
         }
-        sortie
     }
 
     fn libelle(&mut self, l: &str) -> usize {
@@ -1344,6 +1464,7 @@ impl<'a> Modele<'a> {
             self.pur_courant,
             self.fx_courant,
             self.imp_courant,
+            self.brins_courant,
         );
         if let Some(&h) = self.index_noeuds.get(&cle_pure) {
             return h;
@@ -1416,6 +1537,8 @@ impl<'a> Modele<'a> {
         self.pur_courant = e.pur;
         self.fx_courant = e.fx;
         self.imp_courant = e.imp;
+        self.brins_courant = e.brins;
+        self.coupe.set(true);
         let mut out = Vec::new();
         if self.reussi(&e) {
             return out;
@@ -1627,7 +1750,10 @@ impl<'a> Modele<'a> {
                     if partiel || self.n(&e, 1 - c) == 0 {
                         continue;
                     }
+                    // bestiaire : pas de Memory Strands
+                    self.coupe.set(false);
                     let ajouts = self.un_mod_cote(&e, e.meta.variante(), Some(c));
+                    self.coupe.set(true);
                     if ajouts.is_empty() {
                         continue;
                     }
@@ -1646,7 +1772,9 @@ impl<'a> Modele<'a> {
                 // Bestiaire : « Add a Mod to a … Item », sur l'objet déjà influencé.
                 if !partiel && !e.pur {
                     for j in 0..self.betes_influence.len() {
+                        self.coupe.set(false);
                         let un = self.un_mod(&e, e.meta.variante());
+                        self.coupe.set(true);
                         if un.is_empty() {
                             break;
                         }
@@ -2037,6 +2165,16 @@ impl<'a> Modele<'a> {
             }
         }
         out.extend(en_plus);
+        // Memory Strands : les monnaies de `conso_brins` en consomment
+        if e.brins > 0 {
+            let mods = self.n(&e, 0) + self.n(&e, 1);
+            for a in out.iter_mut() {
+                if let Some(max) = conso_brins(a.genre, mods) {
+                    let issue = std::mem::replace(&mut a.issue, Issue::Succes);
+                    a.issue = self.consommer(issue, max, a_visiter);
+                }
+            }
+        }
         if self.magique_seulement {
             // flacon ou teinture : rien qui rende l'objet Rare ou demande un Rare
             out.retain(|a| {
@@ -2709,6 +2847,7 @@ fn plan_avec_conversion(
                 rarete: "Rare".into(),
                 voulus: (0..goal.len()).collect(),
                 mauvais_tiers: Vec::new(),
+                brins: 0,
                 autres_prefixes: o.inconnus[0],
                 autres_suffixes: o.inconnus[1],
                 metamod: o.metamod.clone(),
@@ -3038,6 +3177,7 @@ fn etapes(
                 .to_string(),
                 voulus: indices(e.bons),
                 mauvais_tiers: indices(e.bloques),
+                brins: NIVEAUX_BRINS[usize::from(e.brins)],
                 autres_prefixes: e.autres[0] + interdits_cote(&e, 0),
                 autres_suffixes: e.autres[1] + interdits_cote(&e, 1),
                 metamod: m
@@ -3366,6 +3506,60 @@ fn resoudre_interdits<'a>(
     let deja = pur_de.len();
     pur_de.extend(deja..tirages.len());
 
+    // Memory Strands : pour chaque rang jusqu'à celui de départ, les tirages des monnaies qui
+    // relancent des mods, tiers bas coupés. Recette : (tirage, interdit, masque de départ,
+    // indépendant).
+    let niveau0 = niveau_brins(pb.brins);
+    let mut brins_de: Vec<Vec<usize>> = vec![(0..tirages.len()).collect()];
+    if niveau0 > 0 {
+        let de_l_influence: Vec<bool> = pb.influence_mods.iter().map(Option::is_some).collect();
+        let ou = |a: &[bool], b: &[bool]| -> Vec<bool> {
+            (0..a.len().max(b.len()))
+                .map(|i| a.get(i).copied().unwrap_or(false) || b.get(i).copied().unwrap_or(false))
+                .collect()
+        };
+        let aucun = vec![false; pool.affixes.len()];
+        let mut recettes: Vec<(usize, u64, Vec<bool>, bool)> = Vec::new();
+        for (k, interdit) in [0, TAG_ATTAQUE, TAG_SORT].into_iter().enumerate() {
+            recettes.push((k, interdit, aucun.clone(), false));
+            recettes.push((foulborn + k, interdit, masque_foul.clone(), false));
+            if influence_seule.is_some() {
+                recettes.push((pur_de[k], interdit, de_l_influence.clone(), false));
+                recettes.push((
+                    pur_de[foulborn + k],
+                    interdit,
+                    ou(&de_l_influence, &masque_foul),
+                    false,
+                ));
+            }
+        }
+        if let Some((_, debut)) = &influence_seule {
+            let hors: Vec<bool> = pb
+                .influence_mods
+                .iter()
+                .map(|x| x.as_deref() != pb.influence.as_deref())
+                .collect();
+            for (k, interdit) in [0, TAG_ATTAQUE, TAG_SORT].into_iter().enumerate() {
+                recettes.push((debut + k, interdit, hors.clone(), true));
+            }
+        }
+        let n_base = tirages.len();
+        for l in 1..=niveau0 {
+            // coupe au milieu du palier (les Strands y sont réparties uniformément)
+            let bas = NIVEAUX_BRINS[usize::from(l)];
+            let haut = NIVEAUX_BRINS.get(usize::from(l) + 1).map_or(bas, |h| h - 1);
+            let coupe = super::donnees::masque_brins(pb, bas + (haut - bas) / 2);
+            let mut table: Vec<usize> = (0..n_base).collect();
+            for (v, interdit, masque, independant) in &recettes {
+                let mut t = tirage_requis(pool, goal, ilvl, *interdit, 0, &ou(masque, &coupe));
+                t.independant = *independant;
+                tirages.push(t);
+                table[*v] = tirages.len() - 1;
+            }
+            brins_de.push(table);
+        }
+    }
+
     // Bêtes « Add a Mod to a … Item » des influences demandées.
     let betes_influence = pb
         .influence
@@ -3417,6 +3611,10 @@ fn resoudre_interdits<'a>(
         pur_courant: false,
         fx_courant: Fx::default(),
         imp_courant: None,
+        brins_courant: 0,
+        coupe: std::cell::Cell::new(true),
+        brins_de,
+        noeuds_brins: HashMap::new(),
         betes_influence,
         etats: Vec::new(),
         index: HashMap::new(),
@@ -3436,11 +3634,13 @@ fn resoudre_interdits<'a>(
         None => {
             let mut e = Etat::vide(Rarete::Normal);
             e.pur = pur;
+            e.brins = niveau0;
             m.etat(e, &mut a_visiter)
         }
         Some(o) => {
             let mut e = m.etat_objet(pool, o)?;
             e.pur = pur;
+            e.brins = niveau0;
             if m.reussi(&e) {
                 return None;
             }
@@ -3869,16 +4069,20 @@ mod tests {
             1 => Rarete::Magique,
             _ => Rarete::Rare,
         };
+        // Memory Strands exactes : pool coupé par nombre de Strands (et pureté), fait à la demande
+        let mut coupes: HashMap<(u8, bool), AffixPool> = HashMap::new();
         for _ in 0..n {
             let mut o = depart.clone();
             o.pur = m.influence_seule.is_some();
+            let mut brins = pb.brins;
             // Mods fracturés (Fracturing Orb en cours de craft) et empreinte gardée.
             let mut fixes_v: Vec<u16> = fixes0.to_vec();
             let mut empreinte: Option<Objet> = None;
             for _pas in 0..100_000 {
                 let fixes = fixes_v.clone();
                 let nf = fixes.len() as u8;
-                let e = abstrait_complet(m, pool, &o, &fixes, empreinte.as_ref());
+                let mut e = abstrait_complet(m, pool, &o, &fixes, empreinte.as_ref());
+                e.brins = niveau_brins(brins);
                 let pool_tir = if o.pur { &pool_pur } else { pool };
                 let pool_foul_tir = if o.pur { &pool_foul_pur } else { &pool_foul };
                 if m.reussi(&e) {
@@ -3890,6 +4094,18 @@ mod tests {
                     .unwrap_or_else(|| panic!("état absent du modèle : {e:?}"));
                 let a = &sol.g.actions[s][sol.politique[s]];
                 total += a.cout;
+                let conso = (brins > 0)
+                    .then(|| conso_brins(a.genre, (o.mods.len()) as u8))
+                    .flatten();
+                let pool_tir: &AffixPool = match conso {
+                    Some(_) => coupes.entry((brins, o.pur)).or_insert_with(|| {
+                        masquer(pool_tir, &super::super::donnees::masque_brins(pb, brins))
+                    }),
+                    None => pool_tir,
+                };
+                if let Some(max) = conso {
+                    brins = brins.saturating_sub(rng.random_range(0..=max));
+                }
                 let rare = m.cap_rare;
                 let magique = m.cap_magique;
                 match a.genre {
@@ -4444,6 +4660,58 @@ mod tests {
             fini.actions
         );
         assert_eq!(fini.etapes.len(), 1);
+    }
+
+    /// Memory Strands : tiers bas coupés et Strands consommées par les monnaies ; le plan suit la
+    /// simulation sur le moteur exact (Strands exactes, pas par paliers) et coûte moins cher.
+    #[test]
+    fn memory_strands_conformes_a_la_simulation() {
+        let mut pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife9"),
+            voulu(&pb.pool, "FireResist6"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let prix = cote_marche();
+        let t0 = std::time::Instant::now();
+        let s0 = resoudre(&pb, &goal, &prix).unwrap();
+        eprintln!(
+            "solveur sans Strands : {:?}, {} états",
+            t0.elapsed(),
+            s0.m.etats.len()
+        );
+        let sans = s0.cout_moyen;
+        pb.brins = 100;
+        let t0 = std::time::Instant::now();
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        eprintln!(
+            "solveur avec Strands : {:?}, {} états",
+            t0.elapsed(),
+            sol.m.etats.len()
+        );
+        let sim = simuler(&sol, &pb, 4_000);
+        eprintln!("sans {sans} avec {} simulation {sim}", sol.cout_moyen);
+        assert!(sol.cout_moyen < sans);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.08,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    #[test]
+    #[ignore = "recoupement Craft of Exile : chance d'un Chaos avec des Memory Strands"]
+    fn chance_chaos_avec_brins() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife9"),
+            voulu(&pb.pool, "FireResist6"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        for n in [0u8, 1, 30, 100] {
+            let p = masquer(&pb.pool, &super::super::donnees::masque_brins(&pb, n));
+            eprintln!("brins {n} : {}", chance_rare(&p, &goal, 84, None, None));
+        }
     }
 
     /// Joyau (Rare 2/2, 3 ou 4 mods) et flacon (Magique seulement) : le plan suit la simulation.

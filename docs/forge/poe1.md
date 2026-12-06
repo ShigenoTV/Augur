@@ -376,3 +376,27 @@ plan retenu est le moins cher des deux (« Harvest : Fire → Cold (à la fin) �
 tient déjà l'objectif dans l'autre élément n'a plus qu'une étape. Test `changement_d_element_conforme_a_la_simulation` :
 plan 1,463 contre 1,458 en simulation sur le moteur exact, aucun conflit au moment du changement. Limite : un seul
 voulu changé par plan (pas deux à la fois), et pas de stratégie « l'un ou l'autre élément ».
+
+## Memory Strands (lot 5, 06/12)
+
+Champ « Memory Strands » (0 à 100) dans la carte Forge PoE 1 ; un objet de départ dont le texte affiche
+« Memory Strands: N » le remplace. Règles de l'émulateur de Craft of Exile (`memoryStrandCutPercentage`,
+`gameConstants.memoryStrands`) :
+
+- seules les monnaies qui relancent des mods sont concernées : Transmutation, Alteration, Augmentation (0-8),
+  Regal (0-16), Alchemy et Chaos (0-50), Essence et Veiled Chaos (0-80), Eldritch Chaos (0-60), Exalted Orbs
+  (0-16 à 0-34 selon le nombre de mods), Foulborn (Augmentation 0-32, Regal 0-48, Exalted 0-46 à 0-62). Fossiles,
+  Harvest, bestiaire et établi n'en consomment pas et ne coupent rien ;
+- par famille de mods, des `c` tiers tirables, seuls les `⌊c'⌋ = ⌊100 / (2,5 n + 147,5) × (c − 1)⌋ + 1` plus hauts
+  restent ; puis la monnaie consomme un nombre de Strands tiré uniformément entre 0 et son maximum.
+
+Modèle : Strands suivies par paliers (0, 1-9, 10-24, 25-49, 50-74, 75-99, 100), réparties uniformément dans le
+palier pour la consommation, coupe au milieu du palier. Recoupement Craft of Exile (Chaos sur armure ilvl 84,
+vie T9+ et résistance au feu T6+, 40 000 essais) : 0 Strand 1,56 % contre 1,54 % ; 1 Strand 3,53 % contre 3,60 % ;
+30 Strands 7,15 % contre 7,26 % ; 100 Strands 13,97 % contre 14,03 %. Plan avec 100 Strands : 3,59 Chaos contre
+3,53 en simulation exacte (sans Strands : 7,46). Le calcul est plus long avec des Strands (environ 10 s au lieu
+d'une seconde). Le pas à pas indique « N+ Memory Strands » sur les situations concernées.
+
+Écartés sur décision de Max (06/12) : Orb of Conflict (il ne touche que les implicites Eldritch, que la Forge ne
+vise pas ; le côté dominant reste à choisir dans la carte) et Hinekora's Lock (absent de Craft of Exile, rien
+pour vérifier le modèle).

@@ -754,6 +754,8 @@ export function ForgePoe1Card() {
   const [eldritch, setEldritch] = useState<"exarch" | "eater" | null>(null);
   /** Base sans influence : l'influence choisie se pose par son Exalted Orb (Shaper's, Elder's…). */
   const [sansInfluence, setSansInfluence] = useState(false);
+  /** Memory Strands de l'objet au départ (0 à 100). */
+  const [brins, setBrins] = useState(0);
   const [influence1, influence2] = separerInfluences(influence);
   const [affixes, setAffixes] = useState<ForgePoe1Affixes | null>(null);
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
@@ -863,6 +865,7 @@ export function ForgePoe1Card() {
         eldritch: influence ? null : eldritch,
         sansInfluence:
           influence1 != null && influence2 == null && sansInfluence,
+        brins,
       };
       setResult(await commands.planForgePoe1(demande));
       setDemandeCalcul(demande);
@@ -900,6 +903,7 @@ export function ForgePoe1Card() {
     setInfluence(d.influence);
     setEldritch(d.eldritch ?? null);
     setSansInfluence(d.sansInfluence ?? false);
+    setBrins(d.brins ?? 0);
     setVoulus(d.voulus);
     setDepart(null);
     setCleDepart((k) => k + 1);
@@ -1060,6 +1064,27 @@ export function ForgePoe1Card() {
             <option value="exarch">{t("Exarch dominant (préfixes)")}</option>
             <option value="eater">{t("Eater dominant (suffixes)")}</option>
           </select>
+        </label>
+        <label
+          className="flex flex-col gap-1 text-xs text-text-subtle"
+          title={t(
+            "Memory Strands de la base : les monnaies qui relancent des mods ne tirent que les meilleurs tiers, et en consomment au passage. Un objet de départ qui en affiche les remplace. Calcul plus long avec des Strands.",
+          )}
+        >
+          {t("Memory Strands")}
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={brins}
+            disabled={!base}
+            onChange={(e) => {
+              const n = Math.round(Number(e.target.value));
+              setBrins(Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0);
+              setResult(null);
+            }}
+            className={input}
+          />
         </label>
       </div>
 

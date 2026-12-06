@@ -151,6 +151,10 @@ pub struct DemandePoe1 {
     /// craft par son Exalted Orb (Shaper's, Elder's, Crusader's, Redeemer's, Hunter's, Warlord's).
     #[serde(default)]
     pub sans_influence: bool,
+    /// Memory Strands de l'objet au départ (0 à 100) : les monnaies qui relancent des mods gardent les
+    /// meilleurs tiers et en consomment. Un objet de départ qui en affiche les remplace.
+    #[serde(default)]
+    pub brins: u8,
 }
 
 /// Méthodes de spam pour la demande, de la plus probable à la moins probable.
@@ -169,6 +173,12 @@ pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
     pb.sans_influence = d.sans_influence
         && !deja_influence
         && d.influence.as_deref().is_some_and(|i| !i.contains('+'));
+    pb.brins = d
+        .objet_depart
+        .as_deref()
+        .and_then(depart::brins_texte)
+        .unwrap_or(d.brins)
+        .min(100);
     let mut r = calcul::methodes(&pb, &d.voulus, &d.prix)?;
     let texte = d
         .objet_depart

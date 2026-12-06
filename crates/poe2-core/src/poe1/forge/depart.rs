@@ -200,6 +200,14 @@ pub fn influence_texte(texte: &str) -> Option<String> {
     influence_de(&objet, &b.classe).ok().flatten()
 }
 
+/// Memory Strands affichées dans le texte de l'objet (ligne « Memory Strands: N »).
+pub fn brins_texte(texte: &str) -> Option<u8> {
+    texte.lines().find_map(|l| {
+        let v = l.trim().strip_prefix("Memory Strands:")?.trim();
+        v.parse::<u16>().ok().map(|n| n.min(100) as u8)
+    })
+}
+
 /// Base d'un objet déjà lu (pour le suivi de l'overlay).
 pub(super) fn base_de_texte(objet: &Objet) -> Result<super::BaseVue, ErreurForgePoe1> {
     base_de(objet)

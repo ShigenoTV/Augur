@@ -130,6 +130,8 @@ export type SituationPoe1 = {
   autresPrefixes: number;
   autresSuffixes: number;
   metamod: string | null;
+  /** Memory Strands restantes (0 par défaut). */
+  brins?: number;
 };
 
 const memes = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -139,8 +141,13 @@ export function trouverEtape(etapes: ForgePoe1Etape[], s: SituationPoe1): ForgeP
   const indices = (v: SituationPoe1["voulus"][number]) => s.voulus.flatMap((x, i) => (x === v ? [i] : []));
   const voulus = indices("present");
   const bas = indices("bas");
+  // Memory Strands : l'étape du palier le plus haut qui ne dépasse pas celles de l'objet
+  const brins = s.brins ?? 0;
+  const candidates = etapes
+    .filter((e) => (e.brins ?? 0) <= brins)
+    .sort((a, b) => (b.brins ?? 0) - (a.brins ?? 0));
   return (
-    etapes.find(
+    candidates.find(
       (e) =>
         e.rarete === s.rarete &&
         memes(e.voulus, voulus) &&
@@ -177,6 +184,7 @@ export function decrireEtape(e: ForgePoe1Etape, noms: string[]): string {
   if (e.autresSuffixes > 0) autres.push(tn(e.autresSuffixes, "{n} autre suffixe", "{n} autres suffixes"));
   if (autres.length > 0) morceaux.push(autres.join(", "));
   if (e.metamod) morceaux.push(t("metamod « {nom} »", { nom: e.metamod }));
+  if ((e.brins ?? 0) > 0) morceaux.push(t("{n}+ Memory Strands", { n: e.brins ?? 0 }));
   const fractures = (e.voulusFractures ?? []).map(nom);
   if ((e.autresFractures ?? 0) > 0) fractures.push(t("un autre mod"));
   if (fractures.length > 0) morceaux.push(t("fracturé : {mods}", { mods: fractures.join(", ") }));
