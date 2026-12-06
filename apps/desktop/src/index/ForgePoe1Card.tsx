@@ -16,10 +16,24 @@ import {
 } from "../bridge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
 import { DecisionTree } from "./DecisionTree";
-import { AffichagePoe1Context, deviseSaisiePoe1, useCoutPoe1, versChaos } from "./devisePoe1";
+import {
+  AffichagePoe1Context,
+  deviseSaisiePoe1,
+  useCoutPoe1,
+  versChaos,
+} from "./devisePoe1";
 import { AffixColumn, StartItemPicker } from "./ForgeCard";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
-import { agePrixAnciens, chanceQuantiles, cleAffixe, etapes, formatCount, libelleCourt, lirePrix } from "./forge";
+import {
+  agePrixAnciens,
+  chanceQuantiles,
+  cleAffixe,
+  etapes,
+  formatCount,
+  libelleCourt,
+  lirePrix,
+  nomClasse,
+} from "./forge";
 import {
   VOULUS_MAX_PLAN,
   arbrePoe1,
@@ -35,7 +49,8 @@ import {
   trouverEtape,
 } from "./forgePoe1";
 
-const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
+const btn =
+  "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
 const btnPrimary = `${btn} bg-accent text-accent-ink hover:bg-accent-strong`;
 const btnSecondary = `${btn} border border-ink-600 text-text-primary hover:bg-ink-800`;
 const input =
@@ -77,9 +92,17 @@ function PrixUtilises({
   return (
     <details className="text-xs text-text-muted">
       <summary className="cursor-pointer text-text-subtle">
-        {prix ? t("Prix utilisés (cote du marché, ligue {ligue})", { ligue: prix.league }) : t("Prix utilisés (cote en cours de chargement)")}
+        {prix
+          ? t("Prix utilisés (cote du marché, ligue {ligue})", {
+              ligue: prix.league,
+            })
+          : t("Prix utilisés (cote en cours de chargement)")}
       </summary>
-      {prix?.erreur && <p className="mt-1 text-signal-warn">{t("Cote incomplète : {erreur}", { erreur: t(prix.erreur) })}</p>}
+      {prix?.erreur && (
+        <p className="mt-1 text-signal-warn">
+          {t("Cote incomplète : {erreur}", { erreur: t(prix.erreur) })}
+        </p>
+      )}
       <table className="mt-2 w-full max-w-xl">
         <thead className="text-left text-text-subtle">
           <tr>
@@ -92,7 +115,9 @@ function PrixUtilises({
           {noms.map((nom) => (
             <tr key={nom}>
               <td className="py-0.5 pr-3 text-text-primary">{nom}</td>
-              <td className="pr-3 font-mono">{formatChaos(prix?.prix[nom] ?? null)}</td>
+              <td className="pr-3 font-mono">
+                {formatChaos(prix?.prix[nom] ?? null)}
+              </td>
               <td>
                 <input
                   defaultValue={saisis[nom] != null ? String(saisis[nom]) : ""}
@@ -123,7 +148,10 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
   const cout = useCoutPoe1();
   const regles = useMemo(() => decisions(plan.etapes, noms), [plan, noms]);
   const metamods = useMemo(
-    () => [...new Set(plan.etapes.flatMap((e) => (e.metamod ? [e.metamod] : [])))].sort(),
+    () =>
+      [
+        ...new Set(plan.etapes.flatMap((e) => (e.metamod ? [e.metamod] : []))),
+      ].sort(),
     [plan],
   );
   const [situation, setSituation] = useState<SituationPoe1>({
@@ -134,11 +162,21 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
     metamod: null,
   });
   const etape = trouverEtape(plan.etapes, situation);
-  const maj = (p: Partial<SituationPoe1>) => setSituation((s) => ({ ...s, ...p }));
-  const compte = (valeur: number, onChange: (n: number) => void, label: string) => (
+  const maj = (p: Partial<SituationPoe1>) =>
+    setSituation((s) => ({ ...s, ...p }));
+  const compte = (
+    valeur: number,
+    onChange: (n: number) => void,
+    label: string,
+  ) => (
     <label className="flex items-center gap-1">
       {t(label)}
-      <select value={valeur} onChange={(e) => onChange(Number(e.target.value))} className={input} aria-label={t(label)}>
+      <select
+        value={valeur}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className={input}
+        aria-label={t(label)}
+      >
         {[0, 1, 2, 3].map((n) => (
           <option key={n} value={n}>
             {n}
@@ -149,11 +187,15 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
   );
   return (
     <details className="text-xs text-text-muted">
-      <summary className="cursor-pointer text-text-subtle">{t("Pas à pas : quoi faire selon l'objet obtenu")}</summary>
+      <summary className="cursor-pointer text-text-subtle">
+        {t("Pas à pas : quoi faire selon l'objet obtenu")}
+      </summary>
       <ul className="mt-2 space-y-1.5">
         {regles.map((r) => (
           <li key={`${r.rarete}-${r.action}`}>
-            <span className="text-text-subtle">{t("Objet {rarete} : ", { rarete: t(r.rarete) })}</span>
+            <span className="text-text-subtle">
+              {t("Objet {rarete} : ", { rarete: t(r.rarete) })}
+            </span>
             <span className="font-semibold text-text-primary">{r.action}</span>
             {r.parDefaut ? (
               <span> {t("dans les autres cas.")}</span>
@@ -176,7 +218,9 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
             {t("Rareté")}
             <select
               value={situation.rarete}
-              onChange={(e) => maj({ rarete: e.target.value as SituationPoe1["rarete"] })}
+              onChange={(e) =>
+                maj({ rarete: e.target.value as SituationPoe1["rarete"] })
+              }
               className={input}
               aria-label={t("Rareté")}
             >
@@ -193,7 +237,9 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
                 onChange={(e) =>
                   maj({
                     voulus: situation.voulus.map((v, j) =>
-                      j === i ? (e.target.value as SituationPoe1["voulus"][number]) : v,
+                      j === i
+                        ? (e.target.value as SituationPoe1["voulus"][number])
+                        : v,
                     ),
                   })
                 }
@@ -206,8 +252,16 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
               </select>
             </label>
           ))}
-          {compte(situation.autresPrefixes, (n) => maj({ autresPrefixes: n }), nt("Autres préfixes"))}
-          {compte(situation.autresSuffixes, (n) => maj({ autresSuffixes: n }), nt("Autres suffixes"))}
+          {compte(
+            situation.autresPrefixes,
+            (n) => maj({ autresPrefixes: n }),
+            nt("Autres préfixes"),
+          )}
+          {compte(
+            situation.autresSuffixes,
+            (n) => maj({ autresSuffixes: n }),
+            nt("Autres suffixes"),
+          )}
           {metamods.length > 0 && (
             <label className="flex items-center gap-1">
               Metamod
@@ -229,12 +283,20 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
         </div>
         {etape ? (
           <p className="text-sm">
-            {t("À faire :")} <span className="font-semibold text-accent">{etape.action}</span>
-            <span className="text-xs text-text-muted"> {t("(reste environ {montant} en moyenne)", { montant: cout(etape.reste) })}</span>
+            {t("À faire :")}{" "}
+            <span className="font-semibold text-accent">{etape.action}</span>
+            <span className="text-xs text-text-muted">
+              {" "}
+              {t("(reste environ {montant} en moyenne)", {
+                montant: cout(etape.reste),
+              })}
+            </span>
           </p>
         ) : (
           <p className="text-text-subtle">
-            {t("Le plan ne passe presque jamais par cette situation : vérifie l'objet, ou repars d'un objet Normal.")}
+            {t(
+              "Le plan ne passe presque jamais par cette situation : vérifie l'objet, ou repars d'un objet Normal.",
+            )}
           </p>
         )}
       </div>
@@ -243,7 +305,15 @@ function PasAPas({ plan, noms }: { plan: ForgePoe1Plan; noms: string[] }) {
 }
 
 /** Chiffre clé du plan (même bande que la Forge PoE 2). */
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
     <div className="border-ink-700 px-3 py-2 [&:not(:last-child)]:border-r">
       <p className="text-xs text-text-subtle">{t(label)}</p>
@@ -274,24 +344,40 @@ function PlanConseille({
   const cout = useCoutPoe1();
   const { affichage } = useContext(AffichagePoe1Context);
   const [vue, setVue] = useState<"arbre" | "etapes" | "courses">("arbre");
-  const arbre = useMemo(() => (plan ? arbrePoe1(plan, noms, prix) : null), [plan, noms, prix]);
+  const arbre = useMemo(
+    () => (plan ? arbrePoe1(plan, noms, prix) : null),
+    [plan, noms, prix],
+  );
   if (!plan) {
     return (
       <p className="text-[11px] text-text-subtle">
         {noms.length > VOULUS_MAX_PLAN
-          ? t("Plan conseillé (Exalted, Annulment, metamods) : jusqu'à {n} mods voulus pour l'instant.", { n: VOULUS_MAX_PLAN })
-          : t("Pas de plan conseillé : des prix manquent, ou l'objet est hors d'atteinte.")}
+          ? t(
+              "Plan conseillé (Exalted, Annulment, metamods) : jusqu'à {n} mods voulus pour l'instant.",
+              { n: VOULUS_MAX_PLAN },
+            )
+          : t(
+              "Pas de plan conseillé : des prix manquent, ou l'objet est hors d'atteinte.",
+            )}
       </p>
     );
   }
   const sim = plan.simulation;
   // Les méthodes de spam partent d'une base neuve : pas de comparaison depuis l'objet du joueur.
-  const gain = !depuisObjet && spam != null && plan.coutMoyen < spam * 0.98 ? spam / plan.coutMoyen : null;
+  const gain =
+    !depuisObjet && spam != null && plan.coutMoyen < spam * 0.98
+      ? spam / plan.coutMoyen
+      : null;
   return (
     <section className="space-y-2 rounded-card border border-accent/40 bg-ink-900 p-3">
       <p className="text-sm text-text-muted">
-        {depuisObjet ? t("Plan conseillé depuis ton objet : environ") : t("Plan conseillé : environ")}{" "}
-        <span className="font-semibold text-accent">{cout(plan.coutMoyen)}</span> {t("en moyenne")}
+        {depuisObjet
+          ? t("Plan conseillé depuis ton objet : environ")
+          : t("Plan conseillé : environ")}{" "}
+        <span className="font-semibold text-accent">
+          {cout(plan.coutMoyen)}
+        </span>{" "}
+        {t("en moyenne")}
         {gain != null && gain >= 1.05
           ? `, ${t("{n} fois moins que le meilleur spam", { n: gain.toLocaleString(locale(), { maximumFractionDigits: 1 }) })}`
           : ""}
@@ -300,7 +386,9 @@ function PlanConseille({
       <p className="text-xs text-text-muted">
         {depuisObjet ? t("Sur ton objet, commence par :") : t("Commence par :")}{" "}
         <span className="text-text-primary">{plan.depart}</span>.{" "}
-        {t("Ensuite, à chaque étape, la meilleure action selon l'objet obtenu.")}
+        {t(
+          "Ensuite, à chaque étape, la meilleure action selon l'objet obtenu.",
+        )}
       </p>
       <div className="grid grid-cols-3 rounded-panel border border-ink-700 bg-ink-950">
         <Stat
@@ -311,12 +399,22 @@ function PlanConseille({
         <Stat
           label={nt("Une fois sur deux")}
           value={cout(sim?.mediane)}
-          hint={sim ? t("médiane de {n} crafts simulés", { n: formatCount(sim.essais) }) : undefined}
+          hint={
+            sim
+              ? t("médiane de {n} crafts simulés", {
+                  n: formatCount(sim.essais),
+                })
+              : undefined
+          }
         />
         <Stat
           label={nt("Budget sûr (9 sur 10)")}
           value={cout(sim?.p90)}
-          hint={sim ? t("99 sur 100 : {montant}", { montant: cout(sim.p99) }) : undefined}
+          hint={
+            sim
+              ? t("99 sur 100 : {montant}", { montant: cout(sim.p99) })
+              : undefined
+          }
         />
       </div>
       {sim && (
@@ -324,11 +422,17 @@ function PlanConseille({
           cle="augur.forgePoe1.budget"
           devise={deviseSaisiePoe1(affichage)}
           versBase={(v) => versChaos(v, affichage)}
-          chance={(b) => chanceQuantiles(sim.quantiles, sim.essais, sim.interrompus, b)}
+          chance={(b) =>
+            chanceQuantiles(sim.quantiles, sim.essais, sim.interrompus, b)
+          }
           note={
             depuisObjet
-              ? t("Budget depuis ton objet, d'après les crafts simulés et les prix utilisés.")
-              : t("Budget hors prix de la base, d'après les crafts simulés et les prix utilisés.")
+              ? t(
+                  "Budget depuis ton objet, d'après les crafts simulés et les prix utilisés.",
+                )
+              : t(
+                  "Budget hors prix de la base, d'après les crafts simulés et les prix utilisés.",
+                )
           }
         />
       )}
@@ -346,14 +450,23 @@ function PlanConseille({
               </button>
             ))}
           </div>
-          {vue === "arbre" && <DecisionTree plan={arbre.plan} formatCout={cout} decrire={arbre.decrire} />}
+          {vue === "arbre" && (
+            <DecisionTree
+              plan={arbre.plan}
+              formatCout={cout}
+              decrire={arbre.decrire}
+            />
+          )}
           {vue === "etapes" && (
             <table className="w-full text-xs">
               <thead className="text-left text-text-subtle">
                 <tr>
                   <th className="py-1 font-normal">{t("Objet")}</th>
                   <th className="font-normal">{t("Action")}</th>
-                  <th className="text-right font-normal" title={t("Coût espéré pour finir depuis cet état")}>
+                  <th
+                    className="text-right font-normal"
+                    title={t("Coût espéré pour finir depuis cet état")}
+                  >
                     {t("Reste")}
                   </th>
                 </tr>
@@ -361,14 +474,24 @@ function PlanConseille({
               <tbody>
                 {etapes(arbre.plan).map((n) => (
                   <tr key={n.id} className="border-t border-ink-800 align-top">
-                    <td className="py-1 pr-2 text-text-muted">{arbre.decrire(n)}</td>
+                    <td className="py-1 pr-2 text-text-muted">
+                      {arbre.decrire(n)}
+                    </td>
                     <td className="py-1 pr-2 text-text-primary">
                       {n.action.label}
                       {n.repeat && n.repeat.expectedAttempts > 1.05 && (
-                        <span className="text-text-subtle"> · {t("~{n} essais", { n: formatCount(n.repeat.expectedAttempts) })}</span>
+                        <span className="text-text-subtle">
+                          {" "}
+                          ·{" "}
+                          {t("~{n} essais", {
+                            n: formatCount(n.repeat.expectedAttempts),
+                          })}
+                        </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap py-1 text-right font-mono text-text-muted">{cout(n.costToGo)}</td>
+                    <td className="whitespace-nowrap py-1 text-right font-mono text-text-muted">
+                      {cout(n.costToGo)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -379,7 +502,9 @@ function PlanConseille({
               <table className="w-full max-w-xl text-xs">
                 <thead className="text-left text-text-subtle">
                   <tr>
-                    <th className="py-1 font-normal">{t("À acheter (en moyenne)")}</th>
+                    <th className="py-1 font-normal">
+                      {t("À acheter (en moyenne)")}
+                    </th>
                     <th className="text-right font-normal">{t("Quantité")}</th>
                     <th className="text-right font-normal">{t("Coût")}</th>
                   </tr>
@@ -408,7 +533,9 @@ function PlanConseille({
                 <tbody>
                   {plan.actions.map((a) => (
                     <tr key={a.action}>
-                      <td className="py-0.5 pr-4 text-text-primary">{a.action}</td>
+                      <td className="py-0.5 pr-4 text-text-primary">
+                        {a.action}
+                      </td>
                       <td className="font-mono">{formatEssais(a.nombre)}</td>
                     </tr>
                   ))}
@@ -420,11 +547,17 @@ function PlanConseille({
       )}
       {plan.etapes.length > 0 && <PasAPas plan={plan} noms={noms} />}
       {plan.sansPrix.length > 0 && (
-        <p className="text-[11px] text-text-subtle">{t("Actions écartées faute de prix : {liste}.", { liste: plan.sansPrix.join(", ") })}</p>
+        <p className="text-[11px] text-text-subtle">
+          {t("Actions écartées faute de prix : {liste}.", {
+            liste: plan.sansPrix.join(", "),
+          })}
+        </p>
       )}
       {prixChanges && (
         <p className="text-[11px] text-signal-warn">
-          {t("Un prix a changé depuis le calcul : relance « Comparer les méthodes ».")}
+          {t(
+            "Un prix a changé depuis le calcul : relance « Comparer les méthodes ».",
+          )}
         </p>
       )}
     </section>
@@ -458,10 +591,15 @@ function Resultat({
   const { majDivine } = useContext(AffichagePoe1Context);
   // Cours de la Divine pour le choix « Coûts affichés en » de la barre latérale.
   useEffect(() => majDivine(divine), [divine]); // majDivine change à chaque rendu, sans effet sur le cours.
-  const prixPlan = useMemo(() => prixPourPlan(prix?.prix ?? {}, saisis), [prix, saisis]);
+  const prixPlan = useMemo(
+    () => prixPourPlan(prix?.prix ?? {}, saisis),
+    [prix, saisis],
+  );
   const noms = [
     ...new Set([
-      ...result.methodes.flatMap((m) => [...m.monnaies, ...(m.finition?.monnaies ?? [])].map((c) => c.nom)),
+      ...result.methodes.flatMap((m) =>
+        [...m.monnaies, ...(m.finition?.monnaies ?? [])].map((c) => c.nom),
+      ),
       ...(result.plan?.monnaies.map((c) => c.nom) ?? []),
       ...(result.plan?.sansPrix ?? []),
     ]),
@@ -471,7 +609,12 @@ function Resultat({
   return (
     <div className="space-y-3">
       {age && (
-        <PrixAnciens age={age} busy={busy} onActualiser={onActualiser} apres={nt("Actualiser relance le calcul à la cote du jour.")} />
+        <PrixAnciens
+          age={age}
+          busy={busy}
+          onActualiser={onActualiser}
+          apres={nt("Actualiser relance le calcul à la cote du jour.")}
+        />
       )}
       <PlanConseille
         plan={result.plan}
@@ -482,15 +625,27 @@ function Resultat({
         prixChanges={prixChanges}
       />
       {lignes.length === 0 ? (
-        <StatePanel icon="flat" title={t("Aucune méthode de spam ne mène à cet objet")}>
-          {t("Essaie un tier plus bas, moins d'affixes, ou un niveau d'objet plus haut.")}
+        <StatePanel
+          icon="flat"
+          title={t("Aucune méthode de spam ne mène à cet objet")}
+        >
+          {t(
+            "Essaie un tier plus bas, moins d'affixes, ou un niveau d'objet plus haut.",
+          )}
         </StatePanel>
       ) : (
         <>
           {meilleure && meilleure.coutMoyen != null && (
             <p className="text-sm text-text-muted">
-              {t("Méthode la moins chère :")} <span className="font-semibold text-text-primary">{meilleure.nom}</span>,{" "}
-              {t("environ")} <span className="font-semibold text-accent">{cout(meilleure.coutMoyen)}</span> {t("en moyenne")} (
+              {t("Méthode la moins chère :")}{" "}
+              <span className="font-semibold text-text-primary">
+                {meilleure.nom}
+              </span>
+              , {t("environ")}{" "}
+              <span className="font-semibold text-accent">
+                {cout(meilleure.coutMoyen)}
+              </span>{" "}
+              {t("en moyenne")} (
               {t("{n} essais", { n: formatEssais(meilleure.essaisMoyens) })}).
             </p>
           )}
@@ -501,7 +656,12 @@ function Resultat({
                 <th className="font-normal">{t("Chance par essai")}</th>
                 <th className="font-normal">{t("Coût d'un essai")}</th>
                 <th className="font-normal">{t("Coût moyen")}</th>
-                <th className="font-normal" title={t("Essais pour réussir une fois sur deux, puis neuf fois sur dix")}>
+                <th
+                  className="font-normal"
+                  title={t(
+                    "Essais pour réussir une fois sur deux, puis neuf fois sur dix",
+                  )}
+                >
                   {t("Essais (médian / 9 sur 10)")}
                 </th>
               </tr>
@@ -514,16 +674,30 @@ function Resultat({
                     <p className="text-[11px] text-text-subtle">{m.note}</p>
                     {m.finition && (
                       <p className="text-[11px] text-text-muted">
-                        {t("Craft final : {monnaies}", { monnaies: m.finition.monnaies.map((c) => `${c.quantite} ${c.nom}`).join(" + ") })}
-                        {m.coutFinition != null ? ` ${t("({montant}, payé une fois)", { montant: cout(m.coutFinition) })}` : ""}
+                        {t("Craft final : {monnaies}", {
+                          monnaies: m.finition.monnaies
+                            .map((c) => `${c.quantite} ${c.nom}`)
+                            .join(" + "),
+                        })}
+                        {m.coutFinition != null
+                          ? ` ${t("({montant}, payé une fois)", { montant: cout(m.coutFinition) })}`
+                          : ""}
                       </p>
                     )}
                   </td>
                   <td className="pr-3 font-mono">{formatChance(m.chance)}</td>
                   <td className="pr-3 font-mono">
-                    {m.coutEssai != null ? cout(m.coutEssai) : <span className="text-signal-warn">{t("prix inconnu")}</span>}
+                    {m.coutEssai != null ? (
+                      cout(m.coutEssai)
+                    ) : (
+                      <span className="text-signal-warn">
+                        {t("prix inconnu")}
+                      </span>
+                    )}
                   </td>
-                  <td className="pr-3 font-mono text-text-primary">{cout(m.coutMoyen)}</td>
+                  <td className="pr-3 font-mono text-text-primary">
+                    {cout(m.coutMoyen)}
+                  </td>
                   <td className="font-mono">
                     {formatEssais(m.essaisP50)} / {formatEssais(m.essaisP90)}
                   </td>
@@ -542,16 +716,25 @@ function Resultat({
           ))}
         </ul>
       )}
-      <PrixUtilises noms={noms} prix={prix} saisis={saisis} onSaisie={onSaisie} />
+      <PrixUtilises
+        noms={noms}
+        prix={prix}
+        saisis={saisis}
+        onSaisie={onSaisie}
+      />
       <p className="text-[11px] text-text-subtle">
-        {t("Coûts hors prix de la base. Le coût moyen suppose qu'on recommence jusqu'à réussir, plus le craft d'établi final s'il y en a un ; un essai sur deux finit avant le nombre médian. Les crafts d'établi doivent être débloqués.")}
+        {t(
+          "Coûts hors prix de la base. Le coût moyen suppose qu'on recommence jusqu'à réussir, plus le craft d'établi final s'il y en a un ; un essai sur deux finit avant le nombre médian. Les crafts d'établi doivent être débloqués.",
+        )}
       </p>
     </div>
   );
 }
 
 /** Double influence : « Hunter+Shaper » (une seule influence : « Shaper »). */
-function separerInfluences(influence: string | null): [string | null, string | null] {
+function separerInfluences(
+  influence: string | null,
+): [string | null, string | null] {
   const [a, b] = (influence ?? "").split("+").filter((x) => x.length > 0);
   return [a ?? null, b ?? null];
 }
@@ -576,7 +759,9 @@ export function ForgePoe1Card() {
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
   const [result, setResult] = useState<ForgePoe1Result | null>(null);
   // Demande du dernier calcul (« crafter ou acheter ») et compteur pour relire l'historique.
-  const [demandeCalcul, setDemandeCalcul] = useState<ForgePoe1Request | null>(null);
+  const [demandeCalcul, setDemandeCalcul] = useState<ForgePoe1Request | null>(
+    null,
+  );
   const [versionHistorique, setVersionHistorique] = useState(0);
   const [prix, setPrix] = useState<ForgePoe1Prices | null>(null);
   const [saisis, setSaisis] = useState<Record<string, number>>(lirePrixSaisis);
@@ -585,7 +770,10 @@ export function ForgePoe1Card() {
   /** Prix envoyés au dernier calcul, pour signaler un plan devenu périmé. */
   const [prixCalcul, setPrixCalcul] = useState("");
   /** Objet en possession d'où le plan conseillé repart (null : objet neuf). */
-  const [depart, setDepart] = useState<{ texte: string; objet: ForgePoe1StartItem } | null>(null);
+  const [depart, setDepart] = useState<{
+    texte: string;
+    objet: ForgePoe1StartItem;
+  } | null>(null);
   /** Clé du composant de l'objet de départ : change pour vider la zone de texte au reset. */
   const [cleDepart, setCleDepart] = useState(0);
 
@@ -606,7 +794,13 @@ export function ForgePoe1Card() {
       .catch((e) => setError(message(e)));
   }, []);
 
-  const classes = useMemo(() => [...new Set(bases.map((b) => b.classe))].sort((a, b) => a.localeCompare(b)), [bases]);
+  const classes = useMemo(
+    () =>
+      [...new Set(bases.map((b) => b.classe))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [bases],
+  );
   const basesDeClasse = bases.filter((b) => b.classe === classe);
   const base = bases.find((b) => b.id === baseId) ?? null;
 
@@ -619,7 +813,11 @@ export function ForgePoe1Card() {
         .getForgePoe1Affixes(baseId, ilvl, influence)
         .then((a) => {
           setAffixes(a);
-          setVoulus((v) => v.filter((w) => a.affixes.some((x) => cleAffixe(x) === cleAffixe(w))));
+          setVoulus((v) =>
+            v.filter((w) =>
+              a.affixes.some((x) => cleAffixe(x) === cleAffixe(w)),
+            ),
+          );
         })
         .catch((e) => setError(message(e)));
     }, 250);
@@ -637,7 +835,11 @@ export function ForgePoe1Card() {
 
   function setTier(a: ForgeAffix, tier: number) {
     setResult(null);
-    setVoulus((v) => v.map((w) => (cleAffixe(w) === cleAffixe(a) ? { ...w, maxTier: tier } : w)));
+    setVoulus((v) =>
+      v.map((w) =>
+        cleAffixe(w) === cleAffixe(a) ? { ...w, maxTier: tier } : w,
+      ),
+    );
   }
 
   async function calculer(coteFraiche: ForgePoe1Prices | null = null) {
@@ -645,7 +847,10 @@ export function ForgePoe1Card() {
     setError(null);
     setResult(null);
     try {
-      const cote = coteFraiche ?? prix ?? (await commands.getForgePoe1Prices().catch(() => null));
+      const cote =
+        coteFraiche ??
+        prix ??
+        (await commands.getForgePoe1Prices().catch(() => null));
       if (cote !== prix) setPrix(cote);
       const envoyes = prixPourPlan(cote?.prix ?? {}, saisis);
       const demande: ForgePoe1Request = {
@@ -656,7 +861,8 @@ export function ForgePoe1Card() {
         prix: envoyes,
         objetDepart: depart?.texte ?? null,
         eldritch: influence ? null : eldritch,
-        sansInfluence: influence1 != null && influence2 == null && sansInfluence,
+        sansInfluence:
+          influence1 != null && influence2 == null && sansInfluence,
       };
       setResult(await commands.planForgePoe1(demande));
       setDemandeCalcul(demande);
@@ -684,7 +890,10 @@ export function ForgePoe1Card() {
   /** Remet dans le panneau un plan de l'historique (base, niveau, influence, affixes voulus). */
   function rouvrir(d: ForgePoe1Request) {
     const b = bases.find((x) => x.id === d.baseId);
-    if (!b) return setError(t("Cette base n'est plus dans les données de la Forge PoE 1."));
+    if (!b)
+      return setError(
+        t("Cette base n'est plus dans les données de la Forge PoE 1."),
+      );
     setClasse(b.classe);
     setBaseId(d.baseId);
     setIlvl(d.ilvl);
@@ -714,7 +923,11 @@ export function ForgePoe1Card() {
   });
 
   if (!isTauri()) {
-    return <p className="text-sm text-text-subtle">{t("Forge fonctionne dans l'application.")}</p>;
+    return (
+      <p className="text-sm text-text-subtle">
+        {t("Forge fonctionne dans l'application.")}
+      </p>
+    );
   }
 
   return (
@@ -735,7 +948,7 @@ export function ForgePoe1Card() {
             <option value="">{t("Choisir…")}</option>
             {classes.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {nomClasse(c)}
               </option>
             ))}
           </select>
@@ -782,7 +995,9 @@ export function ForgePoe1Card() {
             disabled={!base || base.influences.length === 0}
             onChange={(e) => {
               const v = e.target.value || null;
-              setInfluence(joindreInfluences(v, v === influence2 ? null : influence2));
+              setInfluence(
+                joindreInfluences(v, v === influence2 ? null : influence2),
+              );
               setResult(null);
             }}
             className={input}
@@ -797,14 +1012,18 @@ export function ForgePoe1Card() {
         </label>
         <label
           className="flex flex-col gap-1 text-xs text-text-subtle"
-          title={t("Objet à double influence (par exemple après un Awakener's Orb) : les mods des deux influences peuvent sortir.")}
+          title={t(
+            "Objet à double influence (par exemple après un Awakener's Orb) : les mods des deux influences peuvent sortir.",
+          )}
         >
           {t("Seconde influence")}
           <select
             value={influence2 ?? ""}
             disabled={!base || influence1 == null}
             onChange={(e) => {
-              setInfluence(joindreInfluences(influence1, e.target.value || null));
+              setInfluence(
+                joindreInfluences(influence1, e.target.value || null),
+              );
               setResult(null);
             }}
             className={input}
@@ -821,14 +1040,18 @@ export function ForgePoe1Card() {
         </label>
         <label
           className="flex flex-col gap-1 text-xs text-text-subtle"
-          title={t("Implicites Eldritch déjà posés sur l'objet : les monnaies Eldritch ne touchent que les préfixes (Exarch dominant) ou les suffixes (Eater dominant). Pas d'implicites Eldritch sur un objet influencé.")}
+          title={t(
+            "Implicites Eldritch déjà posés sur l'objet : les monnaies Eldritch ne touchent que les préfixes (Exarch dominant) ou les suffixes (Eater dominant). Pas d'implicites Eldritch sur un objet influencé.",
+          )}
         >
           {t("Implicites Eldritch")}
           <select
             value={influence ? "" : (eldritch ?? "")}
             disabled={!base || influence != null}
             onChange={(e) => {
-              setEldritch((e.target.value || null) as "exarch" | "eater" | null);
+              setEldritch(
+                (e.target.value || null) as "exarch" | "eater" | null,
+              );
               setResult(null);
             }}
             className={input}
@@ -843,7 +1066,10 @@ export function ForgePoe1Card() {
       {influence1 != null && influence2 == null && (
         <label
           className="flex items-center gap-2 text-xs text-text-subtle"
-          title={t("Le plan part d'une base sans influence : les mods {inf} ne sortent qu'après le {orbe}, qui pose l'influence et un mod {inf} sur un objet Rare.", { inf: influence1, orbe: `${influence1}'s Exalted Orb` })}
+          title={t(
+            "Le plan part d'une base sans influence : les mods {inf} ne sortent qu'après le {orbe}, qui pose l'influence et un mod {inf} sur un objet Rare.",
+            { inf: influence1, orbe: `${influence1}'s Exalted Orb` },
+          )}
         >
           <input
             type="checkbox"
@@ -853,12 +1079,16 @@ export function ForgePoe1Card() {
               setResult(null);
             }}
           />
-          {t("Base sans influence (influence posée par le {orbe})", { orbe: `${influence1}'s Exalted Orb` })}
+          {t("Base sans influence (influence posée par le {orbe})", {
+            orbe: `${influence1}'s Exalted Orb`,
+          })}
         </label>
       )}
 
       {base && base.implicites.length > 0 && (
-        <p className="text-xs text-text-subtle">{t("Implicite : {liste}", { liste: base.implicites.join(" · ") })}</p>
+        <p className="text-xs text-text-subtle">
+          {t("Implicite : {liste}", { liste: base.implicites.join(" · ") })}
+        </p>
       )}
 
       <StartItemPicker<ForgePoe1StartItem>
@@ -878,11 +1108,17 @@ export function ForgePoe1Card() {
         }}
       />
       {depart?.objet.metamod && (
-        <p className="text-xs text-text-subtle">{t("Metamod d'établi sur l'objet : {nom}.", { nom: depart.objet.metamod })}</p>
+        <p className="text-xs text-text-subtle">
+          {t("Metamod d'établi sur l'objet : {nom}.", {
+            nom: depart.objet.metamod,
+          })}
+        </p>
       )}
       {depart?.objet.mods.some((m) => m.fracture) && (
         <p className="text-xs text-text-subtle">
-          {t("Objet fracturé : le mod fracturé reste quoi qu'on fasse, le plan ne le retire jamais.")}
+          {t(
+            "Objet fracturé : le mod fracturé reste quoi qu'on fasse, le plan ne le retire jamais.",
+          )}
         </p>
       )}
 
@@ -895,7 +1131,10 @@ export function ForgePoe1Card() {
               voulus={voulus}
               onToggle={toggle}
               onTier={setTier}
-              essenceHint={nt("Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)")}
+              essenceHint={nt(
+                "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
+              )}
+              parCote={base?.maxParCote}
             />
             <AffixColumn
               slot="suffix"
@@ -903,7 +1142,10 @@ export function ForgePoe1Card() {
               voulus={voulus}
               onToggle={toggle}
               onTier={setTier}
-              essenceHint={nt("Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)")}
+              essenceHint={nt(
+                "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
+              )}
+              parCote={base?.maxParCote}
             />
           </div>
           <div className="flex items-center gap-3">
@@ -920,7 +1162,9 @@ export function ForgePoe1Card() {
               disabled={busy || (voulus.length === 0 && !result && !depart)}
               onClick={reinitialiser}
               className={btnSecondary}
-              title={t("Décoche les affixes voulus, retire l'objet de départ et efface le résultat")}
+              title={t(
+                "Décoche les affixes voulus, retire l'objet de départ et efface le résultat",
+              )}
             >
               {t("Réinitialiser")}
             </button>
@@ -941,11 +1185,17 @@ export function ForgePoe1Card() {
             )}
             <span className="text-xs text-text-subtle">
               {voulus.length === 0
-                ? t("Coche les affixes voulus (3 préfixes et 3 suffixes au plus).")
+                ? t(
+                    "Coche les affixes voulus (3 préfixes et 3 suffixes au plus).",
+                  )
                 : t("{n} affixe(s) voulu(s) : {liste}.", {
                     n: voulus.length,
                     liste: voulus
-                      .map((w) => affixes.affixes.find((a) => cleAffixe(a) === cleAffixe(w)))
+                      .map((w) =>
+                        affixes.affixes.find(
+                          (a) => cleAffixe(a) === cleAffixe(w),
+                        ),
+                      )
                       .filter((a): a is ForgeAffix => Boolean(a))
                       .map((a) => libelleCourt(a.libelle))
                       .join(", "),
@@ -967,15 +1217,23 @@ export function ForgePoe1Card() {
           saisis={saisis}
           onSaisie={saisir}
           nomsVoulus={nomsVoulus}
-          prixChanges={prixCalcul !== "" && prixCalcul !== JSON.stringify(prixPourPlan(prix?.prix ?? {}, saisis))}
+          prixChanges={
+            prixCalcul !== "" &&
+            prixCalcul !==
+              JSON.stringify(prixPourPlan(prix?.prix ?? {}, saisis))
+          }
           busy={busy}
           onActualiser={() => void actualiserEtRecalculer()}
         />
       )}
-      {result?.plan && demandeCalcul && <AchatPoe1 demande={demandeCalcul} coutCraft={result.plan.coutMoyen} />}
+      {result?.plan && demandeCalcul && (
+        <AchatPoe1 demande={demandeCalcul} coutCraft={result.plan.coutMoyen} />
+      )}
 
       <div className="space-y-2 border-t border-ink-700 pt-3">
-        <p className="text-sm font-semibold text-text-primary">{t("Historique et suivi en jeu")}</p>
+        <p className="text-sm font-semibold text-text-primary">
+          {t("Historique et suivi en jeu")}
+        </p>
         <HistoriquePoe1 version={versionHistorique} onRouvrir={rouvrir} />
       </div>
     </div>

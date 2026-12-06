@@ -44,8 +44,8 @@ use serde::Serialize;
 use crate::forge::{AffixIdx, AffixPool, Class, Goal, GroupId, Rarity, Slot};
 
 use super::calcul::{
-    ALCHEMY, ALTERATION, AUGMENTATION, CHAOS, Conso, DEUX_MODS_MAGIQUE, MODS_RARE, RESONATEURS,
-    SCOURING, meilleurs_fossiles,
+    ALCHEMY, ALTERATION, AUGMENTATION, CHAOS, Conso, DEUX_MODS_MAGIQUE, RESONATEURS, SCOURING,
+    meilleurs_fossiles,
 };
 use super::donnees::{PoolPoe1, TAG_ATTAQUE, TAG_SORT};
 
@@ -654,7 +654,6 @@ enum Genre {
 
 #[derive(Clone, Debug)]
 struct Action {
-    #[cfg_attr(not(test), allow(dead_code))]
     genre: Genre,
     libelle: usize,
     cout: f64,
@@ -727,6 +726,10 @@ struct Modele<'a> {
     cotes: Vec<usize>,
     cap_magique: [u8; 2],
     cap_rare: [u8; 2],
+    /// Loi du nombre de mods d'un Rare refait (4 à 6, joyau 3 ou 4).
+    mods_rare: &'static [(u8, f64)],
+    /// Flacon ou teinture : jamais Rare.
+    magique_seulement: bool,
     /// Poids tirables : sans filtre, sans attaque, sans sort, puis un par combinaison de fossiles.
     tirages: Vec<Tirage>,
     /// Combinaisons de fossiles proposées (la meilleure par taille de résonateur).
@@ -1059,7 +1062,7 @@ impl<'a> Modele<'a> {
             }
             Cle::Rare => {
                 let f = self.nb_fixes();
-                for (n, p) in MODS_RARE {
+                for &(n, p) in self.mods_rare {
                     self.tirer(
                         self.base(Rarete::Rare),
                         n.saturating_sub(f),
@@ -1075,7 +1078,7 @@ impl<'a> Modele<'a> {
                 let mut e = self.base(Rarete::Rare);
                 e.bons |= 1 << k;
                 let f = self.nb_fixes();
-                for (n, p) in MODS_RARE {
+                for &(n, p) in self.mods_rare {
                     self.tirer(e, n.saturating_sub(1 + f), 0, None, p, &mut sortie);
                 }
             }
@@ -1085,7 +1088,7 @@ impl<'a> Modele<'a> {
                     .depart_fossiles(j)
                     .unwrap_or_else(|| self.base(Rarete::Rare));
                 let gardes = self.n(&e, 0) + self.n(&e, 1);
-                for (n, p) in MODS_RARE {
+                for &(n, p) in self.mods_rare {
                     self.tirer(
                         e,
                         n.saturating_sub(gardes),
@@ -1102,7 +1105,7 @@ impl<'a> Modele<'a> {
                 e.bloques |= bloques;
                 e.autres[c] = e.autres[c].max(autres);
                 let gardes = self.n(&e, 0) + self.n(&e, 1);
-                for (n, p) in MODS_RARE {
+                for &(n, p) in self.mods_rare {
                     self.tirer(e, n.saturating_sub(gardes), 0, None, p, &mut sortie);
                 }
             }
@@ -1115,7 +1118,7 @@ impl<'a> Modele<'a> {
                 e.bloques |= bloques;
                 e.autres[o] = e.autres[o].max(autres);
                 let gardes = self.n(&e, 0) + self.n(&e, 1);
-                for (n, p) in MODS_RARE {
+                for &(n, p) in self.mods_rare {
                     self.tirer(
                         e,
                         n.saturating_sub(gardes),
@@ -1140,7 +1143,7 @@ impl<'a> Modele<'a> {
                 );
                 let gardes = self.nb_fixes() + 1;
                 for (e, p) in premier {
-                    for (n, q) in MODS_RARE {
+                    for &(n, q) in self.mods_rare {
                         self.tirer(e, n.saturating_sub(gardes), 0, None, p * q, &mut sortie);
                     }
                 }
@@ -1161,7 +1164,7 @@ impl<'a> Modele<'a> {
                 for &c in &ouverts {
                     let mut e = e0;
                     e.voile = c as u8 + 1;
-                    for (n, p) in MODS_RARE {
+                    for &(n, p) in self.mods_rare {
                         self.tirer(e, n.saturating_sub(gardes), 0, None, p * pc, &mut avant);
                     }
                 }
@@ -1887,6 +1890,24 @@ impl<'a> Modele<'a> {
             }
         }
         out.extend(en_plus);
+        if self.magique_seulement {
+            // flacon ou teinture : rien qui rende l'objet Rare ou demande un Rare
+            out.retain(|a| {
+                matches!(
+                    a.genre,
+                    Genre::Transmutation
+                        | Genre::Alteration
+                        | Genre::Augmentation
+                        | Genre::FoulbornAugmentation
+                        | Genre::Annulment
+                        | Genre::Scouring
+                        | Genre::Empreinte
+                        | Genre::RestaurerEmpreinte
+                        | Genre::NouvelleBase
+                        | Genre::Finition
+                )
+            });
+        }
         out
     }
 
@@ -2936,6 +2957,8 @@ fn resoudre_depuis<'a>(
         cotes,
         cap_magique: [mp, ms],
         cap_rare: [rp, rs],
+        mods_rare: super::calcul::loi_rare(pool),
+        magique_seulement: pool.magique_seulement,
         tirages,
         fossiles,
         prix,
@@ -3346,15 +3369,15 @@ mod tests {
         }
     }
 
-    fn nombre_rare(rng: &mut SmallRng) -> u8 {
-        let x: f64 = rng.random();
-        if x < 8.0 / 12.0 {
-            4
-        } else if x < 11.0 / 12.0 {
-            5
-        } else {
-            6
+    fn nombre_rare(rng: &mut SmallRng, loi: &[(u8, f64)]) -> u8 {
+        let mut x: f64 = rng.random();
+        for &(n, p) in loi {
+            if x < p {
+                return n;
+            }
+            x -= p;
         }
+        loi.last().map_or(4, |l| l.0)
     }
 
     /// Coût moyen de la politique optimale, simulée sur le moteur exact.
@@ -3455,7 +3478,8 @@ mod tests {
                                     || Some(cote(pool.affixes[i as usize].slot)) == verrou
                             })
                             .collect();
-                        let nb = nombre_rare(&mut rng).saturating_sub(garde.len() as u8);
+                        let nb =
+                            nombre_rare(&mut rng, m.mods_rare).saturating_sub(garde.len() as u8);
                         o = Objet {
                             rarete: Rarete::Rare,
                             mods: garde,
@@ -3467,7 +3491,7 @@ mod tests {
                         }
                     }
                     Genre::Essence(j) => {
-                        let nb = nombre_rare(&mut rng).saturating_sub(1 + nf);
+                        let nb = nombre_rare(&mut rng, m.mods_rare).saturating_sub(1 + nf);
                         let mut mods = fixes.to_vec();
                         mods.push(m.essences[j].3);
                         o = Objet {
@@ -3484,7 +3508,8 @@ mod tests {
                         let f = &m.fossiles[j];
                         let mut mods = fixes.to_vec();
                         mods.extend(f.force);
-                        let nb = nombre_rare(&mut rng).saturating_sub(mods.len() as u8);
+                        let nb =
+                            nombre_rare(&mut rng, m.mods_rare).saturating_sub(mods.len() as u8);
                         o = Objet {
                             rarete: Rarete::Rare,
                             mods,
@@ -3549,7 +3574,7 @@ mod tests {
                             fixes.contains(&i) || cote(pool.affixes[i as usize].slot) != c
                         });
                         let n = compte(pool, &o);
-                        let nb = nombre_rare(&mut rng).saturating_sub(n[0] + n[1]);
+                        let nb = nombre_rare(&mut rng, m.mods_rare).saturating_sub(n[0] + n[1]);
                         let x = interdit(o.meta);
                         for _ in 0..nb {
                             ajouter_cote(pool_tir, ilvl, &mut o, rare, x, Some(c), 0, &mut rng);
@@ -3579,7 +3604,7 @@ mod tests {
                             pur: o.pur,
                         };
                         if let Some(c) = cote_voile(pool, &o, rare, &mut rng) {
-                            let nb = nombre_rare(&mut rng).saturating_sub(nf + 1);
+                            let nb = nombre_rare(&mut rng, m.mods_rare).saturating_sub(nf + 1);
                             let mut reserve = rare;
                             reserve[c] -= 1;
                             for _ in 0..nb {
@@ -3619,7 +3644,8 @@ mod tests {
                             pur: o.pur,
                         };
                         ajouter_cote(pool_tir, ilvl, &mut o, rare, 0, None, requis, &mut rng);
-                        let nb = nombre_rare(&mut rng).saturating_sub(o.mods.len() as u8);
+                        let nb =
+                            nombre_rare(&mut rng, m.mods_rare).saturating_sub(o.mods.len() as u8);
                         for _ in 0..nb {
                             ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
                         }
@@ -3843,6 +3869,71 @@ mod tests {
             "solveur {} contre simulation {sim}",
             sol.cout_moyen
         );
+    }
+
+    /// Joyau (Rare 2/2, 3 ou 4 mods) et flacon (Magique seulement) : le plan suit la simulation.
+    #[test]
+    fn joyau_et_flacon_conformes_a_la_simulation() {
+        for (base, ids, magique) in [
+            (
+                "Metadata/Items/Jewels/JewelStr",
+                &[
+                    "PercentIncreasedLifeJewel",
+                    "CriticalStrikeMultiplierJewel",
+                    "AllResistancesJewel",
+                ][..],
+                false,
+            ),
+            (
+                "Metadata/Items/Flasks/FlaskLife11",
+                &[
+                    "FlaskIncreasedRecoverySpeed1",
+                    "FlaskBleedCorruptingBloodImmunity1",
+                ][..],
+                true,
+            ),
+        ] {
+            let pb = construire_pool(base, 84, None).unwrap();
+            assert_eq!(pb.pool.magique_seulement, magique);
+            let voulus: Vec<WantedAffix> = ids
+                .iter()
+                .map(|id| {
+                    let a = pb.pool.affixes.iter().find(|a| a.id == *id).unwrap();
+                    WantedAffix {
+                        group: a.group,
+                        family: a.family_id,
+                        max_tier: 255,
+                    }
+                })
+                .collect();
+            let goal = Goal::new(&pb.pool, &voulus).unwrap();
+            let prix = cote_marche();
+            let sol = resoudre(&pb, &goal, &prix).unwrap();
+            let actions: Vec<(String, f64)> = plan_depuis(&sol)
+                .actions
+                .into_iter()
+                .map(|u| (u.action, u.nombre))
+                .collect();
+            if magique {
+                assert!(
+                    actions.iter().all(|(a, _)| !a.contains("Regal")
+                        && !a.contains("Chaos")
+                        && !a.contains("Alchemy")
+                        && !a.contains("Exalted")),
+                    "{actions:?}"
+                );
+            }
+            let sim = simuler(&sol, &pb, 6_000);
+            eprintln!(
+                "{base} solveur {} simulation {sim} {actions:?}",
+                sol.cout_moyen
+            );
+            assert!(
+                (sol.cout_moyen - sim).abs() / sim < 0.06,
+                "{base} : solveur {} contre simulation {sim}",
+                sol.cout_moyen
+            );
+        }
     }
 
     #[test]
@@ -4697,6 +4788,9 @@ mod tests {
             "Composite Ring",
             "Cogwork Ring",
             "Ratcheting Ring",
+            "Crimson Jewel",
+            "Hypnotic Eye Jewel",
+            "Hallowed Life Flask",
         ] {
             let b = toutes.iter().find(|b| b.nom == n).unwrap();
             classes.insert(n.to_string(), b.clone());
@@ -4705,8 +4799,16 @@ mod tests {
         for n in [WILD, VIVID, PRIMAL] {
             prix.insert(n.into(), 0.01);
         }
+        // CLASSES=Jewel,LifeFlask : seulement ces classes
+        let filtre = std::env::var("CLASSES").ok();
         let mut sortie = Vec::new();
         for (classe, b) in &classes {
+            if filtre
+                .as_deref()
+                .is_some_and(|f| !f.split(',').any(|c| c == classe))
+            {
+                continue;
+            }
             let Ok(pb) = construire_pool(&b.id, ILVL, None) else {
                 eprintln!("{classe} : pool impossible");
                 continue;
@@ -4789,7 +4891,8 @@ mod tests {
                     })
                     .collect();
                 let mut crafts: Vec<(String, Vec<String>, f64)> = Vec::new();
-                if genre == "un" {
+                if genre == "un" || pool.magique_seulement {
+                    // flacon ou teinture : l'Alteration seulement, un ou deux mods
                     crafts.push((
                         "alteration".into(),
                         vec![],
