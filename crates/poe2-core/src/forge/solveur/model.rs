@@ -106,6 +106,8 @@ pub struct Model {
     weights_other: Vec<Option<AddW>>,
     /// Pour une Désécration : poids des options de la révélation, par côté.
     weights_reveal: Vec<Option<RevealW>>,
+    /// Omen of Putrefaction : chance que l'objet refait atteigne l'objectif (moteur exact, une fois).
+    putrefaction: Vec<f64>,
     /// Pour les actions `Essence` : (affixe, slot, classification) de chaque affixe garanti possible (un
     /// seul, ou deux à 50/50 pour Potent Liquid Ferocity/Contempt), précalculé une fois (ne dépend pas de
     /// l'état, contrairement aux monnaies à tirage pondéré).
@@ -268,11 +270,9 @@ impl Model {
         ) {
             let mut other_pos = std::collections::HashMap::new();
             let (mut gp, mut gs): (Vec<f64>, Vec<f64>) = (vec![], vec![]);
-            for a in pool
-                .affixes
-                .iter()
-                .filter(|a| a.weight > 0 && a.req_ilvl <= ilvl && a.desecrated == desecrated)
-            {
+            for a in pool.affixes.iter().filter(|a| {
+                a.weight > 0 && a.req_ilvl <= ilvl && a.desecrated == desecrated && !a.breach
+            }) {
                 if a.groups().any(|g| goal.group_index(g).is_some()) {
                     continue;
                 }
@@ -321,6 +321,7 @@ impl Model {
             weights: vec![],
             weights_other: vec![],
             weights_reveal: vec![],
+            putrefaction: vec![],
             essence_class: vec![],
             restart: MacroState::empty(Rarity::Normal),
             abandon_extra: (base_cost - salvage).max(0.0),
@@ -412,6 +413,7 @@ impl Model {
                     a.weight > 0
                         && a.slot == slot
                         && a.desecrated == desecrated
+                        && !a.breach
                         && goal.classify(pool, i as AffixIdx) == Class::Other
                 })
             };
@@ -464,10 +466,21 @@ impl Model {
                     Some(RevealW {
                         abyss: cote(true, None),
                         tag: c.require_tag.map(|t| cote(true, Some(t))),
-                        normal: cote(false, None),
+                        normal: [Slot::Prefix, Slot::Suffix]
+                            .map(|slot| m.add_weights_breach(c, Some(slot), c.breach)),
                     })
                 }
                 _ => None,
+            })
+            .collect();
+        // Omen of Putrefaction : même chance pour tous les os (ni niveau minimum ni Breach), calculée une fois.
+        let mut chance_putrefaction: Option<f64> = None;
+        m.putrefaction = (0..m.actions.len())
+            .map(|ai| match &m.actions[ai].kind {
+                ActionKind::Currency(c) if c.putrefaction => {
+                    *chance_putrefaction.get_or_insert_with(|| m.chance_putrefaction(c))
+                }
+                _ => 0.0,
             })
             .collect();
         m.essence_class = m
@@ -605,6 +618,54 @@ impl Model {
         Some(s)
     }
 
+    /// Chance qu'une Putrefaction sur un Rare sans mod fracturé atteigne l'objectif : simulation du
+    /// moteur exact (révélations guidées par l'objectif), graine fixe.
+    fn chance_putrefaction(&self, c: &Currency) -> f64 {
+        use rand::SeedableRng;
+        const ESSAIS: u32 = 20_000;
+        let mut rng = rand::rngs::SmallRng::seed_from_u64(0x5eed);
+        let mut reussis = 0u32;
+        for _ in 0..ESSAIS {
+            let mut item = ItemState::new(Rarity::Rare, self.ilvl);
+            self.pool
+                .apply_pour(&mut item, c, &mut rng, Some(&self.goal));
+            if project(&self.goal, &self.pool, &item).is_some_and(|t| self.is_goal(&t)) {
+                reussis += 1;
+            }
+        }
+        f64::from(reussis) / f64::from(ESSAIS)
+    }
+
+    /// Poids de la révélation dans le pool normal, avec les mods de Breach (Altered Collarbone).
+    fn add_weights_breach(&self, c: &Currency, add_slot: Option<Slot>, breach: bool) -> AddW {
+        let mut w = self.add_weights_with(c, false, add_slot, None);
+        if !breach {
+            return w;
+        }
+        // mods de Breach : groupes à part du pool normal, comptés sans loi de survie
+        let sous_min = self.pool.sous_niveau_min(self.ilvl, c.min_mod_level);
+        for (i, a) in self.pool.affixes.iter().enumerate() {
+            if !a.breach
+                || a.weight == 0
+                || a.req_ilvl > self.ilvl
+                || sous_min[i]
+                || add_slot.is_some_and(|s| s != a.slot)
+            {
+                continue;
+            }
+            let wt = a.weight as f64;
+            match self.goal.classify(&self.pool, i as AffixIdx) {
+                Class::Wanted(k) => w.good[k] += wt,
+                Class::Blocked(k) => w.blocked[k] += wt,
+                Class::Other => match a.slot {
+                    Slot::Prefix => w.other_p.iter_mut().for_each(|x| *x += wt),
+                    Slot::Suffix => w.other_s.iter_mut().for_each(|x| *x += wt),
+                },
+            }
+        }
+        w
+    }
+
     fn add_weights(&self, c: &Currency) -> AddW {
         self.add_weights_with(
             c,
@@ -642,6 +703,7 @@ impl Model {
                 || sous_min[i]
                 || add_slot.is_some_and(|s| s != a.slot)
                 || a.desecrated != desecrate
+                || a.breach
                 || require_tag.is_some_and(|t| a.tags & t == 0)
             {
                 continue;
@@ -1439,6 +1501,24 @@ impl Model {
                     // sans place ou en conflit : l'objet reste tel quel (même règle que le moteur exact), plutôt que de
                     // perdre cette probabilité (qui passerait pour un succès gratuit)
                     v.push((add(s1, t).unwrap_or(s), p1));
+                }
+            }
+            // Omen of Putrefaction : l'objet est refait puis corrompu ; réussi ou à abandonner.
+            Desecrate if cur.putrefaction => {
+                let p = self.putrefaction[ai];
+                if s.rarity == Rarity::Rare && !s.desecrated && s.frac == 0 && p > 0.0 {
+                    let mut fini = MacroState::empty(Rarity::Rare);
+                    fini.held = self.goal_mask;
+                    fini.desecrated = true;
+                    v.push((fini, p));
+                    if p < 1.0 {
+                        out.push(Tr {
+                            to: self.restart,
+                            p: 1.0 - p,
+                            extra: self.abandon_extra,
+                            abandon: true,
+                        });
+                    }
                 }
             }
             Desecrate if s.rarity == Rarity::Rare && !s.desecrated => {

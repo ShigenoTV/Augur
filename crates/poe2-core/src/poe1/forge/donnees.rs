@@ -378,6 +378,7 @@ pub fn construire_pool(
                 weight: *w,
                 tags: tags_poe1(&m.tags),
                 desecrated: false,
+                breach: false,
                 cap_shift: (0, 0),
                 extra_groups: m
                     .groupes

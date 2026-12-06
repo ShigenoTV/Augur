@@ -48,6 +48,8 @@ pub struct Omen {
     pub liche: Option<u64>,
     /// Omen of Abyssal Echoes : second jeu d'options à la révélation.
     pub echos: bool,
+    /// Omen of Putrefaction : l'objet entier est refait en mods désécrés, puis corrompu.
+    pub putrefaction: bool,
 }
 
 const fn monnaie(
@@ -123,6 +125,7 @@ const fn omen(
         retrait,
         plus_bas: false,
         double: false,
+        putrefaction: false,
         desecre: false,
         liche: None,
         echos: false,
@@ -134,7 +137,7 @@ const fn omen(
 /// connaît pas les étiquettes des mods hors objectif), Catalysing Exaltation (qualité de catalyseur, que
 /// Forge ne suit pas), et ceux qui ne touchent pas aux affixes (Sanctification, Blessed, Corruption,
 /// Chance, Ancients…).
-pub const OMENS: [Omen; 22] = {
+pub const OMENS: [Omen; 23] = {
     use CurrencyKind::*;
     use Slot::*;
     [
@@ -289,6 +292,16 @@ pub const OMENS: [Omen; 22] = {
             )
         },
         Omen {
+            putrefaction: true,
+            ..omen(
+                "omen_putrefaction",
+                "Omen of Putrefaction",
+                Desecrate,
+                None,
+                None,
+            )
+        },
+        Omen {
             echos: true,
             ..omen(
                 "omen_abyssal_echoes",
@@ -324,6 +337,8 @@ pub struct Os {
     pub niveau_min: u8,
     /// Gnawed : objet de niveau 64 au plus.
     pub ilvl_max: Option<u32>,
+    /// Altered Collarbone : la révélation propose aussi les mods de Breach.
+    pub breach: bool,
 }
 
 const fn os(id: &'static str, nom: &'static str, os: TypeOs, qualite: u8) -> Os {
@@ -333,10 +348,11 @@ const fn os(id: &'static str, nom: &'static str, os: TypeOs, qualite: u8) -> Os 
         os,
         niveau_min: if qualite == 2 { 40 } else { 0 },
         ilvl_max: if qualite == 0 { Some(64) } else { None },
+        breach: false,
     }
 }
 
-pub const OS: [Os; 10] = {
+pub const OS: [Os; 11] = {
     use TypeOs::*;
     [
         os("gnawed_jawbone", "Gnawed Jawbone", Jawbone, 0),
@@ -353,6 +369,11 @@ pub const OS: [Os; 10] = {
             1,
         ),
         os("ancient_collarbone", "Ancient Collarbone", Collarbone, 2),
+        // sans niveau de mod minimum ni limite de niveau d'objet (émulateur : `poe2_desecrate_breach`)
+        Os {
+            breach: true,
+            ..os("altered_collarbone", "Altered Collarbone", Collarbone, 1)
+        },
         os("preserved_cranium", "Preserved Cranium", Cranium, 1),
     ]
 };
@@ -388,6 +409,7 @@ pub fn desecration(o: &Os) -> Currency {
         label: o.nom.to_string(),
         kind: CurrencyKind::Desecrate,
         min_mod_level: o.niveau_min,
+        breach: o.breach,
         add_slot: None,
         remove_slot: None,
         target: None,
@@ -399,6 +421,7 @@ pub fn desecration(o: &Os) -> Currency {
         reveal_twice: false,
         requires_rare: false,
         double: false,
+        putrefaction: false,
         unit_cost: 0.0,
     }
 }
@@ -448,6 +471,7 @@ pub fn avec_omens(c: &Currency, omens: &[&Omen]) -> Currency {
         c.remove_desecrated_only |= o.desecre;
         c.require_tag = o.liche.or(c.require_tag);
         c.reveal_twice |= o.echos;
+        c.putrefaction |= o.putrefaction;
         c.id = format!("{}+{}", c.id, o.id);
         c.label = format!("{} + {}", c.label, o.nom);
     }
@@ -506,6 +530,8 @@ pub fn actions(
             reveal_twice: false,
             requires_rare: false,
             double: false,
+            breach: false,
+            putrefaction: false,
             unit_cost: 0.0,
         };
         if permise(m.id) {

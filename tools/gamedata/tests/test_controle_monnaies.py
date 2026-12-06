@@ -39,7 +39,7 @@ def test_table_sources_lue_dans_ninja_rs() -> None:
     assert ("divine", "divine") in sources["Currency"]
     assert ("exalt", "exalted") in sources["Currency"]
     assert ("gnawed_jawbone", "gnawed-jawbone") in sources["Abyss"]
-    assert sum(len(v) for v in sources.values()) == 51  # taille de `SOURCES`
+    assert sum(len(v) for v in sources.values()) == 53  # taille de `SOURCES`
 
 
 def test_essences_lues_dans_forge() -> None:

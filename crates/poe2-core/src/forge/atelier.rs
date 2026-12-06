@@ -523,6 +523,8 @@ fn actions_essences(
                 reveal_twice: false,
                 requires_rare: e.sur_rare(),
                 double: false,
+                breach: false,
+                putrefaction: false,
                 unit_cost: prix,
             };
             let vers_action = |c: Currency| Action {
@@ -922,8 +924,9 @@ mod tests {
         assert!(b.iter().any(|b| b.classe == "Dagger"));
         assert!(!b.iter().any(|b| ecartee(&b.nom)));
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
-        // 35 + 7 Omens de Désécration et Omen of Light + 10 os
-        assert_eq!(catalogue().len(), 35 + 7 + 10 + d.essences.len());
+        // 35 + 8 Omens de Désécration (Putrefaction comprise) et Omen of Light + 11 os (Altered
+        // Collarbone compris)
+        assert_eq!(catalogue().len(), 35 + 8 + 11 + d.essences.len());
         assert!(d.essences.len() > 90);
         assert_eq!(d.essences.iter().filter(|e| e.genre == "alloy").count(), 13);
         // chaque mod garanti est dans les tables embarquées
@@ -1147,6 +1150,84 @@ mod tests {
         r
     }
 
+    /// Plan dont les voulus sont donnés par identifiant de mod (pire tier de leur famille accepté), prix
+    /// indicatifs plus ceux saisis ; le moteur exact confirme le coût du solveur.
+    fn plan_ids(base: &str, ilvl: u32, ids: &[&str], saisie: &[(&str, f64)]) -> ResultatPlan {
+        let (_, pb) = pool(base, ilvl).unwrap();
+        let voulus = ids
+            .iter()
+            .map(|id| {
+                let a = pb.pool.affixes.iter().find(|a| a.id == *id).unwrap();
+                let pire = pb
+                    .pool
+                    .affixes
+                    .iter()
+                    .filter(|b| b.group == a.group && b.family_id == a.family_id)
+                    .map(|b| b.tier)
+                    .max()
+                    .unwrap();
+                WantedAffix {
+                    group: a.group,
+                    family: a.family_id,
+                    max_tier: pire,
+                }
+            })
+            .collect();
+        let demande = DemandePlan {
+            base_id: base.into(),
+            ilvl,
+            voulus,
+            exclues: vec![],
+            objet_depart: None,
+        };
+        let mut table = TablePrix::indicative();
+        let saisie: BTreeMap<String, f64> =
+            saisie.iter().map(|(k, v)| (k.to_string(), *v)).collect();
+        table.saisir(&saisie).unwrap();
+        let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
+        let mc = r.plan.mc.as_ref().unwrap();
+        assert!(
+            (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
+            "solveur {} / moteur {}",
+            r.plan.expected_cost,
+            mc.mean_cost
+        );
+        r
+    }
+
+    /// Anneau : l'infusion élémentaire de Breach ne sort que d'un Altered Collarbone.
+    #[test]
+    fn plan_avec_altered_collarbone() {
+        let r = plan_ids(
+            "Metadata/Items/Rings/FourRing3",
+            82,
+            &["GenesisTreeRingMaximumElementalInfusion"],
+            &[("altered_collarbone", 1.0)],
+        );
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(achats.contains(&"altered_collarbone"), "{achats:?}");
+    }
+
+    /// Anneau : deux mods de liche ne tiennent ensemble que par l'Omen of Putrefaction (un seul mod
+    /// désécré sinon).
+    #[test]
+    fn plan_avec_putrefaction() {
+        let r = plan_ids(
+            "Metadata/Items/Rings/FourRing3",
+            82,
+            &[
+                "AbyssModRingAmanamuSuffixLifeLeechAmount",
+                "AbyssModArmourJewelleryUlamanSuffixLightningChaosResistance",
+            ],
+            &[("omen_putrefaction", 2.0), ("preserved_collarbone", 1.0)],
+        );
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(
+            achats.iter().any(|a| a.ends_with("+omen_putrefaction")),
+            "{achats:?}"
+        );
+    }
+
     /// Amulette : le % de Force n'existe que par la Perfect Essence of the Infinite, qui pose % de Force,
     /// de Dextérité ou d'Intelligence à chances égales (Craft of Exile) : environ trois Essences par succès.
     #[test]
@@ -1215,6 +1296,8 @@ mod tests {
                 reveal_twice: false,
                 requires_rare: e.sur_rare(),
                 double: false,
+                breach: false,
+                putrefaction: false,
                 unit_cost: 1.0,
             };
             let mut rng = rand::rngs::SmallRng::seed_from_u64(8);
@@ -1389,6 +1472,8 @@ mod tests {
                 reveal_twice: false,
                 requires_rare: e.sur_rare(),
                 double: false,
+                breach: false,
+                putrefaction: false,
                 unit_cost: 1.0,
             };
             let mut rng = rand::rngs::SmallRng::seed_from_u64(9);
@@ -1676,7 +1761,7 @@ mod recoupement {
         vise: &'static str,
     }
 
-    const CAS: [Cas; 6] = [
+    const CAS: [Cas; 9] = [
         Cas {
             nom: "Anneau, Preserved Collarbone, Dextral Necromancy, résistance feu",
             base: "Metadata/Items/Rings/FourRing3",
@@ -1734,6 +1819,33 @@ mod recoupement {
             os: "gnawed_collarbone",
             omens: &["omen_dextral_necromancy"],
             vise: "ColdResist1",
+        },
+        Cas {
+            nom: "Anneau, Altered Collarbone, Dextral Necromancy, infusion élémentaire (Breach)",
+            base: "Metadata/Items/Rings/FourRing3",
+            ilvl: 82,
+            depart: &[],
+            os: "altered_collarbone",
+            omens: &["omen_dextral_necromancy"],
+            vise: "GenesisTreeRingMaximumElementalInfusion",
+        },
+        Cas {
+            nom: "Ceinture, Altered Collarbone, résistance feu",
+            base: "Metadata/Items/Belts/FourBelt9",
+            ilvl: 82,
+            depart: &["IncreasedLife5"],
+            os: "altered_collarbone",
+            omens: &[],
+            vise: "FireResist1",
+        },
+        Cas {
+            nom: "Anneau, Omen of Putrefaction, résistance feu",
+            base: "Metadata/Items/Rings/FourRing3",
+            ilvl: 82,
+            depart: &["IncreasedLife5", "ColdResist4"],
+            os: "preserved_collarbone",
+            omens: &["omen_putrefaction"],
+            vise: "FireResist1",
         },
     ];
 
@@ -1834,6 +1946,7 @@ mod recoupement {
                     "omen_liege" => "OmenOnAbyssGuarenteeLichTypeMod2",
                     "omen_blackblooded" => "OmenOnAbyssGuarenteeLichTypeMod3",
                     "omen_abyssal_echoes" => "OmenOnAbyssRerollOptions",
+                    "omen_putrefaction" => "OmenOnAbyssVeilAllAndCorrupt",
                     autre => panic!("{autre}"),
                 })
                 .collect();

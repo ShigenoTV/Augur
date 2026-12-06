@@ -15,7 +15,9 @@
   "#% to fire damage over time multiplier",
   "#% to physical damage over time multiplier",
   "additional elemental infusion of the same type",
+  "anaemia allows # corrupted blood debuffs to be inflicted on enemies",
   "eternal iron hook",
+  "inflict anaemia on hit",
   "totemic wood lure"
  ],
  "schema": 1,
@@ -463,6 +465,11 @@
     "explicit.stat_3291658075"
    ]
   },
+  "#% increased cold damage if you've collected a cold infusion in the last # seconds": {
+   "ids": [
+    "explicit.stat_1002535626"
+   ]
+  },
   "#% increased cooldown recovery rate": {
    "ids": [
     "explicit.stat_1004011302"
@@ -571,6 +578,11 @@
   "#% increased effect of arcane surge on you": {
    "ids": [
     "explicit.stat_2103650854"
+   ]
+  },
+  "#% increased effect of archon buffs on you": {
+   "ids": [
+    "explicit.stat_1180552088"
    ]
   },
   "#% increased effect of fully broken armour": {
@@ -694,6 +706,11 @@
     "explicit.stat_3962278098"
    ]
   },
+  "#% increased fire damage if you've collected a fire infusion in the last # seconds": {
+   "ids": [
+    "explicit.stat_3858572996"
+   ]
+  },
   "#% increased flammability magnitude": {
    "ids": [
     "explicit.stat_2968503605"
@@ -784,6 +801,11 @@
     "explicit.stat_2231156303"
    ]
   },
+  "#% increased lightning damage if you've collected a lightning infusion in the last # seconds": {
+   "ids": [
+    "explicit.stat_797289402"
+   ]
+  },
   "#% increased magnitude of ailments you inflict": {
    "ids": [
     "explicit.stat_1303248024"
@@ -799,9 +821,19 @@
     "explicit.stat_1381474422"
    ]
   },
+  "#% increased magnitude of elemental ailments you inflict with spells": {
+   "ids": [
+    "explicit.stat_3621874554"
+   ]
+  },
   "#% increased magnitude of ignite if you've consumed an endurance charge recently": {
    "ids": [
     "explicit.stat_916833363"
+   ]
+  },
+  "#% increased magnitude of impales inflicted with spells": {
+   "ids": [
+    "explicit.stat_4259875040"
    ]
   },
   "#% increased magnitude of poison you inflict": {
@@ -867,6 +899,16 @@
   "#% increased melee damage if you've dealt a projectile attack hit in the past eight seconds": {
    "ids": [
     "explicit.stat_3028809864"
+   ]
+  },
+  "#% increased minion damage per different command skill used in the past # seconds": {
+   "ids": [
+    "explicit.stat_3526763442"
+   ]
+  },
+  "#% increased minion duration": {
+   "ids": [
+    "explicit.stat_999511066"
    ]
   },
   "#% increased movement speed": {
@@ -938,6 +980,11 @@
   "#% increased reservation efficiency of herald skills": {
    "ids": [
     "explicit.stat_1697191405"
+   ]
+  },
+  "#% increased reservation efficiency of minion skills": {
+   "ids": [
+    "explicit.stat_1805633363"
    ]
   },
   "#% increased runic ward": {
@@ -1064,6 +1111,11 @@
   "#% of cold damage taken recouped as life": {
    "ids": [
     "explicit.stat_3679418014"
+   ]
+  },
+  "#% of damage from hits is taken from your spectres' life before you": {
+   "ids": [
+    "explicit.stat_54812069"
    ]
   },
   "#% of damage is taken from mana before life": {
@@ -1265,6 +1317,16 @@
   "#% to fire resistance": {
    "ids": [
     "explicit.stat_3372524247"
+   ]
+  },
+  "#% to fire spell critical hit chance": {
+   "ids": [
+    "explicit.stat_3399401168"
+   ]
+  },
+  "#% to gain archon of undeath when you create an offering": {
+   "ids": [
+    "explicit.stat_933355817"
    ]
   },
   "#% to lightning and chaos resistances": {
@@ -1573,6 +1635,11 @@
     "explicit.stat_2505884597"
    ]
   },
+  "gain #% of damage as extra cold damage with spells": {
+   "ids": [
+    "explicit.stat_825116955"
+   ]
+  },
   "gain #% of damage as extra fire damage": {
    "ids": [
     "explicit.stat_3015669065"
@@ -1583,9 +1650,19 @@
     "explicit.stat_589361270"
    ]
   },
+  "gain #% of damage as extra fire damage with spells": {
+   "ids": [
+    "explicit.stat_1321054058"
+   ]
+  },
   "gain #% of damage as extra lightning damage": {
    "ids": [
     "explicit.stat_3278136794"
+   ]
+  },
+  "gain #% of damage as extra lightning damage with spells": {
+   "ids": [
+    "explicit.stat_323800555"
    ]
   },
   "gain #% of damage as extra physical damage": {
@@ -1601,6 +1678,11 @@
   "gain #% of maximum mana as armour": {
    "ids": [
     "explicit.stat_514290151"
+   ]
+  },
+  "gain #% of physical damage as extra cold damage": {
+   "ids": [
+    "explicit.stat_758893621"
    ]
   },
   "gain deflection rating equal to #% of evasion rating": {
@@ -1657,6 +1739,11 @@
   "inherent rage loss starts # seconds later": {
    "ids": [
     "explicit.stat_3987691524"
+   ]
+  },
+  "invocated skills have #% increased maximum energy": {
+   "ids": [
+    "explicit.stat_1615901249"
    ]
   },
   "invocated spells deal #% increased damage": {
@@ -1735,6 +1822,11 @@
     "explicit.stat_2013356568"
    ]
   },
+  "minions break armour equal to #% of physical damage dealt": {
+   "ids": [
+    "explicit.stat_195270549"
+   ]
+  },
   "minions deal #% increased damage": {
    "ids": [
     "explicit.stat_1589917703"
@@ -1795,6 +1887,16 @@
     "explicit.stat_174664100"
    ]
   },
+  "minions have #% increased skill speed with command skills": {
+   "ids": [
+    "explicit.stat_73032170"
+   ]
+  },
+  "minions have #% surpassing chance to fire an additional projectile": {
+   "ids": [
+    "explicit.stat_1797815732"
+   ]
+  },
   "minions have #% to all elemental resistances": {
    "ids": [
     "explicit.stat_1423639565"
@@ -1803,6 +1905,11 @@
   "minions revive #% faster": {
    "ids": [
     "explicit.stat_2639966148"
+   ]
+  },
+  "minions' strikes have melee splash": {
+   "ids": [
+    "explicit.stat_3249412463"
    ]
   },
   "offering skills have #% increased buff effect": {
@@ -1906,6 +2013,16 @@
     "explicit.stat_1999910726"
    ]
   },
+  "sealed skills have # to maximum seals": {
+   "ids": [
+    "explicit.stat_4147510958"
+   ]
+  },
+  "sealed skills have #% increased seal gain frequency": {
+   "ids": [
+    "explicit.stat_3384867265"
+   ]
+  },
   "shield skills fully break armour when they heavy stun targets": {
    "ids": [
     "explicit.stat_1689748350"
@@ -1914,6 +2031,11 @@
   "skills have #% chance to not remove charges but still count as consuming them": {
    "ids": [
     "explicit.stat_2942439603"
+   ]
+  },
+  "skills have #% chance to not remove elemental infusions but still count as consuming them if you've lost an archon buff in the past # seconds": {
+   "ids": [
+    "explicit.stat_2150661403"
    ]
   },
   "skills which create fissures have a #% chance to create an additional fissure": {
@@ -1929,6 +2051,11 @@
   "spell skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_1967040409"
+   ]
+  },
+  "spells gain #% of damage as extra chaos damage": {
+   "ids": [
+    "explicit.stat_555706343"
    ]
   },
   "spells have #% increased cooldown recovery rate": {
@@ -1964,6 +2091,11 @@
   "your heavy stun buildup empties #% faster": {
    "ids": [
     "explicit.stat_886088880"
+   ]
+  },
+  "your minions are gigantic if they have revived recently": {
+   "ids": [
+    "explicit.stat_1265767008"
    ]
   }
  }

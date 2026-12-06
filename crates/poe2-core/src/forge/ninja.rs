@@ -49,7 +49,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 51] = [
+pub const SOURCES: [(&str, &str, &str); 53] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -156,6 +156,7 @@ pub const SOURCES: [(&str, &str, &str); 51] = [
     ("omen_liege", "Ritual", "omen-of-the-liege"),
     ("omen_blackblooded", "Ritual", "omen-of-the-blackblooded"),
     ("omen_abyssal_echoes", "Ritual", "omen-of-abyssal-echoes"),
+    ("omen_putrefaction", "Ritual", "omen-of-putrefaction"),
     ("gnawed_jawbone", CATEGORIE_OS, "gnawed-jawbone"),
     ("preserved_jawbone", CATEGORIE_OS, "preserved-jawbone"),
     ("ancient_jawbone", CATEGORIE_OS, "ancient-jawbone"),
@@ -165,6 +166,7 @@ pub const SOURCES: [(&str, &str, &str); 51] = [
     ("gnawed_collarbone", CATEGORIE_OS, "gnawed-collarbone"),
     ("preserved_collarbone", CATEGORIE_OS, "preserved-collarbone"),
     ("ancient_collarbone", CATEGORIE_OS, "ancient-collarbone"),
+    ("altered_collarbone", CATEGORIE_OS, "altered-collarbone"),
     ("preserved_cranium", CATEGORIE_OS, "preserved-cranium"),
 ];
 
@@ -403,7 +405,7 @@ mod tests {
 
     /// Omens ajoutés au catalogue le 21/11/2026, absents du relevé enregistré le 07/11 (le relevé
     /// enregistré ne garde que les Omens cotés alors par Forge).
-    const ABSENTS_DU_RELEVE_DU_07_11: [&str; 16] = [
+    const ABSENTS_DU_RELEVE_DU_07_11: [&str; 17] = [
         "omen_greater_exaltation",
         "omen_greater_annulment",
         "omen_whittling",
@@ -420,6 +422,7 @@ mod tests {
         "omen_liege",
         "omen_blackblooded",
         "omen_abyssal_echoes",
+        "omen_putrefaction",
     ];
 
     #[test]

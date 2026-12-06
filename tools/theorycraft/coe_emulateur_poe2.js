@@ -13,7 +13,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-const HANDLERS = { gnawed: 'poe2_desecrate_low', preserved: 'poe2_desecrate_mid', ancient: 'poe2_desecrate_high' };
+const HANDLERS = { gnawed: 'poe2_desecrate_low', preserved: 'poe2_desecrate_mid', ancient: 'poe2_desecrate_high', altered: 'poe2_desecrate_breach' };
 
 async function main() {
   const cas = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -47,6 +47,26 @@ async function main() {
         const p = new rollAffixParameters();
         if (c.niveau_min > 0) p._minimumModifierLevel = c.niveau_min;
         const ok = Emulator.poe2_desecrate(handler, p, c.omens.slice());
+        if (c.omens.includes('OmenOnAbyssVeilAllAndCorrupt')) {
+          // Putrefaction : tous les mods voilés, révélés un à un comme au Well of Souls (le mod visé s'il
+          // est proposé, sinon la première option) ; réussite si la famille finit sur l'objet
+          const it = Emulator._item;
+          if (ok !== true || !it.getModifiers().some((m) => m.veiled && !m.revealed)) { echecs++; continue; }
+          let trouve = false;
+          for (let garde = 0; garde < 12; garde++) {
+            const i = it.getModifiers().findIndex((m) => m.veiled && !m.revealed);
+            if (i < 0) break;
+            const v = it.getModifier(i);
+            const choix = Emulator.getRevealPicks(v.type, v.params);
+            it.removeModifier(i, false);
+            if (choix.length === 0) continue;
+            const pris = choix.find((id) => famille.has(cle(id))) ?? choix[0];
+            if (famille.has(cle(pris))) trouve = true;
+            it.addModifier(pris, false, false, false, false, false, null, null, true);
+          }
+          if (trouve) vus++;
+          continue;
+        }
         const voile = item.getModifiers().find((m) => m.veiled && !m.revealed);
         if (ok !== true || !voile) { echecs++; continue; }
         let choix = Emulator.getRevealPicks(voile.type, voile.params);

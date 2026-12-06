@@ -6,6 +6,8 @@ Réunit dans un seul fichier compressé :
 - les mods tirables du domaine `item` (hors Essence) de `tables/mods.json` ;
 - les mods de Désécration des liches (domaine `desecrated`, identifiants `AbyssMod…` étiquetés
   `ulaman_mod`, `amanamu_mod` ou `kurgal_mod`), avec leurs étiquettes ;
+- les mods de Breach de l'Altered Collarbone (domaine `desecrated`, étiquette de tirage
+  `breach_desecration`) ;
 - les bases de `tables/bases.json` ;
 - le relevé de poids poe2db de `tools/theorycraft/donnees/poids-poe2db.json` (estimations de
   Krakenbul, CC BY-NC-SA 3.0 : l'attribution suit ces données, voir `crates/poe2-core/data/README.md`) ;
@@ -64,6 +66,14 @@ def desecration(m: dict) -> bool:
         and any(t in LICHES for t in m.get("tags", []))
         and any(s["weight"] > 0 for s in m["spawn"])
     )
+
+
+def breach(m: dict) -> bool:
+    """Mod « otherworldly » de Breach (`GenesisTree…`, étiquette `breach_desecration`) : proposé
+    à la révélation d'un objet désécré par un Altered Collarbone."""
+    return m["domaine"] == "desecrated" and any(
+        s["tag"] == "breach_desecration" and s["weight"] > 0 for s in m["spawn"]
+    )
 CHAMPS_BASE = ("id", "nom", "classe", "tags", "niveau_drop")
 
 
@@ -85,6 +95,7 @@ def construire(
         for m in mods["mods"]
         if m["id"] in cibles
         or desecration(m)
+        or breach(m)
         or (
             m["domaine"] == "item"
             and not m.get("essence_seulement")
