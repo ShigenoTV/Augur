@@ -17,6 +17,7 @@ fn aff(id: String, group: u16, slot: Slot, tier: u8, w: u32) -> Affix {
         weight: w,
         tags: 0,
         desecrated: false,
+        breach: false,
         cap_shift: (0, 0),
         extra_groups: Vec::new(),
     }
@@ -59,6 +60,8 @@ fn cur(id: &str, kind: CurrencyKind, cost: f64) -> Action {
             reveal_twice: false,
             requires_rare: false,
             double: false,
+            breach: false,
+            putrefaction: false,
             unit_cost: cost,
         }),
     }

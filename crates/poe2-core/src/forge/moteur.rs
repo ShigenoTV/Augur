@@ -76,6 +76,10 @@ pub struct Affix {
     /// laisser ces mods fuiter dans le pool normal fausserait silencieusement toutes les probabilités.
     #[serde(default)]
     pub desecrated: bool,
+    /// Mod « otherworldly » de Breach (aussi `desecrated`) : jamais dans le pool des liches, proposé
+    /// avec le pool normal à la révélation d'un Altered Collarbone (`Currency::breach`).
+    #[serde(default)]
+    pub breach: bool,
     /// Décalage du plafond (préfixes, suffixes) tant que ce mod est sur l'objet : stats
     /// `local_maximum_prefixes_allowed_+` / `local_maximum_suffixes_allowed_+` d'un mod (ex. Potent
     /// Liquid Contempt : préfixe « +1 Suffix Modifier allowed » = (0, 1)). (0, 0) pour un mod ordinaire.
@@ -120,6 +124,8 @@ pub struct ItemState {
     pub ilvl: u8,
     mods: [Mod; 6],
     len: u8,
+    /// Objet corrompu (Omen of Putrefaction) : plus aucune monnaie ne s'applique.
+    pub corrupted: bool,
 }
 
 impl ItemState {
@@ -129,6 +135,7 @@ impl ItemState {
             ilvl,
             mods: [Mod::default(); 6],
             len: 0,
+            corrupted: false,
         }
     }
     pub fn mods(&self) -> &[Mod] {
@@ -242,6 +249,13 @@ pub struct Currency {
     /// Règle de l'émulateur de Craft of Exile (`rollAffixes(2)`, `annul` à deux retraits).
     #[serde(default)]
     pub double: bool,
+    /// Altered Collarbone : à la révélation, le pool normal compte aussi les mods de Breach.
+    #[serde(default)]
+    pub breach: bool,
+    /// Omen of Putrefaction : tous les mods (hors fracturés) retirés, l'objet rempli de mods désécrés
+    /// révélés un à un (côté au hasard, sans niveau minimum ni autre Omen), puis corrompu.
+    #[serde(default)]
+    pub putrefaction: bool,
     pub unit_cost: f64,
 }
 
@@ -252,6 +266,9 @@ pub struct DrawFilter {
     /// `false` (monnaies normales) : exclut les affixes `desecrated`. `true` (Désécration) : ne tire
     /// QUE parmi eux — jamais les deux pools mélangées.
     pub require_desecrated: bool,
+    /// Avec le pool normal (`require_desecrated` faux) : ajoute les mods de Breach (révélation d'un
+    /// Altered Collarbone).
+    pub breach: bool,
     /// Omen « the Sovereign/Liege/Blackblooded » : restreint le tirage à un sous-pool via bitmask de tag.
     pub require_tag: Option<u64>,
 }
@@ -538,6 +555,7 @@ impl AffixPool {
             min_mod_level: c.min_mod_level,
             force_slot: Some(cote),
             require_desecrated: desecre,
+            breach: c.breach,
             require_tag: tag,
         };
         let mut pris: Vec<AffixIdx> = Vec::new();
@@ -608,13 +626,74 @@ impl AffixPool {
         let sous_min = self.sous_niveau_min(item.ilvl, f.min_mod_level);
         move |i: usize, a: &Affix| -> bool {
             a.weight > 0
-                && a.desecrated == f.require_desecrated
+                && if a.breach {
+                    f.breach && !f.require_desecrated
+                } else {
+                    a.desecrated == f.require_desecrated
+                }
                 && a.req_ilvl <= item.ilvl
                 && !sous_min[i]
                 && f.require_tag.is_none_or(|t| a.tags & t != 0)
                 && f.force_slot.is_none_or(|s| s == a.slot)
                 && !a.groups().any(|g| held.contains(&g))
         }
+    }
+
+    /// Omen of Putrefaction (émulateur de Craft of Exile, `poe2_desecrate`) : les mods non fracturés
+    /// partent, l'objet est rempli jusqu'à son plafond de mods désécrés, chacun d'un côté ouvert au
+    /// hasard, révélés l'un après l'autre (trois options, sans niveau minimum ni Omen ni Breach : le
+    /// joueur prend un voulu s'il y en a un), puis l'objet est corrompu.
+    fn putrefaction(&self, item: &mut ItemState, goal: Option<&Goal>, rng: &mut impl Rng) {
+        let mut garde = ItemState::new(Rarity::Rare, item.ilvl);
+        for m in item.mods().iter().filter(|m| m.fractured) {
+            garde.push(*m);
+        }
+        *item = garde;
+        let simple = Currency {
+            id: String::new(),
+            label: String::new(),
+            kind: CurrencyKind::Desecrate,
+            min_mod_level: 0,
+            add_slot: None,
+            remove_slot: None,
+            target: None,
+            alt_target: None,
+            more_targets: Vec::new(),
+            require_tag: None,
+            remove_desecrated_only: false,
+            remove_lowest_level: false,
+            reveal_twice: false,
+            requires_rare: false,
+            double: false,
+            breach: false,
+            putrefaction: false,
+            unit_cost: 0.0,
+        };
+        loop {
+            let (cap_p, cap_s) = self.cap_of(item);
+            let ouvert_p = self.count(item, Slot::Prefix) < cap_p;
+            let ouvert_s = self.count(item, Slot::Suffix) < cap_s;
+            if item.len() >= 6 || !(ouvert_p || ouvert_s) {
+                break;
+            }
+            let cote = match (ouvert_p, ouvert_s) {
+                (true, true) if rng.random_bool(0.5) => Slot::Prefix,
+                (true, true) => Slot::Suffix,
+                (true, false) => Slot::Prefix,
+                _ => Slot::Suffix,
+            };
+            let options = self.reveal_options(item, &simple, cote, rng);
+            let Some(idx) = choisir(self, goal, &options, rng) else {
+                break;
+            };
+            item.push(Mod {
+                idx,
+                fractured: false,
+                crafted: false,
+                desecrated: true,
+            });
+        }
+        item.corrupted = true;
     }
 
     pub fn apply(&self, item: &mut ItemState, c: &Currency, rng: &mut impl Rng) -> Outcome {
@@ -638,6 +717,9 @@ impl AffixPool {
             ..Default::default()
         };
         let n = item.len();
+        if item.corrupted {
+            return Outcome::NotApplicable;
+        }
         match c.kind {
             Transmute if item.rarity == Rarity::Normal => {
                 item.rarity = Rarity::Magic;
@@ -795,6 +877,11 @@ impl AffixPool {
                     crafted: true,
                     desecrated: false,
                 });
+            }
+            Desecrate
+                if c.putrefaction && item.rarity == Rarity::Rare && !self.has_desecrated(item) =>
+            {
+                self.putrefaction(item, goal, rng);
             }
             Desecrate if item.rarity == Rarity::Rare && !self.has_desecrated(item) => {
                 let before = *item;

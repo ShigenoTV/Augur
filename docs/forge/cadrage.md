@@ -225,8 +225,34 @@ même). Ils partagent le groupe d'exclusion des mods normaux du même effet, mai
 « Os ».
 
 Modèle du solveur : options tirées indépendamment (approximation du tirage sans remise), mêmes règles sinon.
-Omens combinés : Necromancy avec une liche (6 paires). Pas encore : Omen of Putrefaction, os Breach (Altered
-Collarbone) et Vertebrae (Waystones).
+Omens combinés : Necromancy avec une liche (6 paires). Pas encore : os Vertebrae (Waystones, que Forge ne
+craft pas).
+
+### Altered Collarbone et Omen of Putrefaction (06/12/2026)
+
+- **Altered Collarbone** (bijoux, sans niveau minimum ni limite de niveau d'objet ; émulateur :
+  `poe2_desecrate_breach`) : à la révélation, le reste des options (après les mods de liche) est tiré dans le
+  pool normal **plus** les 36 mods de Breach `GenesisTree…` (domaine `desecrated`, étiquette de tirage
+  `breach_desecration` dans RePoE ; amulette 4, anneau 16, ceinture 16). Poids : 1000 chacun, comme
+  l'émulateur (relevé Craft of Exile). Ces mods ne sortent jamais d'une autre monnaie ni du pool des liches
+  (`Affix::breach`). Prix poe.ninja `altered-collarbone` (catégorie `Abyss`).
+- **Omen of Putrefaction** (avec n'importe quel os ; émulateur : `OmenOnAbyssVeilAllAndCorrupt`) : tous les
+  mods non fracturés partent, l'objet est rempli jusqu'à son plafond de mods désécrés (côté ouvert au hasard
+  pour chacun), révélés un à un (trois options, sans niveau minimum, sans Breach ni autre Omen ; le joueur
+  prend un voulu s'il y en a un), puis l'objet est **corrompu** (`ItemState::corrupted` : plus aucune monnaie).
+  Seule façon d'avoir plusieurs mods de liche. Dans le solveur, c'est un pari : objectif atteint (chance
+  calculée une fois par le moteur exact, 20 000 essais) ou base abandonnée. Proposé sur un Rare sans mod
+  désécré ni voulu fracturé.
+
+Recoupement avec l'émulateur (20 000 essais ; pour la Putrefaction, révélations une à une comme au Well of Souls) :
+
+| Cas | Moteur Augur | Modèle du solveur | Émulateur |
+|---|---|---|---|
+| Anneau, Altered Collarbone + Dextral Necromancy, infusion élémentaire (Breach) | 1,75 % | 1,79 % | 1,69 ± 0,09 % |
+| Ceinture, Altered Collarbone, résistance feu | 8,72 % | 8,74 % | 8,40 ± 0,20 % |
+| Anneau, Omen of Putrefaction, résistance feu | 40,3 % | 40,1 % | 39,9 ± 0,35 % |
+
+Tests : `plan_avec_altered_collarbone`, `plan_avec_putrefaction` (plans simulés sur le moteur exact).
 
 Recoupement avec l'émulateur (21/11, `tools/theorycraft/coe_emulateur_poe2.js`, cas exportés par
 `atelier::recoupement::exporter_cas_desecration`, 20 000 essais) : chance que la famille visée soit proposée.

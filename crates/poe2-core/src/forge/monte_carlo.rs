@@ -150,6 +150,7 @@ pub(crate) mod tests {
             weight: w,
             tags: 0,
             desecrated: false,
+            breach: false,
             cap_shift: (0, 0),
             extra_groups: Vec::new(),
         }
@@ -171,6 +172,8 @@ pub(crate) mod tests {
             reveal_twice: false,
             requires_rare: false,
             double: false,
+            breach: false,
+            putrefaction: false,
             unit_cost: 1.0,
         }
     }

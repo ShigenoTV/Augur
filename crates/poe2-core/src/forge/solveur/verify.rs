@@ -163,8 +163,9 @@ pub(crate) fn one_trial(
                 cost += model.actions[act].cost;
             }
         }
-        // objet « mort » (fracturé sur un mauvais affixe) : abandon immédiat
-        if model.project(&item).is_none() {
+        // objet « mort » (fracturé sur un mauvais affixe, ou corrompu par une Putrefaction ratée) :
+        // abandon immédiat
+        if model.project(&item).is_none() || item.corrupted && !model.goal.is_met(&item) {
             cost += model.abandon_extra;
             abandons += 1;
             item = fresh;

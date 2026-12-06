@@ -70,9 +70,25 @@ fn bits_liche(m: &ModTable) -> u64 {
     })
 }
 
-/// Mod de Désécration (posé seulement par un os abyssal, révélé au Well of Souls).
+/// Mod de Désécration d'une liche (posé seulement par un os abyssal, révélé au Well of Souls).
 pub fn est_desecre(m: &ModTable) -> bool {
+    m.domaine == "desecrated" && !est_breach(m)
+}
+
+/// Poids d'un mod de Breach dans l'émulateur de Craft of Exile (le même pour tous).
+const POIDS_BREACH: u32 = 1000;
+
+/// Étiquette de tirage des mods « otherworldly » de Breach.
+const ETIQUETTE_BREACH: &str = "breach_desecration";
+
+/// Mod « otherworldly » de Breach (`GenesisTree…`) : proposé seulement à la révélation d'un objet
+/// désécré par un Altered Collarbone, avec le pool normal (émulateur de Craft of Exile,
+/// `getRevealPicks`, influence `otherworldly`).
+pub fn est_breach(m: &ModTable) -> bool {
     m.domaine == "desecrated"
+        && m.spawn
+            .iter()
+            .any(|s| s.tag == ETIQUETTE_BREACH && s.weight > 0)
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -314,25 +330,33 @@ pub fn construire_pool_avec(
 
     // Mods éligibles sur la base, tous niveaux : les tiers se numérotent sur la famille entière
     // (T1 = niveau le plus haut), puis le niveau d'objet filtre.
+    // l'Altered Collarbone ne s'utilise que sur un bijou (amulette, anneau, ceinture)
+    let bijou = ["amulet", "ring", "belt"]
+        .iter()
+        .any(|t| base.tags.iter().any(|x| x == t));
+    let mut tags_breach = base.tags.clone();
+    tags_breach.push(ETIQUETTE_BREACH.to_string());
     let candidats: Vec<&ModTable> = mods
         .mods
         .iter()
         .filter(|m| {
-            (m.domaine == "item" || est_desecre(m))
+            ((m.domaine == "item" || est_desecre(m)) && eligible(m, &base.tags)
+                || est_breach(m) && bijou && eligible(m, &tags_breach))
                 && !m.essence_seulement
-                && eligible(m, &base.tags)
         })
         .collect();
 
     // groupe -> famille -> paliers, ordre déterministe (BTreeMap).
     // famille : (type, Désécration) — un mod de Désécration et un mod normal du même type ne sont pas des
     // paliers l'un de l'autre (pools de tirage disjoints), mais partagent le groupe d'exclusion.
-    let mut par_groupe: BTreeMap<&str, BTreeMap<(&str, bool), Vec<&ModTable>>> = BTreeMap::new();
+    // famille : (type, liche, Breach)
+    type Familles<'m> = BTreeMap<(&'m str, bool, bool), Vec<&'m ModTable>>;
+    let mut par_groupe: BTreeMap<&str, Familles> = BTreeMap::new();
     for m in &candidats {
         par_groupe
             .entry(m.groupe.as_str())
             .or_default()
-            .entry((m.famille.as_str(), est_desecre(m)))
+            .entry((m.famille.as_str(), est_desecre(m), est_breach(m)))
             .or_default()
             .push(m);
     }
@@ -355,7 +379,9 @@ pub fn construire_pool_avec(
             req_ilvl: u8::try_from(m.niveau).unwrap_or(u8::MAX),
             weight,
             tags: bits_liche(m),
-            desecrated: est_desecre(m),
+            // un mod de Breach ne sort que d'une révélation : hors des pools des monnaies normales
+            desecrated: est_desecre(m) || est_breach(m),
+            breach: est_breach(m),
             cap_shift: (0, 0),
             // renseignés une fois tous les groupes numérotés (voir plus bas)
             extra_groups: Vec::new(),
@@ -398,6 +424,8 @@ pub fn construire_pool_avec(
                         poids_complement += 1;
                         Some(w)
                     }
+                    // mod de Breach sans poids relevé : celui de l'émulateur pour tous (1000)
+                    (None, None) if est_breach(m) => Some(POIDS_BREACH),
                     (None, None) => None,
                 };
                 let Some(weight) = weight else {
