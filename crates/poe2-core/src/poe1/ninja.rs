@@ -210,6 +210,22 @@ pub fn prix_echange(page: &Value) -> std::collections::BTreeMap<String, f64> {
         .collect()
 }
 
+/// Cotes d'une page d'objets (bêtes du Bestiaire…) : nom → valeur en Chaos, la plus basse si le nom
+/// revient plusieurs fois.
+pub fn prix_objets(page: &Value) -> std::collections::BTreeMap<String, f64> {
+    let mut sortie = std::collections::BTreeMap::new();
+    for l in page["lines"].as_array().into_iter().flatten() {
+        let (Some(nom), Some(v)) = (l["name"].as_str(), l["chaosValue"].as_f64()) else {
+            continue;
+        };
+        if v > 0.0 {
+            let x = sortie.entry(nom.to_string()).or_insert(v);
+            *x = f64::min(*x, v);
+        }
+    }
+    sortie
+}
+
 /// Cote d'un unique dans une page d'objets : même nom (et même base), avec les
 /// mêmes liens si l'objet en a 5 ou 6, sans liens sinon.
 pub fn cote_unique(page: &Value, objet: &Objet, cours_divine: Option<f64>) -> Option<Cote> {
@@ -346,5 +362,25 @@ mod tests {
         // Cinq liens sans cote propre : on retombe sur la cote sans liens.
         sans.emplacements = Some("B-B-B-B-B B".into());
         assert_eq!(cote_unique(&page, &sans, None).unwrap().chaos, 157.0);
+    }
+}
+
+#[cfg(test)]
+mod tests_objets {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn prix_des_betes_le_plus_bas_par_nom() {
+        let page = json!({"lines": [
+            {"name": "Craicic Croaker", "chaosValue": 388.0},
+            {"name": "Craicic Maw", "chaosValue": 2.5},
+            {"name": "Craicic Maw", "chaosValue": 2.0},
+            {"name": "Sans cote", "chaosValue": 0.0},
+        ]});
+        let p = prix_objets(&page);
+        assert_eq!(p.get("Craicic Croaker"), Some(&388.0));
+        assert_eq!(p.get("Craicic Maw"), Some(&2.0));
+        assert!(!p.contains_key("Sans cote"));
     }
 }
