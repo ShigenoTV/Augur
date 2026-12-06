@@ -143,6 +143,11 @@ const AUGMENTS: [(&str, &str, f64); 11] = [
     ("speed", VIVID, 20_000.0),
 ];
 pub const WILD: &str = "Wild Crystallised Lifeforce";
+/// Harvest Reforge More / Less Likely : 200 Wild Lifeforce ; poids des groupes déjà sur l'objet ×10 ou
+/// ×0,1 (émulateur de Craft of Exile, `reforgeMoreLikelyEffect` / `reforgeLessLikelyEffect`).
+const PROBABLE_WILD: f64 = 200.0;
+const PROBABLE_PLUS: f64 = 10.0;
+const PROBABLE_MOINS: f64 = 0.1;
 pub const VIVID: &str = "Vivid Crystallised Lifeforce";
 pub const PRIMAL: &str = "Primal Crystallised Lifeforce";
 
@@ -489,6 +494,41 @@ fn tirage_requis(
     requis: u64,
     exclus: &[bool],
 ) -> Tirage {
+    tirage_general(pool, goal, ilvl, interdit, requis, exclus, None)
+}
+
+/// Harvest « Reforge More / Less Likely » : poids des groupes déjà sur l'objet multipliés par `facteur`
+/// (×10 ou ×0,1, émulateur de Craft of Exile). `presents` : voulus dont le groupe est sur l'objet
+/// (bon ou mauvais tier) ; `autres` : nombre d'autres mods par côté, groupes inconnus, comptés comme
+/// des groupes de poids moyen.
+fn tirage_probable(
+    pool: &AffixPool,
+    goal: &Goal,
+    ilvl: u8,
+    presents: u8,
+    autres: [u8; 2],
+    facteur: f64,
+) -> Tirage {
+    tirage_general(
+        pool,
+        goal,
+        ilvl,
+        0,
+        0,
+        &[],
+        Some((presents, autres, facteur)),
+    )
+}
+
+fn tirage_general(
+    pool: &AffixPool,
+    goal: &Goal,
+    ilvl: u8,
+    interdit: u64,
+    requis: u64,
+    exclus: &[bool],
+    probable: Option<(u8, [u8; 2], f64)>,
+) -> Tirage {
     let n = goal.len();
     let mut bon = vec![0.0; n];
     let mut mauvais = vec![0.0; n];
@@ -502,8 +542,14 @@ fn tirage_requis(
         {
             continue;
         }
-        let w = f64::from(a.weight);
-        match goal.classify(pool, i as u16) {
+        let mut w = f64::from(a.weight);
+        let classe = goal.classify(pool, i as u16);
+        if let (Some((presents, _, f)), Class::Wanted(k) | Class::Blocked(k)) = (probable, classe)
+            && presents & (1 << k) != 0
+        {
+            w *= f;
+        }
+        match classe {
             Class::Wanted(k) if cote(a.slot) == cote(goal.slots[k]) => bon[k] += w,
             Class::Wanted(k) | Class::Blocked(k) => mauvais[k] += w,
             Class::Other => *autres[cote(a.slot)].entry(a.group).or_default() += w,
@@ -521,7 +567,27 @@ fn tirage_requis(
         v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         v.into_iter().map(|x| x.1).collect()
     };
-    let (wp, ws) = (poids(&autres[0]), poids(&autres[1]));
+    let (mut wp, mut ws) = (poids(&autres[0]), poids(&autres[1]));
+    // autres mods de l'objet (groupes inconnus) : chacun prend le poids moyen d'un groupe tiré
+    // (Σw² / Σw), multiplié par le facteur
+    if let Some((_, nb, f)) = probable {
+        for (w, k) in [(&mut wp, nb[0]), (&mut ws, nb[1])] {
+            let total: f64 = w.iter().sum();
+            if total <= 0.0 || k == 0 {
+                continue;
+            }
+            let moyen = w.iter().map(|x| x * x).sum::<f64>() / total;
+            for _ in 0..k {
+                // le groupe présent remplace un groupe moyen : seul l'écart de poids s'ajoute
+                w.push(moyen * (f - 1.0).max(0.0));
+                if f < 1.0 {
+                    total_moins(w, moyen * (1.0 - f));
+                }
+            }
+            w.sort_by(|a, b| b.total_cmp(a));
+            w.retain(|x| *x > 0.0);
+        }
+    }
     let dominant = [
         wp.first().copied().unwrap_or(0.0),
         ws.first().copied().unwrap_or(0.0),
@@ -534,6 +600,19 @@ fn tirage_requis(
         dominant,
         sans_dominant: [sans(&wp), sans(&ws)],
         independant: false,
+    }
+}
+
+/// Retire `delta` du poids total en réduisant chaque groupe en proportion de son poids (Reforge Less
+/// Likely : les groupes déjà présents, inconnus, pèsent moins).
+fn total_moins(w: &mut [f64], delta: f64) {
+    let total: f64 = w.iter().sum();
+    if total <= 0.0 {
+        return;
+    }
+    let r = ((total - delta) / total).max(0.0);
+    for x in w.iter_mut() {
+        *x *= r;
     }
 }
 
@@ -628,6 +707,8 @@ enum Genre {
     VeiledExalted,
     /// Harvest : reforge avec un mod d'une étiquette, ou Augment (index dans `Modele::recoltes`).
     Recolte(usize),
+    /// Harvest Reforge More (vrai) / Less Likely.
+    Probable(bool),
     Augment(usize),
     /// Monnaies Foulborn (tirage sans la moitié basse des tiers).
     FoulbornAugmentation,
@@ -678,6 +759,9 @@ enum Cle {
     Voile,
     /// Harvest : objet refait avec un mod de l'étiquette (index dans `Modele::recoltes`).
     Recolte(usize),
+    /// Harvest Reforge More (vrai) / Less Likely : objet refait, groupes présents ×10 / ×0,1 ;
+    /// index du tirage dans `Modele::tirages`.
+    Probable(usize),
 }
 
 /// Un craft Harvest proposé (étiquette portée par au moins un voulu).
@@ -754,6 +838,10 @@ struct Modele<'a> {
     voulus_voiles: u8,
     /// Crafts Harvest proposés.
     recoltes: Vec<Recolte>,
+    /// Harvest Reforge More / Less Likely : pool et niveau d'objet pour les tirages faits à la demande,
+    /// et ces tirages par (plus probable, voulus présents, autres par côté).
+    probable: Option<(AffixPool, u8)>,
+    tirages_probables: HashMap<(bool, u8, [u8; 2]), usize>,
     /// Dévoilements déjà calculés : (côté, voulus présents).
     cache_voiles: RefCell<HashMap<(usize, u8), Devoilement>>,
     /// Premier des trois tirages Foulborn (sans filtre, sans attaque, sans sort).
@@ -1130,6 +1218,19 @@ impl<'a> Modele<'a> {
                 }
             }
             // Reforge Harvest : un mod de l'étiquette d'abord, puis les autres mods.
+            Cle::Probable(v) => {
+                let f = self.nb_fixes();
+                for &(n, p) in self.mods_rare {
+                    self.tirer(
+                        self.base(Rarete::Rare),
+                        n.saturating_sub(f),
+                        v,
+                        None,
+                        p,
+                        &mut sortie,
+                    );
+                }
+            }
             Cle::Recolte(j) => {
                 let r = &self.recoltes[j];
                 let mut premier = HashMap::new();
@@ -1279,6 +1380,22 @@ impl<'a> Modele<'a> {
 
     fn reussi(&self, e: &Etat) -> bool {
         e.bons == self.complet
+    }
+
+    /// Tirage de Harvest Reforge More / Less Likely depuis l'objet `e` (fait une fois, à la demande).
+    fn tirage_probable(&mut self, plus: bool, e: &Etat) -> usize {
+        let presents = e.bons | e.bloques;
+        let cle = (plus, presents, e.autres);
+        if let Some(&v) = self.tirages_probables.get(&cle) {
+            return v;
+        }
+        let (pool, ilvl) = self.probable.as_ref().expect("Reforge More / Less Likely");
+        let f = if plus { PROBABLE_PLUS } else { PROBABLE_MOINS };
+        let t = tirage_probable(pool, self.goal, *ilvl, presents, e.autres, f);
+        self.tirages.push(t);
+        let v = self.tirages.len() - 1;
+        self.tirages_probables.insert(cle, v);
+        v
     }
 
     /// Actions possibles dans un état (vide si l'objectif est atteint).
@@ -1692,6 +1809,24 @@ impl<'a> Modele<'a> {
                     None => {
                         let h = self.noeud(Cle::Rare, a_visiter);
                         ajouter(self, Genre::Chaos, CHAOS, &[(CHAOS, 1.0)], Issue::Noeud(h));
+                        if !e.pur && self.probable.is_some() {
+                            for plus in [true, false] {
+                                let v = self.tirage_probable(plus, &e);
+                                let h = self.noeud(Cle::Probable(v), a_visiter);
+                                let libelle = if plus {
+                                    "Harvest : Reforge More Likely"
+                                } else {
+                                    "Harvest : Reforge Less Likely"
+                                };
+                                ajouter(
+                                    self,
+                                    Genre::Probable(plus),
+                                    libelle,
+                                    &[(WILD, PROBABLE_WILD)],
+                                    Issue::Noeud(h),
+                                );
+                            }
+                        }
                         for j in 0..self.recoltes.len() {
                             if self.recoltes[j].augment {
                                 continue;
@@ -2974,6 +3109,10 @@ fn resoudre_depuis<'a>(
         voiles,
         voulus_voiles,
         recoltes,
+        // pas sur un objet parti sans influence (ses tirages purs ne sont pas faits)
+        probable: (prix.contains_key(WILD) && !pool.magique_seulement && !pb.sans_influence)
+            .then(|| (pool.clone(), ilvl)),
+        tirages_probables: HashMap::new(),
         cache_voiles: RefCell::new(HashMap::new()),
         foulborn,
         influence_seule,
@@ -3596,6 +3735,31 @@ mod tests {
                             o.meta = Meta::Aucun;
                         }
                     }
+                    Genre::Probable(plus) => {
+                        // groupes des mods avant le reforge : ×10 ou ×0,1
+                        let f = if plus { PROBABLE_PLUS } else { PROBABLE_MOINS };
+                        let groupes: Vec<GroupId> = o
+                            .mods
+                            .iter()
+                            .map(|&i| pool.affixes[i as usize].group)
+                            .collect();
+                        let mut p2 = pool_tir.clone();
+                        for a in p2.affixes.iter_mut() {
+                            if a.weight > 0 && groupes.contains(&a.group) {
+                                a.weight = ((f64::from(a.weight) * f).round() as u32).max(1);
+                            }
+                        }
+                        o = Objet {
+                            rarete: Rarete::Rare,
+                            mods: fixes.to_vec(),
+                            meta: Meta::Aucun,
+                            pur: o.pur,
+                        };
+                        let nb = nombre_rare(&mut rng, m.mods_rare).saturating_sub(nf);
+                        for _ in 0..nb {
+                            ajouter(&p2, ilvl, &mut o, rare, 0, &mut rng);
+                        }
+                    }
                     Genre::VeiledChaos => {
                         o = Objet {
                             rarete: Rarete::Rare,
@@ -3864,6 +4028,39 @@ mod tests {
         let plan = plan_depuis(&sol);
         assert!(plan.actions.iter().any(|a| a.action.contains("Insanity")));
         let sim = simuler(&sol, &pb, 1_500);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.08,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    /// Harvest Reforge More Likely : proposé quand la Wild Lifeforce est donnée, et le plan suit la
+    /// simulation sur le moteur exact.
+    #[test]
+    fn reforge_more_likely_conforme_a_la_simulation() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "ColdResist4"),
+            voulu(&pb.pool, "LightningResist4"),
+            voulu(&pb.pool, "Strength5"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        // Wild seulement : les Reforge par étiquette de ces mods (Vivid, Primal) restent hors prix.
+        let mut prix = cote_marche();
+        prix.insert(WILD.into(), 0.002);
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let actions: Vec<(String, f64)> = plan_depuis(&sol)
+            .actions
+            .into_iter()
+            .map(|u| (u.action, u.nombre))
+            .collect();
+        assert!(
+            actions.iter().any(|(a, _)| a.contains("Likely")),
+            "{actions:?}"
+        );
+        let sim = simuler(&sol, &pb, 6_000);
+        eprintln!("solveur {} simulation {sim} {actions:?}", sol.cout_moyen);
         assert!(
             (sol.cout_moyen - sim).abs() / sim < 0.08,
             "solveur {} contre simulation {sim}",
@@ -4625,6 +4822,44 @@ mod tests {
                 depart: &["FireResist6", "Strength3", "ColdResist3"],
                 action: "wolf",
             },
+            Cas {
+                nom: "Harvest Reforge More Likely (2 voulus présents)",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife9", "FireResist6"],
+                depart: &["IncreasedLife9", "FireResist6", "Strength3"],
+                action: "harvest_special:more",
+            },
+            Cas {
+                nom: "Harvest Reforge More Likely (1 voulu, 2 autres)",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife9", "FireResist6"],
+                depart: &[
+                    "IncreasedLife9",
+                    "ColdResist3",
+                    "LocalIncreasedPhysicalDamageReductionRatingPercent4",
+                ],
+                action: "harvest_special:more",
+            },
+            Cas {
+                nom: "Harvest Reforge Less Likely (3 autres)",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife9", "FireResist6"],
+                depart: &[
+                    "Strength3",
+                    "ColdResist3",
+                    "LocalIncreasedPhysicalDamageReductionRatingPercent4",
+                ],
+                action: "harvest_special:less",
+            },
         ];
         let prix = cote_marche();
         let mut sortie = Vec::new();
@@ -4708,6 +4943,10 @@ mod tests {
                         .filter(|(k, _)| m.reussi(&m.etats[*k]))
                         .map(|x| x.1)
                         .sum()
+                }
+                "harvest_special" => {
+                    let v = m.tirage_probable(tag == "more", &e);
+                    reussite(m, &depuis_loi(m.loi(&Cle::Probable(v))))
                 }
                 "harvest_reforge" | "harvest_augment" => {
                     let augment = action == "harvest_augment";
