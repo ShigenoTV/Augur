@@ -213,6 +213,12 @@ pub struct PoolPoe1 {
     /// Côté touché par les monnaies Eldritch (dominance des implicites : Exarch → préfixes,
     /// Eater → suffixes). `None` : pas de monnaies Eldritch (objet influencé ou non précisé).
     pub eldritch: Option<Slot>,
+    /// Par affixe du pool : l'influence dont il dépend (mod tirable seulement grâce à l'étiquette de
+    /// cette influence), `None` pour un mod de la base.
+    pub influence_mods: Vec<Option<String>>,
+    /// L'objet part d'une base sans influence : l'influence demandée (une seule) s'obtient en cours de
+    /// craft par son Exalted Orb (Shaper's, Elder's, Crusader's…). Jusque-là, ses mods ne sortent pas.
+    pub sans_influence: bool,
 }
 
 /// Un craft d'établi utilisable sur la base.
@@ -383,6 +389,30 @@ pub fn construire_pool(
         })
         .collect();
 
+    // Influence d'un mod : il n'a pas de poids sur la base seule, mais en a avec l'étiquette de
+    // l'influence.
+    let tags_base: Vec<&str> = b.tags.iter().map(String::as_str).collect();
+    let etiquettes_influences: Vec<(&str, &str)> = influences
+        .iter()
+        .filter_map(|inf| {
+            let t = d.classes.get(&b.classe)?.influences.get(*inf)?;
+            Some((*inf, t.as_str()))
+        })
+        .collect();
+    let influence_mods: Vec<Option<String>> = retenus
+        .iter()
+        .map(|(m, w)| {
+            if *w == 0 || poids_mod(m, &tags_base) > 0 {
+                return None;
+            }
+            etiquettes_influences.iter().find_map(|(inf, t)| {
+                let mut avec = tags_base.clone();
+                avec.push(t);
+                (poids_mod(m, &avec) > 0).then(|| inf.to_string())
+            })
+        })
+        .collect();
+
     let index: HashMap<&str, AffixIdx> = affixes
         .iter()
         .enumerate()
@@ -436,6 +466,8 @@ pub fn construire_pool(
         mods_fossiles,
         mods_voiles,
         eldritch: None,
+        influence_mods,
+        sans_influence: false,
     })
 }
 
@@ -579,4 +611,36 @@ pub fn bases() -> Result<Vec<BaseVue>, ErreurForgePoe1> {
                 .unwrap_or_default(),
         })
         .collect())
+}
+
+/// Part des tiers les plus bas retirés par les monnaies Foulborn (Foulborn Exalted Orb, Regal Orb,
+/// Orb of Augmentation, 3.30d) : « higher level modifiers being more likely ». Règle relevée dans
+/// l'émulateur Craft of Exile PoE 1 : note de tier 100, soit `1 - 1 / (1 + 1)` = la moitié.
+pub const FOULBORN_COUPE: f64 = 0.5;
+
+/// Affixes écartés d'un tirage Foulborn (`true` : écarté). Par famille de mods (et par influence),
+/// parmi les tiers tirables à ce niveau d'objet rangés du plus bas au plus haut, les
+/// `⌊n × FOULBORN_COUPE⌋` premiers ne sortent plus ; une famille à un seul tier le garde.
+pub fn masque_foulborn(pb: &PoolPoe1) -> Vec<bool> {
+    let affixes = &pb.pool.affixes;
+    let mut familles: HashMap<(GroupId, u16, Option<&str>), Vec<usize>> = HashMap::new();
+    for (i, a) in affixes.iter().enumerate() {
+        if a.weight == 0 || a.req_ilvl > pb.ilvl {
+            continue;
+        }
+        let inf = pb.influence_mods.get(i).and_then(|x| x.as_deref());
+        familles
+            .entry((a.group, a.family_id, inf))
+            .or_default()
+            .push(i);
+    }
+    let mut masque = vec![false; affixes.len()];
+    for v in familles.values_mut() {
+        v.sort_by_key(|&i| (affixes[i].req_ilvl, i));
+        let coupe = (v.len() as f64 * FOULBORN_COUPE).floor() as usize;
+        for &i in v.iter().take(coupe) {
+            masque[i] = true;
+        }
+    }
+    masque
 }

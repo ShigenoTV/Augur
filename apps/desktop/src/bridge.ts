@@ -407,6 +407,8 @@ export type ForgePoe1Request = {
   objetDepart?: string | null;
   /** Dominance des implicites Eldritch : « exarch » (préfixes) ou « eater » (suffixes) ; null : aucune. */
   eldritch?: "exarch" | "eater" | null;
+  /** Base sans influence : l'influence choisie se pose en cours de craft par son Exalted Orb. */
+  sansInfluence?: boolean;
 };
 export type ForgePoe1Conso = { nom: string; quantite: number };
 export type ForgePoe1Method = {

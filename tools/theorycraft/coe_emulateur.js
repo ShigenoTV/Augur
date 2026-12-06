@@ -46,7 +46,8 @@ async function main() {
       let reussites = 0;
       let echecs = 0;
       for (let n = 0; n < essais; n++) {
-        const item = new GameItem(base.id, c.ilvl, null, influences);
+        // Exalted d'une influence : l'objet part sans influence, l'action la pose.
+        const item = new GameItem(base.id, c.ilvl, null, action === 'conqueror' ? [] : influences);
         Emulator.setItem(item);
         if (action === 'alteration') {
           item.rarity = ItemRarity.MAGIC;
@@ -70,6 +71,8 @@ async function main() {
           case 'eldritch_chaos': ok = Emulator.eldritchChaos(p); break;
           case 'eldritch_exalt': ok = Emulator.eldritchExalt(p); break;
           case 'veiled_chaos': ok = Emulator.veiledChaos(p); break;
+          case 'foulborn_exalt': ok = Emulator.foulbornExalt(); break;
+          case 'conqueror': ok = Emulator.conqueror(Emulator.conquerorParameters(influences[0])); break;
           case 'harvest_reforge': ok = Emulator.harvestReforge(['harvest', 'reforge', harvest('reforge', tag)]); break;
           case 'harvest_augment': ok = Emulator.harvestAugment(['harvest', 'augment', harvest('augment', tag)]); break;
         }

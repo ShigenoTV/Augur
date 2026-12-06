@@ -147,6 +147,10 @@ pub struct DemandePoe1 {
     /// « eater » (les suffixes). Absent : pas de monnaies Eldritch. Ignoré sur un objet influencé.
     #[serde(default)]
     pub eldritch: Option<String>,
+    /// L'objet part d'une base sans influence, et l'influence demandée (une seule) se pose en cours de
+    /// craft par son Exalted Orb (Shaper's, Elder's, Crusader's, Redeemer's, Hunter's, Warlord's).
+    #[serde(default)]
+    pub sans_influence: bool,
 }
 
 /// Méthodes de spam pour la demande, de la plus probable à la moins probable.
@@ -157,6 +161,14 @@ pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
         Some("eater") => Some(Slot::Suffix),
         _ => None,
     };
+    // Un objet de départ déjà influencé n'a plus besoin de l'Exalted Orb de son influence.
+    let deja_influence = d
+        .objet_depart
+        .as_deref()
+        .is_some_and(|t| depart::influence_texte(t).is_some());
+    pb.sans_influence = d.sans_influence
+        && !deja_influence
+        && d.influence.as_deref().is_some_and(|i| !i.contains('+'));
     let mut r = calcul::methodes(&pb, &d.voulus, &d.prix)?;
     let texte = d
         .objet_depart

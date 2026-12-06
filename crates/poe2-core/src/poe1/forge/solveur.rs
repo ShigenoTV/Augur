@@ -62,6 +62,17 @@ pub const ELDRITCH_EXALTED: &str = "Eldritch Exalted Orb";
 pub const ELDRITCH_ANNULMENT: &str = "Eldritch Orb of Annulment";
 pub const VEILED_CHAOS: &str = "Veiled Chaos Orb";
 pub const VEILED_EXALTED: &str = "Veiled Exalted Orb";
+/// Monnaies Foulborn (3.30d) : comme l'Augmentation, le Regal et l'Exalted, sans la moitié basse des
+/// tiers de chaque famille (`donnees::masque_foulborn`).
+pub const FOULBORN_AUGMENTATION: &str = "Foulborn Orb of Augmentation";
+pub const FOULBORN_REGAL: &str = "Foulborn Regal Orb";
+pub const FOULBORN_EXALTED: &str = "Foulborn Exalted Orb";
+
+/// Exalted Orb d'une influence (« Shaper's Exalted Orb », « Crusader's Exalted Orb »…) : pose
+/// l'influence sur un objet Rare qui n'en a pas, puis ajoute un mod de cette influence.
+pub fn exalted_influence(influence: &str) -> String {
+    format!("{influence}'s Exalted Orb")
+}
 /// Crafts Harvest « Reforge a Rare item with new random modifiers, including a [étiquette] modifier » :
 /// (étiquette du mod garanti, Lifeforce, quantité). Coûts du jeu (3.30).
 const RECOLTES: [(&str, &str, f64); 16] = [
@@ -337,6 +348,9 @@ struct Etat {
     /// Mod voilé pas encore dévoilé : 0 aucun, 1 préfixe, 2 suffixe. Seulement le temps d'un tirage :
     /// le dévoilement suit aussitôt.
     voile: u8,
+    /// Objet encore sans influence (`PoolPoe1::sans_influence`) : les mods de l'influence demandée ne
+    /// sortent pas avant son Exalted Orb (Shaper's, Elder's…).
+    pur: bool,
 }
 
 impl Etat {
@@ -348,6 +362,7 @@ impl Etat {
             autres: [0, 0],
             meta: Meta::Aucun,
             voile: 0,
+            pur: false,
         }
     }
 }
@@ -389,14 +404,25 @@ struct Tirage {
     dominant: [f64; 2],
     /// Poids « autres » restant en moyenne sans ce groupe, selon le nombre d'autres déjà tirés.
     sans_dominant: [Vec<f64>; 2],
+    /// Les autres mods déjà sur l'objet ne viennent pas de ce tirage (Exalted d'une influence sur un
+    /// objet sans influence) : ils n'en retirent aucun groupe, le poids « autres » reste entier.
+    independant: bool,
 }
 
 fn tirage(pool: &AffixPool, goal: &Goal, ilvl: u8, interdit: u64) -> Tirage {
-    tirage_requis(pool, goal, ilvl, interdit, 0)
+    tirage_requis(pool, goal, ilvl, interdit, 0, &[])
 }
 
-/// Même chose, limité aux mods qui portent une des étiquettes `requis` (0 : tous).
-fn tirage_requis(pool: &AffixPool, goal: &Goal, ilvl: u8, interdit: u64, requis: u64) -> Tirage {
+/// Même chose, limité aux mods qui portent une des étiquettes `requis` (0 : tous), sans les affixes
+/// marqués dans `exclus` (vide : aucun).
+fn tirage_requis(
+    pool: &AffixPool,
+    goal: &Goal,
+    ilvl: u8,
+    interdit: u64,
+    requis: u64,
+    exclus: &[bool],
+) -> Tirage {
     let n = goal.len();
     let mut bon = vec![0.0; n];
     let mut mauvais = vec![0.0; n];
@@ -406,6 +432,7 @@ fn tirage_requis(pool: &AffixPool, goal: &Goal, ilvl: u8, interdit: u64, requis:
             || a.req_ilvl > ilvl
             || a.tags & interdit != 0
             || (requis != 0 && a.tags & requis == 0)
+            || exclus.get(i).copied().unwrap_or(false)
         {
             continue;
         }
@@ -440,6 +467,7 @@ fn tirage_requis(pool: &AffixPool, goal: &Goal, ilvl: u8, interdit: u64, requis:
         autres: [reste(&wp), reste(&ws)],
         dominant,
         sans_dominant: [sans(&wp), sans(&ws)],
+        independant: false,
     }
 }
 
@@ -535,6 +563,12 @@ enum Genre {
     /// Harvest : reforge avec un mod d'une étiquette, ou Augment (index dans `Modele::recoltes`).
     Recolte(usize),
     Augment(usize),
+    /// Monnaies Foulborn (tirage sans la moitié basse des tiers).
+    FoulbornAugmentation,
+    FoulbornRegal,
+    FoulbornExalted,
+    /// Exalted Orb de l'influence demandée, sur un objet encore sans influence.
+    ExaltedInfluence,
     Meta(Meta),
     RetirerMeta,
     Finition,
@@ -641,11 +675,20 @@ struct Modele<'a> {
     recoltes: Vec<Recolte>,
     /// Dévoilements déjà calculés : (côté, voulus présents).
     cache_voiles: RefCell<HashMap<(usize, u8), Devoilement>>,
+    /// Premier des trois tirages Foulborn (sans filtre, sans attaque, sans sort).
+    foulborn: usize,
+    /// Objet parti sans influence : libellé de l'Exalted Orb de l'influence demandée et premier des
+    /// trois tirages limités aux mods de cette influence.
+    influence_seule: Option<(String, usize)>,
+    /// Tirage à utiliser sur un objet encore sans influence, par tirage (mods de l'influence retirés).
+    pur_de: Vec<usize>,
+    /// Pureté de l'état dont on calcule les actions : lue par `base` et par les nœuds de relance.
+    pur_courant: bool,
 
     etats: Vec<Etat>,
     index: HashMap<Etat, usize>,
     noeuds: Vec<Vec<(usize, f64)>>,
-    index_noeuds: HashMap<Cle, usize>,
+    index_noeuds: HashMap<(Cle, bool), usize>,
     libelles: Vec<String>,
     index_libelles: HashMap<String, usize>,
     monnaies: Vec<String>,
@@ -671,11 +714,22 @@ impl<'a> Modele<'a> {
         }
     }
 
-    /// Objet ne portant que ses mods fracturés, à la rareté donnée.
+    /// Objet ne portant que ses mods fracturés, à la rareté donnée (pureté de l'état en cours).
     fn base(&self, r: Rarete) -> Etat {
         let mut e = self.fixe;
         e.rarete = r;
+        e.pur = self.pur_courant;
         e
+    }
+
+    /// Tirage à utiliser pour cet état : sur un objet encore sans influence, sa version sans les mods
+    /// de l'influence.
+    fn var(&self, e: &Etat, variante: usize) -> usize {
+        if e.pur {
+            self.pur_de.get(variante).copied().unwrap_or(variante)
+        } else {
+            variante
+        }
     }
 
     /// Nombre de mods fracturés.
@@ -701,7 +755,7 @@ impl<'a> Modele<'a> {
 
     /// Même chose, limité à un côté (`seul`, monnaies Eldritch).
     fn un_mod_cote(&self, e: &Etat, variante: usize, seul: Option<usize>) -> Vec<(f64, Etat)> {
-        let t = &self.tirages[variante];
+        let t = &self.tirages[self.var(e, variante)];
         let cap = self.cap(e.rarete);
         let permis = |c: usize| seul.is_none_or(|s| s == c);
         let ouvert = [
@@ -725,11 +779,8 @@ impl<'a> Modele<'a> {
             }
         }
         for (c, _) in ouvert.iter().enumerate().filter(|(_, o)| **o) {
-            let w = t.autres[c]
-                .get(e.autres[c] as usize)
-                .copied()
-                .unwrap_or(0.0)
-                .max(0.0);
+            let k = if t.independant { 0 } else { e.autres[c] };
+            let w = t.autres[c].get(k as usize).copied().unwrap_or(0.0).max(0.0);
             if w > 0.0 {
                 let mut s = *e;
                 s.autres[c] += 1;
@@ -782,7 +833,7 @@ impl<'a> Modele<'a> {
                 _ => issues.push((w, s, pris)),
             }
         }
-        let t = &self.tirages[variante];
+        let t = &self.tirages[self.var(&e, variante)];
         let cap = self.cap(e.rarete);
         for (c, &cap_c) in cap.iter().enumerate() {
             if suivi >> c & 1 == 0 || self.n(&e, c) >= cap_c || seul.is_some_and(|x| x != c) {
@@ -941,7 +992,8 @@ impl<'a> Modele<'a> {
             }
             Cle::Fossiles(j) => {
                 let f = &self.fossiles[j];
-                let e = f.depart;
+                let mut e = f.depart;
+                e.pur = self.pur_courant;
                 let gardes = self.n(&e, 0) + self.n(&e, 1);
                 for (n, p) in MODS_RARE {
                     self.tirer(
@@ -1081,7 +1133,8 @@ impl<'a> Modele<'a> {
     }
 
     fn noeud(&mut self, cle: Cle, a_visiter: &mut Vec<usize>) -> usize {
-        if let Some(&h) = self.index_noeuds.get(&cle) {
+        let cle_pure = (cle.clone(), self.pur_courant);
+        if let Some(&h) = self.index_noeuds.get(&cle_pure) {
             return h;
         }
         let mut loi: Vec<(Etat, f64)> = self.loi(&cle).into_iter().collect();
@@ -1091,7 +1144,7 @@ impl<'a> Modele<'a> {
             .map(|(e, p)| (self.etat(e, a_visiter), p))
             .collect();
         self.noeuds.push(loi);
-        self.index_noeuds.insert(cle, self.noeuds.len() - 1);
+        self.index_noeuds.insert(cle_pure, self.noeuds.len() - 1);
         self.noeuds.len() - 1
     }
 
@@ -1132,6 +1185,7 @@ impl<'a> Modele<'a> {
     /// Actions possibles dans un état (vide si l'objectif est atteint).
     fn actions(&mut self, i: usize, a_visiter: &mut Vec<usize>) -> Vec<Action> {
         let e = self.etats[i];
+        self.pur_courant = e.pur;
         let mut out = Vec::new();
         if self.reussi(&e) {
             return out;
@@ -1216,12 +1270,34 @@ impl<'a> Modele<'a> {
                         issue,
                     );
                 }
+                let un = self.un_mod(&e, self.foulborn);
+                if !un.is_empty() {
+                    let issue = vers(self, un, a_visiter);
+                    ajouter(
+                        self,
+                        Genre::FoulbornAugmentation,
+                        FOULBORN_AUGMENTATION,
+                        &[(FOULBORN_AUGMENTATION, 1.0)],
+                        issue,
+                    );
+                }
                 let mut r = e;
                 r.rarete = Rarete::Rare;
                 let un = self.un_mod(&r, 0);
                 if !un.is_empty() {
                     let issue = vers(self, un, a_visiter);
                     ajouter(self, Genre::Regal, REGAL, &[(REGAL, 1.0)], issue);
+                }
+                let un = self.un_mod(&r, self.foulborn);
+                if !un.is_empty() {
+                    let issue = vers(self, un, a_visiter);
+                    ajouter(
+                        self,
+                        Genre::FoulbornRegal,
+                        FOULBORN_REGAL,
+                        &[(FOULBORN_REGAL, 1.0)],
+                        issue,
+                    );
                 }
                 let s = self.decape(self.base(Rarete::Normal));
                 if s != e {
@@ -1259,6 +1335,40 @@ impl<'a> Modele<'a> {
                 if !un.is_empty() {
                     let issue = vers(self, un, a_visiter);
                     ajouter(self, Genre::Exalted, EXALTED, &[(EXALTED, 1.0)], issue);
+                }
+                if !partiel {
+                    let un = self.un_mod(&e, self.foulborn + e.meta.variante());
+                    if !un.is_empty() {
+                        let issue = vers(self, un, a_visiter);
+                        ajouter(
+                            self,
+                            Genre::FoulbornExalted,
+                            FOULBORN_EXALTED,
+                            &[(FOULBORN_EXALTED, 1.0)],
+                            issue,
+                        );
+                    }
+                }
+                // Exalted Orb de l'influence : objet sans influence ni mod fracturé (règle du jeu), un
+                // mod de l'influence ajouté ; l'objet est influencé ensuite.
+                if let Some((nom, v)) = self.influence_seule.clone()
+                    && e.pur
+                    && !partiel
+                    && self.nb_fixes() == 0
+                {
+                    let mut s = e;
+                    s.pur = false;
+                    let un = self.un_mod(&s, v + e.meta.variante());
+                    if !un.is_empty() {
+                        let issue = vers(self, un, a_visiter);
+                        ajouter(
+                            self,
+                            Genre::ExaltedInfluence,
+                            &nom,
+                            &[(nom.as_str(), 1.0)],
+                            issue,
+                        );
+                    }
                 }
                 // Monnaies Eldritch : seulement le côté dominant.
                 if let Some(c) = self.eldritch.filter(|_| !partiel) {
@@ -2463,7 +2573,7 @@ fn resoudre_depuis<'a>(
             if requis == 0 || etiquettes_voulues & requis == 0 {
                 continue;
             }
-            tirages.push(tirage_requis(pool, goal, ilvl, 0, requis));
+            tirages.push(tirage_requis(pool, goal, ilvl, 0, requis, &[]));
             let genre = if augment { "Augment" } else { "Reforge" };
             recoltes.push(Recolte {
                 libelle: format!("Harvest : {genre} {tag}"),
@@ -2475,6 +2585,70 @@ fn resoudre_depuis<'a>(
             });
         }
     }
+
+    // Monnaies Foulborn : la moitié basse des tiers de chaque famille ne sort plus.
+    let masque_foul = super::donnees::masque_foulborn(pb);
+    let foulborn = tirages.len();
+    for interdit in [0, TAG_ATTAQUE, TAG_SORT] {
+        tirages.push(tirage_requis(pool, goal, ilvl, interdit, 0, &masque_foul));
+    }
+    // Objet parti sans influence : tirages de l'Exalted Orb de l'influence (ses mods seulement), puis
+    // une version sans les mods de l'influence de chaque tirage, pour l'objet tant qu'il est pur.
+    let mut pur_de: Vec<usize> = (0..tirages.len()).collect();
+    let influence_seule = match pb.influence.as_deref() {
+        Some(inf) if pb.sans_influence && !inf.contains('+') => {
+            let hors: Vec<bool> = pb
+                .influence_mods
+                .iter()
+                .map(|x| x.as_deref() != Some(inf))
+                .collect();
+            let de_l_influence: Vec<bool> = pb.influence_mods.iter().map(Option::is_some).collect();
+            let ou = |a: &[bool], b: &[bool]| -> Vec<bool> {
+                (0..a.len().max(b.len()))
+                    .map(|i| {
+                        a.get(i).copied().unwrap_or(false) || b.get(i).copied().unwrap_or(false)
+                    })
+                    .collect()
+            };
+            // Recette de chaque tirage déjà fait : (pool de fossiles, interdit, requis, Foulborn).
+            let mut recettes: Vec<(Option<usize>, u64, u64, bool)> = vec![
+                (None, 0, 0, false),
+                (None, TAG_ATTAQUE, 0, false),
+                (None, TAG_SORT, 0, false),
+            ];
+            recettes.resize(tirages.len(), (None, 0, 0, false));
+            for (j, f) in fossiles.iter().enumerate() {
+                recettes[f.variante] = (Some(j), 0, 0, false);
+            }
+            for r in &recoltes {
+                recettes[r.variante] = (None, 0, r.requis, false);
+            }
+            for (k, interdit) in [0, TAG_ATTAQUE, TAG_SORT].into_iter().enumerate() {
+                recettes[foulborn + k] = (None, interdit, 0, true);
+            }
+            for (v, (fossile, interdit, requis, foul)) in recettes.into_iter().enumerate() {
+                let p = fossile.map_or(pool, |j| &fossiles[j].pool);
+                let masque = if foul {
+                    ou(&de_l_influence, &masque_foul)
+                } else {
+                    de_l_influence.clone()
+                };
+                tirages.push(tirage_requis(p, goal, ilvl, interdit, requis, &masque));
+                pur_de[v] = tirages.len() - 1;
+            }
+            let debut = tirages.len();
+            for interdit in [0, TAG_ATTAQUE, TAG_SORT] {
+                let mut t = tirage_requis(pool, goal, ilvl, interdit, 0, &hors);
+                t.independant = true;
+                tirages.push(t);
+            }
+            Some((exalted_influence(inf), debut))
+        }
+        _ => None,
+    };
+    // Les tirages ajoutés ci-dessus servent tels quels.
+    let deja = pur_de.len();
+    pur_de.extend(deja..tirages.len());
 
     let mut m = Modele {
         goal,
@@ -2498,6 +2672,10 @@ fn resoudre_depuis<'a>(
         voulus_voiles,
         recoltes,
         cache_voiles: RefCell::new(HashMap::new()),
+        foulborn,
+        influence_seule,
+        pur_de,
+        pur_courant: false,
         etats: Vec::new(),
         index: HashMap::new(),
         noeuds: Vec::new(),
@@ -2511,10 +2689,16 @@ fn resoudre_depuis<'a>(
 
     // Exploration des états atteignables depuis l'objet de départ.
     let mut a_visiter = Vec::new();
+    let pur = m.influence_seule.is_some();
     let depart = match objet {
-        None => m.etat(Etat::vide(Rarete::Normal), &mut a_visiter),
+        None => {
+            let mut e = Etat::vide(Rarete::Normal);
+            e.pur = pur;
+            m.etat(e, &mut a_visiter)
+        }
         Some(o) => {
-            let e = m.etat_objet(pool, o)?;
+            let mut e = m.etat_objet(pool, o)?;
+            e.pur = pur;
             if m.reussi(&e) {
                 return None;
             }
@@ -2636,11 +2820,25 @@ mod tests {
         rarete: Rarete,
         mods: Vec<u16>,
         meta: Meta,
+        /// Objet encore sans influence (voir `Etat::pur`).
+        pur: bool,
+    }
+
+    /// Copie du pool où les affixes marqués ne sortent plus (poids nul).
+    fn masquer(pool: &AffixPool, masque: &[bool]) -> AffixPool {
+        let mut p = pool.clone();
+        for (a, &m) in p.affixes.iter_mut().zip(masque) {
+            if m {
+                a.weight = 0;
+            }
+        }
+        p
     }
 
     fn abstrait(m: &Modele, pool: &AffixPool, o: &Objet) -> Etat {
         let mut e = Etat::vide(o.rarete);
         e.meta = o.meta;
+        e.pur = o.pur;
         for &i in &o.mods {
             let a = &pool.affixes[i as usize];
             match m.goal.classify(pool, i) {
@@ -2846,6 +3044,7 @@ mod tests {
             rarete: Rarete::Normal,
             mods: Vec::new(),
             meta: Meta::Aucun,
+            pur: false,
         };
         simuler_depuis(sol, pb, n, &neuf, &[])
     }
@@ -2863,6 +3062,23 @@ mod tests {
         let m = &sol.m;
         let mut rng = SmallRng::seed_from_u64(11);
         let mut total = 0.0;
+        // Tirages exacts des monnaies Foulborn et de l'objet sans influence.
+        let de_l_influence: Vec<bool> = pb.influence_mods.iter().map(Option::is_some).collect();
+        let foul = super::super::donnees::masque_foulborn(pb);
+        let ou: Vec<bool> = foul
+            .iter()
+            .zip(&de_l_influence)
+            .map(|(a, b)| *a || *b)
+            .collect();
+        let hors: Vec<bool> = pb
+            .influence_mods
+            .iter()
+            .map(|x| x.as_deref() != pb.influence.as_deref())
+            .collect();
+        let pool_pur = masquer(pool, &de_l_influence);
+        let pool_foul = masquer(pool, &foul);
+        let pool_foul_pur = masquer(pool, &ou);
+        let pool_influence = masquer(pool, &hors);
         let nf = fixes.len() as u8;
         let rarete_decape = |nb: usize| match nb {
             0 => Rarete::Normal,
@@ -2871,8 +3087,11 @@ mod tests {
         };
         for _ in 0..n {
             let mut o = depart.clone();
+            o.pur = m.influence_seule.is_some();
             for _pas in 0..100_000 {
                 let e = abstrait(m, pool, &o);
+                let pool_tir = if o.pur { &pool_pur } else { pool };
+                let pool_foul_tir = if o.pur { &pool_foul_pur } else { &pool_foul };
                 if m.reussi(&e) {
                     break;
                 }
@@ -2890,6 +3109,7 @@ mod tests {
                             rarete: Rarete::Magique,
                             mods: fixes.to_vec(),
                             meta: Meta::Aucun,
+                            pur: o.pur,
                         };
                         let nb = if rng.random::<f64>() < DEUX_MODS_MAGIQUE {
                             2u8
@@ -2898,7 +3118,7 @@ mod tests {
                         }
                         .saturating_sub(nf);
                         for _ in 0..nb {
-                            ajouter(pool, ilvl, &mut o, magique, 0, &mut rng);
+                            ajouter(pool_tir, ilvl, &mut o, magique, 0, &mut rng);
                         }
                     }
                     Genre::Alchemy | Genre::Chaos => {
@@ -2917,9 +3137,10 @@ mod tests {
                             rarete: Rarete::Rare,
                             mods: garde,
                             meta: Meta::Aucun,
+                            pur: o.pur,
                         };
                         for _ in 0..nb {
-                            ajouter(pool, ilvl, &mut o, rare, 0, &mut rng);
+                            ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
                         }
                     }
                     Genre::Essence(j) => {
@@ -2930,9 +3151,10 @@ mod tests {
                             rarete: Rarete::Rare,
                             mods,
                             meta: Meta::Aucun,
+                            pur: o.pur,
                         };
                         for _ in 0..nb {
-                            ajouter(pool, ilvl, &mut o, rare, 0, &mut rng);
+                            ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
                         }
                     }
                     Genre::Fossiles(j) => {
@@ -2944,9 +3166,15 @@ mod tests {
                             rarete: Rarete::Rare,
                             mods,
                             meta: Meta::Aucun,
+                            pur: o.pur,
+                        };
+                        let fp = if o.pur {
+                            masquer(&f.pool, &de_l_influence)
+                        } else {
+                            f.pool.clone()
                         };
                         for _ in 0..nb {
-                            ajouter(&f.pool, ilvl, &mut o, rare, 0, &mut rng);
+                            ajouter(&fp, ilvl, &mut o, rare, 0, &mut rng);
                         }
                     }
                     Genre::Exalted => {
@@ -2955,13 +3183,13 @@ mod tests {
                             Meta::SansSort => TAG_SORT,
                             _ => 0,
                         };
-                        ajouter(pool, ilvl, &mut o, rare, interdit, &mut rng);
+                        ajouter(pool_tir, ilvl, &mut o, rare, interdit, &mut rng);
                     }
                     Genre::Regal => {
                         o.rarete = Rarete::Rare;
-                        ajouter(pool, ilvl, &mut o, rare, 0, &mut rng);
+                        ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
                     }
-                    Genre::Augmentation => ajouter(pool, ilvl, &mut o, magique, 0, &mut rng),
+                    Genre::Augmentation => ajouter(pool_tir, ilvl, &mut o, magique, 0, &mut rng),
                     Genre::Annulment => {
                         let verrou = o.meta.verrou();
                         let libres: Vec<usize> = (0..o.mods.len())
@@ -2990,7 +3218,7 @@ mod tests {
                     }
                     Genre::EldritchExalted => {
                         let (c, x) = (m.eldritch.unwrap(), interdit(o.meta));
-                        ajouter_cote(pool, ilvl, &mut o, rare, x, Some(c), 0, &mut rng);
+                        ajouter_cote(pool_tir, ilvl, &mut o, rare, x, Some(c), 0, &mut rng);
                     }
                     Genre::EldritchChaos => {
                         let c = m.eldritch.unwrap();
@@ -3001,7 +3229,7 @@ mod tests {
                         let nb = nombre_rare(&mut rng).saturating_sub(n[0] + n[1]);
                         let x = interdit(o.meta);
                         for _ in 0..nb {
-                            ajouter_cote(pool, ilvl, &mut o, rare, x, Some(c), 0, &mut rng);
+                            ajouter_cote(pool_tir, ilvl, &mut o, rare, x, Some(c), 0, &mut rng);
                         }
                     }
                     Genre::EldritchAnnulment => {
@@ -3025,13 +3253,14 @@ mod tests {
                             rarete: Rarete::Rare,
                             mods: fixes.to_vec(),
                             meta: Meta::Aucun,
+                            pur: o.pur,
                         };
                         if let Some(c) = cote_voile(pool, &o, rare, &mut rng) {
                             let nb = nombre_rare(&mut rng).saturating_sub(nf + 1);
                             let mut reserve = rare;
                             reserve[c] -= 1;
                             for _ in 0..nb {
-                                ajouter(pool, ilvl, &mut o, reserve, 0, &mut rng);
+                                ajouter(pool_tir, ilvl, &mut o, reserve, 0, &mut rng);
                             }
                             devoiler_exact(m, pb, &mut o, c, &mut rng);
                         }
@@ -3064,15 +3293,16 @@ mod tests {
                             rarete: Rarete::Rare,
                             mods: fixes.to_vec(),
                             meta: Meta::Aucun,
+                            pur: o.pur,
                         };
-                        ajouter_cote(pool, ilvl, &mut o, rare, 0, None, requis, &mut rng);
+                        ajouter_cote(pool_tir, ilvl, &mut o, rare, 0, None, requis, &mut rng);
                         let nb = nombre_rare(&mut rng).saturating_sub(o.mods.len() as u8);
                         for _ in 0..nb {
-                            ajouter(pool, ilvl, &mut o, rare, 0, &mut rng);
+                            ajouter(pool_tir, ilvl, &mut o, rare, 0, &mut rng);
                         }
                     }
                     Genre::Augment(j) => augment_exact(
-                        pool,
+                        pool_tir,
                         ilvl,
                         &mut o,
                         rare,
@@ -3080,6 +3310,22 @@ mod tests {
                         fixes,
                         &mut rng,
                     ),
+                    Genre::FoulbornAugmentation => {
+                        ajouter(pool_foul_tir, ilvl, &mut o, magique, 0, &mut rng)
+                    }
+                    Genre::FoulbornRegal => {
+                        o.rarete = Rarete::Rare;
+                        ajouter(pool_foul_tir, ilvl, &mut o, rare, 0, &mut rng);
+                    }
+                    Genre::FoulbornExalted => {
+                        let x = interdit(o.meta);
+                        ajouter(pool_foul_tir, ilvl, &mut o, rare, x, &mut rng);
+                    }
+                    Genre::ExaltedInfluence => {
+                        o.pur = false;
+                        let x = interdit(o.meta);
+                        ajouter(&pool_influence, ilvl, &mut o, rare, x, &mut rng);
+                    }
                     Genre::Meta(mt) => o.meta = mt,
                     Genre::RetirerMeta => o.meta = Meta::Aucun,
                     Genre::Finition => break,
@@ -3290,6 +3536,111 @@ mod tests {
         eprintln!("sans {sans} avec {} {:?}", sol.cout_moyen, plan.actions);
         assert!(sol.cout_moyen < sans);
         assert!(plan.actions.iter().any(|u| u.action.contains("Fossil")));
+        let sim = simuler(&sol, &pb, 6_000);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.05,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    #[test]
+    fn foulborn_coupe_la_moitie_basse_des_tiers() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let masque = super::super::donnees::masque_foulborn(&pb);
+        // Vie : tiers tirables au niveau 84, rangés du plus bas au plus haut.
+        let mut vie: Vec<(u8, usize)> = pb
+            .pool
+            .affixes
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.family == "IncreasedLife" && a.weight > 0 && a.req_ilvl <= 84)
+            .map(|(i, a)| (a.req_ilvl, i))
+            .collect();
+        vie.sort();
+        assert!(vie.len() >= 4, "{vie:?}");
+        let coupe = vie.len() / 2;
+        for (k, &(_, i)) in vie.iter().enumerate() {
+            assert_eq!(masque[i], k < coupe, "tier {k} de {}", vie.len());
+        }
+    }
+
+    #[test]
+    fn foulborn_dans_le_plan() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife9"),
+            voulu(&pb.pool, "FireResist7"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let mut liste = vec![
+            (CHAOS, 1.0),
+            (ALCHEMY, 0.5),
+            (EXALTED, 1.0),
+            (ANNULMENT, 3.0),
+            (SCOURING, 0.8),
+        ];
+        let sans = resoudre(&pb, &goal, &prix(&liste)).unwrap().cout_moyen;
+        liste.push((FOULBORN_EXALTED, 1.0));
+        liste.push((FOULBORN_REGAL, 0.5));
+        liste.push((FOULBORN_AUGMENTATION, 0.1));
+        let prix = prix(&liste);
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let plan = plan_depuis(&sol);
+        eprintln!("sans {sans} avec {} {:?}", sol.cout_moyen, plan.actions);
+        assert!(sol.cout_moyen < sans);
+        assert!(
+            plan.actions
+                .iter()
+                .any(|u| u.action.starts_with("Foulborn"))
+        );
+        let sim = simuler(&sol, &pb, 6_000);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.05,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    #[test]
+    fn exalted_d_influence_dans_le_plan() {
+        let mut pb = construire_pool(ARMURE, 84, Some("Shaper")).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife8"),
+            voulu(&pb.pool, "FireResist5"),
+            voulu(&pb.pool, "LocalIncreaseSocketedActiveGemLevelUber1"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let nom = exalted_influence("Shaper");
+        let prix = prix(&[
+            (CHAOS, 1.0),
+            (ALCHEMY, 0.5),
+            (EXALTED, 1.0),
+            (ANNULMENT, 3.0),
+            (SCOURING, 0.8),
+            (nom.as_str(), 15.0),
+        ]);
+        let deja = resoudre(&pb, &goal, &prix).unwrap();
+        assert!(
+            plan_depuis(&deja).actions.iter().all(|u| u.action != nom),
+            "objet déjà influencé : pas d'Exalted d'influence"
+        );
+        pb.sans_influence = true;
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let plan = plan_depuis(&sol);
+        eprintln!(
+            "influencé {} sans influence {} {:?}",
+            deja.cout_moyen, sol.cout_moyen, plan.actions
+        );
+        // Exactement un Exalted d'influence par craft réussi (l'influence reste ensuite).
+        let n = plan
+            .actions
+            .iter()
+            .find(|u| u.action == nom)
+            .map_or(0.0, |u| u.nombre);
+        assert!(n >= 1.0 - 1e-6, "{n}");
+        // Partir sans influence peut coûter moins cher : les mods Shaper ne gênent pas les relances,
+        // et l'Exalted d'influence en garantit un à la fin.
         let sim = simuler(&sol, &pb, 6_000);
         assert!(
             (sol.cout_moyen - sim).abs() / sim < 0.05,
@@ -3532,6 +3883,7 @@ mod tests {
             rarete: Rarete::Rare,
             mods: vec![idx("IncreasedLife9"), idx("Strength3"), idx("ColdResist3")],
             meta: Meta::Aucun,
+            pur: false,
         };
         let m = &mut sol.m;
         let e = abstrait(m, pool, &o);
@@ -3676,12 +4028,53 @@ mod tests {
                 depart: &[],
                 action: "chaos",
             },
+            Cas {
+                nom: "Foulborn Exalted",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife9", "FireResist6"],
+                depart: &["IncreasedLife9", "Strength3"],
+                action: "foulborn_exalt",
+            },
+            Cas {
+                nom: "Foulborn Exalted, tier haut",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife10", "Strength3"],
+                depart: &["Strength3", "ColdResist3"],
+                action: "foulborn_exalt",
+            },
+            Cas {
+                nom: "Shaper's Exalted sur base sans influence",
+                base: ARMURE,
+                ilvl: 84,
+                influence: Some("Shaper"),
+                eldritch: None,
+                voulus: &["IncreasedLife9", "LocalIncreaseSocketedActiveGemLevelUber1"],
+                depart: &["IncreasedLife9", "Strength3"],
+                action: "conqueror",
+            },
+            Cas {
+                nom: "Hunter's Exalted sur anneau sans influence",
+                base: ANNEAU,
+                ilvl: 86,
+                influence: Some("Hunter"),
+                eldritch: None,
+                voulus: &["PoisonDamageAndDurationInfluence3__"],
+                depart: &["FireResist4", "Strength3"],
+                action: "conqueror",
+            },
         ];
         let prix = cote_marche();
         let mut sortie = Vec::new();
         for c in &cas {
             let mut pb = construire_pool(c.base, c.ilvl, c.influence).unwrap();
             pb.eldritch = c.eldritch;
+            pb.sans_influence = c.action == "conqueror";
             let pool = pb.pool.clone();
             let voulus: Vec<WantedAffix> = c.voulus.iter().map(|id| voulu(&pool, id)).collect();
             let goal = Goal::new(&pool, &voulus).unwrap();
@@ -3692,8 +4085,12 @@ mod tests {
                 ELDRITCH_ANNULMENT,
                 VEILED_CHAOS,
                 VEILED_EXALTED,
+                FOULBORN_EXALTED,
             ] {
                 tous.insert(n.into(), 1.0);
+            }
+            if let Some(inf) = c.influence.filter(|_| pb.sans_influence) {
+                tous.insert(exalted_influence(inf), 1.0);
             }
             for n in [WILD, VIVID, PRIMAL] {
                 tous.insert(n.into(), 0.01);
@@ -3705,6 +4102,7 @@ mod tests {
                 rarete: Rarete::Rare,
                 mods: c.depart.iter().map(|id| idx(id)).collect(),
                 meta: Meta::Aucun,
+                pur: false,
             };
             let e = abstrait(m, &pool, &o);
             let reussite = |m: &Modele, loi: &[(f64, Etat)]| -> f64 {
@@ -3733,6 +4131,13 @@ mod tests {
                     reussite(m, &m.un_mod_cote(&e, 0, Some(k)))
                 }
                 "veiled_chaos" => reussite(m, &depuis_loi(m.loi(&Cle::Voile))),
+                "foulborn_exalt" => reussite(m, &m.un_mod(&e, m.foulborn)),
+                "conqueror" => {
+                    let (_, v) = m.influence_seule.clone().unwrap();
+                    let mut s = e;
+                    s.pur = false;
+                    reussite(m, &m.un_mod(&s, v))
+                }
                 "harvest_reforge" | "harvest_augment" => {
                     let augment = action == "harvest_augment";
                     let j = m
@@ -4062,6 +4467,7 @@ mod tests {
             rarete: Rarete::Rare,
             mods: vec![vie, autre],
             meta: Meta::Aucun,
+            pur: false,
         };
         let simule = simuler_depuis(&sol, &pb, 20_000, &depart, &[vie]);
         let ecart = (simule - sol.cout_moyen).abs() / sol.cout_moyen;

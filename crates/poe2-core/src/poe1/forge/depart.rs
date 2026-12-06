@@ -193,6 +193,13 @@ pub fn objet_depart(
     Ok((mods, o))
 }
 
+/// Influence d'un objet collé (`None` : sans influence ou objet illisible).
+pub fn influence_texte(texte: &str) -> Option<String> {
+    let objet = parser(texte).ok()?;
+    let b = base_de(&objet).ok()?;
+    influence_de(&objet, &b.classe).ok().flatten()
+}
+
 /// Base d'un objet déjà lu (pour le suivi de l'overlay).
 pub(super) fn base_de_texte(objet: &Objet) -> Result<super::BaseVue, ErreurForgePoe1> {
     base_de(objet)

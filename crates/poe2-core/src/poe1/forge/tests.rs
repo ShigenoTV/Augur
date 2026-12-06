@@ -317,6 +317,7 @@ fn essence_garantit_son_mod() {
         voulus,
         objet_depart: None,
         eldritch: None,
+        sans_influence: false,
     })
     .unwrap();
     assert_eq!(r.methodes[0].genre, "essence");
@@ -461,6 +462,7 @@ fn etabli_finit_un_magique() {
         voulus,
         objet_depart: None,
         eldritch: None,
+        sans_influence: false,
     })
     .unwrap();
     let premiere = &r.methodes[0];
@@ -658,6 +660,7 @@ fn plan_depuis_l_objet_de_depart() {
         prix: prix.clone(),
         objet_depart: objet.map(str::to_string),
         eldritch: None,
+        sans_influence: false,
     };
     let neuf = planifier(&demande(None)).unwrap();
     let depuis = planifier(&demande(Some(PLAQUE_COPIEE))).unwrap();
@@ -751,6 +754,7 @@ fn objet_fracture_lu_et_planifie() {
         .collect(),
         objet_depart: Some(PLAQUE_FRACTUREE.into()),
         eldritch: None,
+        sans_influence: false,
     };
     let r = planifier(&demande).unwrap();
     let plan = r.plan.expect("plan depuis l'objet fracturé");
@@ -797,6 +801,7 @@ fn suivi_de_l_objet_en_cours() {
         prix,
         objet_depart: None,
         eldritch: None,
+        sans_influence: false,
     };
     let noms = suivi::libelles(&d).unwrap();
     assert_eq!(noms.len(), 3);
@@ -943,6 +948,7 @@ fn mods_voiles_proposes_et_eldritch_dans_la_demande() {
         voulus: voulus.clone(),
         objet_depart: None,
         eldritch: eldritch.map(str::to_string),
+        sans_influence: false,
     };
     let cout = |d: DemandePoe1| planifier(&d).unwrap().plan.unwrap().cout_moyen;
     let sans = cout(demande(None, None));
@@ -1136,6 +1142,7 @@ fn verrou_partiel_de_la_3_30() {
         prix: prix.clone(),
         objet_depart: Some(objet.to_string()),
         eldritch: None,
+        sans_influence: false,
     };
     let complet = planifier(&demande(PLAQUE_COPIEE)).unwrap().plan.unwrap();
     let un = PLAQUE_COPIEE.replace(
@@ -1208,6 +1215,7 @@ fn verrou_partiel_sur_un_cote_trop_plein() {
         prix: [("Chaos Orb".to_string(), 1.0)].into_iter().collect(),
         objet_depart: Some(deux),
         eldritch: None,
+        sans_influence: false,
     };
     let r = planifier(&demande).unwrap();
     assert_eq!(r.depart.as_ref().map(Vec::len), Some(4));
