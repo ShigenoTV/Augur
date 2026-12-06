@@ -463,6 +463,9 @@ export type ForgePoe1Etape = {
   autresPrefixes: number;
   autresSuffixes: number;
   metamod: string | null;
+  /** Mods fracturés par une Fracturing Orb pendant le craft : voulus (indices), autres mods. */
+  voulusFractures?: number[];
+  autresFractures?: number;
   action: string;
   /** Coût moyen restant jusqu'à l'objet fini, en Chaos. */
   reste: number;

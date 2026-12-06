@@ -275,6 +275,35 @@ par un mod fracturé n'est pas proposée. Un mod fracturé non reconnu, ou au ma
 est refusé avec un message (objectif impossible). Le calcul est recoupé par simulation sur le moteur exact
 (`objet_fracture_garde_son_mod`).
 
+### Fracturing Orb pendant le craft (lot 2 du 06/12/2026)
+
+Le plan peut fracturer l'objet en cours de craft : sur un Rare d'au moins 4 mods sans mod fracturé, la
+Fracturing Orb fracture un mod au hasard, chances égales, hors craft d'établi (règle de l'émulateur :
+`fracture`, contraintes `rarity_rare`, `minimum_4_explicits`, `can_fracture`). L'état du solveur porte
+les mods fracturés (`Etat::fx`) : les relances, Annulment et Scouring les gardent comme pour un objet
+fracturé de départ, et les nœuds de relance sont distincts par jeu de mods fracturés. Si la fracture tombe
+mal, le plan peut repartir d'une base neuve (« Nouvelle base », sans monnaie : **le prix de la base n'est
+pas compté**, comme ailleurs dans la Forge). Le pas à pas indique les mods fracturés pendant le craft
+(`EtapePlan::voulus_fractures`, `autres_fractures`). Simulation exacte : `fracture_dans_le_plan`.
+
+## Bestiaire (crafts d'Einhar, lot 2 du 06/12/2026)
+
+Règles relevées dans l'émulateur (`beastcraft`) :
+
+- **Farric Lynx Alpha** (`prefixToSuffix`) : un suffixe ajouté, puis un préfixe retiré au hasard (pas sur
+  le côté verrouillé ni un mod fracturé ; rien n'est retiré s'il n'y en a pas). Il faut un préfixe et une
+  place de suffixe. **Farric Wolf Alpha** (`suffixToPrefix`) : l'inverse.
+- **Add a Mod to a … Item** (une bête par influence + une Craicic Maw) : un Exalted Orb sur l'objet de
+  cette influence. Proposé pour les influences demandées, une fois l'objet influencé.
+- **Craicic Croaker** : empreinte d'un objet Magique sans mod fracturé (le plan ne la propose qu'avec au
+  moins un voulu) ; « Remettre l'empreinte » rend cet objet Magique, une fois, à tout moment
+  (`Etat::imp`).
+
+Wild Bristle Matron (metamod au hasard) n'est pas proposée : l'établi pose le metamod voulu pour moins
+cher. Prix des bêtes : page « Beast » de poe.ninja (`ninja::prix_objets`). Recoupement avec l'émulateur
+(20 000 essais) : Lynx 3,09 % contre 2,94 % ± 0,12 ; Wolf 4,60 % contre 4,62 % ± 0,15. Simulation exacte :
+`bestiaire_dans_le_plan`.
+
 ## Suivi en jeu, historique et « crafter ou acheter »
 
 Comme en PoE 2 (demande de Max du 15/11/2026, « toutes les fonctionnalités du 2 dans le 1 ») :

@@ -74,6 +74,8 @@ async function main() {
           case 'foulborn_exalt': ok = Emulator.foulbornExalt(); break;
           case 'conqueror': ok = Emulator.conqueror(Emulator.conquerorParameters(influences[0])); break;
           case 'harvest_reforge': ok = Emulator.harvestReforge(['harvest', 'reforge', harvest('reforge', tag)]); break;
+          case 'lynx': ok = Emulator.prefixToSuffix(); break;
+          case 'wolf': ok = Emulator.suffixToPrefix(); break;
           case 'harvest_augment': ok = Emulator.harvestAugment(['harvest', 'augment', harvest('augment', tag)]); break;
         }
         if (ok !== true) { echecs++; continue; }

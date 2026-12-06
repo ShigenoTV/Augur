@@ -62,6 +62,40 @@ pub const ELDRITCH_EXALTED: &str = "Eldritch Exalted Orb";
 pub const ELDRITCH_ANNULMENT: &str = "Eldritch Orb of Annulment";
 pub const VEILED_CHAOS: &str = "Veiled Chaos Orb";
 pub const VEILED_EXALTED: &str = "Veiled Exalted Orb";
+/// Fracturing Orb : sur un Rare d'au moins 4 mods sans mod fracturé.
+pub const FRACTURING: &str = "Fracturing Orb";
+const FRACTURE_MODS_MIN: usize = 4;
+/// Bestiaire (crafts d'Einhar) : bêtes consommées.
+pub const CRAICIC_CROAKER: &str = "Craicic Croaker";
+pub const CRAICIC_MAW: &str = "Craicic Maw";
+const EMPREINTE: &str = "Bestiaire : empreinte de l'objet Magique (Craicic Croaker)";
+const RESTAURER_EMPREINTE: &str = "Remettre l'empreinte (retour à l'objet Magique gardé)";
+/// (côté ajouté, bête, libellé) : Farric Lynx Alpha ajoute un suffixe puis retire un préfixe.
+const BASCULES: [(usize, &str, &str); 2] = [
+    (
+        1,
+        "Farric Lynx Alpha",
+        "Bestiaire : un suffixe ajouté, un préfixe retiré (Farric Lynx Alpha)",
+    ),
+    (
+        0,
+        "Farric Wolf Alpha",
+        "Bestiaire : un préfixe ajouté, un suffixe retiré (Farric Wolf Alpha)",
+    ),
+];
+/// Bête de « Add a Mod to a … Item » par influence (avec une Craicic Maw).
+pub const BETES_INFLUENCE: [(&str, &str); 6] = [
+    ("Shaper", "Fenumal Devourer"),
+    ("Elder", "Saqawine Blood Viper"),
+    ("Redeemer", "Fenumal Queen"),
+    ("Hunter", "Craicic Watcher"),
+    ("Crusader", "Farric Goliath"),
+    ("Warlord", "Fenumal Scrabbler"),
+];
+
+/// Action « on repart d'une base neuve » (sans monnaie).
+const NOUVELLE_BASE: &str = "Nouvelle base (l'objet fracturé est laissé)";
+
 /// Monnaies Foulborn (3.30d) : comme l'Augmentation, le Regal et l'Exalted, sans la moitié basse des
 /// tiers de chaque famille (`donnees::masque_foulborn`).
 pub const FOULBORN_AUGMENTATION: &str = "Foulborn Orb of Augmentation";
@@ -222,6 +256,9 @@ pub struct EtapePlan {
     pub autres_suffixes: u8,
     /// Metamod d'établi présent (texte), s'il y en a un.
     pub metamod: Option<String>,
+    /// Mods fracturés par une Fracturing Orb en cours de craft : voulus (indices), autres mods.
+    pub voulus_fractures: Vec<usize>,
+    pub autres_fractures: u8,
     /// Action conseillée.
     pub action: String,
     /// Coût moyen restant jusqu'à l'objet fini, action comprise, en Chaos.
@@ -351,6 +388,33 @@ struct Etat {
     /// Objet encore sans influence (`PoolPoe1::sans_influence`) : les mods de l'influence demandée ne
     /// sortent pas avant son Exalted Orb (Shaper's, Elder's…).
     pur: bool,
+    /// Mods fracturés (compris dans `bons`, `bloques` et `autres`) : jamais retirés ni relancés.
+    fx: Fx,
+    /// Empreinte gardée (Craicic Croaker) : l'objet Magique qu'elle rendra.
+    imp: Option<Empreinte>,
+}
+
+/// Objet Magique gardé par une empreinte du Bestiaire.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+struct Empreinte {
+    bons: u8,
+    bloques: u8,
+    autres: [u8; 2],
+    pur: bool,
+}
+
+/// Mods fracturés d'un objet : voulus, voulus à un mauvais tier, autres par côté.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Default)]
+struct Fx {
+    bons: u8,
+    bloques: u8,
+    autres: [u8; 2],
+}
+
+impl Fx {
+    fn nb(&self) -> u8 {
+        (self.bons | self.bloques).count_ones() as u8 + self.autres[0] + self.autres[1]
+    }
 }
 
 impl Etat {
@@ -363,6 +427,8 @@ impl Etat {
             meta: Meta::Aucun,
             voile: 0,
             pur: false,
+            fx: Fx::default(),
+            imp: None,
         }
     }
 }
@@ -569,6 +635,18 @@ enum Genre {
     FoulbornExalted,
     /// Exalted Orb de l'influence demandée, sur un objet encore sans influence.
     ExaltedInfluence,
+    /// Fracturing Orb : un mod au hasard devient fracturé.
+    Fracturing,
+    /// Bestiaire : un suffixe ajouté puis un préfixe retiré (Farric Lynx Alpha), ou l'inverse (Farric
+    /// Wolf Alpha) ; index du côté ajouté.
+    Bascule(usize),
+    /// Bestiaire : « Add a Mod to a … Item » (comme un Exalted Orb sur l'objet influencé).
+    BeteInfluence(usize),
+    /// Bestiaire : empreinte de l'objet Magique (Craicic Croaker), puis son retour.
+    Empreinte,
+    RestaurerEmpreinte,
+    /// Objet abandonné après une fracture : on repart d'une base neuve (prix de la base non compté).
+    NouvelleBase,
     Meta(Meta),
     RetirerMeta,
     Finition,
@@ -684,11 +762,17 @@ struct Modele<'a> {
     pur_de: Vec<usize>,
     /// Pureté de l'état dont on calcule les actions : lue par `base` et par les nœuds de relance.
     pur_courant: bool,
+    /// Mods fracturés de l'état dont on calcule les actions (Fracturing Orb en cours de craft).
+    fx_courant: Fx,
+    /// Empreinte de l'état dont on calcule les actions (gardée par les relances).
+    imp_courant: Option<Empreinte>,
+    /// Bêtes « Add a Mod to a … Item » des influences de l'objet : (libellé, bête).
+    betes_influence: Vec<(String, &'static str)>,
 
     etats: Vec<Etat>,
     index: HashMap<Etat, usize>,
     noeuds: Vec<Vec<(usize, f64)>>,
-    index_noeuds: HashMap<(Cle, bool), usize>,
+    index_noeuds: HashMap<(Cle, bool, Fx, Option<Empreinte>), usize>,
     libelles: Vec<String>,
     index_libelles: HashMap<String, usize>,
     monnaies: Vec<String>,
@@ -716,9 +800,14 @@ impl<'a> Modele<'a> {
 
     /// Objet ne portant que ses mods fracturés, à la rareté donnée (pureté de l'état en cours).
     fn base(&self, r: Rarete) -> Etat {
-        let mut e = self.fixe;
-        e.rarete = r;
+        let fx = self.fx_courant;
+        let mut e = Etat::vide(r);
+        e.bons = fx.bons;
+        e.bloques = fx.bloques;
+        e.autres = fx.autres;
+        e.fx = fx;
         e.pur = self.pur_courant;
+        e.imp = self.imp_courant;
         e
     }
 
@@ -734,7 +823,7 @@ impl<'a> Modele<'a> {
 
     /// Nombre de mods fracturés.
     fn nb_fixes(&self) -> u8 {
-        self.n(&self.fixe, 0) + self.n(&self.fixe, 1)
+        self.fx_courant.nb()
     }
 
     /// Rareté après un Scouring : Normal sans mod, Magique avec un mod gardé, Rare au-delà.
@@ -992,8 +1081,9 @@ impl<'a> Modele<'a> {
             }
             Cle::Fossiles(j) => {
                 let f = &self.fossiles[j];
-                let mut e = f.depart;
-                e.pur = self.pur_courant;
+                let e = self
+                    .depart_fossiles(j)
+                    .unwrap_or_else(|| self.base(Rarete::Rare));
                 let gardes = self.n(&e, 0) + self.n(&e, 1);
                 for (n, p) in MODS_RARE {
                     self.tirer(
@@ -1133,7 +1223,12 @@ impl<'a> Modele<'a> {
     }
 
     fn noeud(&mut self, cle: Cle, a_visiter: &mut Vec<usize>) -> usize {
-        let cle_pure = (cle.clone(), self.pur_courant);
+        let cle_pure = (
+            cle.clone(),
+            self.pur_courant,
+            self.fx_courant,
+            self.imp_courant,
+        );
         if let Some(&h) = self.index_noeuds.get(&cle_pure) {
             return h;
         }
@@ -1163,6 +1258,7 @@ impl<'a> Modele<'a> {
         for &i in &o.mods {
             classer(self.goal, &self.cotes, pool, i, &mut e)?;
         }
+        e.fx = self.fixe.fx;
         let cap = match rarete {
             Rarete::Normal => [0, 0],
             Rarete::Magique => self.cap_magique,
@@ -1186,6 +1282,8 @@ impl<'a> Modele<'a> {
     fn actions(&mut self, i: usize, a_visiter: &mut Vec<usize>) -> Vec<Action> {
         let e = self.etats[i];
         self.pur_courant = e.pur;
+        self.fx_courant = e.fx;
+        self.imp_courant = e.imp;
         let mut out = Vec::new();
         if self.reussi(&e) {
             return out;
@@ -1238,6 +1336,9 @@ impl<'a> Modele<'a> {
                     Issue::Noeud(h),
                 );
                 for j in 0..self.essences.len() {
+                    if (e.fx.bons | e.fx.bloques) & (1 << self.essences[j].1) != 0 {
+                        continue;
+                    }
                     let nom = self.essences[j].0.clone();
                     let h = self.noeud(Cle::Essence(j), a_visiter);
                     ajouter(
@@ -1297,6 +1398,24 @@ impl<'a> Modele<'a> {
                         FOULBORN_REGAL,
                         &[(FOULBORN_REGAL, 1.0)],
                         issue,
+                    );
+                }
+                // Empreinte (Craicic Croaker) : objet Magique sans mod fracturé, avec au moins un voulu.
+                if e.imp.is_none() && e.fx == Fx::default() && e.bons != 0 {
+                    let mut s = e;
+                    s.imp = Some(Empreinte {
+                        bons: e.bons,
+                        bloques: e.bloques,
+                        autres: e.autres,
+                        pur: e.pur,
+                    });
+                    let is = self.etat(s, a_visiter);
+                    ajouter(
+                        self,
+                        Genre::Empreinte,
+                        EMPREINTE,
+                        &[(CRAICIC_CROAKER, 1.0)],
+                        Issue::Etats(vec![(is, 1.0)]),
                     );
                 }
                 let s = self.decape(self.base(Rarete::Normal));
@@ -1366,6 +1485,61 @@ impl<'a> Modele<'a> {
                             Genre::ExaltedInfluence,
                             &nom,
                             &[(nom.as_str(), 1.0)],
+                            issue,
+                        );
+                    }
+                }
+                // Bestiaire : un mod d'un côté, puis le retrait d'un mod de l'autre côté (au hasard, hors
+                // côté verrouillé et mods fracturés : rien n'est retiré s'il n'y en a pas).
+                for (c, bete, libelle) in BASCULES {
+                    if partiel || self.n(&e, 1 - c) == 0 {
+                        continue;
+                    }
+                    let ajouts = self.un_mod_cote(&e, e.meta.variante(), Some(c));
+                    if ajouts.is_empty() {
+                        continue;
+                    }
+                    let mut loi = Vec::new();
+                    for (w, a) in ajouts {
+                        let rs = self.retraits(&a, Some(1 - c));
+                        if rs.is_empty() {
+                            loi.push((w, a));
+                        }
+                        let n = rs.len() as f64;
+                        loi.extend(rs.into_iter().map(|r| (w / n, r)));
+                    }
+                    let issue = vers(self, loi, a_visiter);
+                    ajouter(self, Genre::Bascule(c), libelle, &[(bete, 1.0)], issue);
+                }
+                // Bestiaire : « Add a Mod to a … Item », sur l'objet déjà influencé.
+                if !partiel && !e.pur {
+                    for j in 0..self.betes_influence.len() {
+                        let un = self.un_mod(&e, e.meta.variante());
+                        if un.is_empty() {
+                            break;
+                        }
+                        let (libelle, bete) = self.betes_influence[j].clone();
+                        let issue = vers(self, un, a_visiter);
+                        ajouter(
+                            self,
+                            Genre::BeteInfluence(j),
+                            &libelle,
+                            &[(bete, 1.0), (CRAICIC_MAW, 1.0)],
+                            issue,
+                        );
+                    }
+                }
+                // Fracturing Orb : Rare d'au moins 4 mods, sans mod fracturé ; un mod au hasard (hors
+                // craft d'établi) devient fracturé.
+                if e.fx == Fx::default() && self.fixe.fx == Fx::default() {
+                    let loi = self.fractures(&e);
+                    if loi.len() >= FRACTURE_MODS_MIN {
+                        let issue = vers(self, loi, a_visiter);
+                        ajouter(
+                            self,
+                            Genre::Fracturing,
+                            FRACTURING,
+                            &[(FRACTURING, 1.0)],
                             issue,
                         );
                     }
@@ -1553,7 +1727,9 @@ impl<'a> Modele<'a> {
                             Issue::Etats(vec![(i0, 1.0)]),
                         );
                         for j in 0..self.essences.len() {
-                            if !self.essences[j].2 {
+                            if !self.essences[j].2
+                                || (e.fx.bons | e.fx.bloques) & (1 << self.essences[j].1) != 0
+                            {
                                 continue;
                             }
                             let nom = self.essences[j].0.clone();
@@ -1625,6 +1801,36 @@ impl<'a> Modele<'a> {
             }
         }
 
+        // Retour de l'empreinte : l'objet Magique gardé revient (l'empreinte est consommée).
+        if let Some(imp) = e.imp {
+            let mut s = Etat::vide(Rarete::Magique);
+            s.bons = imp.bons;
+            s.bloques = imp.bloques;
+            s.autres = imp.autres;
+            s.pur = imp.pur;
+            let is = self.etat(s, a_visiter);
+            ajouter(
+                self,
+                Genre::RestaurerEmpreinte,
+                RESTAURER_EMPREINTE,
+                &[],
+                Issue::Etats(vec![(is, 1.0)]),
+            );
+        }
+        // Après une fracture : on peut laisser l'objet et repartir d'une base neuve.
+        if e.fx != self.fixe.fx {
+            let mut s = Etat::vide(Rarete::Normal);
+            s.pur = self.influence_seule.is_some();
+            let is = self.etat(s, a_visiter);
+            ajouter(
+                self,
+                Genre::NouvelleBase,
+                NOUVELLE_BASE,
+                &[],
+                Issue::Etats(vec![(is, 1.0)]),
+            );
+        }
+
         // Craft d'établi final.
         if e.rarete != Rarete::Normal && e.meta == Meta::Aucun {
             let manque = self.complet & !e.bons;
@@ -1684,9 +1890,33 @@ impl<'a> Modele<'a> {
         out
     }
 
+    /// Objet Rare avant le tirage des fossiles `j` : mods fracturés de l'état en cours, plus le mod
+    /// forcé (Hollow Fossil). `None` si ce mod tombe sur un voulu fracturé ou ne tient plus.
+    fn depart_fossiles(&self, j: usize) -> Option<Etat> {
+        let f = &self.fossiles[j].depart;
+        let init = &self.fixe;
+        let mut e = self.base(Rarete::Rare);
+        let bons = f.bons & !init.bons;
+        let bloques = f.bloques & !init.bloques;
+        if (bons | bloques) & (e.bons | e.bloques) != 0 {
+            return None;
+        }
+        e.bons |= bons;
+        e.bloques |= bloques;
+        for c in 0..2 {
+            e.autres[c] += f.autres[c] - init.autres[c];
+        }
+        (0..2)
+            .all(|c| self.n(&e, c) <= self.cap_rare[c])
+            .then_some(e)
+    }
+
     /// Fossiles (objet Normal, ou Rare sans metamod) : l'objet est refait en Rare, mods fracturés gardés.
     fn ajouter_fossiles(&mut self, out: &mut Vec<Action>, a_visiter: &mut Vec<usize>) {
         for j in 0..self.fossiles.len() {
+            if self.depart_fossiles(j).is_none() {
+                continue;
+            }
             let monnaies: Vec<String> = self.fossiles[j].monnaies.clone();
             let m: Vec<(&str, f64)> = monnaies.iter().map(|n| (n.as_str(), 1.0)).collect();
             let Some((cout, conso)) = self.payer(&m) else {
@@ -1728,12 +1958,37 @@ impl<'a> Modele<'a> {
         )
     }
 
+    /// Objets après une fracture : un mod au hasard (chances égales, hors metamod) devient fracturé.
+    fn fractures(&self, e: &Etat) -> Vec<(f64, Etat)> {
+        let mut loi = Vec::new();
+        for k in 0..self.goal.len() {
+            if e.bons & (1 << k) != 0 {
+                let mut s = *e;
+                s.fx.bons |= 1 << k;
+                loi.push((1.0, s));
+            }
+            if e.bloques & (1 << k) != 0 {
+                let mut s = *e;
+                s.fx.bloques |= 1 << k;
+                loi.push((1.0, s));
+            }
+        }
+        for c in 0..2 {
+            for _ in 0..e.autres[c] {
+                let mut s = *e;
+                s.fx.autres[c] = 1;
+                loi.push((1.0, s));
+            }
+        }
+        loi
+    }
+
     /// Objets après le retrait d'un mod (chances égales), limité au côté `seul` s'il est donné
     /// (Eldritch Orb of Annulment). Vide si aucun mod ne peut partir.
     fn retraits(&self, e: &Etat, seul: Option<usize>) -> Vec<Etat> {
         let verrou = e.meta.verrou();
         let libre = |c: usize| verrou != Some(c) && seul.is_none_or(|s| s == c);
-        let fixe = self.fixe;
+        let fixe = e.fx;
         let mut issues: Vec<Etat> = Vec::new();
         for (k, &cote) in self.cotes.iter().enumerate().take(self.goal.len()) {
             if !libre(cote) || (fixe.bons | fixe.bloques) & (1 << k) != 0 {
@@ -2350,6 +2605,10 @@ fn etapes(
                     .iter()
                     .find(|(meta, _, _)| *meta == e.meta)
                     .map(|(_, texte, _)| texte.clone()),
+                voulus_fractures: indices(
+                    (e.fx.bons | e.fx.bloques) & !(m.fixe.bons | m.fixe.bloques),
+                ),
+                autres_fractures: (0..2).map(|c| e.fx.autres[c] - m.fixe.autres[c]).sum(),
                 action: m.libelles[a.libelle].clone(),
                 reste: restes[s],
                 passages: *y,
@@ -2447,6 +2706,11 @@ fn resoudre_depuis<'a>(
     if fixe.bloques != 0 {
         return None;
     }
+    fixe.fx = Fx {
+        bons: fixe.bons,
+        bloques: fixe.bloques,
+        autres: fixe.autres,
+    };
     let essences = pb
         .essences
         .iter()
@@ -2650,6 +2914,22 @@ fn resoudre_depuis<'a>(
     let deja = pur_de.len();
     pur_de.extend(deja..tirages.len());
 
+    // Bêtes « Add a Mod to a … Item » des influences demandées.
+    let betes_influence = pb
+        .influence
+        .as_deref()
+        .map(|inf| {
+            inf.split('+')
+                .filter_map(|i| BETES_INFLUENCE.iter().find(|b| b.0 == i))
+                .map(|&(i, bete)| {
+                    (
+                        format!("Bestiaire : Add a Mod to a {i} Item ({bete})"),
+                        bete,
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut m = Modele {
         goal,
         complet: ((1u16 << n) - 1) as u8,
@@ -2676,6 +2956,9 @@ fn resoudre_depuis<'a>(
         influence_seule,
         pur_de,
         pur_courant: false,
+        fx_courant: Fx::default(),
+        imp_courant: None,
+        betes_influence,
         etats: Vec::new(),
         index: HashMap::new(),
         noeuds: Vec::new(),
@@ -2847,6 +3130,42 @@ mod tests {
                 Class::Other => e.autres[cote(a.slot)] += 1,
             }
         }
+        e
+    }
+
+    /// État abstrait avec les mods fracturés (`fixes`) et l'empreinte gardée.
+    fn abstrait_complet(
+        m: &Modele,
+        pool: &AffixPool,
+        o: &Objet,
+        fixes: &[u16],
+        empreinte: Option<&Objet>,
+    ) -> Etat {
+        let mut e = abstrait(m, pool, o);
+        let f = abstrait(
+            m,
+            pool,
+            &Objet {
+                rarete: Rarete::Normal,
+                mods: fixes.to_vec(),
+                meta: Meta::Aucun,
+                pur: false,
+            },
+        );
+        e.fx = Fx {
+            bons: f.bons,
+            bloques: f.bloques,
+            autres: f.autres,
+        };
+        e.imp = empreinte.map(|x| {
+            let a = abstrait(m, pool, x);
+            Empreinte {
+                bons: a.bons,
+                bloques: a.bloques,
+                autres: a.autres,
+                pur: x.pur,
+            }
+        });
         e
     }
 
@@ -3055,7 +3374,7 @@ mod tests {
         pb: &PoolPoe1,
         n: usize,
         depart: &Objet,
-        fixes: &[u16],
+        fixes0: &[u16],
     ) -> f64 {
         let pool = &pb.pool;
         let ilvl = pb.ilvl;
@@ -3079,7 +3398,6 @@ mod tests {
         let pool_foul = masquer(pool, &foul);
         let pool_foul_pur = masquer(pool, &ou);
         let pool_influence = masquer(pool, &hors);
-        let nf = fixes.len() as u8;
         let rarete_decape = |nb: usize| match nb {
             0 => Rarete::Normal,
             1 => Rarete::Magique,
@@ -3088,8 +3406,13 @@ mod tests {
         for _ in 0..n {
             let mut o = depart.clone();
             o.pur = m.influence_seule.is_some();
+            // Mods fracturés (Fracturing Orb en cours de craft) et empreinte gardée.
+            let mut fixes_v: Vec<u16> = fixes0.to_vec();
+            let mut empreinte: Option<Objet> = None;
             for _pas in 0..100_000 {
-                let e = abstrait(m, pool, &o);
+                let fixes = fixes_v.clone();
+                let nf = fixes.len() as u8;
+                let e = abstrait_complet(m, pool, &o, &fixes, empreinte.as_ref());
                 let pool_tir = if o.pur { &pool_pur } else { pool };
                 let pool_foul_tir = if o.pur { &pool_foul_pur } else { &pool_foul };
                 if m.reussi(&e) {
@@ -3307,7 +3630,7 @@ mod tests {
                         &mut o,
                         rare,
                         m.recoltes[j].requis,
-                        fixes,
+                        &fixes,
                         &mut rng,
                     ),
                     Genre::FoulbornAugmentation => {
@@ -3325,6 +3648,50 @@ mod tests {
                         o.pur = false;
                         let x = interdit(o.meta);
                         ajouter(&pool_influence, ilvl, &mut o, rare, x, &mut rng);
+                    }
+                    Genre::Fracturing => {
+                        let x = rng.random_range(0..o.mods.len());
+                        fixes_v.push(o.mods[x]);
+                    }
+                    Genre::NouvelleBase => {
+                        fixes_v.clear();
+                        empreinte = None;
+                        o = Objet {
+                            rarete: Rarete::Normal,
+                            mods: Vec::new(),
+                            meta: Meta::Aucun,
+                            pur: m.influence_seule.is_some(),
+                        };
+                    }
+                    Genre::Bascule(c) => {
+                        let x = interdit(o.meta);
+                        ajouter_cote(pool_tir, ilvl, &mut o, rare, x, Some(c), 0, &mut rng);
+                        let verrou = o.meta.verrou();
+                        let libres: Vec<usize> = (0..o.mods.len())
+                            .filter(|&i| {
+                                let ci = cote(pool.affixes[o.mods[i] as usize].slot);
+                                ci == 1 - c && Some(ci) != verrou && !fixes.contains(&o.mods[i])
+                            })
+                            .collect();
+                        let meta_libre = o.meta.cote() == Some(1 - c) && verrou != Some(1 - c);
+                        let nb = libres.len() + usize::from(meta_libre);
+                        if nb > 0 {
+                            let x = rng.random_range(0..nb);
+                            if x < libres.len() {
+                                o.mods.remove(libres[x]);
+                            } else {
+                                o.meta = Meta::Aucun;
+                            }
+                        }
+                    }
+                    Genre::BeteInfluence(_) => {
+                        let x = interdit(o.meta);
+                        ajouter(pool_tir, ilvl, &mut o, rare, x, &mut rng);
+                    }
+                    Genre::Empreinte => empreinte = Some(o.clone()),
+                    Genre::RestaurerEmpreinte => {
+                        o = empreinte.take().expect("empreinte");
+                        fixes_v.clear();
                     }
                     Genre::Meta(mt) => o.meta = mt,
                     Genre::RetirerMeta => o.meta = Meta::Aucun,
@@ -3641,6 +4008,81 @@ mod tests {
         assert!(n >= 1.0 - 1e-6, "{n}");
         // Partir sans influence peut coûter moins cher : les mods Shaper ne gênent pas les relances,
         // et l'Exalted d'influence en garantit un à la fin.
+        let sim = simuler(&sol, &pb, 6_000);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.05,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    #[test]
+    fn fracture_dans_le_plan() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife9"),
+            voulu(&pb.pool, "FireResist6"),
+            voulu(&pb.pool, "ColdResist6"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let mut prix = prix(&[
+            (CHAOS, 1.0),
+            (ALCHEMY, 0.5),
+            (EXALTED, 1.0),
+            (ANNULMENT, 3.0),
+            (SCOURING, 0.8),
+        ]);
+        let sans = resoudre(&pb, &goal, &prix).unwrap().cout_moyen;
+        prix.insert(FRACTURING.into(), 2.0);
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let plan = plan_depuis(&sol);
+        eprintln!("sans {sans} avec {} {:?}", sol.cout_moyen, plan.actions);
+        assert!(sol.cout_moyen < sans);
+        assert!(plan.actions.iter().any(|u| u.action == FRACTURING));
+        // Les situations à mod fracturé sont décrites dans le pas à pas.
+        assert!(plan.etapes.iter().any(|e| !e.voulus_fractures.is_empty()));
+        let sim = simuler(&sol, &pb, 6_000);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.05,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    #[test]
+    fn bestiaire_dans_le_plan() {
+        let mut pb = construire_pool(ARMURE, 84, Some("Shaper")).unwrap();
+        pb.sans_influence = false;
+        let voulus = [
+            voulu(&pb.pool, "IncreasedLife8"),
+            voulu(&pb.pool, "FireResist5"),
+            voulu(&pb.pool, "ColdResist5"),
+        ];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let prix = prix(&[
+            (CHAOS, 1.0),
+            (ALCHEMY, 0.5),
+            (TRANSMUTATION, 0.03),
+            (ALTERATION, 0.07),
+            (AUGMENTATION, 0.04),
+            (REGAL, 0.35),
+            (EXALTED, 8.0),
+            (ANNULMENT, 3.0),
+            (SCOURING, 0.8),
+            ("Farric Lynx Alpha", 0.5),
+            ("Farric Wolf Alpha", 0.5),
+            ("Fenumal Devourer", 1.0),
+            (CRAICIC_MAW, 1.0),
+            (CRAICIC_CROAKER, 2.0),
+        ]);
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let plan = plan_depuis(&sol);
+        eprintln!("{} {:?}", sol.cout_moyen, plan.actions);
+        assert!(
+            plan.actions
+                .iter()
+                .any(|u| u.action.starts_with("Bestiaire"))
+        );
         let sim = simuler(&sol, &pb, 6_000);
         assert!(
             (sol.cout_moyen - sim).abs() / sim < 0.05,
@@ -4068,6 +4510,30 @@ mod tests {
                 depart: &["FireResist4", "Strength3"],
                 action: "conqueror",
             },
+            Cas {
+                nom: "Farric Lynx Alpha (suffixe ajouté, préfixe retiré)",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife9", "FireResist6"],
+                depart: &[
+                    "IncreasedLife9",
+                    "LocalIncreasedPhysicalDamageReductionRatingPercent4",
+                    "ColdResist3",
+                ],
+                action: "lynx",
+            },
+            Cas {
+                nom: "Farric Wolf Alpha (préfixe ajouté, suffixe retiré)",
+                base: ARMURE,
+                ilvl: 84,
+                influence: None,
+                eldritch: None,
+                voulus: &["IncreasedLife9", "FireResist6"],
+                depart: &["FireResist6", "Strength3", "ColdResist3"],
+                action: "wolf",
+            },
         ];
         let prix = cote_marche();
         let mut sortie = Vec::new();
@@ -4086,6 +4552,8 @@ mod tests {
                 VEILED_CHAOS,
                 VEILED_EXALTED,
                 FOULBORN_EXALTED,
+                "Farric Lynx Alpha",
+                "Farric Wolf Alpha",
             ] {
                 tous.insert(n.into(), 1.0);
             }
@@ -4137,6 +4605,18 @@ mod tests {
                     let mut s = e;
                     s.pur = false;
                     reussite(m, &m.un_mod(&s, v))
+                }
+                "lynx" | "wolf" => {
+                    let c = if action == "lynx" { 1 } else { 0 };
+                    let mut v = Vec::new();
+                    let i = m.etat(e, &mut v);
+                    let acts = m.actions(i, &mut v);
+                    let a = acts.iter().find(|a| a.genre == Genre::Bascule(c)).unwrap();
+                    let Issue::Etats(l) = &a.issue else { panic!() };
+                    l.iter()
+                        .filter(|(k, _)| m.reussi(&m.etats[*k]))
+                        .map(|x| x.1)
+                        .sum()
                 }
                 "harvest_reforge" | "harvest_augment" => {
                     let augment = action == "harvest_augment";

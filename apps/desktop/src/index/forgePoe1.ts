@@ -147,7 +147,9 @@ export function trouverEtape(etapes: ForgePoe1Etape[], s: SituationPoe1): ForgeP
         memes(e.mauvaisTiers, bas) &&
         e.autresPrefixes === s.autresPrefixes &&
         e.autresSuffixes === s.autresSuffixes &&
-        (e.metamod ?? null) === s.metamod,
+        (e.metamod ?? null) === s.metamod &&
+        (e.voulusFractures ?? []).length === 0 &&
+        (e.autresFractures ?? 0) === 0,
     ) ?? null
   );
 }
@@ -175,6 +177,9 @@ export function decrireEtape(e: ForgePoe1Etape, noms: string[]): string {
   if (e.autresSuffixes > 0) autres.push(tn(e.autresSuffixes, "{n} autre suffixe", "{n} autres suffixes"));
   if (autres.length > 0) morceaux.push(autres.join(", "));
   if (e.metamod) morceaux.push(t("metamod « {nom} »", { nom: e.metamod }));
+  const fractures = (e.voulusFractures ?? []).map(nom);
+  if ((e.autresFractures ?? 0) > 0) fractures.push(t("un autre mod"));
+  if (fractures.length > 0) morceaux.push(t("fracturé : {mods}", { mods: fractures.join(", ") }));
   return morceaux.join(" · ");
 }
 

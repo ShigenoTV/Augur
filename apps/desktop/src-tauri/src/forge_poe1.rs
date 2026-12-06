@@ -305,6 +305,18 @@ pub async fn prix(app: &AppHandle) -> Result<PrixPoe1, AppError> {
             Err(e) => erreur = Some(e.message),
         }
     }
+    // Bêtes du Bestiaire (crafts d'Einhar) : page d'objets.
+    match cache
+        .page(&client, &league, ninja::Page::Objets("Beast"))
+        .await
+    {
+        Ok(doc) => {
+            for (nom, p) in ninja::prix_objets(&doc) {
+                prix.entry(nom).or_insert(p);
+            }
+        }
+        Err(e) => erreur = Some(e.message),
+    }
     prix.insert(forge::calcul::CHAOS.to_string(), 1.0);
     Ok(PrixPoe1 {
         league,

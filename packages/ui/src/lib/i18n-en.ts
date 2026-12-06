@@ -500,6 +500,8 @@ export const EN: Record<string, string> = {
   "{n} autre suffixe": "{n} other suffix",
   "{n} autres suffixes": "{n} other suffixes",
   "metamod « {nom} »": "metamod \"{nom}\"",
+  "un autre mod": "another mod",
+  "fracturé : {mods}": "fractured: {mods}",
   "ou": "or",
   "{n} situations, surtout {etat}": "{n} situations, mostly {etat}",
   "Objet fini": "Finished item",
