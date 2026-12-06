@@ -199,6 +199,10 @@ pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
     };
     if !d.prix.is_empty() {
         r.plan = solveur::plan_depuis_objet(&pb, &goal, &d.prix, objet.as_ref());
+        // base neuve : l'implicite Eldritch est à poser (un objet de départ le porte déjà)
+        if let (Some(plan), Some(cote), None) = (r.plan.as_mut(), pb.eldritch, objet.as_ref()) {
+            solveur::ajouter_implicite_eldritch(plan, cote, &d.prix);
+        }
     }
     Ok(r)
 }
