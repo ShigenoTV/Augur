@@ -323,3 +323,24 @@ Comme en PoE 2 (demande de Max du 15/11/2026, « toutes les fonctionnalités du 
   de 10 % qu'en PoE 2. Les identifiants des stats viennent de `data/trade-stats-poe1.json`, généré par
   `tools/gamedata/trade_stats_poe1.py` depuis `TradeSiteStats.lua` de Path of Building (MIT). Une ligne
   sans stat de trade est signalée « non filtrée ».
+
+## Joyaux, joyaux abyssaux, flacons et teintures (lot 4 bis du 06/12/2026)
+
+- **Données** : bases et mods des domaines `jewel`, `abyss_jewel`, `flask` et `tincture` de RePoE PoE 1, avec
+  leurs vrais poids. Une base ne tire que les mods de son domaine (`BasePoe1.domaine`, `ModPoe1.domaine`) :
+  beaucoup de mods de joyau ou de flacon ont un poids sur l'étiquette `default`. Mods de fossile (gemmes,
+  châsse abyssale) et mods voilés : équipement seulement.
+- **Écartés** : joyaux de cluster (domaine `affliction_jewel`, mods selon l'enchantement), flacons de PoE
+  Royale, anciennes teintures restées dans les tables (doublons des `Tincture1…10`). Pas de greffes : les
+  tables 3.30 n'ont aucune base de greffe.
+- **Règles** : joyau Rare 2 préfixes / 2 suffixes, refait avec 3 mods 2 fois sur 3 et 4 mods sinon
+  (`calcul::loi_rare`, mesuré sur l'émulateur) ; flacons et teintures Magiques seulement
+  (`AffixPool::magique_seulement`) : le plan ne garde que Transmutation, Alteration, Augmentation (et
+  Foulborn), Annulment, Scouring, empreinte du bestiaire et établi ; les méthodes de spam se limitent à
+  Alteration + Augmentation. L'appli limite les mods voulus par côté (`maxParCote`).
+
+Recoupement avec l'émulateur de Craft of Exile (`exporter_test_complet_poe1` avec
+`CLASSES=Jewel,AbyssJewel,…`, `coe_emulateur.js`, 30 000 à 120 000 essais, ilvl 84) : 24 cas (Alteration un et
+deux mods, Chaos, fossile, Harvest Reforge sur Crimson Jewel, Mycelium Core, Hypnotic Eye Jewel, flacons de vie,
+de mana, hybride, utilitaire, teinture), tous dans le bruit (|écart| ≤ 1,9 σ). Plan d'un joyau et d'un flacon
+conforme à la simulation sur le moteur exact (test `joyau_et_flacon_conformes_a_la_simulation`, écart < 2 %).

@@ -38,6 +38,7 @@ import argparse
 import gzip
 import io
 import json
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -58,8 +59,9 @@ FICHIERS = (
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "crates" / "poe2-core" / "data" / "forge-poe1.json.gz"
 
-# Classes d'équipement que la Forge PoE 1 sait calculer (Rare : 3 préfixes / 3 suffixes, 4 à 6 mods).
-# Les joyaux (2/2, 3 ou 4 mods), les flacons et les objets à part (Trinkets, Tinctures…) n'y sont pas.
+# Classes que la Forge PoE 1 sait calculer : équipement (Rare 3 préfixes / 3 suffixes, 4 à 6 mods),
+# joyaux et joyaux abyssaux (Rare 2/2, 3 ou 4 mods), flacons et teintures (Magiques seulement).
+# Les joyaux de cluster (domaine `affliction_jewel`, mods selon leur enchantement) n'y sont pas.
 CLASSES = (
     "Amulet",
     "Ring",
@@ -85,7 +87,17 @@ CLASSES = (
     "Two Hand Mace",
     "Two Hand Sword",
     "Wand",
+    "Jewel",
+    "AbyssJewel",
+    "LifeFlask",
+    "ManaFlask",
+    "HybridFlask",
+    "UtilityFlask",
+    "Tincture",
 )
+
+# Domaine des tables du jeu d'une base, et des mods qu'elle peut recevoir.
+DOMAINES = ("item", "jewel", "abyss_jewel", "flask", "tincture")
 
 # Étiquette d'influence (suffixe de `influence_tags`) -> nom affiché.
 INFLUENCES = {
@@ -139,11 +151,15 @@ def bases(items: dict, table_mods: dict) -> list[dict]:
     sortie = []
     for bid, b in items.items():
         if (
-            b.get("domain") != "item"
+            b.get("domain") not in DOMAINES
             or b.get("release_state") != "released"
             or b.get("item_class") not in CLASSES
             or not b.get("name")
             or b["name"].startswith("[")
+            # flacons de PoE Royale, et anciennes teintures restées dans les tables (doublons des
+            # `Tincture1…10` actuelles)
+            or bid.endswith("Royale")
+            or (b["item_class"] == "Tincture" and not re.search(r"/Tincture\d+$", bid))
         ):
             continue
         sortie.append(
@@ -153,6 +169,7 @@ def bases(items: dict, table_mods: dict) -> list[dict]:
                 "classe": b["item_class"],
                 "tags": list(b.get("tags") or []),
                 "niveau_drop": int(b.get("drop_level") or 1),
+                "domaine": b["domain"],
                 "implicites": [
                     texte_affiche((table_mods.get(i) or {}).get("text", ""))
                     for i in b.get("implicits") or []
@@ -271,7 +288,7 @@ def mods(
         fossile = mid in de_fossiles
         # mods voilés : proposés au dévoilement (Veiled Chaos Orb, Veiled Exalted Orb)
         voile = m.get("domain") == "unveiled"
-        if m.get("domain") != "item" and not artisanal and not fossile and not voile:
+        if m.get("domain") not in DOMAINES and not artisanal and not fossile and not voile:
             continue
         spawn = [[s["tag"], int(s["weight"])] for s in m.get("spawn_weights") or []]
         if artisanal:
@@ -283,6 +300,7 @@ def mods(
                 "id": mid,
                 "nom": m.get("name") or "",
                 "slot": m["generation_type"],
+                "domaine": m.get("domain") or "item",
                 "groupes": list(m.get("groups") or []),
                 "type": m.get("type") or "",
                 "niveau": int(m.get("required_level") or 1),
