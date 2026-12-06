@@ -29,6 +29,19 @@ use super::donnees::{ErreurForgePoe1, FossilePoe1, PoolPoe1, bit_etiquette};
 
 /// Loi du nombre de mods d'un Rare refait : (nombre, chance).
 pub const MODS_RARE: [(u8, f64); 3] = [(4, 8.0 / 12.0), (5, 3.0 / 12.0), (6, 1.0 / 12.0)];
+/// Joyau (et joyau abyssal) refait Rare : 3 mods 2 fois sur 3, 4 mods sinon (émulateur de Craft of
+/// Exile).
+pub const MODS_RARE_JOYAU: [(u8, f64); 2] = [(3, 2.0 / 3.0), (4, 1.0 / 3.0)];
+
+/// Loi du nombre de mods d'un Rare refait sur ce pool : celle des joyaux quand le Rare est plafonné
+/// à 2 préfixes / 2 suffixes.
+pub fn loi_rare(pool: &AffixPool) -> &'static [(u8, f64)] {
+    if pool.rare_cap == (2, 2) {
+        &MODS_RARE_JOYAU
+    } else {
+        &MODS_RARE
+    }
+}
 /// Chance qu'un objet Magique refait ait deux mods.
 pub const DEUX_MODS_MAGIQUE: f64 = 0.5;
 
@@ -364,7 +377,7 @@ pub fn chance_rare(
         etabli,
         memo: HashMap::new(),
     };
-    MODS_RARE
+    loi_rare(pool)
         .iter()
         .map(|&(n, pn)| {
             let mut e = depart;
@@ -776,18 +789,26 @@ pub fn methodes(
     };
 
     let mut spams = vec![Spam::Alteration, Spam::Rare];
+    // flacon ou teinture : Magique seulement
+    let magique = pool.magique_seulement;
+    if magique {
+        spams.truncate(1);
+    }
     spams.extend(
         pb.essences
             .iter()
             .filter(|e| matches!(goal.classify(pool, e.affixe), Class::Wanted(_)))
+            .filter(|_| !magique)
             .map(Spam::Essence),
     );
     let fossiles = &super::donnees::donnees()?.fossiles;
-    spams.extend(
-        meilleurs_fossiles(pb, &goal, fossiles, prix)
-            .into_iter()
-            .map(|(fs, p, force, _)| Spam::Fossiles(fs, p, force)),
-    );
+    if !magique {
+        spams.extend(
+            meilleurs_fossiles(pb, &goal, fossiles, prix)
+                .into_iter()
+                .map(|(fs, p, force, _)| Spam::Fossiles(fs, p, force)),
+        );
+    }
 
     for spam in &spams {
         let (id, nom, genre, note) = match spam {
@@ -801,7 +822,11 @@ pub fn methodes(
                 "chaos".to_string(),
                 "Chaos Orb".to_string(),
                 "chaos",
-                "Objet Rare : un Chaos Orb refait tous les mods (4 à 6).".to_string(),
+                if pool.rare_cap == (2, 2) {
+                    "Objet Rare : un Chaos Orb refait tous les mods (3 ou 4).".to_string()
+                } else {
+                    "Objet Rare : un Chaos Orb refait tous les mods (4 à 6).".to_string()
+                },
             ),
             Spam::Essence(e) => (
                 format!("essence:{}", e.essence.id),
@@ -824,9 +849,10 @@ pub fn methodes(
                         + if fs.len() > 1 { " (fossiles)" } else { " (fossile)" },
                     "fossile",
                     format!(
-                        "{} avec {} : refait l'objet (Normal ou Rare) en Rare, 4 à 6 mods.{}",
+                        "{} avec {} : refait l'objet (Normal ou Rare) en Rare, {} mods.{}",
                         RESONATEURS[fs.len() - 1],
                         noms.join(", "),
+                        if pool.rare_cap == (2, 2) { "3 ou 4" } else { "4 à 6" },
                         if fs.iter().any(|f| !f.forces.is_empty()) {
                             " L'Abyssal Socket est posé d'abord."
                         } else {

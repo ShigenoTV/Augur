@@ -93,13 +93,38 @@ pub struct BasePoe1 {
     pub niveau_drop: u32,
     #[serde(default)]
     pub implicites: Vec<String>,
+    /// Domaine des tables du jeu : `item`, `jewel`, `abyss_jewel`, `flask` ou `tincture`. Une base ne
+    /// tire que les mods de son domaine.
+    #[serde(default = "domaine_item")]
+    pub domaine: String,
 }
+
+fn domaine_item() -> String {
+    "item".into()
+}
+
+impl BasePoe1 {
+    /// Joyau ou joyau abyssal : Rare à 2 préfixes / 2 suffixes, 3 ou 4 mods.
+    pub fn joyau(&self) -> bool {
+        matches!(self.domaine.as_str(), "jewel" | "abyss_jewel")
+    }
+
+    /// Flacon ou teinture : Normal, Magique ou Unique, jamais Rare.
+    pub fn magique_seulement(&self) -> bool {
+        matches!(self.domaine.as_str(), "flask" | "tincture")
+    }
+}
+
+pub const MODS_RARE_JOYAU: [(u8, f64); 2] = [(3, 2.0 / 3.0), (4, 1.0 / 3.0)];
 
 #[derive(Debug, Deserialize)]
 pub struct ModPoe1 {
     pub id: String,
     pub nom: String,
     pub slot: String,
+    /// Domaine des tables du jeu (`item`, `jewel`, `flask`…) : tiré seulement sur une base du même domaine.
+    #[serde(default = "domaine_item")]
+    pub domaine: String,
     pub groupes: Vec<String>,
     #[serde(rename = "type")]
     pub famille: String,
@@ -302,9 +327,10 @@ pub fn construire_pool(
         .iter()
         .filter_map(|m| {
             if m.fossile || m.voile {
-                return (poids_mod(m, &tags) > 0).then_some((m, 0));
+                // mods de fossile (gemmes, châsse abyssale) et voilés : équipement seulement
+                return (b.domaine == "item" && poids_mod(m, &tags) > 0).then_some((m, 0));
             }
-            let w = if m.essence || m.artisanal {
+            let w = if m.essence || m.artisanal || m.domaine != b.domaine {
                 0
             } else {
                 poids_mod(m, &tags)
@@ -460,6 +486,8 @@ pub fn construire_pool(
         influence: (!influences.is_empty()).then(|| influences.join("+")),
         pool: AffixPool {
             cap_delta: decalage_plafond(&b.implicites),
+            rare_cap: if b.joyau() { (2, 2) } else { (3, 3) },
+            magique_seulement: b.magique_seulement(),
             ..AffixPool::new(affixes)
         },
         essences,
@@ -592,6 +620,8 @@ pub struct BaseVue {
     pub implicites: Vec<String>,
     /// Influences possibles pour la classe (Shaper, Elder, Crusader, Redeemer, Hunter, Warlord).
     pub influences: Vec<String>,
+    /// Mods au plus par côté : 3, 2 pour un joyau, 1 pour un flacon ou une teinture.
+    pub max_par_cote: u8,
 }
 
 /// Bases calculables, triées par classe puis niveau d'apparition.
@@ -610,6 +640,13 @@ pub fn bases() -> Result<Vec<BaseVue>, ErreurForgePoe1> {
                 .get(&b.classe)
                 .map(|c| c.influences.keys().cloned().collect())
                 .unwrap_or_default(),
+            max_par_cote: if b.magique_seulement() {
+                1
+            } else if b.joyau() {
+                2
+            } else {
+                3
+            },
         })
         .collect())
 }

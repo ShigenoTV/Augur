@@ -49,6 +49,8 @@ export function nomClasse(classe: string): string {
     ManaFlask: "Mana Flask",
     UtilityFlask: "Charm",
     TrapTool: "Trap",
+    HybridFlask: "Hybrid Flask",
+    AbyssJewel: "Abyss Jewel",
   };
   return noms[classe] ?? classe;
 }

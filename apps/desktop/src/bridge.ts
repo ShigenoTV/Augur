@@ -462,6 +462,8 @@ export type ForgePoe1Base = {
   niveauDrop: number;
   implicites: string[];
   influences: string[];
+  /** Mods au plus par côté : 3, 2 pour un joyau, 1 pour un flacon ou une teinture. */
+  maxParCote?: number;
 };
 export type ForgePoe1Affixes = {
   baseId: string;
