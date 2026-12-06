@@ -13,7 +13,7 @@
 //! l'étiquette est `default` ou portée par la base, non nul ; mod hors Essence ; niveau requis au
 //! plus égal au niveau d'objet.
 
-use super::moteur::{Affix, AffixPool, GroupId, Slot};
+use super::moteur::{Affix, AffixPool, GroupId, Rarity, Slot};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -190,6 +190,8 @@ pub struct PoolBase {
     /// Poids pris dans le complément Craft of Exile, et sa source.
     pub poids_complement: usize,
     pub source_complement: Option<String>,
+    /// Aucun poids mesuré pour cette classe : tous les mods au même poids (estimation grossière).
+    pub poids_approximatifs: bool,
 }
 
 impl PoolBase {
@@ -243,6 +245,13 @@ pub fn page_poe2db(base: &BaseTable) -> Option<String> {
         "Gloves" => return page_armure("Gloves", base),
         "Helmet" => return page_armure("Helmets", base),
         "Shield" => return page_armure("Shields", base),
+        "Talisman" => "Talismans",
+        "TrapTool" => "Traps",
+        "LifeFlask" => "Life_Flasks",
+        "ManaFlask" => "Mana_Flasks",
+        "UtilityFlask" => "Charms",
+        // une page par joyau : Ruby, Emerald, Sapphire, Diamond (Time-Lost X = X)
+        "Jewel" => return Some(base.nom.trim_start_matches("Time-Lost ").to_string()),
         _ => return None,
     };
     Some(page.to_string())
@@ -266,6 +275,25 @@ fn page_armure(prefixe: &str, base: &BaseTable) -> Option<String> {
         .find(|a| ATTRIBUTS.contains(a))?;
     Some(format!("{prefixe}_{attr}"))
 }
+
+/// Domaine RePoE des mods normaux d'une classe : `misc` pour les joyaux, `flask` pour les flacons
+/// et les charmes, `item` pour le reste.
+pub fn domaine_classe(classe: &str) -> &'static str {
+    match classe {
+        "Jewel" => "misc",
+        "LifeFlask" | "ManaFlask" | "UtilityFlask" => "flask",
+        _ => "item",
+    }
+}
+
+/// Classe qui ne devient jamais Rare : flacons et charmes (Normal, Magique ou Unique).
+pub fn classe_magique_seulement(classe: &str) -> bool {
+    domaine_classe(classe) == "flask"
+}
+
+/// Poids donné à tous les mods d'une page sans aucun poids mesuré (joyaux, flacons, charmes, pièges) :
+/// le même pour tous, comme l'émulateur de Craft of Exile. Résultat signalé comme approximatif.
+pub const POIDS_UNIFORME: u32 = 1;
 
 fn slot_de(m: &ModTable) -> Slot {
     match m.slot.as_str() {
@@ -327,6 +355,9 @@ pub fn construire_pool_avec(
         (None, None) => return Err(ErreurPool::PageAbsente(page_nom.clone())),
     };
     let mut poids_complement = 0;
+    // aucune source n'a mesuré cette page : poids uniforme, signalé approximatif
+    let approximatif = page.poids.is_empty() && complement.is_none_or(|c| c.poids.is_empty());
+    let domaine = domaine_classe(&base.classe);
 
     // Mods éligibles sur la base, tous niveaux : les tiers se numérotent sur la famille entière
     // (T1 = niveau le plus haut), puis le niveau d'objet filtre.
@@ -340,7 +371,7 @@ pub fn construire_pool_avec(
         .mods
         .iter()
         .filter(|m| {
-            ((m.domaine == "item" || est_desecre(m)) && eligible(m, &base.tags)
+            ((m.domaine == domaine || est_desecre(m)) && eligible(m, &base.tags)
                 || est_breach(m) && bijou && eligible(m, &tags_breach))
                 && !m.essence_seulement
         })
@@ -426,6 +457,7 @@ pub fn construire_pool_avec(
                     }
                     // mod de Breach sans poids relevé : celui de l'émulateur pour tous (1000)
                     (None, None) if est_breach(m) => Some(POIDS_BREACH),
+                    (None, None) if approximatif => Some(POIDS_UNIFORME),
                     (None, None) => None,
                 };
                 let Some(weight) = weight else {
@@ -522,8 +554,19 @@ pub fn construire_pool_avec(
 
     // Le plafond propre à la base (implicites « +1 Prefix Modifier allowed ») n'est pas encore
     // extrait des tables : plafond 3/3 d'un Rare ordinaire.
+    let classe = base.classe.as_str();
     Ok(PoolBase {
-        pool: AffixPool::new(affixes),
+        pool: AffixPool {
+            // joyau Rare : 2 préfixes et 2 suffixes au plus
+            rare_cap: if classe == "Jewel" {
+                (2, 2)
+            } else {
+                Rarity::Rare.cap()
+            },
+            magique_seulement: classe_magique_seulement(classe),
+            ..AffixPool::new(affixes)
+        },
+        poids_approximatifs: approximatif,
         page: page_nom,
         source_poids: releve.source.clone(),
         licence_poids: releve.licence.clone(),
@@ -659,6 +702,11 @@ mod tests {
         b.classe = "Warstaff".into();
         assert_eq!(page_poe2db(&b).as_deref(), Some("Quarterstaves"));
         b.classe = "Jewel".into();
+        b.nom = "Time-Lost Ruby".into();
+        assert_eq!(page_poe2db(&b).as_deref(), Some("Ruby"));
+        b.classe = "LifeFlask".into();
+        assert_eq!(page_poe2db(&b).as_deref(), Some("Life_Flasks"));
+        b.classe = "Relic".into();
         assert_eq!(page_poe2db(&b), None);
     }
 
@@ -740,7 +788,7 @@ mod tests {
             mods: vec![],
         };
         let mut b = robe();
-        b.classe = "Jewel".into();
+        b.classe = "Relic".into();
         assert!(matches!(
             construire_pool(&mods, &b, 80, &releve(&[], &[])),
             Err(ErreurPool::BaseNonSupportee(_))

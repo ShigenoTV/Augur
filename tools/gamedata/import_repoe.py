@@ -45,7 +45,7 @@ SCHEMA_VERSION = 1
 
 # Domaines RePoE des affixes d'équipement : `item` (armes, armures, bijoux),
 # `misc` (joyaux), `desecrated` (mods désacralisés des seigneurs).
-MOD_DOMAINS = {"item", "misc", "desecrated"}
+MOD_DOMAINS = {"item", "misc", "flask", "desecrated"}
 MOD_SLOTS = {"prefix", "suffix"}
 
 # Classes d'objets qui reçoivent des affixes. Les Talismans et Pièges, ajoutés
@@ -55,8 +55,12 @@ EQUIP_CLASSES = {
     "Crossbow", "Dagger", "Flail", "Focus", "Gloves", "Helmet", "Jewel",
     "One Hand Axe", "One Hand Mace", "One Hand Sword", "Quiver", "Ring",
     "Sceptre", "Shield", "Spear", "Staff", "Two Hand Axe", "Two Hand Mace",
-    "Two Hand Sword", "Wand", "Warstaff",
+    "Two Hand Sword", "Wand", "Warstaff", "Talisman", "TrapTool", "LifeFlask",
+    "ManaFlask", "UtilityFlask",
 }  # fmt: skip
+# Domaine RePoE des bases hors équipement que Forge craft aussi : joyaux (`misc`), flasques et charmes
+# (`flask`). Leurs mods sont du même domaine.
+BASE_DOMAINS = {"item", "misc", "flask"}
 
 # « [Resistances|Fire Resistance] » -> « Fire Resistance », « [Life] » -> « Life ».
 BRACKET = re.compile(r"\[([^\]|]+)(?:\|([^\]]+))?\]")
@@ -167,7 +171,7 @@ def import_bases(items: dict) -> list[dict]:
         if not isinstance(b, dict):
             raise RepoeError(f"base {base_id} : objet attendu")
         if (
-            b.get("domain") != "item"
+            b.get("domain") not in BASE_DOMAINS
             or b.get("release_state") != "released"
             or b.get("item_class") not in EQUIP_CLASSES
         ):

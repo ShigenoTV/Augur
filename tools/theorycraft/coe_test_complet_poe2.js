@@ -34,7 +34,7 @@ async function main() {
       let echecs = 0;
       for (let n = 0; n < essais; n++) {
         const item = new GameItem(base.id, c.ilvl, null, []);
-        item.rarity = c.rarete === 'Rare' ? ItemRarity.RARE : ItemRarity.NORMAL;
+        item.rarity = { Rare: ItemRarity.RARE, Magic: ItemRarity.MAGIC }[c.rarete] ?? ItemRarity.NORMAL;
         for (const k of c.depart) item.addModifier(idMod(k));
         item.updateItemState(false);
         Emulator.setItem(item);
@@ -45,6 +45,7 @@ async function main() {
           switch (c.craft) {
             case 'alchemy': ok = Emulator.poe2_alchemy(p, []); break;
             case 'transmute': ok = Emulator.poe2_transmute(p, []); break;
+            case 'augment': ok = Emulator.augment(p); break;
             case 'exalt':
             case 'exalt_greater': ok = Emulator.exalt(p, false, []); break;
             case 'chaos': ok = Emulator.poe2_chaos(p, []); break;

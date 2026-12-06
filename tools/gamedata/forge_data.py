@@ -3,7 +3,8 @@
 
 Réunit dans un seul fichier compressé :
 
-- les mods tirables du domaine `item` (hors Essence) de `tables/mods.json` ;
+- les mods tirables des domaines `item`, `misc` (joyaux) et `flask` (flasques, charmes), hors Essence,
+  de `tables/mods.json` ;
 - les mods de Désécration des liches (domaine `desecrated`, identifiants `AbyssMod…` étiquetés
   `ulaman_mod`, `amanamu_mod` ou `kurgal_mod`), avec leurs étiquettes ;
 - les mods de Breach de l'Altered Collarbone (domaine `desecrated`, étiquette de tirage
@@ -60,10 +61,14 @@ LICHES = ("ulaman_mod", "amanamu_mod", "kurgal_mod")
 
 def desecration(m: dict) -> bool:
     """Mod de Désécration d'une liche, posable sur un objet par un os abyssal."""
+    # les mods abyssaux des joyaux (`AbyssModJewel…`) n'appartiennent à aucune liche
     return (
         m["domaine"] == "desecrated"
         and m["id"].startswith("AbyssMod")
-        and any(t in LICHES for t in m.get("tags", []))
+        and (
+            any(t in LICHES for t in m.get("tags", []))
+            or m["id"].startswith("AbyssModJewel")
+        )
         and any(s["weight"] > 0 for s in m["spawn"])
     )
 
@@ -97,7 +102,7 @@ def construire(
         or desecration(m)
         or breach(m)
         or (
-            m["domaine"] == "item"
+            m["domaine"] in ("item", "misc", "flask")
             and not m.get("essence_seulement")
             and any(s["weight"] > 0 for s in m["spawn"])
         )

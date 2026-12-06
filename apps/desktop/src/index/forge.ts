@@ -18,7 +18,10 @@ export const MAX_PAR_COTE = 3;
 export const MAX_VOULUS = 6;
 
 const nombre = (v: number, dec: number) =>
-  v.toLocaleString(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  v.toLocaleString(locale(), {
+    minimumFractionDigits: dec,
+    maximumFractionDigits: dec,
+  });
 
 /** Prix ou coût en Exalted Orbs, arrondi selon l'ordre de grandeur. */
 export const formatEx = (v: number | null | undefined): string => formatCout(v);
@@ -33,38 +36,68 @@ export function formatCount(v: number): string {
   return v >= 10 ? nombre(v, 0) : nombre(v, 1);
 }
 
-export const SLOT_LABEL: Record<ForgeSlot, string> = { prefix: nt("Préfixes"), suffix: nt("Suffixes") };
+export const SLOT_LABEL: Record<ForgeSlot, string> = {
+  prefix: nt("Préfixes"),
+  suffix: nt("Suffixes"),
+};
 
 /** Bases regroupées par classe, classes dans l'ordre alphabétique. */
+/** Nom affiché d'une classe d'objet (les classes des tables du jeu sans espace). */
+export function nomClasse(classe: string): string {
+  const noms: Record<string, string> = {
+    LifeFlask: "Life Flask",
+    ManaFlask: "Mana Flask",
+    UtilityFlask: "Charm",
+    TrapTool: "Trap",
+  };
+  return noms[classe] ?? classe;
+}
+
 export function basesParClasse(bases: ForgeBase[]): [string, ForgeBase[]][] {
   const m = new Map<string, ForgeBase[]>();
   for (const b of bases) m.set(b.classe, [...(m.get(b.classe) ?? []), b]);
   return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
-export const cleAffixe = (a: { group: number; family: number }) => `${a.group}:${a.family}`;
+export const cleAffixe = (a: { group: number; family: number }) =>
+  `${a.group}:${a.family}`;
 
 /**
  * Peut-on encore viser cet affixe ? Faux si l'objectif est plein (6 voulus) ou si ce côté
  * (préfixe / suffixe) a déjà 3 voulus.
  */
-export function peutAjouter(affixes: ForgeAffix[], voulus: ForgeWanted[], a: ForgeAffix): boolean {
+export function peutAjouter(
+  affixes: ForgeAffix[],
+  voulus: ForgeWanted[],
+  a: ForgeAffix,
+  parCote = MAX_PAR_COTE,
+): boolean {
   if (voulus.length >= MAX_VOULUS) return false;
-  const memeCote = voulus.filter((w) => affixes.find((x) => cleAffixe(x) === cleAffixe(w))?.slot === a.slot).length;
-  return memeCote < MAX_PAR_COTE;
+  const memeCote = voulus.filter(
+    (w) => affixes.find((x) => cleAffixe(x) === cleAffixe(w))?.slot === a.slot,
+  ).length;
+  return memeCote < parCote;
 }
 
 /** Libellé d'un état abstrait : rareté, voulus présents, mauvais mods. */
 export function decrireEtat(s: ForgeItemSummary, labels: string[]): string {
-  const rarete = t({ normal: "Normal", magic: "Magique", rare: "Rare" }[s.rarity]);
+  const rarete = t(
+    { normal: "Normal", magic: "Magique", rare: "Rare" }[s.rarity],
+  );
   const parts = [rarete];
   const nom = (k: number) => labels[k] ?? `#${k + 1}`;
-  if (s.heldWanted.length === 0 && s.badPrefixes + s.badSuffixes === 0 && s.blockedWanted.length === 0) {
+  if (
+    s.heldWanted.length === 0 &&
+    s.badPrefixes + s.badSuffixes === 0 &&
+    s.blockedWanted.length === 0
+  ) {
     parts.push(t("vierge"));
   }
   for (const k of s.heldWanted) parts.push(`✓ ${nom(k)}`);
-  for (const k of s.blockedWanted) parts.push(t("tier trop bas : {mod}", { mod: nom(k) }));
-  const bad = (n: number, un: string, plusieurs: string) => (n === 0 ? null : tn(n, un, plusieurs));
+  for (const k of s.blockedWanted)
+    parts.push(t("tier trop bas : {mod}", { mod: nom(k) }));
+  const bad = (n: number, un: string, plusieurs: string) =>
+    n === 0 ? null : tn(n, un, plusieurs);
   for (const b of [
     bad(s.badPrefixes, "{n} mauvais préfixe", "{n} mauvais préfixes"),
     bad(s.badSuffixes, "{n} mauvais suffixe", "{n} mauvais suffixes"),
@@ -75,7 +108,10 @@ export function decrireEtat(s: ForgeItemSummary, labels: string[]): string {
 
 /** Libellé court d'un affixe voulu (le texte du mod, sans les fourchettes). */
 export function libelleCourt(texte: string): string {
-  return texte.replace(/\(([-\d.]+)-([-\d.]+)\)/g, "#").replace(/\s+/g, " ").trim();
+  return texte
+    .replace(/\(([-\d.]+)-([-\d.]+)\)/g, "#")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -83,7 +119,9 @@ export function libelleCourt(texte: string): string {
  * `max`. Les états au but et ceux qu'on ne visite presque jamais sont laissés de côté.
  */
 export function etapes(plan: ForgePlan, max = 12): ForgeActionNode[] {
-  const actions = Object.values(plan.nodes).filter((n): n is ForgeActionNode => n.kind === "action");
+  const actions = Object.values(plan.nodes).filter(
+    (n): n is ForgeActionNode => n.kind === "action",
+  );
   const racine = actions.find((n) => n.id === plan.rootId);
   const autres = actions
     .filter((n) => n.id !== plan.rootId && n.expectedVisits >= 0.01)
@@ -107,8 +145,19 @@ export function dateReleve(secs: number | null | undefined): string {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export type NoeudArbre = { id: string; col: number; row: number; node: ForgeActionNode | ForgeTerminalNode };
-export type LienArbre = { de: string; vers: string; p: number; kind: "success" | "failure"; retour: boolean };
+export type NoeudArbre = {
+  id: string;
+  col: number;
+  row: number;
+  node: ForgeActionNode | ForgeTerminalNode;
+};
+export type LienArbre = {
+  de: string;
+  vers: string;
+  p: number;
+  kind: "success" | "failure";
+  retour: boolean;
+};
 export type Arbre = {
   noeuds: NoeudArbre[];
   liens: LienArbre[];
@@ -137,7 +186,8 @@ export function arbre(plan: ForgePlan, maxBranches = 4, maxNoeuds = 28): Arbre {
     place.set(id, { id, col, row, node });
     return true;
   };
-  if (!poser(plan.rootId, 0)) return { noeuds: [], liens, autres, colonnes: 0, lignes: 0 };
+  if (!poser(plan.rootId, 0))
+    return { noeuds: [], liens, autres, colonnes: 0, lignes: 0 };
   const file = [plan.rootId];
   while (file.length > 0) {
     const id = file.shift()!;
@@ -151,7 +201,11 @@ export function arbre(plan: ForgePlan, maxBranches = 4, maxNoeuds = 28): Arbre {
     let nAutres = src.node.mergedMinorCount;
     for (const b of branches) {
       const deja = place.get(b.to);
-      if (n >= maxBranches || (!deja && place.size >= maxNoeuds) || !plan.nodes[b.to]) {
+      if (
+        n >= maxBranches ||
+        (!deja && place.size >= maxNoeuds) ||
+        !plan.nodes[b.to]
+      ) {
         nAutres += 1;
         p += b.probability;
         continue;
@@ -162,7 +216,13 @@ export function arbre(plan: ForgePlan, maxBranches = 4, maxNoeuds = 28): Arbre {
         file.push(b.to);
       }
       const cible = place.get(b.to)!;
-      liens.push({ de: id, vers: b.to, p: b.probability, kind: b.kind, retour: cible.col <= src.col });
+      liens.push({
+        de: id,
+        vers: b.to,
+        p: b.probability,
+        kind: b.kind,
+        retour: cible.col <= src.col,
+      });
     }
     if (nAutres > 0) autres[id] = { n: nAutres, p };
   }
@@ -180,14 +240,24 @@ export function arbre(plan: ForgePlan, maxBranches = 4, maxNoeuds = 28): Arbre {
  * prudente des quantiles que le cœur Rust (`VerifyResult::success_probability`).
  */
 export function chanceSousBudget(mc: ForgeVerify, budget: number): number {
-  return chanceQuantiles(mc.costQuantiles ?? [], mc.trials, mc.censored, budget);
+  return chanceQuantiles(
+    mc.costQuantiles ?? [],
+    mc.trials,
+    mc.censored,
+    budget,
+  );
 }
 
 /**
  * Même lecture pour des quantiles quelconques (PoE 2 ou PoE 1) : `quantiles` croissants des crafts
  * aboutis, `aboutis` et `interrompus` (comptés comme des échecs).
  */
-export function chanceQuantiles(q: number[], aboutis: number, interrompus: number, budget: number): number {
+export function chanceQuantiles(
+  q: number[],
+  aboutis: number,
+  interrompus: number,
+  budget: number,
+): number {
   const b = budget + Math.abs(budget) * 1e-6;
   if (q.length < 2 || !(b >= q[0]!) || !(aboutis > 0)) return 0;
   let i = 0;
@@ -203,7 +273,10 @@ export const PRIX_ANCIENS_APRES = 24 * 3600;
  * Âge d'un relevé de prix (secondes unix) s'il dépasse [`PRIX_ANCIENS_APRES`], en texte court
  * (« 2 jours », « 30 h ») ; `null` si le relevé est récent ou inconnu.
  */
-export function agePrixAnciens(releveA: number | null | undefined, maintenant = Date.now() / 1000): string | null {
+export function agePrixAnciens(
+  releveA: number | null | undefined,
+  maintenant = Date.now() / 1000,
+): string | null {
   if (!releveA || !(releveA > 0)) return null;
   const age = maintenant - releveA;
   if (!(age > PRIX_ANCIENS_APRES)) return null;
@@ -239,14 +312,24 @@ export type ComparaisonAchat = {
  * « Crafter ou acheter » : coût moyen du plan face au prix d'achat estimé (en Exalted). Les deux sont
  * des estimations ; à moins de 10 % d'écart, le verdict est « équivalent ».
  */
-export function comparerAchat(plan: ForgePlan, depuisObjet: boolean, prixAchat: number): ComparaisonAchat {
+export function comparerAchat(
+  plan: ForgePlan,
+  depuisObjet: boolean,
+  prixAchat: number,
+): ComparaisonAchat {
   const base = depuisObjet ? 0 : plan.baseCost;
   const coutCraft = plan.expectedCost + base;
   const ecart = prixAchat - coutCraft;
   const reference = Math.max(coutCraft, prixAchat);
   const verdict: VerdictAchat =
-    reference <= 0 || Math.abs(ecart) <= MARGE_EQUIVALENT * reference ? "equivalent" : ecart > 0 ? "crafter" : "acheter";
-  const chanceCraftMoinsCher = plan.mc ? chanceSousBudget(plan.mc, prixAchat - base) : null;
+    reference <= 0 || Math.abs(ecart) <= MARGE_EQUIVALENT * reference
+      ? "equivalent"
+      : ecart > 0
+        ? "crafter"
+        : "acheter";
+  const chanceCraftMoinsCher = plan.mc
+    ? chanceSousBudget(plan.mc, prixAchat - base)
+    : null;
   return { coutCraft, ecart, verdict, chanceCraftMoinsCher };
 }
 
