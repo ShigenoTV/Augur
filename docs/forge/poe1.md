@@ -424,6 +424,28 @@ n'aboutit pas (actions ex aequo) et rendre « pas de plan » ou un plan trop che
 répare désormais la politique à chaque pas et garde la dernière bonne, et la résolution linéaire rend son meilleur
 itéré quand elle stagne tout près du but.
 
+## Corruption et monnaies Tainted (lot 6, 06/12)
+
+Règles relevées dans le code de l'émulateur de Craft of Exile et vérifiées sur des essais :
+
+- **Vaal Orb** sur un Rare d'équipement : aucun affixe ne change (issues : rien, implicite corrompu, châsses
+  blanches, nouvelles châsses), l'objet est corrompu. Le plan ne s'en sert que pour ouvrir les monnaies Tainted
+  (objet sans metamod ni Memory Strands).
+- **Tainted Chaos Orb** (objet corrompu) : une fois sur deux tous les mods partent (mods fracturés gardés), sinon
+  comme un Chaos Orb. Émulateur (4 000 essais) : 49 % d'objets vidés, puis 4/5/6 mods à 66/26/9 %.
+- **Tainted Exalted Orb** : sans mod, un ajout ; objet plein, un retrait ; sinon ajout ou retrait à 50/50
+  (émulateur : 49,5 / 50,5 %).
+- Un objet corrompu qui ne peut plus rien donner est laissé (« Nouvelle base (l'objet corrompu est laissé) », prix
+  de la base non compté). Un objet de départ corrompu (« Corrupted » dans son texte) n'a plus que ces monnaies.
+
+Test `monnaies_tainted_conformes_a_la_simulation` (vie T8+ et feu T5+ sur armure, Tainted Exalted à 0,01) :
+plan 3,07 contre 3,06 en simulation exacte (sans corruption : 5,52). Prix poe.ninja (Currency).
+
+Limites : **Tainted Divine Teardrop** (chaque mod monte ou descend d'un tier) non proposé, le solveur ne suit pas
+l'écart de tier des mods ; double corruption (Locus of Corruption du Temple) non proposée, pas de prix
+(salle du Temple, pas une monnaie). Reflecting Mist / Refracting Fog copient un bijou fini sans toucher aux
+affixes : sans effet sur le coût d'un objet, non proposés.
+
 Écartés sur décision de Max (06/12) : Orb of Conflict (il ne touche que les implicites Eldritch, que la Forge ne
 vise pas ; le côté dominant reste à choisir dans la carte) et Hinekora's Lock (absent de Craft of Exile, rien
 pour vérifier le modèle).
