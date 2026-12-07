@@ -89,7 +89,7 @@ donc sur un prix d'achat que le joueur relève lui-même (point 8 ci-dessous).
 5. **Panneau Forge** dans la fenêtre principale (`forge::atelier`, commandes `get_forge_bases` /
    `get_forge_affixes` / `get_forge_catalogue` / `plan_forge_craft`) : données embarquées
    (`data/forge.json.gz`, `tools/gamedata/forge_data.py`), choix de la base, du niveau d'objet, des affixes voulus
-   et des monnaies autorisées ; coût espéré, P50 / P90 sur 4 000 crafts simulés par le moteur exact, que faire
+   et des monnaies autorisées ; coût espéré, P50 / P90 sur 4 000 crafts simulés par le moteur exact (moins sur un craft long, voir lot 7), que faire
    selon l'état de l'objet, achats moyens ; onglet Prix (corrections, relevé
    poe.ninja, ligue). Seules les bases dont tous les mods ont un poids sont proposées.
 6. **Overlay** (`forge::suivi`, commandes `get_forge_advice` / `get_forge_tracking` / `stop_forge_tracking`) : le
@@ -324,8 +324,13 @@ première entrée de chaque côté de son pool** (invisible avec de vrais poids,
 vise donc le dernier groupe ex aequo quand les poids sont uniformes. Joyau, Alchemy : 6,47 % contre 5,97 %
 (+3σ, en partie ce même biais).
 
-Limite connue (lot 7) : sur un joyau visant le mod abyssal et un autre préfixe (côté plein), le solveur
-surestime le coût d'environ 10 % ; avec un suffixe, l'écart est de 3 %.
+Corrigé au lot 7 : l'écart « joyau abyssal + autre préfixe » (+10 %) venait de la vérification, pas du solveur.
+Elle arrêtait chaque craft simulé à 10 000 monnaies et sortait les crafts arrêtés des statistiques ; sur un craft
+long (joyau à trois mods voulus, environ 7 000 monnaies), 40 % des essais étaient coupés et la moyenne vérifiée
+tombait à la moitié du vrai coût. La limite suit maintenant le plan (15 fois son nombre moyen de monnaies, au
+moins 10 000) et le nombre d'essais baisse sur les crafts longs (12 millions de monnaies simulées au plus,
+1 000 essais au moins, 4 000 au plus), comme la simulation PoE 1. Solveur et moteur : 4 369 contre 4 251
+(abyssal + préfixe), 12 376 contre 12 737 (trois mods), aucun essai coupé.
 
 ## Vaal Orb et Omen of Corruption (06/12/2026, lot 6)
 

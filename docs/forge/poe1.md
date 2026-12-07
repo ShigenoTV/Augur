@@ -357,8 +357,10 @@ l'objet, dont le groupe n'est pas suivi, comptent chacun comme un groupe de poid
 Plan conforme à la simulation sur le moteur exact (test `reforge_more_likely_conforme_a_la_simulation`, < 1 %).
 Émulateur (20 000 essais, armure ilvl 84, vie + résistance au feu) : More avec les deux voulus présents 7,46 %
 contre 7,84 % ± 0,19 ; More avec un voulu et deux autres 1,49 % contre 1,79 % ± 0,09 ; Less avec trois autres
-2,25 % contre 2,34 % ± 0,11. Le Chaos de référence est lui-même 9 % sous l'émulateur (1,56 % contre 1,71 %) :
-l'écart vient surtout du modèle « champ moyen » du Rare, repris au lot 7.
+2,25 % contre 2,34 % ± 0,11. Le Chaos de référence semblait 9 % sous l'émulateur (1,56 % contre 1,71 % sur
+20 000 essais) ; revu au lot 7 sur 60 000 essais : 1,558 % contre 1,533 % ± 0,050, dans le bruit. Le modèle
+« champ moyen » du Rare colle au moteur exact à moins de 1 % (armure ilvl 84, vie + résistance, 5 objectifs,
+1 million d'objets simulés) : rien à corriger.
 
 ## Changement d'élément Harvest (lot 5, 06/12)
 

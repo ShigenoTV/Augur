@@ -3022,6 +3022,33 @@ fn ajouter_fin(
     }
 }
 
+/// Implicite Eldritch d'une base neuve : la Forge suppose la dominance choisie dans la carte ; le plan
+/// qui se sert des monnaies Eldritch paie une fois l'implicite de ce côté, le moins cher (Lesser Eldritch
+/// Ember pour l'Exarch, côté préfixes ; Lesser Eldritch Ichor pour l'Eater, côté suffixes ; un seul
+/// implicite suffit à la dominance dans l'émulateur de Craft of Exile).
+pub fn ajouter_implicite_eldritch(plan: &mut PlanPoe1, cote: Slot, prix: &BTreeMap<String, f64>) {
+    if !plan
+        .actions
+        .iter()
+        .any(|a| a.action.starts_with("Eldritch"))
+    {
+        return;
+    }
+    let nom = match cote {
+        Slot::Prefix => "Lesser Eldritch Ember",
+        Slot::Suffix => "Lesser Eldritch Ichor",
+    };
+    // sans prix (pas coté) : coût non compté, comme avant
+    if let Some(&p) = prix.get(nom) {
+        ajouter_fin(
+            plan,
+            &[(format!("{nom} (implicite, au début)"), 1.0)],
+            p,
+            &[(nom, 1.0)],
+        );
+    }
+}
+
 /// Plan d'un objet qui tient déjà l'objectif de remplacement : une seule étape, la fin.
 fn plan_fini(goal: &Goal, o: &ObjetSolveur, libelle: &str, cout: f64) -> PlanPoe1 {
     PlanPoe1 {

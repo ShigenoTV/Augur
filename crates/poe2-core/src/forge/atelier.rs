@@ -35,6 +35,24 @@ const FORGE_GZ: &[u8] = include_bytes!("../../data/forge.json.gz");
 /// Essais Monte-Carlo pour le P50 / P90 (moteur exact, graine fixe : résultat reproductible).
 const ESSAIS_VERIFICATION: u64 = 4_000;
 const GRAINE_VERIFICATION: u64 = 7;
+/// Pas de moteur (monnaies appliquées) au plus pour toute la vérification.
+const PAS_VERIFICATION: f64 = 12_000_000.0;
+
+/// Taille de la vérification sur le moteur exact : (essais, pas au plus par essai). Un essai interrompu
+/// sort des statistiques et tire la moyenne vers le bas : sur un craft long (joyau à trois mods voulus,
+/// environ 7 000 monnaies), la limite fixe de 10 000 pas en coupait 40 % et la vérification affichait
+/// la moitié du vrai coût. La limite suit donc le nombre moyen de monnaies du plan (15 fois : un essai
+/// sur trois millions environ dépasse), et le nombre d'essais baisse pour garder le calcul borné.
+fn taille_verification(achats: &[super::solveur::ShoppingLine]) -> (u64, u32) {
+    let pas: f64 = achats
+        .iter()
+        .map(|l| l.expected_count)
+        .sum::<f64>()
+        .max(1.0);
+    let max_pas = (pas * 15.0).clamp(10_000.0, 5_000_000.0);
+    let essais = (PAS_VERIFICATION / pas).clamp(1_000.0, ESSAIS_VERIFICATION as f64);
+    (essais as u64, max_pas as u32)
+}
 
 /// Données embarquées.
 #[derive(Debug, Deserialize)]
@@ -878,13 +896,14 @@ pub fn planifier(
         plan.shopping
             .retain(|l| l.id != "__base" || l.expected_count > 1e-9);
     }
+    let (essais, max_pas) = taille_verification(&plan.shopping);
     plan.mc = objet_mc.and_then(|item| {
         verify_policy(
             &model,
             &sol,
             item,
-            ESSAIS_VERIFICATION,
-            10_000,
+            essais,
+            max_pas,
             GRAINE_VERIFICATION,
             |_, _| true,
         )
@@ -1052,9 +1071,10 @@ mod tests {
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
-            "solveur {} / moteur {}",
+            "solveur {} / moteur {} censures {}",
             r.plan.expected_cost,
-            mc.mean_cost
+            mc.mean_cost,
+            mc.censored
         );
         eprintln!(
             "{} ex en {:?}, achats {:?}",
@@ -1109,9 +1129,10 @@ mod tests {
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
-            "solveur {} / moteur {}",
+            "solveur {} / moteur {} censures {}",
             r.plan.expected_cost,
-            mc.mean_cost
+            mc.mean_cost,
+            mc.censored
         );
         let exclues = DemandePlan {
             exclues: vec![ESSENCES.to_string()],
@@ -1182,9 +1203,10 @@ mod tests {
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
-            "solveur {} / moteur {}",
+            "solveur {} / moteur {} censures {}",
             r.plan.expected_cost,
-            mc.mean_cost
+            mc.mean_cost,
+            mc.censored
         );
     }
 
@@ -1221,9 +1243,10 @@ mod tests {
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
-            "solveur {} / moteur {}",
+            "solveur {} / moteur {} censures {}",
             r.plan.expected_cost,
-            mc.mean_cost
+            mc.mean_cost,
+            mc.censored
         );
         r
     }
@@ -1272,9 +1295,10 @@ mod tests {
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(
             (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
-            "solveur {} / moteur {}",
+            "solveur {} / moteur {} censures {}",
             r.plan.expected_cost,
-            mc.mean_cost
+            mc.mean_cost,
+            mc.censored
         );
         r
     }
@@ -1876,6 +1900,49 @@ mod tests {
         assert!(r.prix.len() < 26, "seuls les prix des achats : {ids:?}");
         assert!(r.prix.iter().all(|p| p.source == SourcePrix::Indicatif));
         assert!(r.plan.prices_source.contains("indicatifs"));
+    }
+
+    /// Vérification d'un craft long : la limite de pas suit le plan (aucun essai coupé), le nombre
+    /// d'essais baisse pour garder le calcul borné.
+    #[test]
+    fn verification_a_la_taille_du_plan() {
+        let ligne = |n: f64| crate::forge::solveur::ShoppingLine {
+            id: "chaos".into(),
+            label: String::new(),
+            expected_count: n,
+            unit_cost: 1.0,
+            expected_cost: n,
+        };
+        assert_eq!(
+            taille_verification(&[ligne(40.0)]),
+            (ESSAIS_VERIFICATION, 10_000)
+        );
+        let (essais, pas) = taille_verification(&[ligne(6_000.0), ligne(800.0)]);
+        assert_eq!(pas, 102_000);
+        assert!((1_000..ESSAIS_VERIFICATION).contains(&essais), "{essais}");
+    }
+
+    /// Joyau à trois mods voulus (environ 7 000 monnaies) : avant, la vérification coupait 40 % des
+    /// essais à 10 000 pas et affichait la moitié du coût du solveur. Long en debug.
+    #[test]
+    #[ignore]
+    fn joyau_a_trois_mods_verifie_sans_essai_coupe() {
+        let base = bases()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.nom == "Emerald")
+            .unwrap();
+        let r = plan_ids(
+            &base.id,
+            82,
+            &[
+                "JewelLightningDamage",
+                "JewelAccuracy",
+                "JewelAilmentChance",
+            ],
+            &[("preserved_cranium", 1.0)],
+        );
+        assert_eq!(r.plan.mc.unwrap().censored, 0);
     }
 }
 

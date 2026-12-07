@@ -961,6 +961,17 @@ fn mods_voiles_proposes_et_eldritch_dans_la_demande() {
     assert!(cout(demande(Some("eater"), None)) < sans);
     // Exarch : préfixes seulement ; la vie se relance alors sans toucher à la résistance.
     assert!(cout(demande(Some("exarch"), None)) < sans);
+    // L'implicite Eldritch d'une base neuve est payé une fois (Lesser Ember pour l'Exarch), s'il est coté.
+    let avant = cout(demande(Some("exarch"), None));
+    let mut d = demande(Some("exarch"), None);
+    d.prix.insert("Lesser Eldritch Ember".into(), 0.6);
+    let plan = planifier(&d).unwrap().plan.unwrap();
+    assert!((plan.cout_moyen - avant - 0.6).abs() < 1e-9);
+    assert!(
+        plan.actions
+            .iter()
+            .any(|a| a.action.starts_with("Lesser Eldritch Ember"))
+    );
 }
 
 #[test]
