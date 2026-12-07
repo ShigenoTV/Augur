@@ -38,8 +38,14 @@ officiel de GGG ; poe.ninja ne sert plus que de secours. PoE 1 reste sur poe.nin
   chez le CDN). Requêtes sous le budget manager (`X-Rate-Limit-*`) ; au premier refus (429, 403,
   erreur serveur), plus aucune requête pendant l'attente donnée par GGG (10 minutes par défaut).
 - Secours poe.ninja : si l'échange ne répond pas, ou ne connaît pas l'objet (overlay), ou s'il
-  manque une monnaie suivie par la Forge (le relevé Forge prend alors aussi la page poe.ninja, et
-  le cours officiel l'emporte quand il existe).
+  manque une monnaie suivie par la Forge (le relevé Forge prend aussi les pages poe.ninja, et le
+  cours officiel l'emporte quand il existe).
+- Cours faussés (décision de Max du 07/12/2026) : un objet peu échangé peut être coté à un prix
+  absurde par quelques échanges en Divine (05/12 : Artificer's Orb 27 ex contre 1,8 sur poe.ninja,
+  Greater Regal 47 ex contre 1,6). Quand le cours officiel s'écarte de plus de ×2 du prix
+  poe.ninja, Augur garde celui de poe.ninja (`echange::corriger_ecarts`). Overlay : page poe.ninja
+  de la catégorie de l'objet (et des devises), gardée 30 min ; Forge : les pages poe.ninja du
+  relevé. Sans réponse de poe.ninja, le cours officiel reste tel quel.
 
 ### poe.ninja (secours)
 

@@ -5,7 +5,8 @@
 //! Source principale : l'échange de devises officiel de GGG (`poe2_exchange`,
 //! décision de Max du 04/12/2026). Secours : poe.ninja, si l'échange ne répond
 //! pas ou ne connaît pas l'objet. Une page poe.ninja est téléchargée à la
-//! demande et gardée 30 minutes.
+//! demande et gardée 30 minutes ; elle sert aussi à écarter un cours officiel à
+//! plus de ×2 du sien (décision de Max du 07/12/2026).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -70,23 +71,27 @@ impl Poe2Ninja {
 /// Page des monnaies de la ligue PoE 2 (cours des devises du trade), au format poe.ninja :
 /// échange de devises officiel, sinon poe.ninja.
 pub async fn page_devises(app: &AppHandle) -> Result<Value, AppError> {
-    if let Ok((_, c)) = crate::poe2_exchange::cours(app, None).await {
-        let page = echange::page(&c.prix, Some("Currency"));
-        if cote::exalts_par_divine(&page).is_some() {
-            return Ok(page);
-        }
-    }
     let ligue = app
         .state::<crate::settings::SettingsStore>()
         .get()
         .league_for(Game::Poe2)
         .to_string();
     let client = crate::forge_prices::client(&app.package_info().version.to_string())?;
-    let (_, doc) = app
+    let ninja = app
         .state::<Poe2Ninja>()
         .page(&client, &ligue, "Currency")
-        .await?;
-    Ok(doc)
+        .await
+        .map(|(_, doc)| doc);
+    if let Ok((_, mut c)) = crate::poe2_exchange::cours(app, Some(&ligue)).await {
+        if let Ok(doc) = &ninja {
+            echange::corriger_ecarts(&mut c.prix, std::slice::from_ref(doc));
+        }
+        let page = echange::page(&c.prix, Some("Currency"));
+        if cote::exalts_par_divine(&page).is_some() {
+            return Ok(page);
+        }
+    }
+    ninja
 }
 
 /// Prix en Exalted, ou en Divine dès qu'il atteint une Divine.
@@ -132,7 +137,28 @@ pub async fn estimer(app: &AppHandle, item: &ParsedItem) -> Result<PriceEstimate
         .get()
         .league_for(Game::Poe2)
         .to_string();
-    if let Ok((_, c)) = crate::poe2_exchange::cours(app, Some(&ligue)).await {
+    let client = crate::forge_prices::client(&app.package_info().version.to_string())?;
+    let ninja = app.state::<Poe2Ninja>();
+    if let Ok((_, mut c)) = crate::poe2_exchange::cours(app, Some(&ligue)).await {
+        // Catégorie de l'objet dans les cours officiels : sa page poe.ninja (et celle des
+        // devises, pour la Divine) sert à écarter un cours faussé, à plus de ×2 (décision de
+        // Max du 07/12/2026).
+        if let Some(categorie) = pages
+            .iter()
+            .copied()
+            .find(|cat| cote::coter(&echange::page(&c.prix, Some(cat)), &objet).is_some())
+        {
+            let mut docs = Vec::new();
+            for cat in [categorie, "Currency"] {
+                if let Ok((_, doc)) = ninja.page(&client, &ligue, cat).await {
+                    docs.push(doc);
+                }
+                if categorie == "Currency" {
+                    break;
+                }
+            }
+            echange::corriger_ecarts(&mut c.prix, &docs);
+        }
         let page = echange::page(&c.prix, None);
         if let Some(cote) = cote::coter(&page, &objet) {
             let divine = c.prix.get(echange::DIVINE).copied();
@@ -140,8 +166,6 @@ pub async fn estimer(app: &AppHandle, item: &ParsedItem) -> Result<PriceEstimate
             return Ok(estimation(&cote, divine, &ligue, date));
         }
     }
-    let client = crate::forge_prices::client(&app.package_info().version.to_string())?;
-    let ninja = app.state::<Poe2Ninja>();
     for categorie in pages {
         let (date, doc) = ninja.page(&client, &ligue, categorie).await?;
         let Some(c) = cote::coter(&doc, &objet) else {
