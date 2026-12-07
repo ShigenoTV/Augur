@@ -152,6 +152,48 @@ pub fn cours(digests: &[Digest], ligue: &str) -> BTreeMap<String, f64> {
     connus
 }
 
+/// Écart toléré avec poe.ninja (décision de Max du 07/12/2026) : au-delà de ×2 dans un sens ou
+/// dans l'autre, le prix de l'échange officiel est jugé faussé (quelques échanges à des taux
+/// absurdes sur un objet peu échangé) et Augur garde celui de poe.ninja.
+pub const ECART_MAX: f64 = 2.0;
+
+/// Remplace, dans des cours en Exalted (`Metadata/...` -> prix), ceux qui s'écartent de plus de
+/// [`ECART_MAX`] du prix des pages poe.ninja données (n'importe quelle catégorie, au format
+/// `core`/`lines`). L'Exalted reste à 1. Renvoie les objets corrigés. Sans page poe.ninja
+/// lisible, rien ne change.
+pub fn corriger_ecarts(cours: &mut BTreeMap<String, f64>, ninja: &[Value]) -> Vec<String> {
+    let mut reference: HashMap<&str, f64> = HashMap::new();
+    for doc in ninja {
+        let Ok(facteur) = crate::forge::ninja::facteur_exalted(doc) else {
+            continue;
+        };
+        for l in doc["lines"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(v)) = (l["id"].as_str(), l["primaryValue"].as_f64())
+                && v.is_finite()
+                && v > 0.0
+            {
+                reference.insert(id, v * facteur);
+            }
+        }
+    }
+    let table = objets();
+    let mut corriges = Vec::new();
+    for (meta, prix) in cours.iter_mut() {
+        if meta == EXALTED {
+            continue;
+        }
+        let Some(&n) = table.get(meta).and_then(|o| reference.get(o.id.as_str())) else {
+            continue;
+        };
+        let rapport = *prix / n;
+        if !(1.0 / ECART_MAX..=ECART_MAX).contains(&rapport) {
+            *prix = n;
+            corriges.push(meta.clone());
+        }
+    }
+    corriges
+}
+
 /// Correspondance d'un objet de l'échange : nom anglais, page poe.ninja (vide si inconnue) et
 /// identifiant court (celui de poe.ninja, et du site de trade pour les devises).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -282,5 +324,54 @@ mod tests {
         assert_eq!(t[EXALTED].id, "exalted");
         assert_eq!(t[DIVINE].nom, "Divine Orb");
         assert_eq!(t[CHAOS].categorie, "Currency");
+    }
+
+    /// Cas réel du 05/12/2026 (Forbidden Rites, 3 h d'échange officiel contre poe.ninja) :
+    /// l'Artificer et la Greater Regal étaient gonflés par quelques échanges en Divine.
+    #[test]
+    fn garde_poe_ninja_quand_l_ecart_depasse_deux() {
+        const ARTIFICER: &str = "Metadata/Items/Currency/CurrencyAddEquipmentSocket";
+        const GREATER_REGAL: &str = "Metadata/Items/Currency/CurrencyUpgradeMagicToRare2";
+        let mut c: BTreeMap<String, f64> = [
+            (EXALTED, 1.0),
+            (DIVINE, 402.0),
+            (CHAOS, 32.31),
+            (ARTIFICER, 27.42),
+            (GREATER_REGAL, 47.06),
+            ("Metadata/Items/Inconnu", 5.0),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+        let ninja = json!({
+            "core": { "primary": "divine", "rates": { "exalted": 441.1 } },
+            "lines": [
+                { "id": "divine", "primaryValue": 1.0 },
+                { "id": "exalted", "primaryValue": 1.0 / 441.1 },
+                { "id": "chaos", "primaryValue": 0.0818 },
+                { "id": "artificers", "primaryValue": 0.004_13 },
+                { "id": "greater-regal-orb", "primaryValue": 1.61 / 441.1 },
+            ],
+        });
+        let corriges = corriger_ecarts(&mut c, &[ninja]);
+        assert_eq!(corriges, vec![ARTIFICER, GREATER_REGAL]);
+        assert!((c[ARTIFICER] - 0.004_13 * 441.1).abs() < 1e-9);
+        assert!((c[GREATER_REGAL] - 1.61).abs() < 1e-9);
+        // écarts sous ×2 : les cours officiels restent
+        assert_eq!(c[DIVINE], 402.0);
+        assert_eq!(c[CHAOS], 32.31);
+        assert_eq!(c[EXALTED], 1.0);
+        assert_eq!(c["Metadata/Items/Inconnu"], 5.0);
+    }
+
+    #[test]
+    fn sans_poe_ninja_rien_ne_change() {
+        let mut c: BTreeMap<String, f64> = [(EXALTED.to_string(), 1.0), (CHAOS.to_string(), 99.0)]
+            .into_iter()
+            .collect();
+        let avant = c.clone();
+        assert!(corriger_ecarts(&mut c, &[]).is_empty());
+        assert!(corriger_ecarts(&mut c, &[json!({ "lines": [] })]).is_empty());
+        assert_eq!(c, avant);
     }
 }
