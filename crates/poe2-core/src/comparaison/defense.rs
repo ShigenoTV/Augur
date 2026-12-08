@@ -517,7 +517,10 @@ mod tests {
             evasion: 0.0,
             bouclier_energie: 270.0,
         };
-        let avant = ["+50 to maximum Energy Shield", "50% increased Energy Shield"];
+        let avant = [
+            "+50 to maximum Energy Shield",
+            "50% increased Energy Shield",
+        ];
         let apres = [
             "+50 to maximum Energy Shield",
             "100% increased Energy Shield",
