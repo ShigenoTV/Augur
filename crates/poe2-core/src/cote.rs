@@ -90,6 +90,7 @@ fn equipement(objet: &Objet) -> bool {
     let c = objet.classe.as_deref().unwrap_or("").to_ascii_lowercase();
     [
         "shield",
+        "targe",
         "buckler",
         "focus",
         "foci",

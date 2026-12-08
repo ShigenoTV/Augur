@@ -1,14 +1,20 @@
 //! Ailments à dégâts : ignite, poison, saignement (confiance `supposé`).
 //!
-//! Règles du jeu (poe2db, « Ailments », consulté le 10/11/2026) :
+//! Règles du jeu (poe2db, « Ailments », consulté le 10/11/2026 ; durées et
+//! magnitude du saignement mises à jour d'après les notes officielles de la
+//! 1.0, pathofexile2.com/community/post/683) :
 //!
-//! - **ignite** : feu, 20 % des dégâts de feu du coup par seconde, 4 s ;
+//! - **ignite** : feu, 20 % des dégâts de feu du coup par seconde, 5 s (4 s
+//!   avant la 1.0) ;
 //!   chance donnée par la Flammability, 1 % par 5 % du seuil d'ailment de la
 //!   cible infligé en dégâts de feu ;
 //! - **poison** : chaos, 20 % des dégâts physiques et de chaos du coup (avant
-//!   mitigation) par seconde, 2 s ; aucune chance sans source explicite ;
-//! - **saignement** : physique, 15 % des dégâts physiques du coup (avant
-//!   mitigation) par seconde, 5 s ; aucune chance sans source explicite ;
+//!   mitigation) par seconde, 4 s (2 s avant la 1.0) ; aucune chance sans
+//!   source explicite ;
+//! - **saignement** : physique, 30 % des dégâts physiques du coup (avant
+//!   mitigation) par seconde (15 % avant la 1.0), 8 s sur les monstres (5 s
+//!   avant la 1.0 ; joueurs et minions inchangés) ; aucune chance sans source
+//!   explicite ;
 //!   double si la cible bouge (non compté : cible immobile, comme le panneau).
 //!
 //! Modèle moyen de Path of Building PoE 2 (`CalcOffence.lua`, licence MIT) :
@@ -103,16 +109,20 @@ impl Ailment {
     fn part_par_seconde(self) -> f64 {
         match self {
             Ailment::Ignite | Ailment::Poison => 0.20,
-            Ailment::Saignement => 0.15,
+            // 1.0 : 30 % (avant 15 %)
+            Ailment::Saignement => 0.30,
         }
     }
 
     /// Durée de base, en secondes.
     fn duree_base(self) -> f64 {
         match self {
-            Ailment::Ignite => 4.0,
-            Ailment::Poison => 2.0,
-            Ailment::Saignement => 5.0,
+            // 1.0 : 5 s (avant 4 s)
+            Ailment::Ignite => 5.0,
+            // 1.0 : 4 s (avant 2 s)
+            Ailment::Poison => 4.0,
+            // 1.0 : 8 s sur les monstres (avant 5 s) ; Augur calcule les ailments infligés aux monstres
+            Ailment::Saignement => 8.0,
         }
     }
 
@@ -299,8 +309,8 @@ mod tests {
         let r = calculer(&db, &coups(&t, 2.0), &Cible::default(), 10_000.0);
         assert_eq!(r.len(), 1);
         assert!((r[0].chance.valeur - 2.0).abs() < 1e-9);
-        // 2 % × 2 coups/s × 4 s = 0,16 ignite actif ; 1000 × 20 % × 0,16 = 32.
-        assert!((r[0].dps.valeur - 32.0).abs() < 1e-9);
+        // 2 % × 2 coups/s × 5 s (1.0) = 0,2 ignite actif ; 1000 × 20 % × 0,2 = 40.
+        assert!((r[0].dps.valeur - 40.0).abs() < 1e-9);
     }
 
     #[test]
@@ -333,7 +343,7 @@ mod tests {
         // Poison seulement (pas de feu, pas de chance de saignement).
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].ailment, Ailment::Poison);
-        // 50 % × 4 × 2 s = 4 infligés, 3 au plus ; 1000 × 20 % × 1,5 × 3 = 900.
+        // 50 % × 4 × 4 s (1.0) = 8 infligés, 3 au plus ; 1000 × 20 % × 1,5 × 3 = 900.
         assert!((r[0].dps.valeur - 900.0).abs() < 1e-9);
     }
 
@@ -348,8 +358,8 @@ mod tests {
             cadence: 1.0,
         };
         let r = calculer(&db, &c, &Cible::default(), 1e12);
-        // Base moyenne 1500 (moitié de critiques ×2) × 15 % × 1 actif.
-        assert!((r[0].dps.valeur - 225.0).abs() < 1e-9);
+        // Base moyenne 1500 (moitié de critiques ×2) × 30 % (1.0) × 1 actif.
+        assert!((r[0].dps.valeur - 450.0).abs() < 1e-9);
     }
 
     #[test]
@@ -359,8 +369,8 @@ mod tests {
             m("ignite_faster", TypeModificateur::Increased, 25.0),
         ]);
         let t = [(TypeDegats::Feu, 1000.0)];
-        // Un coup toutes les 10 s : 1 × 0,1 × 4 / 1,25 = 0,32 actif.
+        // Un coup toutes les 10 s : 1 × 0,1 × 5 / 1,25 = 0,4 actif (ignite de 5 s depuis la 1.0).
         let r = calculer(&db, &coups(&t, 0.1), &Cible::default(), 1e12);
-        assert!((r[0].dps.valeur - 1000.0 * 0.2 * 1.25 * 0.32).abs() < 1e-9);
+        assert!((r[0].dps.valeur - 1000.0 * 0.2 * 1.25 * 0.4).abs() < 1e-9);
     }
 }

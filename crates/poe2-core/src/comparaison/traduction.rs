@@ -151,8 +151,10 @@ fn motifs() -> &'static Motifs {
         let n = r"(\d+(?:\.\d+)?)";
         let r = |s: String| Regex::new(&s).unwrap();
         Motifs {
+            // « more/less » : depuis la 1.0, les préfixes de dégâts des bâtons, baguettes et focus donnent des
+            // « more » (notes officielles ; texte exact et valeurs à confirmer avec RePoE 1.0).
             degats: r(format!(
-                r"^{n}% (increased|reduced) (?:(Spell|Attack|Elemental|Lightning|Fire|Cold|Chaos|Physical) )?Damage$"
+                r"^{n}% (increased|reduced|more|less) (?:(Spell|Attack|Elemental|Lightning|Fire|Cold|Chaos|Physical) )?Damage$"
             )),
             vitesse: r(format!(r"^{n}% (increased|reduced) (Cast|Attack) Speed$")),
             critique: r(format!(
@@ -387,12 +389,7 @@ pub fn traduire(ligne: &str, source: &str) -> Traduction {
                 .map(TypeDegats::stat_degats)
                 .unwrap_or_default(),
         };
-        return mods(vec![Modificateur::new(
-            stat,
-            TypeModificateur::Increased,
-            v,
-            source,
-        )]);
+        return mods(vec![Modificateur::new(stat, genre(&c[2]), v, source)]);
     }
     if let Some(c) = m.vitesse.captures(&l) {
         let stat = if &c[3] == "Attack" {
@@ -604,6 +601,20 @@ mod tests {
             Traduction::Mods(v) if v.len() == 1 => v.into_iter().next().unwrap(),
             autre => panic!("{ligne} : {autre:?}"),
         }
+    }
+
+    #[test]
+    fn degats_more_des_armes_de_lanceur_1_0() {
+        let m = un("40% more Spell Damage");
+        assert_eq!(m.stat, stats::SPELL_DAMAGE);
+        assert_eq!(m.kind, TypeModificateur::More);
+        assert_eq!(m.valeur, 40.0);
+        let l = un("30% more Lightning Damage");
+        assert_eq!(l.kind, TypeModificateur::More);
+        assert_eq!(
+            un("20% increased Spell Damage").kind,
+            TypeModificateur::Increased
+        );
     }
 
     #[test]

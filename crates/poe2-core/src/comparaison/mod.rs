@@ -168,7 +168,10 @@ pub fn emplacements(classe: &str) -> Option<(&'static [&'static str], &'static [
         "Staves" | "Warstaves" | "Quarterstaves" | "Two Hand Maces" | "Two Hand Swords"
         | "Two Hand Axes" => (W1, W2),
         "Bows" | "Crossbows" => (W1, &[]),
-        "Foci" | "Shields" | "Bucklers" | "Quivers" => (W2, &[]),
+        // 1.0 : les boucliers sont séparés en Tower Shields, Crest Shields et Targes
+        // (« Shields » reste pour les textes d'avant la 1.0).
+        "Foci" | "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers"
+        | "Quivers" => (W2, &[]),
         "Rings" => (&["Ring 1", "Ring 2"], &[]),
         "Amulets" => (&["Amulet"], &[]),
         "Belts" => (&["Belt"], &[]),

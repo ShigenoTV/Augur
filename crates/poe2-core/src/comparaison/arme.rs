@@ -5,7 +5,10 @@
 //! Sur une arme, ces lignes sont locales (elles ne valent que pour l'arme) :
 //! « Adds N to M <Type> Damage » (sans « to Attacks » ni « to Spells »),
 //! « N% increased Physical Damage », « N% increased Attack Speed » et
-//! « +N% to Critical Hit Chance ». La qualité ajoute ses points aux dégâts
+//! « +N% to Critical Hit Chance » (avant la 1.0) ou « N% increased Critical
+//! Hit Chance » (depuis la 1.0 : les mods de critique des armes martiales sont
+//! des « increased » locaux ; les deux formes coexistent car les anciennes
+//! armes gardent l'ancien mod). La qualité ajoute ses points aux dégâts
 //! physiques augmentés. Ces lignes sont retirées des mods globaux.
 
 use std::collections::BTreeMap;
@@ -24,6 +27,8 @@ pub enum Local {
     PhysiqueAugmente(f64),
     VitesseAttaque(f64),
     Critique(f64),
+    /// « N% increased Critical Hit Chance » local (armes martiales, 1.0).
+    CritiqueAugmente(f64),
 }
 
 struct Motifs {
@@ -31,6 +36,7 @@ struct Motifs {
     physique: Regex,
     vitesse: Regex,
     critique: Regex,
+    critique_augmente: Regex,
     qualite: Regex,
 }
 
@@ -46,6 +52,7 @@ fn motifs() -> &'static Motifs {
             physique: r(format!(r"^{n}% (increased|reduced) Physical Damage$")),
             vitesse: r(format!(r"^{n}% (increased|reduced) Attack Speed$")),
             critique: r(format!(r"^\+{n}% to Critical Hit Chance$")),
+            critique_augmente: r(format!(r"^{n}% (increased|reduced) Critical Hit Chance$")),
             qualite: r(r"^Quality: \+?(\d+)".to_string()),
         }
     })
@@ -77,6 +84,9 @@ pub fn local(ligne: &str) -> Option<Local> {
     }
     if let Some(c) = m.critique.captures(&l) {
         return Some(Local::Critique(v(&c[1])));
+    }
+    if let Some(c) = m.critique_augmente.captures(&l) {
+        return Some(Local::CritiqueAugmente(v(&c[1]) * signe(&c[2])));
     }
     None
 }
@@ -112,6 +122,7 @@ pub fn construire<'a>(
     let mut inc_phys = qualite;
     let mut vitesse = 0.0;
     let mut critique = base.critique;
+    let mut inc_critique = 0.0;
     for l in lignes {
         match local(l) {
             Some(Local::Ajoutes(t, min, max)) => {
@@ -122,6 +133,7 @@ pub fn construire<'a>(
             Some(Local::PhysiqueAugmente(v)) => inc_phys += v,
             Some(Local::VitesseAttaque(v)) => vitesse += v,
             Some(Local::Critique(v)) => critique += v,
+            Some(Local::CritiqueAugmente(v)) => inc_critique += v,
             None => {}
         }
     }
@@ -140,7 +152,8 @@ pub fn construire<'a>(
         base: nom_base.to_string(),
         degats,
         temps_attaque: base.temps_attaque / (1.0 + vitesse / 100.0).max(0.01),
-        critique,
+        // « increased » local : s'applique au critique de l'arme, « +% » compris.
+        critique: critique * (1.0 + inc_critique / 100.0).max(0.0),
     }
 }
 
@@ -196,6 +209,33 @@ mod tests {
     }
 
     #[test]
+    fn critique_local_augmente_1_0() {
+        // Mod de critique des armes martiales depuis la 1.0 (T1 57-66 %).
+        assert_eq!(
+            local("60% increased Critical Hit Chance"),
+            Some(Local::CritiqueAugmente(60.0))
+        );
+        let a = construire(
+            "Gemini Bow",
+            &arc(),
+            0.0,
+            ["60% increased Critical Hit Chance"],
+        );
+        assert!((a.critique - 8.0).abs() < 1e-9);
+        // Ancien mod (« +% ») et nouveau sur la même arme : le « +% » s'ajoute à la base, puis l'« increased ».
+        let b = construire(
+            "Gemini Bow",
+            &arc(),
+            0.0,
+            [
+                "+1% to Critical Hit Chance",
+                "50% increased Critical Hit Chance",
+            ],
+        );
+        assert!((b.critique - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn deux_armes_alternent() {
         let a = construire("Gemini Bow", &arc(), 0.0, []);
         let mut b = a.clone();
@@ -213,7 +253,8 @@ mod tests {
     fn global_n_est_pas_local() {
         assert_eq!(local("Adds 3 to 6 Fire Damage to Attacks"), None);
         assert_eq!(local("Adds 3 to 6 Fire Damage to Spells"), None);
-        assert_eq!(local("20% increased Critical Hit Chance"), None);
+        assert_eq!(local("20% increased Critical Hit Chance for Spells"), None);
+        assert_eq!(local("20% increased Critical Hit Chance for Attacks"), None);
         assert_eq!(qualite("Rarity: RARE\nX\nGemini Bow\nQuality: 20\n"), 20.0);
         assert_eq!(qualite("Quality: +17% (augmented)"), 17.0);
     }

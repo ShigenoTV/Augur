@@ -747,7 +747,7 @@ pub async fn refresh_forge_prices(
     store: State<'_, crate::settings::SettingsStore>,
     ligue: Option<String>,
 ) -> Result<poe2_core::forge::prix::TablePrix, AppError> {
-    // Sans ligue précisée : celle des Réglages (Forbidden Rites par défaut).
+    // Sans ligue précisée : celle des Réglages (Conquerors of Wraeclast par défaut).
     let ligue = ligue
         .map(|l| l.trim().to_string())
         .filter(|l| !l.is_empty())
