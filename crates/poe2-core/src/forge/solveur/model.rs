@@ -1368,10 +1368,16 @@ impl Model {
                     v = deux;
                 }
             }
-            Fracture if s.rarity == Rarity::Rare && n >= 4 && s.frac == 0 => {
-                let nf = n as f64;
+            // 1.0 : au moins 4 mods fracturables ; le mod Désécré (au plus un) ne peut pas être fracturé
+            Fracture
+                if s.rarity == Rarity::Rare
+                    && n - (s.desec != DESEC_NONE) as u32 >= 4
+                    && s.frac == 0 =>
+            {
+                let desec = s.desec != DESEC_NONE;
+                let nf = (n - desec as u32) as f64;
                 for k in 0..self.goal.len() {
-                    if s.held >> k & 1 == 1 {
+                    if s.held >> k & 1 == 1 && s.desec != DESEC_HELD + k as u8 {
                         v.push((
                             MacroState {
                                 frac: k as u8 + 1,
@@ -1381,7 +1387,11 @@ impl Model {
                         ));
                     }
                 }
-                let dead = (s.blocked.count_ones() + s.bad_p as u32 + s.bad_s as u32) as f64 / nf;
+                // le mod Désécré, s'il n'est pas un voulu, est compté dans `blocked` ou `bad_p`/`bad_s` : retiré
+                let desec_mort = (desec && s.desec >= DESEC_BLOCKED) as u32;
+                let dead = (s.blocked.count_ones() + s.bad_p as u32 + s.bad_s as u32 - desec_mort)
+                    as f64
+                    / nf;
                 if dead > 0.0 {
                     out.push(Tr {
                         to: self.restart,

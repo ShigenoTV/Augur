@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager};
 use crate::game::Game;
 
 /// Ligue poe.ninja utilisée quand le joueur n'en a pas choisi.
-pub const DEFAULT_LEAGUE: &str = "Forbidden Rites";
+pub const DEFAULT_LEAGUE: &str = "Conquerors of Wraeclast";
 /// Ligue PoE 1 par défaut : Standard ne disparaît pas à la fin d'une ligue temporaire.
 pub const DEFAULT_LEAGUE_POE1: &str = "Standard";
 
@@ -293,9 +293,9 @@ mod tests {
     #[test]
     fn ligue_choisie_ou_par_defaut() {
         let mut s = Settings::default();
-        assert_eq!(s.league(), "Forbidden Rites");
+        assert_eq!(s.league(), "Conquerors of Wraeclast");
         s.league = Some("  ".into());
-        assert_eq!(s.league(), "Forbidden Rites");
+        assert_eq!(s.league(), "Conquerors of Wraeclast");
         s.league = Some(" Standard ".into());
         assert_eq!(s.league(), "Standard");
         let s: Settings =

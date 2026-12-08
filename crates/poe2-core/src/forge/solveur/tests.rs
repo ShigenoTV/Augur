@@ -1019,3 +1019,44 @@ fn vaal_orb_pari_meme_cout_que_le_moteur() {
         rel * 100.0
     );
 }
+
+/// 1.0 : la Fracturing Orb demande 4 mods fracturables ; un mod Désécré ne compte pas et n'est jamais fracturé.
+#[test]
+fn fracture_ignore_le_mod_desecre() {
+    use rand::SeedableRng;
+    let pool = pool_desecration();
+    assert!(pool.affixes[64].desecrated && !pool.affixes[4].desecrated);
+    let fracture = match cur("fracture", CurrencyKind::Fracture, 1.0).kind {
+        ActionKind::Currency(c) => c,
+        _ => unreachable!(),
+    };
+    let objet = |idx: &[u16]| {
+        let mut it = ItemState::new(Rarity::Rare, 80);
+        for &i in idx {
+            it.push(Mod {
+                idx: i as AffixIdx,
+                fractured: false,
+                crafted: false,
+                desecrated: false,
+            });
+        }
+        it
+    };
+    let mut rng = rand::rngs::SmallRng::seed_from_u64(7);
+    // 3 mods ordinaires + 1 Désécré : refusée
+    let mut it = objet(&[0, 2, 4, 64]);
+    assert!(matches!(
+        pool.apply(&mut it, &fracture, &mut rng),
+        Outcome::NotApplicable
+    ));
+    // 4 mods ordinaires + 1 Désécré : acceptée, jamais sur le Désécré
+    for _ in 0..200 {
+        let mut it = objet(&[0, 2, 4, 5, 64]);
+        assert!(matches!(
+            pool.apply(&mut it, &fracture, &mut rng),
+            Outcome::Applied
+        ));
+        assert!(!it.mods()[4].fractured);
+        assert_eq!(it.mods().iter().filter(|m| m.fractured).count(), 1);
+    }
+}

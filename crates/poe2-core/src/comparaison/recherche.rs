@@ -320,7 +320,9 @@ pub fn categorie(classe: &str) -> Option<&'static str> {
         "Claws" => "weapon.claw",
         "Daggers" => "weapon.dagger",
         "Foci" => "armour.focus",
-        "Shields" => "armour.shield",
+        // 1.0 : trois classes de boucliers ; le filtre trade « armour.shield » est gardé pour
+        // les trois tant que RePoE/trade2 ne donnent pas de catégorie propre à chacune.
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" => "armour.shield",
         "Bucklers" => "armour.buckler",
         "Quivers" => "armour.quiver",
         "Rings" => "accessory.ring",
@@ -337,7 +339,16 @@ pub fn categorie(classe: &str) -> Option<&'static str> {
 fn est_armure(classe: &str) -> bool {
     matches!(
         classe,
-        "Gloves" | "Boots" | "Helmets" | "Body Armours" | "Shields" | "Bucklers" | "Foci"
+        "Gloves"
+            | "Boots"
+            | "Helmets"
+            | "Body Armours"
+            | "Shields"
+            | "Tower Shields"
+            | "Crest Shields"
+            | "Targes"
+            | "Bucklers"
+            | "Foci"
     )
 }
 
@@ -525,6 +536,14 @@ Implicits: 0
 +30% to Fire Resistance
 </Item>
 <ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot name="Ring 1" itemId="2"/></ItemSet>"#;
+
+    #[test]
+    fn classes_de_boucliers_1_0() {
+        for c in ["Shields", "Tower Shields", "Crest Shields", "Targes"] {
+            assert_eq!(categorie(c), Some("armour.shield"), "{c}");
+            assert!(est_armure(c), "{c}");
+        }
+    }
 
     #[test]
     fn modele_d_une_ligne() {

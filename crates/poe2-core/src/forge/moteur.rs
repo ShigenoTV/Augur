@@ -501,6 +501,17 @@ impl AffixPool {
         }
     }
 
+    /// Positions des mods qu'une Fracturing Orb peut fracturer : depuis la 1.0, un mod Désécré ne peut pas
+    /// l'être (« Desecrated Modifiers now state that they cannot be Fractured »).
+    pub(crate) fn fracturables(&self, item: &ItemState) -> Vec<usize> {
+        item.mods()
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| !(m.desecrated || self.affixes[m.idx as usize].desecrated))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
     /// Retire un affixe non fracturé (filtré par slot si Omen). `false` si aucun candidat.
     pub(crate) fn remove_random(
         &self,
@@ -726,7 +737,6 @@ impl AffixPool {
             force_slot: c.add_slot,
             ..Default::default()
         };
-        let n = item.len();
         if item.corrupted {
             return Outcome::NotApplicable;
         }
@@ -797,8 +807,14 @@ impl AffixPool {
                     );
                 }
             }
-            Fracture if item.rarity == Rarity::Rare && n >= 4 && !item.has_fractured() => {
-                let pos = rng.random_range(0..n);
+            // 1.0 : au moins 4 mods fracturables ; un mod Désécré ne peut pas être fracturé
+            Fracture
+                if item.rarity == Rarity::Rare
+                    && self.fracturables(item).len() >= 4
+                    && !item.has_fractured() =>
+            {
+                let f = self.fracturables(item);
+                let pos = f[rng.random_range(0..f.len())];
                 item.set_fractured(pos);
             }
             // un seul mod crafted par objet (0.5.0) : l'Essence est refusée tant qu'il en reste un

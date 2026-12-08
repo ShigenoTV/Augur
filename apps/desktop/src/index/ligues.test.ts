@@ -8,8 +8,8 @@ describe("optionsLigues", () => {
 
   it("garde la ligue enregistrée et se replie hors ligne", () => {
     expect(optionsLigues(["Runes of Aldur"], "Forbidden Rites")).toEqual(["Forbidden Rites", "Runes of Aldur"]);
-    expect(optionsLigues(null, "Forbidden Rites")).toEqual(["Forbidden Rites", "Standard"]);
-    expect(optionsLigues([], "Hardcore")).toEqual(["Hardcore", "Forbidden Rites", "Standard"]);
+    expect(optionsLigues(null, "Forbidden Rites")).toEqual(["Forbidden Rites", "Conquerors of Wraeclast", "Standard"]);
+    expect(optionsLigues([], "Hardcore")).toEqual(["Hardcore", "Conquerors of Wraeclast", "Standard"]);
   });
 });
 

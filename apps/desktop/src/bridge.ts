@@ -231,7 +231,7 @@ export type UpgradeSearch = {
 };
 
 /** Doit rester égale à DEFAULT_LEAGUE (src-tauri/src/settings.rs). */
-export const DEFAULT_LEAGUE = "Forbidden Rites";
+export const DEFAULT_LEAGUE = "Conquerors of Wraeclast";
 /** Doit rester égale à DEFAULT_LEAGUE_POE1 (src-tauri/src/settings.rs). */
 export const DEFAULT_LEAGUE_POE1 = "Standard";
 
