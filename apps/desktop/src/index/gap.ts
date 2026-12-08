@@ -80,3 +80,29 @@ export function sortItems(items: GapItem[]): GapItem[] {
     )
     .map((x) => x.item);
 }
+
+/**
+ * Emplacements où un craft peut rapprocher l'objet porté de la cible : un
+ * objet est équipé, la cible porte un objet non unique, et des mods manquent
+ * ou sont plus faibles. Dans l'ordre de la liste de l'écart.
+ */
+export function craftSlots(items: GapItem[]): GapItem[] {
+  return sortItems(items).filter(
+    (i) => i.status === "improve" && !i.targetUnique && i.current !== null && i.missingMods.length + i.weakerMods.length > 0,
+  );
+}
+
+/** Gain en % lisible : « +4,5 % », « +0,1 % », « = » sous 0,05 %. */
+export function formatGain(p: number | null): string {
+  if (p === null || !Number.isFinite(p)) return "—";
+  if (Math.abs(p) < 0.05) return "=";
+  const dec = Math.abs(p) < 10 ? 1 : 0;
+  const v = Math.abs(p).toLocaleString(locale(), { maximumFractionDigits: dec, minimumFractionDigits: dec });
+  return `${p > 0 ? "+" : "−"}${v} %`;
+}
+
+/** Budget saisi (« 50 », « 12,5 ») ; null s'il n'est pas un nombre positif. */
+export function readBudget(v: string): number | null {
+  const n = Number(v.trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}

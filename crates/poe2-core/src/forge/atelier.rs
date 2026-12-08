@@ -241,7 +241,10 @@ fn base<'a>(d: &'a DonneesForge, id: &str) -> Result<&'a BaseTable, ErreurAtelie
         .ok_or_else(|| ErreurAtelier::BaseInconnue(id.to_string()))
 }
 
-fn pool(id: &str, ilvl: u32) -> Result<(&'static DonneesForge, PoolBase), ErreurAtelier> {
+pub(crate) fn pool(
+    id: &str,
+    ilvl: u32,
+) -> Result<(&'static DonneesForge, PoolBase), ErreurAtelier> {
     if !(1..=100).contains(&ilvl) {
         return Err(ErreurAtelier::Niveau(ilvl));
     }
@@ -807,6 +810,18 @@ pub fn planifier(
     table: &TablePrix,
     annuler: &AtomicBool,
 ) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
+    planifier_avec(demande, table, annuler, ESSAIS_VERIFICATION)
+}
+
+/// [`planifier`] avec au plus `essais_max` crafts simulés pour la vérification (coût médian, chance
+/// de finir dans un budget) : le craft proposé de Copilot compare beaucoup de plans et se contente
+/// d'une simulation plus courte.
+pub fn planifier_avec(
+    demande: &DemandePlan,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+    essais_max: u64,
+) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
     let (d, pb) = pool(&demande.base_id, demande.ilvl)?;
     let ilvl = u8::try_from(demande.ilvl).map_err(|_| ErreurAtelier::Niveau(demande.ilvl))?;
     let pool = Arc::new(pb.pool.clone());
@@ -897,6 +912,7 @@ pub fn planifier(
             .retain(|l| l.id != "__base" || l.expected_count > 1e-9);
     }
     let (essais, max_pas) = taille_verification(&plan.shopping);
+    let essais = essais.min(essais_max.max(1));
     plan.mc = objet_mc.and_then(|item| {
         verify_policy(
             &model,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GapItem, GapReport } from "../bridge";
-import { formatStat, itemSummary, percentGap, pobSlotLabel, progress, sortItems } from "./gap";
+import { craftSlots, formatGain, formatStat, itemSummary, percentGap, pobSlotLabel, progress, readBudget, sortItems } from "./gap";
 
 const item = (over: Partial<GapItem>): GapItem => ({
   slot: "Helmet",
@@ -54,5 +54,28 @@ describe("écart actuel → cible", () => {
     expect(sortItems(items).map((i) => i.slot)).toEqual(["Belt", "Boots", "Gloves", "Helmet"]);
     const report = { items } as GapReport;
     expect(progress(report)).toEqual({ reached: 1, total: 4 });
+  });
+
+  it("liste les emplacements à crafter", () => {
+    const items = [
+      item({ slot: "Helmet", missingMods: ["a"] }),
+      item({ slot: "Gloves", status: "reached" }),
+      item({ slot: "Amulet", status: "otherItem", targetUnique: true }),
+      item({ slot: "Boots", status: "empty", current: null }),
+      item({ slot: "Belt", weakerMods: [{ target: "x", current: "y" }], missingMods: ["a", "b"] }),
+    ];
+    expect(craftSlots(items).map((i) => i.slot)).toEqual(["Belt", "Helmet"]);
+  });
+
+  it("formate le gain et lit le budget", () => {
+    expect(formatGain(4.5)).toBe("+4,5 %");
+    expect(formatGain(12.34)).toBe("+12 %");
+    expect(formatGain(0.01)).toBe("=");
+    expect(formatGain(-2)).toBe("−2,0 %");
+    expect(formatGain(null)).toBe("—");
+    expect(readBudget("50")).toBe(50);
+    expect(readBudget("12,5")).toBe(12.5);
+    expect(readBudget("0")).toBeNull();
+    expect(readBudget("abc")).toBeNull();
   });
 });

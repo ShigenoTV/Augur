@@ -1,6 +1,7 @@
 import { elementLabel, nt, t, tn } from "@augur/ui";
 import { useCallback, useEffect, useState } from "react";
 import { commands, isTauri, on, type BuildNumbers, type Game, type GapReport } from "../bridge";
+import { CraftProposal } from "./CraftProposal";
 import { formatStat, itemSummary, percentGap, pobSlotLabel, progress, sortItems } from "./gap";
 
 /**
@@ -110,6 +111,8 @@ export function GapCard({ game }: { game: Game }) {
           })}
         </ul>
       </div>
+
+      {game === "poe2" && <CraftProposal items={report.items} />}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

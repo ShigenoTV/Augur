@@ -59,6 +59,7 @@ fn main() {
             "import_target_code",
             "clear_target",
             "get_gap",
+            "propose_craft",
             "get_target_progress",
             "open_target_search",
             "set_upgrade_search_target",

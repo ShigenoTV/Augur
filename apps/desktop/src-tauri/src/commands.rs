@@ -609,6 +609,65 @@ pub fn get_gap(
     state.with_pair(game, |a, c| crate::gap::report(game, a, c))
 }
 
+/// Craft proposé selon budget (PoE 2) : depuis l'objet porté à `slot` vers
+/// l'objet de la cible, avec `budget` Exalted. Calcul de quelques secondes
+/// (un plan Forge par candidat, en parallèle), hors du fil de l'interface.
+#[tauri::command]
+pub async fn propose_craft(
+    state: State<'_, crate::character::CharacterState>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    slot: String,
+    budget: f64,
+) -> Result<poe2_core::forge::proposition::Proposition, AppError> {
+    if crate::game::active() != crate::game::Game::Poe2 {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Le craft proposé n'existe que pour PoE 2 pour l'instant.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Exalted.",
+        ));
+    }
+    let (actuel, cible) = state
+        .with_pair(crate::game::Game::Poe2, |a, c| (a.clone(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage actuel et un personnage cible dans Copilot.",
+            )
+        })?;
+    let table = prices.get();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::forge::proposition::proposer(
+            &actuel,
+            &cible,
+            &slot,
+            budget,
+            &table,
+            &std::sync::atomic::AtomicBool::new(false),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| {
+        let code = match e {
+            poe2_core::forge::proposition::ErreurProposition::Atelier(_) => {
+                crate::contracts::ErrorCode::Internal
+            }
+            _ => crate::contracts::ErrorCode::Unsupported,
+        };
+        app_error(code, e.to_string())
+    })
+}
+
 /// L'objet copié en dernier face à l'objet de la cible pour son emplacement
 /// (ligne « vers la cible » de l'overlay). `None` sans cible ou sans objet cible.
 #[tauri::command]

@@ -227,7 +227,7 @@ fn compte(emplacement: &str) -> bool {
 
 /// Lignes de mods d'un objet PoB : après la ligne « Implicits: N » si elle
 /// existe (les lignes d'avant sont l'en-tête), sinon tout le texte.
-fn lignes_objet(o: &ObjetPob) -> Vec<&str> {
+pub(crate) fn lignes_objet(o: &ObjetPob) -> Vec<&str> {
     let lignes: Vec<&str> = o.texte.lines().collect();
     match lignes.iter().position(|l| l.starts_with("Implicits:")) {
         Some(i) => lignes[i + 1..].to_vec(),
@@ -678,6 +678,85 @@ pub fn comparer_objet(
         }
     }
     meilleur.ok_or_else(|| ErreurComparaison::EmplacementNonSupporte(classe.to_string()))
+}
+
+/// Ce que rapporte un objet porté une fois modifié (craft proposé).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Amelioration {
+    /// DPS avant et après (`None` : compétence non calculée par le moteur).
+    pub dps: Option<(f64, f64)>,
+    pub ehp_avant: f64,
+    pub ehp_apres: f64,
+    pub approximatif: bool,
+}
+
+impl Amelioration {
+    /// Gain en % : DPS et EHP comptent autant (même règle que la recherche
+    /// d'upgrades) ; sans DPS calculé, seul l'EHP compte.
+    pub fn gain(&self) -> f64 {
+        let pct = |a: f64, b: f64| if a > 0.0 { (b / a - 1.0) * 100.0 } else { 0.0 };
+        self.dps.map_or(0.0, |(a, b)| pct(a, b)) + pct(self.ehp_avant, self.ehp_apres)
+    }
+
+    pub fn gain_dps(&self) -> Option<f64> {
+        self.dps
+            .map(|(a, b)| if a > 0.0 { (b / a - 1.0) * 100.0 } else { 0.0 })
+    }
+
+    pub fn gain_ehp(&self) -> f64 {
+        if self.ehp_avant > 0.0 {
+            (self.ehp_apres / self.ehp_avant - 1.0) * 100.0
+        } else {
+            0.0
+        }
+    }
+}
+
+/// L'objet porté à `emplacement`, avec ses lignes de mods remplacées par
+/// `lignes` : DPS et EHP avant et après, mêmes calculs que l'overlay.
+pub fn amelioration(
+    build: &BuildPob,
+    emplacement: &str,
+    lignes: &[String],
+) -> Result<Amelioration, ErreurComparaison> {
+    let o = build.objet(emplacement).ok_or_else(|| {
+        ErreurComparaison::EmplacementNonSupporte(format!("rien d'équipé en {emplacement}"))
+    })?;
+    let avant: Vec<&str> = lignes_objet(o);
+    let apres: Vec<&str> = lignes.iter().map(String::as_str).collect();
+    let qualite = arme::qualite(&o.texte);
+    let nom = o.nom.clone().unwrap_or_default();
+    let objet = ObjetCompare {
+        classe: "",
+        nom: &nom,
+        base: o.base.as_deref().or(o.nom.as_deref()),
+        qualite: Some(qualite),
+        lignes,
+        defenses: defense::DefensesLocales::depuis_texte_pob(&o.texte)
+            .recalculer(qualite, &avant, &apres),
+    };
+    let retires = [emplacement];
+    let bilan_avant = bilan_defense(build, &[], None);
+    let bilan_apres = bilan_defense(build, &retires, Some(&objet));
+    let d = defense::comparer(build, &bilan_avant, &bilan_apres);
+    let mut rapport = Rapport::default();
+    let dps_calcule = competence_comparee(build)
+        .filter(|(_, _, supportee)| *supportee)
+        .map(
+            |(groupe, gemme, _)| -> Result<(f64, f64), ErreurComparaison> {
+                let (p_avant, _) = modeliser(build, groupe, gemme, &[], None, &mut rapport)?;
+                let (p_apres, _) =
+                    modeliser(build, groupe, gemme, &retires, Some(&objet), &mut rapport)?;
+                Ok((dps(&p_avant)?.0, dps(&p_apres)?.0))
+            },
+        )
+        .transpose()?;
+    Ok(Amelioration {
+        dps: dps_calcule,
+        ehp_avant: d.avant.ehp(),
+        ehp_apres: d.apres.ehp(),
+        approximatif: !rapport.complet() || !d.etalonnee,
+    })
 }
 
 #[cfg(test)]

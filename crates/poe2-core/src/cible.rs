@@ -547,6 +547,19 @@ pub struct ObjetCible {
 /// Objet de la cible à l'emplacement `emplacement`.
 pub fn objet_cible(cible: &BuildPob, emplacement: &str) -> Option<ObjetCible> {
     let o = cible.objet(emplacement)?;
+    let base = o.base.clone().or_else(|| o.nom.clone());
+    Some(ObjetCible {
+        emplacement: emplacement.to_string(),
+        unique: unique(o).then(|| o.nom.clone()).flatten(),
+        base,
+        lignes: explicites(o).into_iter().map(|(_, l)| l).collect(),
+    })
+}
+
+/// Mods explicites d'un objet PoB (sans implicites, enchantements ni runes),
+/// plages résolues, avec leur rang parmi les lignes qui suivent « Implicits: »
+/// (toutes les lignes s'il n'y en a pas).
+pub fn explicites(o: &ObjetPob) -> Vec<(usize, String)> {
     let lignes: Vec<&str> = o.texte.lines().collect();
     let variante = lignes
         .iter()
@@ -559,23 +572,17 @@ pub fn objet_cible(cible: &BuildPob, emplacement: &str) -> Option<ObjetCible> {
             let n = lignes[i]["Implicits:".len()..].trim().parse().unwrap_or(0);
             (i + 1, n)
         });
-    let explicites = lignes[debut..]
+    lignes[debut..]
         .iter()
+        .enumerate()
         .skip(implicites)
-        .filter(|l| {
+        .filter(|(_, l)| {
             let t = l.trim_start();
             !(t.starts_with("{enchant}") || t.starts_with("{rune}") || t.starts_with("{implicit}"))
         })
-        .filter_map(|l| nettoyer(l, variante))
-        .filter(|l| !l.is_empty() && !ligne_ignoree(l))
-        .collect();
-    let base = o.base.clone().or_else(|| o.nom.clone());
-    Some(ObjetCible {
-        emplacement: emplacement.to_string(),
-        unique: unique(o).then(|| o.nom.clone()).flatten(),
-        base,
-        lignes: explicites,
-    })
+        .filter_map(|(i, l)| nettoyer(l, variante).map(|l| (i, l)))
+        .filter(|(_, l)| !l.is_empty() && !ligne_ignoree(l))
+        .collect()
 }
 
 // --- Gemmes ---------------------------------------------------------------

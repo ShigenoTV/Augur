@@ -54,6 +54,7 @@
     "allow-import-target-code",
     "allow-clear-target",
     "allow-get-gap",
+    "allow-propose-craft",
     "allow-get-forge-prices",
     "allow-set-forge-prices",
     "allow-reset-forge-prices",

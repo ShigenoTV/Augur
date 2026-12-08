@@ -91,6 +91,64 @@ impl DefensesLocales {
                 .filter_map(|l| l.split_once(':')),
         )
     }
+
+    /// Défenses de la même pièce quand ses lignes de mods passent de `avant` à
+    /// `apres` (craft d'un objet porté). Pour chaque défense : valeur = (base +
+    /// plat) × (1 + increased) × (1 + qualité) ; la base est retrouvée depuis
+    /// la valeur affichée et les lignes d'avant. Une défense absente reste à 0.
+    pub fn recalculer(&self, qualite: f64, avant: &[&str], apres: &[&str]) -> Self {
+        let q = 1.0 + qualite / 100.0;
+        let un = |valeur: f64, k: usize| {
+            if valeur <= 0.0 {
+                return valeur;
+            }
+            let (plat_a, inc_a) = locales(avant)[k];
+            let (plat_b, inc_b) = locales(apres)[k];
+            let base = valeur / ((1.0 + inc_a / 100.0) * q) - plat_a;
+            ((base + plat_b) * (1.0 + inc_b / 100.0) * q).max(0.0)
+        };
+        Self {
+            armure: un(self.armure, 0),
+            evasion: un(self.evasion, 1),
+            bouclier_energie: un(self.bouclier_energie, 2),
+        }
+    }
+}
+
+/// Plat et increased locaux (armure, évasion, bouclier) d'une pièce.
+fn locales(lignes: &[&str]) -> [(f64, f64); 3] {
+    let m = motifs();
+    let mut r = [(0.0, 0.0); 3];
+    let n = |s: &str| s.trim_start_matches('+').parse::<f64>().unwrap_or(0.0);
+    for ligne in lignes {
+        let l = nettoyer(ligne);
+        if let Some(c) = m.plat.captures(&l) {
+            let k = match &c[2] {
+                "Armour" => 0,
+                "Evasion Rating" => 1,
+                _ => 2,
+            };
+            r[k].0 += n(&c[1]);
+        } else if let Some(c) = m.increased.captures(&l) {
+            let v = if &c[2] == "reduced" {
+                -n(&c[1])
+            } else {
+                n(&c[1])
+            };
+            let cible = &c[3];
+            let tout = cible.contains("Defences");
+            if tout || cible.contains("Armour") {
+                r[0].1 += v;
+            }
+            if tout || cible.contains("Evasion") {
+                r[1].1 += v;
+            }
+            if tout || cible.contains("Energy Shield") {
+                r[2].1 += v;
+            }
+        }
+    }
+    r
 }
 
 /// Somme des lignes défensives d'un personnage.
@@ -450,6 +508,30 @@ pub fn comparer(build: &BuildPob, bilan_avant: &Bilan, bilan_apres: &Bilan) -> D
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn defenses_locales_recalculees_apres_un_craft() {
+        // Base 100 ES, +50 plat, 50 % increased, qualité 20 % : (100 + 50) × 1,5 × 1,2 = 270.
+        let l = DefensesLocales {
+            armure: 0.0,
+            evasion: 0.0,
+            bouclier_energie: 270.0,
+        };
+        let avant = [
+            "+50 to maximum Energy Shield",
+            "50% increased Energy Shield",
+        ];
+        let apres = [
+            "+50 to maximum Energy Shield",
+            "100% increased Energy Shield",
+            "+10% to Fire Resistance",
+        ];
+        let r = l.recalculer(20.0, &avant, &apres);
+        assert!((r.bouclier_energie - 360.0).abs() < 1e-6, "{r:?}");
+        assert_eq!(r.armure, 0.0);
+        // Rien ne change sans ligne défensive nouvelle.
+        assert!((l.recalculer(20.0, &avant, &avant).bouclier_energie - 270.0).abs() < 1e-6);
+    }
 
     fn bilan(lignes: &[&str]) -> Bilan {
         let mut b = Bilan::default();
