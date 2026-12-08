@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-propose-craft"
+description = "Enables the propose_craft command without any pre-configured scope."
+commands.allow = ["propose_craft"]
+
+[[permission]]
+identifier = "deny-propose-craft"
+description = "Denies the propose_craft command without any pre-configured scope."
+commands.deny = ["propose_craft"]

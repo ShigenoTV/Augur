@@ -387,6 +387,46 @@ export type GapReport = {
   };
 };
 
+/** Craft proposé selon budget (crates/poe2-core/src/forge/proposition.rs). */
+export type CraftModTarget = {
+  /** Mod de la cible. */
+  cible: string;
+  /** Valeur minimale obtenue (palier le plus faible accepté). */
+  minimum: string;
+  /** Ligne actuelle remplacée (mod plus faible) ; null : mod ajouté. */
+  remplace: string | null;
+};
+export type CraftProposed = {
+  mods: CraftModTarget[];
+  coutMoyen: number;
+  coutMedian: number | null;
+  coutP90: number | null;
+  chanceBudget: number | null;
+  gainDps: number | null;
+  gainEhp: number;
+  gain: number;
+  gainEspere: number;
+  premiereEtape: string | null;
+  peutAbimer: boolean;
+  demande: ForgePlanRequest;
+};
+export type CraftProposal = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  ilvl: number;
+  ilvlSuppose: boolean;
+  budget: number;
+  crafts: CraftProposed[];
+  candidats: number;
+  moinsCher: number | null;
+  atteints: string[];
+  horsBase: string[];
+  nonReconnus: string[];
+  dpsCalcule: boolean;
+  approximatif: boolean;
+};
+
 /** Objet copié face à l'objet cible de son emplacement (overlay). */
 export type TargetProgress = {
   slot: string;
@@ -938,6 +978,8 @@ export const commands = {
   clearTarget: () => invoke<void>("clear_target"),
   getGap: () => invoke<GapReport | null>("get_gap"),
   getTargetProgress: () => invoke<TargetProgress | null>("get_target_progress"),
+  proposeCraft: (slot: string, budget: number) =>
+    invoke<CraftProposal>("propose_craft", { slot, budget }),
   openTargetSearch: (slot: string | null) =>
     invoke<TargetSearch>("open_target_search", { slot }),
   setUpgradeSearchTarget: (enabled: boolean) =>

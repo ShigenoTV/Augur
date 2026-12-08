@@ -1002,4 +1002,56 @@ export const EN: Record<string, string> = {
   Maps: "Maps",
   Gain: "Profit",
   "Par heure": "Per hour",
+  "Craft proposé selon budget":
+    "Suggested craft for a budget",
+  "Augur part de l'objet porté et cherche les crafts qui le rapprochent de l'objet de la cible, avec la chance de finir dans ton budget et le gain de DPS et d'EHP.":
+    "Augur starts from the equipped item and looks for crafts that bring it closer to the target's item, with the chance to finish within your budget and the DPS and EHP gain.",
+  "Emplacement":
+    "Slot",
+  "Budget en exalts":
+    "Budget in exalts",
+  "Calcul…":
+    "Calculating…",
+  "Proposer":
+    "Suggest",
+  "Ou acheter":
+    "Or buy",
+  "Un plan de Forge par candidat : quelques secondes à une minute.":
+    "One Forge plan per candidate: a few seconds to a minute.",
+  "Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante.":
+    "Plan tracked in the Forge: copy the item in game (Ctrl+Alt+C) and the overlay gives the next step.",
+  "Depuis {objet} ({base}, niveau d'objet {ilvl}), budget {budget}.":
+    "From {objet} ({base}, item level {ilvl}), budget {budget}.",
+  "Aucun craft n'a une chance sur deux de finir avec ce budget.":
+    "No craft has an even chance of finishing within this budget.",
+  "Le moins cher demande environ {cout}.":
+    "The cheapest needs about {cout}.",
+  "{actuel} → {minimum} ou mieux":
+    "{actuel} → {minimum} or better",
+  "Ajouter {minimum} ou mieux":
+    "Add {minimum} or better",
+  "Coût moyen {cout}":
+    "Average cost {cout}",
+  "{chance} de finir dans le budget":
+    "{chance} chance to finish within budget",
+  "Gain {gain}":
+    "Gain {gain}",
+  "Première étape : {etape}":
+    "First step: {etape}",
+  "Le plan peut retirer des mods de l'objet ou repartir d'une base neuve s'il rate.":
+    "If it fails, the plan may remove mods from the item or restart from a fresh base.",
+  "Suivre dans la Forge":
+    "Track in the Forge",
+  "Déjà atteints (gardés par le plan) : {mods}":
+    "Already reached (kept by the plan): {mods}",
+  "Impossibles sur cette base : {mods}":
+    "Not possible on this base: {mods}",
+  "Lignes de l'objet non reconnues, comptées comme des mods sans intérêt : {mods}":
+    "Unrecognised item lines, counted as useless mods: {mods}",
+  "Niveau d'objet absent de l'export : {ilvl} supposé.":
+    "Item level missing from the export: {ilvl} assumed.",
+  "Augur ne calcule pas le DPS de cette compétence : seul l'EHP compte.":
+    "Augur doesn't calculate this skill's DPS: only EHP counts.",
+  "Gain approximatif : une partie du build n'est pas encore traduite.":
+    "Approximate gain: part of the build isn't translated yet.",
 };

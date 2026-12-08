@@ -241,7 +241,10 @@ fn base<'a>(d: &'a DonneesForge, id: &str) -> Result<&'a BaseTable, ErreurAtelie
         .ok_or_else(|| ErreurAtelier::BaseInconnue(id.to_string()))
 }
 
-fn pool(id: &str, ilvl: u32) -> Result<(&'static DonneesForge, PoolBase), ErreurAtelier> {
+pub(crate) fn pool(
+    id: &str,
+    ilvl: u32,
+) -> Result<(&'static DonneesForge, PoolBase), ErreurAtelier> {
     if !(1..=100).contains(&ilvl) {
         return Err(ErreurAtelier::Niveau(ilvl));
     }

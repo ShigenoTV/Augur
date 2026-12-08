@@ -31,6 +31,7 @@ pub mod moteur;
 pub mod ninja;
 pub mod objectif;
 pub mod prix;
+pub mod proposition;
 pub mod solveur;
 pub mod suivi;
 

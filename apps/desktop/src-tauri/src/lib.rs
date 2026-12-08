@@ -164,6 +164,7 @@ pub fn run() {
             commands::import_target_code,
             commands::clear_target,
             commands::get_gap,
+            commands::propose_craft,
             commands::get_target_progress,
             commands::open_target_search,
             commands::set_upgrade_search_target,
