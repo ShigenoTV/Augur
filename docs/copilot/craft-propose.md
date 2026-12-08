@@ -26,8 +26,9 @@ commande `propose_craft`, interface `apps/desktop/src/index/CraftProposal.tsx`.
 
 ## Limites connues
 
-- Calcul de quelques secondes à une minute (un plan par candidat, jusqu'à 21).
+- Calcul de quelques secondes : un plan par candidat (jusqu'à 21), en parallèle, avec 1 000 crafts
+  simulés chacun au lieu de 4 000 dans la Forge.
 - Les Rares ne sont pas cotés : la perte possible de l'objet s'affiche en alerte, pas en prix.
 - Mods non reconnus de l'objet porté : comptés comme des mods sans intérêt.
-- Mods fracturés de l'export PoB non repérés.
+- Mods fracturés : repérés par la balise `{fractured}` de l'export PoB.
 - PoE 1 (lot 3), sans cible (lot 2) et depuis l'overlay (lot 4) : pas encore faits.

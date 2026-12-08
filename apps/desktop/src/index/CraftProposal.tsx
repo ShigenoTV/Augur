@@ -1,7 +1,8 @@
 import { t } from "@augur/ui";
 import { useEffect, useState } from "react";
 import { commands, isAppError, isTauri, type CraftProposal as Proposal, type CraftProposed, type GapItem } from "../bridge";
-import { formatChanceBudget, formatEx } from "./forge";
+import { useCout } from "./devise";
+import { formatChanceBudget } from "./forge";
 import { craftSlots, formatGain, pobSlotLabel, readBudget } from "./gap";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
@@ -107,7 +108,7 @@ export function CraftProposal({ items }: { items: GapItem[] }) {
           {t("Ou acheter")}
         </button>
       </div>
-      {busy && <p className="text-xs text-text-subtle">{t("Un plan de Forge par candidat : quelques secondes à une minute.")}</p>}
+      {busy && <p className="text-xs text-text-subtle">{t("Un plan de Forge par candidat : quelques secondes.")}</p>}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
       {info && <p className="text-xs text-signal-gain">{info}</p>}
       {result && <Resultat p={result} onSuivre={(c) => void suivre(c)} />}
@@ -116,6 +117,7 @@ export function CraftProposal({ items }: { items: GapItem[] }) {
 }
 
 function Resultat({ p, onSuivre }: { p: Proposal; onSuivre: (c: CraftProposed) => void }) {
+  const formatEx = useCout();
   return (
     <div className="space-y-2">
       <p className="text-xs text-text-subtle">

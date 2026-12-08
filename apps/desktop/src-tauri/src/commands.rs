@@ -610,8 +610,8 @@ pub fn get_gap(
 }
 
 /// Craft proposé selon budget (PoE 2) : depuis l'objet porté à `slot` vers
-/// l'objet de la cible, avec `budget` Exalted. Calcul de quelques secondes à
-/// une minute (un plan Forge par candidat), hors du fil de l'interface.
+/// l'objet de la cible, avec `budget` Exalted. Calcul de quelques secondes
+/// (un plan Forge par candidat, en parallèle), hors du fil de l'interface.
 #[tauri::command]
 pub async fn propose_craft(
     state: State<'_, crate::character::CharacterState>,

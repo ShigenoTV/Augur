@@ -28,6 +28,7 @@ use super::suivi::gabarit;
 use crate::cible::{SEUIL_ATTEINT, explicites};
 use crate::comparaison::{self, lignes_objet};
 use crate::pob::{BuildPob, ObjetPob};
+use rayon::prelude::*;
 use regex::Regex;
 use serde::Serialize;
 use std::sync::OnceLock;
@@ -38,6 +39,9 @@ use thiserror::Error;
 pub const CHANCE_MINIMALE: f64 = 0.5;
 /// Crafts proposés au plus.
 pub const PROPOSES: usize = 3;
+/// Crafts simulés par candidat (chance de finir dans le budget, à 0,5 % près des quantiles) : un
+/// quart de la Forge, pour comparer une vingtaine de plans en quelques secondes.
+pub const ESSAIS: u64 = 1_000;
 /// Niveau d'objet supposé quand l'export de Path of Building ne le donne pas.
 pub const ILVL_SUPPOSE: u32 = 82;
 
@@ -300,7 +304,7 @@ fn texte_depart(
     ilvl: u32,
     pool: &AffixPool,
     reconnus: &[Reconnu],
-    explicites: &[String],
+    explicites: &[(String, bool)],
     inconnues: &[usize],
 ) -> String {
     let r = match rarete {
@@ -329,8 +333,13 @@ fn texte_depart(
             a.name,
             a.tier
         ));
-        for l in &explicites[m.lignes.clone()] {
-            t.push_str(l);
+        for i in m.lignes.clone() {
+            let (ligne, fracture) = &explicites[i];
+            t.push_str(ligne);
+            // Mod fracturé (« {fractured} » dans PoB) : la copie du jeu le marque ainsi.
+            if *fracture {
+                t.push_str(" (fractured)");
+            }
             t.push('\n');
         }
     }
@@ -351,7 +360,7 @@ fn texte_depart(
         t.push_str(&format!(
             "{{ {} Modifier \"?\" (Tier: 1) }}\n{}\n",
             cote(s),
-            explicites[i]
+            explicites[i].0
         ));
     }
     t
@@ -463,7 +472,15 @@ pub fn proposer(
         });
     }
 
-    let depart = texte_depart(&base, rarete, ilvl, pool, &reconnus, &lignes, &inconnues);
+    let raw: Vec<&str> = lignes_objet(o);
+    let marquees: Vec<(String, bool)> = expl
+        .iter()
+        .map(|(i, l)| {
+            let f = raw.get(*i).is_some_and(|r| r.contains("{fractured}"));
+            (l.clone(), f)
+        })
+        .collect();
+    let depart = texte_depart(&base, rarete, ilvl, pool, &reconnus, &marquees, &inconnues);
     let gardes: Vec<WantedAffix> = mods_cible
         .iter()
         .filter(|c| c.atteint)
@@ -478,117 +495,128 @@ pub fn proposer(
         }
     }
 
-    let raw: Vec<&str> = lignes_objet(o);
     let dps_calcule = comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
     let mut approximatif = !inconnues.is_empty() || ilvl_suppose;
-    let mut tous: Vec<CraftPropose> = Vec::new();
-    for s in &ensembles {
-        if annuler.load(Ordering::Relaxed) {
-            return Err(ErreurProposition::Interrompu);
-        }
-        // Mods à garder : ceux déjà atteints, et les plus faibles non visés à leur palier actuel
-        // (le plan ne doit pas les perdre).
-        let mut voulus = gardes.clone();
-        for &k in a_faire.iter().filter(|k| !s.contains(k)) {
-            if let Some(j) = mods_cible[k].actuel {
-                let a = &pool.affixes[reconnus[j].idx];
-                voulus.push(WantedAffix {
-                    group: a.group,
-                    family: a.family_id,
-                    max_tier: a.tier,
+    // Un plan Forge par candidat, en parallèle (le solveur est mono-fil, sa vérification déjà parallèle).
+    let resultats: Vec<Option<(CraftPropose, bool)>> = ensembles
+        .par_iter()
+        .map(|s| {
+            if annuler.load(Ordering::Relaxed) {
+                return None;
+            }
+            // Mods à garder : ceux déjà atteints, et les plus faibles non visés à leur palier actuel
+            // (le plan ne doit pas les perdre).
+            let mut voulus = gardes.clone();
+            for &k in a_faire.iter().filter(|k| !s.contains(k)) {
+                if let Some(j) = mods_cible[k].actuel {
+                    let a = &pool.affixes[reconnus[j].idx];
+                    voulus.push(WantedAffix {
+                        group: a.group,
+                        family: a.family_id,
+                        max_tier: a.tier,
+                    });
+                }
+            }
+            voulus.extend(s.iter().map(|&k| wanted(pool, &mods_cible[k])));
+            if voulus.len() > MAX_WANTED {
+                return None;
+            }
+            let demande = DemandePlan {
+                base_id: base.id.clone(),
+                ilvl,
+                voulus,
+                exclues: vec![],
+                objet_depart: Some(depart.clone()),
+            };
+            // Objectif inatteignable (trop de mods d'un côté…) : candidat écarté.
+            let Ok((r, _)) = atelier::planifier_avec(&demande, table, annuler, ESSAIS) else {
+                return None;
+            };
+            if !r.plan.expected_cost.is_finite() {
+                return None;
+            }
+            // Mods visés et lignes de l'objet obtenu.
+            let mut retirees: Vec<usize> = Vec::new();
+            let mut ajoutees: Vec<String> = Vec::new();
+            let mut mods = Vec::new();
+            for &k in s {
+                let c = &mods_cible[k];
+                let a = &pool.affixes[c.affixe];
+                let palier = paliers(pool, a, ilvl)
+                    .find(|b| b.tier == c.max_tier)
+                    .unwrap_or(a);
+                let min: Vec<String> = palier.text.lines().map(minimum).collect();
+                let remplace = c.actuel.map(|j| {
+                    let rec = &reconnus[j];
+                    retirees.extend(rec.lignes.clone().map(|i| expl[i].0));
+                    lignes[rec.lignes.clone()].join(" / ")
                 });
+                mods.push(ModVise {
+                    cible: c.texte.clone(),
+                    minimum: min.join(" / "),
+                    remplace,
+                });
+                ajoutees.extend(min);
             }
-        }
-        voulus.extend(s.iter().map(|&k| wanted(pool, &mods_cible[k])));
-        if voulus.len() > MAX_WANTED {
-            continue;
-        }
-        let demande = DemandePlan {
-            base_id: base.id.clone(),
-            ilvl,
-            voulus,
-            exclues: vec![],
-            objet_depart: Some(depart.clone()),
-        };
-        // Objectif inatteignable (trop de mods d'un côté…) : candidat écarté.
-        let Ok((r, _)) = atelier::planifier(&demande, table, annuler) else {
-            continue;
-        };
-        if !r.plan.expected_cost.is_finite() {
-            continue;
-        }
-        // Mods visés et lignes de l'objet obtenu.
-        let mut retirees: Vec<usize> = Vec::new();
-        let mut ajoutees: Vec<String> = Vec::new();
-        let mut mods = Vec::new();
-        for &k in s {
-            let c = &mods_cible[k];
-            let a = &pool.affixes[c.affixe];
-            let palier = paliers(pool, a, ilvl)
-                .find(|b| b.tier == c.max_tier)
-                .unwrap_or(a);
-            let min: Vec<String> = palier.text.lines().map(minimum).collect();
-            let remplace = c.actuel.map(|j| {
-                let rec = &reconnus[j];
-                retirees.extend(rec.lignes.clone().map(|i| expl[i].0));
-                lignes[rec.lignes.clone()].join(" / ")
+            let apres: Vec<String> = raw
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !retirees.contains(i))
+                .map(|(_, l)| (*l).to_string())
+                .chain(ajoutees)
+                .collect();
+            let gain = comparaison::amelioration(actuel, emplacement, &apres).ok();
+            let gain_approximatif = gain.as_ref().is_some_and(|g| g.approximatif);
+            let mc = r.plan.mc.as_ref();
+            let chance_budget = mc.map(|m| m.success_probability(budget));
+            let (gain_dps, gain_ehp, total) = gain
+                .as_ref()
+                .map_or((None, 0.0, 0.0), |g| (g.gain_dps(), g.gain_ehp(), g.gain()));
+            let chance = chance_budget.unwrap_or(if r.plan.expected_cost <= budget {
+                0.5
+            } else {
+                0.0
             });
-            mods.push(ModVise {
-                cible: c.texte.clone(),
-                minimum: min.join(" / "),
-                remplace,
+            let premiere_etape = match r.plan.nodes.get(&r.plan.root_id) {
+                Some(CraftNode::Action(n)) => Some(n.action.label.clone()),
+                _ => None,
+            };
+            let peut_abimer = r.plan.nodes.values().any(|n| match n {
+                CraftNode::Action(n) => {
+                    n.action.is_abandon
+                        || n.action
+                            .id
+                            .split('+')
+                            .any(|id| id.starts_with("chaos") || id == "annul")
+                }
+                CraftNode::Terminal(_) => false,
             });
-            ajoutees.extend(min);
-        }
-        let apres: Vec<String> = raw
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !retirees.contains(i))
-            .map(|(_, l)| (*l).to_string())
-            .chain(ajoutees)
-            .collect();
-        let gain = comparaison::amelioration(actuel, emplacement, &apres).ok();
-        if gain.as_ref().is_some_and(|g| g.approximatif) {
-            approximatif = true;
-        }
-        let mc = r.plan.mc.as_ref();
-        let chance_budget = mc.map(|m| m.success_probability(budget));
-        let (gain_dps, gain_ehp, total) = gain
-            .as_ref()
-            .map_or((None, 0.0, 0.0), |g| (g.gain_dps(), g.gain_ehp(), g.gain()));
-        let chance = chance_budget.unwrap_or(if r.plan.expected_cost <= budget {
-            0.5
-        } else {
-            0.0
-        });
-        let premiere_etape = match r.plan.nodes.get(&r.plan.root_id) {
-            Some(CraftNode::Action(n)) => Some(n.action.label.clone()),
-            _ => None,
-        };
-        let peut_abimer = r.plan.nodes.values().any(|n| match n {
-            CraftNode::Action(n) => {
-                n.action.is_abandon
-                    || n.action
-                        .id
-                        .split('+')
-                        .any(|id| id.starts_with("chaos") || id == "annul")
-            }
-            CraftNode::Terminal(_) => false,
-        });
-        tous.push(CraftPropose {
-            mods,
-            cout_moyen: r.plan.expected_cost,
-            cout_median: mc.map(|m| m.median_cost),
-            cout_p90: mc.map(|m| m.p90_cost),
-            chance_budget,
-            gain_dps,
-            gain_ehp,
-            gain: total,
-            gain_espere: chance * total,
-            premiere_etape,
-            peut_abimer,
-            demande,
-        });
+            Some((
+                CraftPropose {
+                    mods,
+                    cout_moyen: r.plan.expected_cost,
+                    cout_median: mc.map(|m| m.median_cost),
+                    cout_p90: mc.map(|m| m.p90_cost),
+                    chance_budget,
+                    gain_dps,
+                    gain_ehp,
+                    gain: total,
+                    gain_espere: chance * total,
+                    premiere_etape,
+                    peut_abimer,
+                    demande,
+                },
+                gain_approximatif,
+            ))
+        })
+        .collect();
+    if annuler.load(Ordering::Relaxed) {
+        return Err(ErreurProposition::Interrompu);
+    }
+    let mut tous: Vec<CraftPropose> = Vec::new();
+    for (c, approx) in resultats.into_iter().flatten() {
+        approximatif |= approx;
+        tous.push(c);
     }
     let candidats = tous.len();
     let moins_cher = tous
@@ -702,6 +730,46 @@ Implicits: 0
             minimum("+(120-149) to maximum Life"),
             "+120 to maximum Life"
         );
+    }
+
+    #[test]
+    fn copie_reconstruite_lue_par_forge() {
+        let b = atelier::bases()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.nom == "Twig Circlet")
+            .unwrap();
+        let (_, pb) = atelier::pool(&b.id, 82).unwrap();
+        let g: Vec<Vec<String>> = pb
+            .pool
+            .affixes
+            .iter()
+            .map(|a| a.text.lines().map(gabarit).collect())
+            .collect();
+        let lignes = vec![
+            "+90 to maximum Life".to_string(),
+            "+32% to Fire Resistance".to_string(),
+            "Truc inconnu".to_string(),
+        ];
+        let (r, inconnues) = reconnaitre(&pb.pool, &g, &lignes);
+        let t = texte_depart(
+            &b,
+            Rarity::Rare,
+            82,
+            &pb.pool,
+            &r,
+            &lignes
+                .iter()
+                .zip([true, false, false])
+                .map(|(l, f)| (l.clone(), f))
+                .collect::<Vec<_>>(),
+            &inconnues,
+        );
+        let o = atelier::analyser_objet(&t).unwrap();
+        assert_eq!(o.mods.len(), 3, "{t}");
+        assert!(o.mods[0].reconnu && o.mods[0].fracture, "{:?}", o.mods);
+        assert!(o.mods[1].reconnu && !o.mods[1].fracture);
+        assert!(!o.mods[2].reconnu);
     }
 
     #[test]

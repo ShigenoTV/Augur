@@ -1016,8 +1016,8 @@ export const EN: Record<string, string> = {
     "Suggest",
   "Ou acheter":
     "Or buy",
-  "Un plan de Forge par candidat : quelques secondes à une minute.":
-    "One Forge plan per candidate: a few seconds to a minute.",
+  "Un plan de Forge par candidat : quelques secondes.":
+    "One Forge plan per candidate: a few seconds.",
   "Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante.":
     "Plan tracked in the Forge: copy the item in game (Ctrl+Alt+C) and the overlay gives the next step.",
   "Depuis {objet} ({base}, niveau d'objet {ilvl}), budget {budget}.":
@@ -1054,4 +1054,10 @@ export const EN: Record<string, string> = {
     "Augur doesn't calculate this skill's DPS: only EHP counts.",
   "Gain approximatif : une partie du build n'est pas encore traduite.":
     "Approximate gain: part of the build isn't translated yet.",
+  "Memory Strands de la base : les monnaies qui relancent des mods ne tirent que les meilleurs tiers, et en consomment au passage. Un objet de départ qui en affiche les remplace. Calcul plus long avec des Strands.":
+    "Base Memory Strands: currencies that reroll mods only roll the best tiers, and use some up along the way. A starting item that shows some replaces them. Slower calculation with Strands.",
+  "Memory Strands":
+    "Memory Strands",
+  "{n}+ Memory Strands":
+    "{n}+ Memory Strands",
 };

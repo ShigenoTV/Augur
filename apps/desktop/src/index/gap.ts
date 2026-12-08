@@ -96,7 +96,8 @@ export function craftSlots(items: GapItem[]): GapItem[] {
 export function formatGain(p: number | null): string {
   if (p === null || !Number.isFinite(p)) return "—";
   if (Math.abs(p) < 0.05) return "=";
-  const v = Math.abs(p).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: Math.abs(p) < 10 ? 1 : 0 });
+  const dec = Math.abs(p) < 10 ? 1 : 0;
+  const v = Math.abs(p).toLocaleString(locale(), { maximumFractionDigits: dec, minimumFractionDigits: dec });
   return `${p > 0 ? "+" : "−"}${v} %`;
 }
 
