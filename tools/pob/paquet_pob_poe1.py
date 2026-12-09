@@ -13,8 +13,7 @@ porté. Ce script prépare le paquet allégé que la crate `pob-poe1` embarque :
 
 Usage : python tools/pob/paquet_pob_poe1.py [--ref <tag ou commit>]
 
-La version par défaut est un commit de la branche `dev` : la dernière version
-publiée (2.67.2, août 2026) ne connaît pas encore l'arbre de la 3.30.
+La version par défaut est la v2.69.1 (06/12/2026, arbre 3.30).
 Sortie : crates/pob-poe1/paquet/pob-poe1.tar.gz et crates/pob-poe1/paquet/VERSION
 """
 
@@ -31,8 +30,8 @@ import tempfile
 from pathlib import Path
 
 DEPOT = "https://github.com/PathOfBuildingCommunity/PathOfBuilding.git"
-# Branche dev du 14/11/2026 (arbre 3.30 Covens of Umbra).
-REF_PAR_DEFAUT = "303c104ac4dbc116b99f36c87e6a4ad27640d719"
+# Version publiée du 06/12/2026 (arbre 3.30 Covens of Umbra).
+REF_PAR_DEFAUT = "v2.69.1"
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "crates" / "pob-poe1" / "paquet"
 
