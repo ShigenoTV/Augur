@@ -427,6 +427,30 @@ export type CraftProposal = {
   approximatif: boolean;
 };
 
+/** Quel mod reforger : un mod d'un rare porté et ce que coûterait sa perte (en %). */
+export type ReforgeMod = {
+  texte: string;
+  cote: "prefix" | "suffix" | null;
+  palier: number | null;
+  fracture: boolean;
+  /** Mod de l'établi (PoE 1). */
+  etabli: boolean;
+  perteDps: number | null;
+  perteEhp: number;
+  perte: number;
+  /** Forge : l'objet porté comme départ, les autres mods à garder (PoE 2). */
+  demande: ForgePlanRequest | null;
+};
+export type ReforgeItem = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  /** Du moins coûteux au plus coûteux à perdre ; les fracturés à la fin. */
+  mods: ReforgeMod[];
+  dpsCalcule: boolean;
+  approximatif: boolean;
+};
+
 /** Objet copié face à l'objet cible de son emplacement (overlay). */
 export type TargetProgress = {
   slot: string;
@@ -978,6 +1002,7 @@ export const commands = {
   clearTarget: () => invoke<void>("clear_target"),
   getGap: () => invoke<GapReport | null>("get_gap"),
   getTargetProgress: () => invoke<TargetProgress | null>("get_target_progress"),
+  rankReforgeMods: () => invoke<ReforgeItem[]>("rank_reforge_mods"),
   proposeCraft: (slot: string, budget: number) =>
     invoke<CraftProposal>("propose_craft", { slot, budget }),
   openTargetSearch: (slot: string | null) =>

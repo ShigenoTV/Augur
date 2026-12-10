@@ -147,6 +147,42 @@ impl Comparaison {
     }
 }
 
+/// Un mod explicite d'un rare porté, et le build recalculé sans lui.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModRetire {
+    pub line: String,
+    #[serde(default)]
+    pub prefix: bool,
+    #[serde(default)]
+    pub suffix: bool,
+    #[serde(default)]
+    pub fractured: bool,
+    /// Mod de l'établi (se retire et se repose à l'établi).
+    #[serde(default)]
+    pub crafted: bool,
+    pub after: Resume,
+}
+
+/// Un rare porté et ses mods retirés un à un.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ObjetRetire {
+    /// Emplacement PoB (« Helmet », « Ring 1 »…).
+    pub slot: String,
+    pub name: Option<String>,
+    pub base: Option<String>,
+    pub mods: Vec<ModRetire>,
+}
+
+/// « Quel mod reforger » : le build tel quel et, pour chaque rare porté, sans chacun de ses mods.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Reforge {
+    pub before: Resume,
+    #[serde(default)]
+    pub items: Vec<ObjetRetire>,
+    #[serde(default)]
+    pub compute_ms: u32,
+}
+
 type Reponse<T> = mpsc::Sender<Result<T, ErreurPob>>;
 
 /// Recherche d'upgrades générée par PoB pour un emplacement.
@@ -172,6 +208,7 @@ enum Demande {
     Charger(String, Reponse<InfoBuild>),
     Comparer(String, Reponse<Comparaison>),
     Upgrade(String, Option<Budget>, Reponse<RechercheUpgrade>),
+    Reforge(Reponse<Reforge>),
 }
 
 /// Poignée vers le thread qui possède Path of Building.
@@ -253,6 +290,22 @@ impl Moteur {
     }
 }
 
+impl Moteur {
+    /// Chaque rare porté par le build chargé, recalculé sans chacun de ses mods explicites.
+    /// Un calcul par mod : quelques secondes pour tout l'équipement.
+    pub fn reforge(&self) -> Result<Reforge, ErreurPob> {
+        if self
+            .charge
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_none()
+        {
+            return Err(ErreurPob::SansBuild);
+        }
+        self.envoyer(Demande::Reforge)
+    }
+}
+
 fn boucle(cache: &Path, rx: mpsc::Receiver<Demande>) {
     let pob = demarrer_pob(cache);
     if let Err(e) = &pob {
@@ -268,6 +321,12 @@ fn boucle(cache: &Path, rx: mpsc::Receiver<Demande>) {
             }
             (Err(e), Demande::Upgrade(_, _, r)) => {
                 let _ = r.send(Err(e.clone()));
+            }
+            (Err(e), Demande::Reforge(r)) => {
+                let _ = r.send(Err(e.clone()));
+            }
+            (Ok(lua), Demande::Reforge(r)) => {
+                let _ = r.send(reforge(lua));
             }
             (Ok(lua), Demande::Upgrade(slot, budget, r)) => {
                 let _ = r.send(upgrade(lua, &slot, budget));
@@ -438,6 +497,13 @@ fn comparer(lua: &Lua, texte: &str) -> Result<Comparaison, ErreurPob> {
         slots: brut.slots,
         compute_ms: debut.elapsed().as_millis().min(u128::from(u32::MAX)) as u32,
     })
+}
+
+fn reforge(lua: &Lua) -> Result<Reforge, ErreurPob> {
+    let debut = Instant::now();
+    let mut r: Reforge = appel(lua, "augur_reforge", "")?;
+    r.compute_ms = debut.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+    Ok(r)
 }
 
 fn upgrade(lua: &Lua, slot: &str, budget: Option<Budget>) -> Result<RechercheUpgrade, ErreurPob> {

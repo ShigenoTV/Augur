@@ -258,3 +258,43 @@ function augur_upgrade_query(args)
 	end
 	return { query = requete, stats = libelles, filters = #poids }
 end
+
+-- Quel mod reforger : pour chaque rare porté (hors arme de rechange, flasques,
+-- jewels), chaque mod explicite est retiré à tour de rôle et le build recalculé
+-- avec l'objet ainsi amputé. Le classement se fait côté Augur.
+local function emplacement_reforgeable(nom)
+	return not (nom:find("Swap") or nom:find("Flask") or nom:find("Abyssal") or nom:find("Jewel"))
+end
+
+function augur_reforge()
+	if not build then error("Aucun build chargé.", 0) end
+	local calcFunc, avant = build.calcsTab:GetMiscCalculator()
+	avant = calcFunc({}, true)
+	local res = { before = resume(avant), items = {} }
+	for _, slot in ipairs(build.itemsTab.orderedSlots) do
+		local nom = slot.slotName
+		local porte = build.itemsTab.items[slot.selItemId]
+		if porte and not slot.nodeId and emplacement_reforgeable(nom) and porte.rarity == "RARE"
+			and not porte.corrupted and #porte.explicitModLines >= 2 then
+			local entree = { slot = nom, name = porte.name, base = porte.baseName, mods = {} }
+			for i, ml in ipairs(porte.explicitModLines) do
+				local copie = new("Item"):Item(porte:BuildRaw())
+				table.remove(copie.explicitModLines, i)
+				copie:BuildAndParseRaw()
+				copie:BuildModList()
+				local apres = calcFunc({ repSlotName = nom, repItem = copie }, true)
+				table.insert(entree.mods, {
+					line = ml.line,
+					prefix = ml.prefix and true or false,
+					suffix = ml.suffix and true or false,
+					fractured = ml.fractured and true or false,
+					crafted = ml.crafted and true or false,
+					after = resume(apres),
+				})
+			end
+			table.insert(res.items, entree)
+		end
+	end
+	if #res.items == 0 then res.items = nil end
+	return res
+end

@@ -25,7 +25,8 @@ import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
 import { LangueCard, LeagueCard, OverlayCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
-import { ForgeCard } from "./ForgeCard";
+import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
+import { ReforgeCard } from "./ReforgeCard";
 import { ForgePoe1Card } from "./ForgePoe1Card";
 import { LedgerCard } from "./LedgerCard";
 import { StashCard } from "./StashCard";
@@ -138,6 +139,7 @@ function App() {
   const [dernier, setDernier] = useState<{ item: ParsedItem; a: Date } | null>(null);
   const [page, setPage] = useState<PageId>(pageInitiale);
   const [erreurJeu, setErreurJeu] = useState<string | null>(null);
+  const [forgeDemande, setForgeDemande] = useState<ForgeExternalRequest | null>(null);
   const updates = useUpdates();
   const affichage = useAffichage();
   const affichagePoe1 = useAffichagePoe1();
@@ -368,6 +370,16 @@ function App() {
             <Card title={t("Écart actuel → cible")}>
               <GapCard key={game} game={game} />
             </Card>
+            <Card title={t("Quel mod reforger ?")}>
+              <ReforgeCard
+                key={game}
+                game={game}
+                onForge={(demande) => {
+                  setForgeDemande({ demande });
+                  ouvrir("forge");
+                }}
+              />
+            </Card>
             <div className="grid grid-cols-2 gap-4">
               <Card title={t("Raccourcis")}>
                 <ul className="space-y-2 text-sm text-text-muted">
@@ -409,7 +421,7 @@ function App() {
           </div>
 
           <div hidden={page !== "forge" || poe1}>
-            <ForgeCard ligue={settings?.league ?? null} onReglages={() => ouvrir("reglages")} />
+            <ForgeCard ligue={settings?.league ?? null} onReglages={() => ouvrir("reglages")} demandeExterne={forgeDemande} />
           </div>
 
           <div hidden={page !== "forge" || !poe1}>

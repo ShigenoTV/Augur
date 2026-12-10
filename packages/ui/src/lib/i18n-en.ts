@@ -1060,4 +1060,36 @@ export const EN: Record<string, string> = {
     "Memory Strands",
   "{n}+ Memory Strands":
     "{n}+ Memory Strands",
+  "palier {n}":
+    "tier {n}",
+  "établi":
+    "crafting bench",
+  "fracturé, ne se retire pas":
+    "fractured, can't be removed",
+  "Augur retire un à un les mods de chaque objet rare porté et recalcule le DPS et l'EHP. Le premier mod de la liste est celui qui coûte le moins à perdre : c'est lui à reforger.":
+    "Augur removes the mods of each equipped rare item one at a time and recalculates DPS and EHP. The first mod in the list costs the least to lose: that's the one to reforge.",
+  "Recalculer":
+    "Recalculate",
+  "Classer les mods":
+    "Rank the mods",
+  "Path of Building recalcule le personnage sans chaque mod : quelques secondes.":
+    "Path of Building recalculates the character without each mod: a few seconds.",
+  "Aucun objet rare non corrompu avec au moins deux mods n'est porté.":
+    "No uncorrupted rare item with at least two mods is equipped.",
+  "Masquer":
+    "Hide",
+  "À reforger : {mod}":
+    "To reforge: {mod}",
+  "DPS {p}":
+    "DPS {p}",
+  "EHP {p}":
+    "EHP {p}",
+  "Reforger dans la Forge":
+    "Reforge in Forge",
+  "DPS non calculé pour cette compétence : seul l'EHP compte.":
+    "DPS not calculated for this skill: only EHP counts.",
+  "Approximatif : des lignes de l'objet ou du personnage ne sont pas toutes comprises.":
+    "Approximate: some lines of the item or character aren't understood.",
+  "Quel mod reforger ?":
+    "Which mod to reforge?",
 };

@@ -301,6 +301,72 @@ fn pob_slot(id: &str) -> String {
     .to_string()
 }
 
+/// « Quel mod reforger » en PoE 1 : PoB recalcule le build sans chacun des mods
+/// explicites de chaque rare porté ; Augur classe comme en PoE 2 (perte de DPS +
+/// perte d'EHP, en %). Une ligne = un mod (PoB ne dit pas quelles lignes forment
+/// un mod hybride). Bloquant : un calcul par mod.
+pub fn reforge(
+    app: &AppHandle,
+) -> Result<Vec<poe2_core::forge::reforge::ObjetAReforger>, AppError> {
+    assurer_build(app).map_err(erreur)?;
+    let moteur = app.state::<Poe1Calc>().inner().moteur(app);
+    let r = moteur.reforge().map_err(erreur)?;
+    log::info!(
+        "mod à reforger PoE 1 : {} objets en {} ms",
+        r.items.len(),
+        r.compute_ms
+    );
+    Ok(classer_reforge(&r))
+}
+
+fn classer_reforge(r: &pob_poe1::Reforge) -> Vec<poe2_core::forge::reforge::ObjetAReforger> {
+    use poe2_core::forge::reforge::{ModAReforger, ObjetAReforger, pertes, trier};
+    let avant = &r.before;
+    let mut objets: Vec<ObjetAReforger> = r
+        .items
+        .iter()
+        .map(|o| {
+            let mut mods: Vec<ModAReforger> = o
+                .mods
+                .iter()
+                .map(|m| {
+                    let (perte_dps, perte_ehp, perte) =
+                        pertes((avant.dps(), m.after.dps()), (avant.ehp, m.after.ehp));
+                    ModAReforger {
+                        texte: m.line.clone(),
+                        cote: if m.prefix {
+                            Some("prefix")
+                        } else if m.suffix {
+                            Some("suffix")
+                        } else {
+                            None
+                        },
+                        palier: None,
+                        fracture: m.fractured,
+                        etabli: m.crafted,
+                        perte_dps,
+                        perte_ehp,
+                        perte,
+                        demande: None,
+                    }
+                })
+                .collect();
+            trier(&mut mods);
+            let base = o.base.clone().unwrap_or_default();
+            ObjetAReforger {
+                emplacement: o.slot.clone(),
+                objet: o.name.clone().unwrap_or_else(|| base.clone()),
+                base,
+                mods,
+                dps_calcule: avant.dps() > 0.0,
+                approximatif: false,
+            }
+        })
+        .collect();
+    poe2_core::forge::reforge::ordonner(&mut objets);
+    objets
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

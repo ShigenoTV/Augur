@@ -1,5 +1,5 @@
 import { nt, StatePanel, t } from "@augur/ui";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   commands,
   DEFAULT_LEAGUE,
@@ -961,6 +961,9 @@ function PlanView({
   );
 }
 
+/** Demande envoyée à la Forge depuis une autre page ; un nouvel objet par clic. */
+export type ForgeExternalRequest = { demande: ForgePlanRequest };
+
 /**
  * Forge : choisir une base et un objectif, obtenir la stratégie au meilleur coût espéré (solveur
  * exact du cœur Rust) avec ses quantiles et ses achats.
@@ -968,9 +971,12 @@ function PlanView({
 export function ForgeCard({
   ligue,
   onReglages,
+  demandeExterne = null,
 }: {
   ligue: string | null;
   onReglages?: () => void;
+  /** Demande venue d'ailleurs (Copilot, « Reforger dans la Forge ») : remplit le formulaire. */
+  demandeExterne?: ForgeExternalRequest | null;
 }) {
   const [bases, setBases] = useState<ForgeBase[]>([]);
   const [catalogue, setCatalogue] = useState<ForgeCatalogueEntry[]>([]);
@@ -1112,14 +1118,15 @@ export function ForgeCard({
     if (demandeCalculee) await calculer(demandeCalculee);
   }
 
-  function rouvrir(e: ForgeHistoryEntry) {
-    const b = bases.find((x) => x.id === e.demande.baseId);
+  /** Remplit le formulaire avec une demande (base, objectif, objet de départ), sans calculer. */
+  function remplir(demande: ForgePlanRequest) {
+    const b = bases.find((x) => x.id === demande.baseId);
     if (b) setClasse(b.classe);
-    setBaseId(e.demande.baseId);
-    setIlvl(e.demande.ilvl);
-    setVoulus(e.demande.voulus);
-    setExclues(e.demande.exclues);
-    const texte = e.demande.objetDepart;
+    setBaseId(demande.baseId);
+    setIlvl(demande.ilvl);
+    setVoulus(demande.voulus);
+    setExclues(demande.exclues);
+    const texte = demande.objetDepart;
     setDepart(null);
     if (texte) {
       void commands
@@ -1128,8 +1135,24 @@ export function ForgeCard({
         .catch(() => undefined);
     }
     setOnglet("plan");
+  }
+
+  function rouvrir(e: ForgeHistoryEntry) {
+    remplir(e.demande);
     void calculer(e.demande);
   }
+
+  // « Reforger dans la Forge » (Copilot) : l'objet porté comme départ et ses autres mods à
+  // garder ; le joueur ajoute le mod qu'il veut à la place. Une fois les bases chargées.
+  const appliquee = useRef<ForgeExternalRequest | null>(null);
+  useEffect(() => {
+    if (!demandeExterne || appliquee.current === demandeExterne || bases.length === 0) return;
+    appliquee.current = demandeExterne;
+    setResult(null);
+    setDemandeCalculee(null);
+    remplir(demandeExterne.demande);
+    // remplir ne dépend que des bases.
+  }, [demandeExterne, bases]);
 
   async function supprimer(e: ForgeHistoryEntry) {
     try {

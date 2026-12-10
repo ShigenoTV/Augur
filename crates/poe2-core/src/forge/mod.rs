@@ -32,6 +32,7 @@ pub mod ninja;
 pub mod objectif;
 pub mod prix;
 pub mod proposition;
+pub mod reforge;
 pub mod solveur;
 pub mod suivi;
 

@@ -176,16 +176,16 @@ fn minimum(texte: &str) -> String {
 
 /// Un mod de l'objet rapproché d'un affixe du pool.
 #[derive(Clone, Debug)]
-struct Reconnu {
-    idx: usize,
+pub(super) struct Reconnu {
+    pub(super) idx: usize,
     /// Rangs des lignes dans la liste des explicites.
-    lignes: std::ops::Range<usize>,
+    pub(super) lignes: std::ops::Range<usize>,
 }
 
 /// Rapproche les lignes explicites d'un objet des affixes du pool : texte sans nombres identique
 /// (mods sur plusieurs lignes d'abord), puis palier dont les plages contiennent les valeurs (le plus
 /// proche sinon). Renvoie les mods reconnus et les rangs des lignes non reconnues.
-fn reconnaitre(
+pub(super) fn reconnaitre(
     pool: &AffixPool,
     gabarits: &[Vec<String>],
     lignes: &[String],
@@ -280,7 +280,7 @@ struct ModCible {
     atteint: bool,
 }
 
-fn rarete(o: &ObjetPob) -> Option<Rarity> {
+pub(super) fn rarete(o: &ObjetPob) -> Option<Rarity> {
     match o.rarete.as_deref()? {
         "NORMAL" => Some(Rarity::Normal),
         "MAGIC" => Some(Rarity::Magic),
@@ -289,7 +289,7 @@ fn rarete(o: &ObjetPob) -> Option<Rarity> {
     }
 }
 
-fn ilvl(o: &ObjetPob) -> Option<u32> {
+pub(super) fn ilvl(o: &ObjetPob) -> Option<u32> {
     o.texte
         .lines()
         .find_map(|l| l.trim().strip_prefix("Item Level:"))
@@ -298,7 +298,7 @@ fn ilvl(o: &ObjetPob) -> Option<u32> {
 }
 
 /// Texte de copie avancée (Ctrl+Alt+C) de l'objet porté, pour repartir de lui dans Forge.
-fn texte_depart(
+pub(super) fn texte_depart(
     base: &atelier::BaseForge,
     rarete: Rarity,
     ilvl: u32,
