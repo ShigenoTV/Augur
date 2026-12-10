@@ -533,6 +533,12 @@ pub fn parser(texte: &str) -> Result<Objet, ErreurParse> {
         (Rarete::Rare | Rarete::Unique, n) if n >= 2 => (Some(noms[0].clone()), noms[1].clone()),
         _ => (None, noms[0].clone()),
     };
+    // Le jeu préfixe de « Superior » le nom des objets normaux (et magiques) à qualité > 0 ; aucune base
+    // ne commence par ce mot, on le retire pour retrouver le type de base.
+    let base = match base.strip_prefix("Superior ") {
+        Some(reste) if !reste.trim().is_empty() => reste.trim().to_string(),
+        _ => base,
+    };
 
     let mut o = Objet {
         classe,
@@ -660,6 +666,16 @@ pub fn parser(texte: &str) -> Result<Objet, ErreurParse> {
 #[cfg(test)]
 mod tests_qualite {
     use super::*;
+
+    #[test]
+    fn superior_retire_du_nom_de_base() {
+        let normal = "Item Class: Body Armours\nRarity: Normal\nSuperior Maraketh Cuirass\n--------\nQuality: +11% (augmented)\n--------\nItem Level: 34\n";
+        let o = parser(normal).unwrap();
+        assert_eq!(o.base, "Maraketh Cuirass");
+        assert_eq!(o.qualite, Some(11));
+        let magique = "Item Class: Rings\nRarity: Magic\nSuperior Humming Sapphire Ring\n--------\nItem Level: 34\n";
+        assert_eq!(parser(magique).unwrap().base, "Humming Sapphire Ring");
+    }
 
     /// Amulette et anneau d'un Arc (relevés de Max, 1er novembre 2026) : la copie affiche
     /// +14 % et +24 % avant les 20 % de qualité, le jeu applique 16 % et 28 %.
