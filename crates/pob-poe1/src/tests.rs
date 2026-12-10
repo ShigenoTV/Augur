@@ -203,3 +203,37 @@ Regenerate 1.3 Life per second
     // Moyenne des cinq coups max : physique, feu, froid, foudre, chaos.
     assert!(c.before.ehp < c.before.life, "{c:?}");
 }
+
+#[test]
+fn retire_chaque_mod_des_rares_portes() {
+    let r = moteur().reforge().unwrap();
+    eprintln!("{} ms, {} objets", r.compute_ms, r.items.len());
+    assert!(!r.items.is_empty());
+    for o in &r.items {
+        assert!(
+            !o.slot.contains("Swap") && !o.slot.contains("Flask"),
+            "{}",
+            o.slot
+        );
+        assert!(o.mods.len() >= 2, "{o:?}");
+        for m in &o.mods {
+            eprintln!(
+                "{} | {} | vie {:.0} -> {:.0}, dps {:.0} -> {:.0}",
+                o.slot,
+                m.line,
+                r.before.life,
+                m.after.life,
+                r.before.dps(),
+                m.after.dps()
+            );
+        }
+    }
+    // Retirer un mod de vie fait baisser la vie.
+    let vie = r
+        .items
+        .iter()
+        .flat_map(|o| &o.mods)
+        .find(|m| m.line.ends_with("to maximum Life") && !m.line.contains('%'))
+        .expect("un mod de vie");
+    assert!(vie.after.life < r.before.life, "{vie:?}");
+}
