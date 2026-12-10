@@ -60,6 +60,7 @@ fn main() {
             "clear_target",
             "get_gap",
             "propose_craft",
+            "rank_reforge_mods",
             "get_target_progress",
             "open_target_search",
             "set_upgrade_search_target",

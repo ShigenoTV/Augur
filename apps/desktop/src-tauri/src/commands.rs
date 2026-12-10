@@ -609,6 +609,36 @@ pub fn get_gap(
     state.with_pair(game, |a, c| crate::gap::report(game, a, c))
 }
 
+/// Quel mod reforger : pour chaque rare porté par le personnage importé du jeu
+/// actif, ses mods explicites du moins coûteux au plus coûteux à perdre (DPS et
+/// EHP recalculés sans chacun). PoE 2 : moteur d'Augur ; PoE 1 : Path of
+/// Building embarqué. Hors du fil de l'interface (quelques secondes en PoE 1).
+#[tauri::command]
+pub async fn rank_reforge_mods(
+    app: AppHandle,
+) -> Result<Vec<poe2_core::forge::reforge::ObjetAReforger>, AppError> {
+    let game = crate::game::active();
+    tauri::async_runtime::spawn_blocking(move || match game {
+        crate::game::Game::Poe2 => app
+            .state::<crate::character::CharacterState>()
+            .with_build(poe2_core::forge::reforge::classer_tout)
+            .ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::NoCharacter,
+                    "Importe ton personnage dans Copilot.",
+                )
+            }),
+        crate::game::Game::Poe1 => crate::poe1_calc::reforge(&app),
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?
+}
+
 /// Craft proposé selon budget (PoE 2) : depuis l'objet porté à `slot` vers
 /// l'objet de la cible, avec `budget` Exalted. Calcul de quelques secondes
 /// (un plan Forge par candidat, en parallèle), hors du fil de l'interface.

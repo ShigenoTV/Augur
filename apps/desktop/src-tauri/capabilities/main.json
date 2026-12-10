@@ -55,6 +55,7 @@
     "allow-clear-target",
     "allow-get-gap",
     "allow-propose-craft",
+    "allow-rank-reforge-mods",
     "allow-get-forge-prices",
     "allow-set-forge-prices",
     "allow-reset-forge-prices",
