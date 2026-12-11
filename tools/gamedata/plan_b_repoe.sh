@@ -24,9 +24,16 @@
 # (essai du 22/11 : « No column BaseItemTypesKey found in ArmourTypes.dat64 »), le fork y ajoute
 # ses propres corrections.
 #
+# Sortie de la 1.0 (11/12/2026, jeu 1.0.0.1) : la description des tables de repoe-fork/PyPoE datait
+# de la 0.5. plan_b_retouches.py la régénère depuis poe-tool-dev/dat-schema (mis à jour le jour même)
+# en gardant les anciens noms de colonnes en alias, et ajoute les petites retouches 1.0 de RePoE.
+# Le texte des mods n'est plus calculé par RePoE (Augur le reconstruit) : export en 5 minutes environ.
+# --version force la version du jeu sur le serveur de patch (ggpk.exposed peut retarder) ;
+# --sans-schema garde la description des tables de la fork (quand elle sera à jour).
+#
 # Utilisation (depuis la racine du dépôt, Python 3.13) :
 #
-#     tools/gamedata/plan_b_repoe.sh [--travail DOSSIER] [--version 1.0.0.1]
+#     tools/gamedata/plan_b_repoe.sh [--travail DOSSIER] [--version 1.0.0.1] [--sans-schema]
 #
 # Ensuite, si le rapport est bon :
 #
@@ -37,16 +44,19 @@ set -euo pipefail
 RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 TRAVAIL="${TMPDIR:-/tmp}/augur-plan-b"
 VERSION=""
+SANS_SCHEMA=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --travail) TRAVAIL="$2"; shift ;;
     --version) VERSION="$2"; shift ;;
-    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+    --sans-schema) SANS_SCHEMA=1 ;;
+    -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
     *) echo "option inconnue : $1" >&2; exit 2 ;;
   esac
   shift
 done
 mkdir -p "$TRAVAIL"
+TRAVAIL="$(cd "$TRAVAIL" && pwd)"
 cd "$TRAVAIL"
 
 etape() { printf '\n== %s\n' "$*"; }
@@ -54,7 +64,7 @@ etape() { printf '\n== %s\n' "$*"; }
 etape "1. RePoE et PyPoE"
 for depot in repoe PyPoE; do
   if [ -d "$depot/.git" ]; then
-    git -C "$depot" fetch -q --depth 1 origin HEAD && git -C "$depot" reset -q --hard FETCH_HEAD
+    git -C "$depot" fetch -q --depth 1 origin HEAD && git -C "$depot" reset -q --hard FETCH_HEAD && git -C "$depot" clean -fdq
   else
     git clone -q --depth 1 "https://github.com/repoe-fork/$depot" "$depot"
   fi
@@ -67,29 +77,21 @@ pip -q install -e ./PyPoE
 pip -q install pydantic requests pillow
 pip -q install -e ./repoe --no-deps
 
-# Stats de trade : lecture d'un fichier local si TRADE2_STATS_FILE est donné.
-python - <<'PY'
-from pathlib import Path
-p = Path("repoe/RePoE/parser/poe2/stat_translations.py")
-s = p.read_text(encoding="utf-8")
-if "TRADE2_STATS_FILE" not in s:
-    a = '        with urlopen(\n            Request(\n                "https://www.pathofexile.com/api/trade2/data/stats",'
-    b = ('        import os as _os\n        _src = _os.environ.get("TRADE2_STATS_FILE")\n'
-         '        with (open(_src, "rb") if _src else urlopen(\n            Request(\n'
-         '                "https://www.pathofexile.com/api/trade2/data/stats",')
-    a2 = '        ) as req:\n            data = json.load(req)'
-    b2 = '        )) as req:\n            data = json.load(req)'
-    if s.count(a) != 1 or s.count(a2) != 1:
-        raise SystemExit("RePoE a changé : retouche des stats de trade impossible, voir stat_translations.py")
-    p.write_text(s.replace(a, b).replace(a2, b2), encoding="utf-8")
-    print("retouche des stats de trade appliquée")
-PY
+# Retouches locales de RePoE et PyPoE (stats de trade locales, adresse du serveur de patch, format 1.0
+# des tables d'après dat-schema…) : voir plan_b_retouches.py.
+python "$RACINE/tools/gamedata/plan_b_retouches.py" --travail "$TRAVAIL" ${SANS_SCHEMA:+--sans-schema}
 echo '{"result":[]}' > trade2-vide.json
 
-etape "2. Export RePoE PoE 2 (serveur de patch : $(curl -fsS 'https://ggpk.exposed/version?poe=2'))"
+if [ -n "$VERSION" ] && [ -z "${AUGUR_CDN_URL:-}" ]; then
+  export AUGUR_CDN_URL="https://patch-poe2.poecdn.com/$VERSION/"
+fi
+etape "2. Export RePoE PoE 2 (serveur de patch : ${AUGUR_CDN_URL:-$(curl -fsS 'https://ggpk.exposed/version?poe=2')})"
 rm -rf export && mkdir export
-(cd repoe && TRADE2_STATS_FILE="$TRAVAIL/trade2-vide.json" \
-  python -m RePoE.run_parser -2 -o "$TRAVAIL/export" base_items mods stat_translations skills)
+# Un processus par module : tous ensemble, l'export 1.0 dépasse 8 Go de mémoire.
+for module in base_items mods stat_translations skills; do
+  (cd repoe && TRADE2_STATS_FILE="$TRAVAIL/trade2-vide.json" \
+    python -m RePoE.run_parser -2 -o "$TRAVAIL/export" "$module")
+done
 
 etape "3. Dossier de sources et rapport"
 cd "$RACINE"

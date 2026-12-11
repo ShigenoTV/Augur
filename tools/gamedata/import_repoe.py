@@ -54,7 +54,8 @@ EQUIP_CLASSES = {
     "Amulet", "Belt", "Body Armour", "Boots", "Bow", "Buckler", "Claw",
     "Crossbow", "Dagger", "Flail", "Focus", "Gloves", "Helmet", "Jewel",
     "One Hand Axe", "One Hand Mace", "One Hand Sword", "Quiver", "Ring",
-    "Sceptre", "Shield", "Spear", "Staff", "Two Hand Axe", "Two Hand Mace",
+    "Sceptre", "Shield", "TowerShield", "CrestShield", "Targe", "Spear", "Staff",
+    "Two Hand Axe", "Two Hand Mace",
     "Two Hand Sword", "Wand", "Warstaff", "Talisman", "TrapTool", "LifeFlask",
     "ManaFlask", "UtilityFlask",
 }  # fmt: skip

@@ -1,24 +1,69 @@
 {
  "sans_stat": [
-  "# to level of all trap skill gems",
+  "# to ballista totem limit",
+  "# to level of all trap skills",
+  "# to maximum darkness",
+  "# to maximum number of summoned totems which cast spells",
+  "# to maximum number of summoned totems which use melee attacks",
+  "# to shade limit",
+  "# to trap limit",
+  "#% chance to gain archon of undeath when you create an offering",
   "#% chance when collecting an elemental infusion to gain an",
-  "#% increased critical hit chance with traps",
+  "#% chance when you gain a frenzy charge to gain an additional frenzy charge",
+  "#% chance when you gain an endurance charge to gain an additional endurance charge",
+  "#% increased bonuses gained from shapeshifting forms",
+  "#% increased cast speed during any mana flask effect",
+  "#% increased cold damage if you've collected a cold infusion in the past # seconds",
+  "#% increased cooldown recovery rate for throwing traps",
+  "#% increased damage over time",
+  "#% increased damage with ambushing skills",
+  "#% increased damage with daggers",
+  "#% increased damage with swords",
+  "#% increased decay inflicted",
+  "#% increased fire damage if you've collected a fire infusion in the past # seconds",
   "#% increased fishing line strength",
   "#% increased fishing range",
+  "#% increased impale magnitude",
+  "#% increased lightning damage if you've collected a lightning infusion in the past # seconds",
+  "#% increased maximum charges",
   "#% increased quantity of fish caught",
   "#% increased rarity of fish caught",
+  "#% increased sand disk travel distance",
+  "#% increased shade duration",
+  "#% increased skill effect duration for grenade skills",
   "#% increased trap damage",
+  "#% more spell damage",
+  "#% more spell damage while wielding a melee weapon",
+  "#% more spell damage with spells that cost life",
+  "#% of physical damage taken as lightning damage while blocking",
   "#% reduced fishing pool consumption",
+  "#% surpassing chance for mace slam skills you use yourself to cause an aftershock",
+  "#% surpassing chance for slam skills you use yourself to cause an aftershock",
+  "#% surpassing chance to create an additional fissure",
+  "#% surpassing chance to extract an additional impale",
+  "#% surpassing chance to pierce a target",
   "#% to chaos damage over time multiplier",
   "#% to cold damage over time multiplier",
-  "#% to critical damage bonus with traps",
   "#% to fire damage over time multiplier",
   "#% to physical damage over time multiplier",
+  "add #% of maximum energy shield to your ailment threshold",
+  "add #% of maximum energy shield to your stun threshold",
   "additional elemental infusion of the same type",
-  "anaemia allows # corrupted blood debuffs to be inflicted on enemies",
+  "bow attacks have #% surpassing chance to fire an additional projectile",
   "eternal iron hook",
-  "inflict anaemia on hit",
-  "totemic wood lure"
+  "fragment skills deal #% increased damage",
+  "generate # glory when you kill an enemy",
+  "hazards have #% surpassing chance to rearm",
+  "hits with this weapon penetrate #% cold resistance",
+  "hits with this weapon penetrate #% fire resistance",
+  "hits with this weapon penetrate #% lightning resistance",
+  "inflict anaemia on hit, increasing additional life loss from corrupted blood by #%",
+  "invocated spells deal #% more damage",
+  "projectile attacks have #% chance to chain",
+  "sand disks have #% increased area of effect",
+  "shades have #% increased maximum life",
+  "totemic wood lure",
+  "you can apply # maximum impales on targets"
  ],
  "schema": 1,
  "source": "Exiled Exchange 2, renderer/public/data/en/stats.ndjson (https://github.com/Kvan7/Exiled-Exchange-2), licence MIT",
@@ -178,11 +223,6 @@
     "explicit.stat_4097212302"
    ]
   },
-  "# to maximum number of summoned ballista totems": {
-   "ids": [
-    "explicit.stat_1823942939"
-   ]
-  },
   "# to maximum rage": {
    "ids": [
     "explicit.stat_1181501418"
@@ -230,11 +270,6 @@
     "explicit.stat_3771516363"
    ]
   },
-  "#% chance for attack hits to apply incision": {
-   "ids": [
-    "explicit.stat_300723956"
-   ]
-  },
   "#% chance for charms you use to not consume charges": {
    "ids": [
     "explicit.stat_501873429"
@@ -243,11 +278,6 @@
   "#% chance for flasks you use to not consume charges": {
    "ids": [
     "explicit.stat_311641062"
-   ]
-  },
-  "#% chance for mace slam skills you use yourself to cause an additional aftershock": {
-   "ids": [
-    "explicit.stat_3950000557"
    ]
   },
   "#% chance for remnants you pick up to count as picking up an additional remnant": {
@@ -265,25 +295,9 @@
     "explicit.stat_2910761524"
    ]
   },
-  "#% chance to blind enemies on hit with attacks": {
-   "ids": [
-    "explicit.stat_318953428"
-   ]
-  },
   "#% chance to build an additional combo on hit": {
    "ids": [
     "explicit.stat_4258524206"
-   ]
-  },
-  "#% chance to chain an additional time": {
-   "ids": [
-    "explicit.stat_1028592286"
-   ]
-  },
-  "#% chance to daze on hit": {
-   "ids": [
-    "explicit.stat_2933846633",
-    "explicit.stat_3146310524"
    ]
   },
   "#% chance to gain a charge when you kill an enemy": {
@@ -306,19 +320,9 @@
     "explicit.stat_1881230714"
    ]
   },
-  "#% chance to inflict bleeding on hit": {
+  "#% chance when you gain a power charge to gain an additional power charge": {
    "ids": [
-    "explicit.stat_2174054121"
-   ]
-  },
-  "#% chance to pierce an enemy": {
-   "ids": [
-    "explicit.stat_2321178454"
-   ]
-  },
-  "#% chance to poison on hit": {
-   "ids": [
-    "explicit.stat_795138349"
+    "explicit.stat_3537994888"
    ]
   },
   "#% chance when you reload a crossbow to be immediate": {
@@ -444,26 +448,6 @@
     "explicit.stat_299996"
    ]
   },
-  "#% increased attack speed with bows": {
-   "ids": [
-    "explicit.stat_3759735052"
-   ]
-  },
-  "#% increased attack speed with crossbows": {
-   "ids": [
-    "explicit.stat_1135928777"
-   ]
-  },
-  "#% increased attack speed with quarterstaves": {
-   "ids": [
-    "explicit.stat_3283482523"
-   ]
-  },
-  "#% increased attack speed with spears": {
-   "ids": [
-    "explicit.stat_1165163804"
-   ]
-  },
   "#% increased bleeding duration": {
    "ids": [
     "explicit.stat_1459321413"
@@ -488,11 +472,6 @@
   "#% increased cast speed": {
    "ids": [
     "explicit.stat_2891184298"
-   ]
-  },
-  "#% increased cast speed during any flask effect": {
-   "ids": [
-    "explicit.stat_145581225"
    ]
   },
   "#% increased cast speed for each different non-instant spell you've cast recently": {
@@ -520,16 +499,6 @@
     "explicit.stat_1772247089"
    ]
   },
-  "#% increased chance to inflict bleeding": {
-   "ids": [
-    "explicit.stat_242637938"
-   ]
-  },
-  "#% increased chance to poison": {
-   "ids": [
-    "explicit.stat_3481083201"
-   ]
-  },
   "#% increased chance to shock": {
    "ids": [
     "explicit.stat_293638271"
@@ -538,11 +507,6 @@
   "#% increased chaos damage": {
    "ids": [
     "explicit.stat_736967255"
-   ]
-  },
-  "#% increased charges": {
-   "ids": [
-    "explicit.stat_1366840608"
    ]
   },
   "#% increased charges gained": {
@@ -568,11 +532,6 @@
   "#% increased cold damage": {
    "ids": [
     "explicit.stat_3291658075"
-   ]
-  },
-  "#% increased cold damage if you've collected a cold infusion in the last # seconds": {
-   "ids": [
-    "explicit.stat_1002535626"
    ]
   },
   "#% increased cooldown recovery rate": {
@@ -603,11 +562,6 @@
   "#% increased critical damage bonus for attack damage": {
    "ids": [
     "explicit.stat_3714003708"
-   ]
-  },
-  "#% increased critical damage bonus with spears": {
-   "ids": [
-    "explicit.stat_2456523742"
    ]
   },
   "#% increased critical hit chance": {
@@ -852,11 +806,6 @@
     "explicit.stat_3206904707"
    ]
   },
-  "#% increased explicit critical modifier magnitudes": {
-   "ids": [
-    "explicit.stat_2393315299"
-   ]
-  },
   "#% increased explicit elemental damage modifier magnitudes": {
    "ids": [
     "explicit.stat_231689132"
@@ -887,11 +836,6 @@
     "explicit.stat_1972391381"
    ]
   },
-  "#% increased explicit speed modifier magnitudes": {
-   "ids": [
-    "explicit.stat_363924732"
-   ]
-  },
   "#% increased exposure effect": {
    "ids": [
     "explicit.stat_2074866941"
@@ -900,11 +844,6 @@
   "#% increased fire damage": {
    "ids": [
     "explicit.stat_3962278098"
-   ]
-  },
-  "#% increased fire damage if you've collected a fire infusion in the last # seconds": {
-   "ids": [
-    "explicit.stat_3858572996"
    ]
   },
   "#% increased flammability magnitude": {
@@ -977,11 +916,6 @@
     "explicit.stat_3131442032"
    ]
   },
-  "#% increased grenade duration": {
-   "ids": [
-    "explicit.stat_1365232741"
-   ]
-  },
   "#% increased hazard damage": {
    "ids": [
     "explicit.stat_1697951953"
@@ -1050,11 +984,6 @@
   "#% increased lightning damage": {
    "ids": [
     "explicit.stat_2231156303"
-   ]
-  },
-  "#% increased lightning damage if you've collected a lightning infusion in the last # seconds": {
-   "ids": [
-    "explicit.stat_797289402"
    ]
   },
   "#% increased magnitude of abyssal wasting you inflict": {
@@ -1323,11 +1252,6 @@
     "explicit.stat_3313255158"
    ]
   },
-  "#% increased skill speed while shapeshifted": {
-   "ids": [
-    "explicit.stat_918325986"
-   ]
-  },
   "#% increased spell damage": {
    "ids": [
     "explicit.stat_2974417149"
@@ -1353,28 +1277,13 @@
     "explicit.stat_3176481473"
    ]
   },
-  "#% increased spell damage while wielding a melee weapon": {
-   "ids": [
-    "explicit.stat_4136346606"
-   ]
-  },
-  "#% increased spell damage with spells that cost life": {
-   "ids": [
-    "explicit.stat_1373860425"
-   ]
-  },
-  "#% increased spell physical damage": {
-   "ids": [
-    "explicit.stat_2768835289"
-   ]
-  },
   "#% increased spirit": {
    "ids": [
     "explicit.stat_1416406066",
     "explicit.stat_3984865854"
    ]
   },
-  "#% increased spirit reservation efficiency of skills": {
+  "#% increased spirit reservation efficiency": {
    "ids": [
     "explicit.stat_53386210"
    ]
@@ -1392,11 +1301,6 @@
   "#% increased stun buildup with maces": {
    "ids": [
     "explicit.stat_872504239"
-   ]
-  },
-  "#% increased stun duration": {
-   "ids": [
-    "explicit.stat_748522257"
    ]
   },
   "#% increased stun threshold": {
@@ -1524,11 +1428,6 @@
     "explicit.stat_4129825612"
    ]
   },
-  "#% of physical damage taken as lightning while your shield is raised": {
-   "ids": [
-    "explicit.stat_321970274"
-   ]
-  },
   "#% of recovery applied instantly": {
    "ids": [
     "explicit.stat_2503377690"
@@ -1614,6 +1513,12 @@
     "explicit.stat_986397080"
    ]
   },
+  "#% reduced movement speed penalty from using skills while moving": {
+   "ids": [
+    "explicit.stat_2590797182"
+   ],
+   "negate": true
+  },
   "#% reduced poison duration on you": {
    "ids": [
     "explicit.stat_3301100256"
@@ -1636,11 +1541,6 @@
     "explicit.stat_3839676903"
    ],
    "negate": true
-  },
-  "#% surpassing chance to fire an additional arrow": {
-   "ids": [
-    "explicit.stat_2463230181"
-   ]
   },
   "#% surpassing chance to fire an additional projectile": {
    "ids": [
@@ -1710,11 +1610,6 @@
   "#% to fire spell critical hit chance": {
    "ids": [
     "explicit.stat_3399401168"
-   ]
-  },
-  "#% to gain archon of undeath when you create an offering": {
-   "ids": [
-    "explicit.stat_933355817"
    ]
   },
   "#% to lightning and chaos resistances": {
@@ -1875,21 +1770,6 @@
   "attacks chain an additional time": {
    "ids": [
     "explicit.stat_3868118796"
-   ]
-  },
-  "attacks with this weapon penetrate #% cold resistance": {
-   "ids": [
-    "explicit.stat_1740229525"
-   ]
-  },
-  "attacks with this weapon penetrate #% fire resistance": {
-   "ids": [
-    "explicit.stat_3398283493"
-   ]
-  },
-  "attacks with this weapon penetrate #% lightning resistance": {
-   "ids": [
-    "explicit.stat_2387539034"
    ]
   },
   "aura skills have #% increased magnitudes": {
@@ -2108,16 +1988,6 @@
     "explicit.stat_758893621"
    ]
   },
-  "gain additional ailment threshold equal to #% of maximum energy shield": {
-   "ids": [
-    "explicit.stat_3398301358"
-   ]
-  },
-  "gain additional stun threshold equal to #% of maximum energy shield": {
-   "ids": [
-    "explicit.stat_416040624"
-   ]
-  },
   "gain deflection rating equal to #% of evasion rating": {
    "ids": [
     "explicit.stat_3033371881"
@@ -2199,11 +2069,6 @@
     "explicit.stat_1615901249"
    ]
   },
-  "invocated spells deal #% increased damage": {
-   "ids": [
-    "explicit.stat_1078309513"
-   ]
-  },
   "invocated spells have #% chance to consume half as much energy": {
    "ids": [
     "explicit.stat_3711973554"
@@ -2268,11 +2133,6 @@
   "mark skills have #% increased use speed": {
    "ids": [
     "explicit.stat_1714971114"
-   ]
-  },
-  "melee attack skills have # to maximum number of summoned totems": {
-   "ids": [
-    "explicit.stat_2013356568"
    ]
   },
   "meta skills gain #% increased energy": {
@@ -2536,11 +2396,6 @@
     "explicit.stat_2544540062"
    ]
   },
-  "spell skills have # to maximum number of summoned totems": {
-   "ids": [
-    "explicit.stat_2474424958"
-   ]
-  },
   "spell skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_1967040409"
@@ -2571,17 +2426,12 @@
     "explicit.stat_3067892458"
    ]
   },
-  "upgrades radius to large": {
-   "ids": [
-    "explicit.stat_3891355829"
-   ]
-  },
-  "upgrades radius to medium": {
-   "ids": [
-    "explicit.stat_3891355829"
-   ]
-  },
   "warcries empower # additional attacks": {
+   "ids": [
+    "explicit.stat_1434716233"
+   ]
+  },
+  "warcries empower an additional attack": {
    "ids": [
     "explicit.stat_1434716233"
    ]
@@ -2589,11 +2439,6 @@
   "warcry skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_2567751411"
-   ]
-  },
-  "you take #% of damage from blocked hits with a raised shield": {
-   "ids": [
-    "explicit.stat_3694078435"
    ]
   },
   "your heavy stun buildup empties #% faster": {

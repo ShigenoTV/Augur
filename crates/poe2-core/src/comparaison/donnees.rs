@@ -213,7 +213,7 @@ mod tests {
         assert!(gemmes().actives.len() > 50);
         let la = &gemmes().actives["LightningArrowPlayer"];
         assert!(la.est_attaque());
-        assert_eq!(la.vitesse_attaque, 90.0);
+        assert_eq!(la.vitesse_attaque, 100.0); // 90 avant la 1.0
         assert_eq!(la.niveau(20).unwrap().1.multiplicateur, Some(250.0));
         assert_eq!(
             la.conversion()[&TypeDegats::Physique][&TypeDegats::Foudre],

@@ -686,7 +686,7 @@ mod tests {
     fn build(classe: &str, groupes: &str, objets: &str, passifs: &str) -> BuildPob {
         let xml = format!(
             r#"<PathOfBuilding2><Build level="90" className="{classe}" ascendClassName="None" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec nodes="{passifs}" treeVersion="0_5"/></Tree>
+<Tree activeSpec="1"><Spec nodes="{passifs}" treeVersion="1_0"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">{groupes}</SkillSet></Skills>
 <Items activeItemSet="1">{objets}</Items></PathOfBuilding2>"#
         );

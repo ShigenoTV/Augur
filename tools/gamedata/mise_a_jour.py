@@ -51,6 +51,7 @@ RACINE = ICI.parents[1]
 THEORYCRAFT = RACINE / "tools" / "theorycraft"
 sys.path[:0] = [str(ICI), str(THEORYCRAFT)]
 
+import arbre_lua
 import cas_mesures
 import echange_data
 import extract_build_data
@@ -105,6 +106,21 @@ def lire_url(url: str) -> bytes:
         raise Echec(f"téléchargement impossible : {url} ({e})") from e
 
 
+def lire_arbre(arbre: str, lire=lire_url) -> bytes:
+    """`tree.json` de PoB 2 ; depuis l'arbre 1_0, PoB ne publie plus que `tree.lua` (converti)."""
+    try:
+        return lire(f"{POB}TreeData/{arbre}/tree.json")
+    except Echec as json_absent:
+        try:
+            lua = lire(f"{POB}TreeData/{arbre}/tree.lua")
+        except Echec:
+            raise json_absent from None
+    try:
+        return arbre_lua.arbre_depuis_lua(lua)
+    except arbre_lua.ErreurLua as e:
+        raise Echec(f"tree.lua de l'arbre {arbre} illisible : {e}") from e
+
+
 def version_repoe(page: str) -> str:
     m = re.search(r"PoE2 version ([0-9][0-9.]*[0-9])", page)
     if not m:
@@ -137,7 +153,7 @@ def telecharger(dossier: Path, arbre: str, coe: bool, lire=lire_url) -> dict:
     if arbre == "auto":
         arbre = derniere_version_arbre(lire(POB + "GameVersions.lua").decode("utf-8"))
     versions["arbre"] = arbre
-    (dossier / "tree.json").write_bytes(lire(f"{POB}TreeData/{arbre}/tree.json"))
+    (dossier / "tree.json").write_bytes(lire_arbre(arbre, lire))
     (dossier / "stats.ndjson").write_bytes(lire(EE2_STATS))
     if coe:
         v = version_coe(lire(COE + "?game=poe2").decode("utf-8", "replace"))
