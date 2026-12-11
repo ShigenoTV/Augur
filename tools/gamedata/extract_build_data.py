@@ -60,14 +60,16 @@ def clean(text: str) -> str:
 
 def _stat_value(stat_set: dict, level: dict, stat_id: str) -> float | None:
     """Valeur d'une stat d'un niveau : les valeurs sont alignées sur `static.stats`."""
-    ids = [s.get("id") for s in stat_set["static"]["stats"]]
+    # 1.0 : un jeu de stats sans stat fixe n'a plus de clé « stats ».
+    statiques = (stat_set.get("static") or {}).get("stats") or []
+    ids = [s.get("id") for s in statiques]
     if stat_id not in ids:
         return None
     i = ids.index(stat_id)
     values = level.get("stats") or []
     if i < len(values) and values[i] is not None:
         return float(values[i]["value"])
-    static = stat_set["static"]["stats"][i]
+    static = statiques[i]
     return float(static["value"]) if "value" in static else None
 
 

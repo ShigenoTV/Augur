@@ -722,7 +722,7 @@ Implicits: 0
         let (r, inconnues) = reconnaitre(&pb.pool, &g, &lignes);
         assert_eq!(r.len(), 1);
         let a = &pb.pool.affixes[r[0].idx];
-        assert_eq!(a.text, "+(85-99) to maximum Life");
+        assert_eq!(a.text, "+(80-99) to maximum Life");
         assert_eq!(inconnues, vec![1]);
         // 90 % de 160 = 144 : le palier 2 (120-149) suffit, pas le 3 (100-119).
         assert_eq!(palier_vise(&pb.pool, a, &[160.0], 82), Some(2));

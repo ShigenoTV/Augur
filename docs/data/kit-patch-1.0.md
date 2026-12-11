@@ -93,7 +93,7 @@ les versions notées changent). Elles sont embarquées.
 
 `tools/gamedata/plan_b_repoe.sh` fait tourner RePoE nous-mêmes : il lit les fichiers du jeu sur le
 serveur de patch de GGG (pas besoin du jeu installé ni du PC de Max), puis prépare un dossier pour
-`mise_a_jour.py --depuis` et écrit le rapport. Environ 4 minutes.
+`mise_a_jour.py --depuis` et écrit le rapport. Environ 5 minutes.
 
 1. `tools/gamedata/plan_b_repoe.sh --version 1.0.0.1` (la version du serveur de patch s'affiche).
 2. Lire le rapport (`rapport-plan-b.md` dans le dossier de travail).
@@ -104,6 +104,26 @@ Essai du 22 novembre 2026 sur le jeu 0.5.5.10 : fichiers identiques à l'octet p
 rapport sans aucune différence. Limite : si la 1.0 change le format des tables, PyPoE doit d'abord
 être mis à jour par repoe-fork ; on ne gagne alors du temps que s'il l'est avant l'export publié.
 Quand l'export publié arrive, refaire la mise à jour normale pour repartir de la source officielle.
+
+**Jeu réel du 11 décembre 2026 (sortie de la 1.0, jeu 1.0.0.1).** RePoE et ggpk.exposed étaient encore en
+0.5.5.10, et la description des tables de repoe-fork/PyPoE datait de la 0.5 (« row size 56 vs real size
+44 »). `tools/gamedata/plan_b_retouches.py` (appelé par le script) a levé la limite :
+
+- description des tables régénérée depuis poe-tool-dev/dat-schema (mis à jour pour 1.0.0.1 le jour même),
+  avec les anciens noms de colonnes en alias (ceux de la fork, et ceux des colonnes seulement renommées) ;
+- marqueurs de traduction nouveaux en 1.0 gardés en valeur brute ; quelques valeurs inconnues de RePoE
+  acceptées (domaines de mods, type de recharge, flacons sans BuffDefinition) ;
+- texte des mods non calculé par RePoE (Augur le reconstruit, `traduction_stats.py`) : c'était l'étape la
+  plus lente, plus de 30 minutes en 1.0.
+
+Contrôle : Arc niveau 20 = 31-585 et infusion 100 % more, comme dans les notes officielles de GGG.
+Export complet en 5 minutes environ. Path of Building 2 (v0.25.0) ne publie plus l'arbre `1_0` qu'en
+`tree.lua` : `mise_a_jour.py` le lit avec `arbre_lua.py` quand `tree.json` manque (contrôle sur l'arbre
+0_5 : stats des 4 496 passifs identiques à celles du JSON).
+
+Poids : poe2db et Craft of Exile étaient encore en 0.5, donc 185 nouveaux mods sans poids. Décision de Max
+(11/12) : la Forge garde toutes les bases ; ces mods sont écartés du calcul et le panneau affiche « coût
+approximatif » jusqu'au relevé des poids 1.0.
 
 ### 12-20 décembre : après stabilisation
 

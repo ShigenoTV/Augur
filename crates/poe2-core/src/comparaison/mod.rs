@@ -772,7 +772,7 @@ mod tests {
         let xml = format!(
             r#"<PathOfBuilding2>
 <Build level="90" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec nodes="{passifs}" treeVersion="0_5"/></Tree>
+<Tree activeSpec="1"><Spec nodes="{passifs}" treeVersion="1_0"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
 <Skill enabled="true" mainActiveSkill="1">
 <Gem nameSpec="Lightning Bolt" skillId="LightningBoltPlayer" level="20" quality="0"/>{supports}
@@ -1046,13 +1046,13 @@ Adds 10 to 20 Physical Damage
         let b = build_sort("Lightning Arrow", "LightningArrowPlayer", ARC_BOW);
         let c = comparer(&b, "Amulets", "X", &lignes(&["20% increased Attack Speed"])).unwrap();
         // Arc : Gemini Bow (39-72), +10-20, +100 % (80 + qualité 20) = 98-184.
-        // Lightning Arrow niveau 20 : 250 %, 80 % converti en foudre, vitesse 90 %.
+        // Lightning Arrow niveau 20 : 250 %, 80 % converti en foudre, vitesse 100 % (90 % avant la 1.0).
         let la = &donnees::gemmes().actives["LightningArrowPlayer"];
         assert_eq!(la.niveau(20).unwrap().1.multiplicateur, Some(250.0));
         let gb = &donnees::gemmes().armes["Gemini Bow"];
         let moyenne = (98.0 + 184.0) / 2.0 * 2.5;
         let cadence = |vit: f64| {
-            let c = 1.0 / (gb.temps_attaque / 1.1 / 0.9) * vit;
+            let c = 1.0 / (gb.temps_attaque / 1.1 / 1.0) * vit;
             (c * 100.0 + 1e-9).round() / 100.0
         };
         let crit = 1.0 + gb.critique / 100.0;
@@ -1205,7 +1205,7 @@ Implicits: 0
 Adds 20 to 40 Physical Damage
 </Item>
 <Item id="2">Rarity: NORMAL
-Arcane Dirk
+Bloodletting Dagger
 </Item>
 <ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot name="Weapon 2" itemId="2"/></ItemSet>"#;
         let b = build_sort("Lightning Arrow", "LightningArrowPlayer", objets);

@@ -196,8 +196,8 @@ fn ecartee(nom: &str) -> bool {
         || nom.ends_with("Fists of Stone")
 }
 
-/// Bases calculables (tous leurs mods ont un poids, chez poe2db ou en complément), triées par
-/// classe puis niveau d'apparition.
+/// Bases calculables (au moins un mod avec un poids, chez poe2db ou en complément ; les mods sans
+/// poids sont écartés et signalés), triées par classe puis niveau d'apparition.
 pub fn bases() -> Result<Vec<BaseForge>, ErreurAtelier> {
     static BASES: OnceLock<Vec<BaseForge>> = OnceLock::new();
     let d = donnees()?;
@@ -213,8 +213,10 @@ fn calculables(d: &DonneesForge) -> Vec<BaseForge> {
         .filter_map(|b| {
             let page = d.releve.page_de(b)?;
             let pb = construire_pool(&d.mods, b, 100, &d.releve).ok()?;
-            let complete = pb.sans_poids.is_empty() && !pb.pool.affixes.is_empty();
-            complete.then(|| BaseForge {
+            // 1.0 (décision de Max du 11/12/2026) : une base garde sa place même si de nouveaux mods
+            // n'ont pas encore de poids ; ils sont écartés du calcul et le panneau le signale
+            // (« N mod(s) éligibles sans poids connu », « Coût approximatif »).
+            (!pb.pool.affixes.is_empty()).then(|| BaseForge {
                 id: b.id.clone(),
                 nom: b.nom.clone(),
                 classe: b.classe.clone(),
@@ -1685,15 +1687,11 @@ mod tests {
         };
         // Transcendent Alloy (Force, Dextérité et Intelligence) : refusé sur un arc à Dextérité
         let t = "Transcendent Alloy";
-        let (refus, _) = essai(
-            "Crude Bow",
-            &["Dexterity1", "LocalCriticalStrikeChance1"],
-            t,
-        );
+        let (refus, _) = essai("Crude Bow", &["Dexterity1", "LocalCriticalMultiplier1"], t);
         assert_eq!(refus, 3000);
         let suffixes = [
             "LocalIncreasedAttackSpeed1",
-            "LocalCriticalStrikeChance1",
+            "LocalCriticalMultiplier1",
             "LifeGainedFromEnemyDeath1",
         ];
         let (refus, retires) = essai("Crude Bow", &suffixes, t);
@@ -1850,7 +1848,9 @@ mod tests {
             .unwrap()
             .id;
         let a = affixes(id, 45).unwrap();
-        assert!(a.sans_poids.is_empty());
+        // 1.0 : de nouveaux mods n'ont pas encore de poids (relevé poe2db d'avant la 1.0) ; ils sont
+        // listés à part et n'entrent pas dans les probabilités.
+        assert!(!a.affixes.is_empty());
         for slot in [Slot::Prefix, Slot::Suffix] {
             let s: f64 = a
                 .affixes
@@ -1907,7 +1907,8 @@ mod tests {
         let (r, actif) =
             planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)).unwrap();
         assert_eq!(actif.base_nom, "Suede Bracers");
-        assert!(r.complet);
+        // 1.0 : coût marqué approximatif tant que les nouveaux mods n'ont pas de poids.
+        assert_eq!(r.complet, r.sans_poids == 0);
         assert!(r.plan.expected_cost.is_finite() && r.plan.expected_cost > 0.0);
         let mc = r.plan.mc.as_ref().unwrap();
         assert!(mc.p90_cost >= mc.median_cost);

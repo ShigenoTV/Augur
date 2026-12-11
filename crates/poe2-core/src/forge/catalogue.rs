@@ -386,9 +386,8 @@ pub const OS: [Os; 11] = {
 pub fn type_os(classe: &str) -> Option<TypeOs> {
     match classe {
         "Amulet" | "Ring" | "Belt" => Some(TypeOs::Collarbone),
-        "Body Armour" | "Helmet" | "Gloves" | "Boots" | "Shield" | "Buckler" | "Focus" => {
-            Some(TypeOs::Rib)
-        }
+        "Body Armour" | "Helmet" | "Gloves" | "Boots" | "Shield" | "TowerShield"
+        | "CrestShield" | "Targe" | "Buckler" | "Focus" => Some(TypeOs::Rib),
         "Jewel" => Some(TypeOs::Cranium),
         "One Hand Mace" | "Two Hand Mace" | "Warstaff" | "Spear" | "Bow" | "Crossbow"
         | "One Hand Sword" | "Two Hand Sword" | "Dagger" | "Flail" | "One Hand Axe"
