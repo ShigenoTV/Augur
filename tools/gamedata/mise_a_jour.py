@@ -652,7 +652,9 @@ def executer(a: argparse.Namespace, lire=lire_url, racine: Path = RACINE) -> int
         avant = charger(lambda c: _lire(racine / c))
         apres = charger(lambda c: _lire(travail / sortie[c]))
         modifies = [c for c, n in sortie.items() if _lire(racine / c) != _lire(travail / n)]
-        remesurer = cas_mesures.a_remesurer(cas_mesures.lire_cas(racine), apres["repoe"])
+        remesurer = cas_mesures.a_remesurer(
+            cas_mesures.lire_cas(racine), apres["repoe"], cas_mesures.lire_historiques(racine)
+        )
         texte, resume = rapport(avant, apres, date, journal, modifies, remesurer)
 
         a.rapport.parent.mkdir(parents=True, exist_ok=True)

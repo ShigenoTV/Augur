@@ -30,6 +30,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[2]
 GOLDEN = Path("tests/golden")
 FORGE = Path("crates/poe2-core/data/forge.json.gz")
+HISTORIQUES = Path("tools/gamedata/cas_historiques.txt")
 CONFIANCES_MESUREES = {"mesuré", "confirmé"}
 
 _ID = re.compile(r"^(?:- )?id:\s*(\S+)\s*$")
@@ -59,8 +60,18 @@ def lire_cas(racine: Path = RACINE) -> list[dict]:
     return cas
 
 
-def a_remesurer(cas: list[dict], version_donnees: str) -> list[dict]:
-    """Cas mesurés en jeu sur une version majeure plus ancienne que celle des données."""
+def lire_historiques(racine: Path = RACINE) -> set[str]:
+    """Identifiants des cas qui ne seront plus re-mesurés (`cas_historiques.txt`)."""
+    chemin = racine / HISTORIQUES
+    if not chemin.exists():
+        return set()
+    lignes = (l.split("#", 1)[0].strip() for l in chemin.read_text(encoding="utf-8").splitlines())
+    return {l for l in lignes if l}
+
+
+def a_remesurer(cas: list[dict], version_donnees: str, historiques: set[str] = frozenset()) -> list[dict]:
+    """Cas mesurés en jeu sur une version majeure plus ancienne que celle des données, hors cas
+    historiques (jamais re-mesurés)."""
     cible = version_majeure(version_donnees)
     if cible is None:
         return []
@@ -68,6 +79,7 @@ def a_remesurer(cas: list[dict], version_donnees: str) -> list[dict]:
         c
         for c in cas
         if c["confiance"] in CONFIANCES_MESUREES
+        and c["id"] not in historiques
         and (v := version_majeure(c["patch"])) is not None
         and v < cible
     ]
@@ -88,8 +100,12 @@ def principal(argv: list[str] | None = None, racine: Path = RACINE) -> int:
     version = a.version or version_embarquee(racine)
     cas = lire_cas(racine)
     mesures = [c for c in cas if c["confiance"] in CONFIANCES_MESUREES]
-    vieux = a_remesurer(cas, version)
-    print(f"Données du jeu : {version}. Cas golden : {len(cas)}, dont {len(mesures)} mesurés en jeu.")
+    historiques = lire_historiques(racine)
+    vieux = a_remesurer(cas, version, historiques)
+    print(
+        f"Données du jeu : {version}. Cas golden : {len(cas)}, dont {len(mesures)} mesurés en jeu "
+        f"({len(historiques & {c['id'] for c in mesures})} historiques, jamais re-mesurés)."
+    )
     if not vieux:
         print("Aucun cas mesuré à refaire.")
         return 0
