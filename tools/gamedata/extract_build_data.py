@@ -4,6 +4,9 @@
 Entrées :
 
     skills.json   RePoE PoE 2 (https://repoe-fork.github.io/poe2/skills.json)
+    skill_gems.json (facultatif) RePoE PoE 2 : compétences accordées par
+                  chaque gemme, pour les gemmes dont le dégât est porté par un
+                  second effet (munitions, pièges, totems, cris…)
     base_items.json (facultatif) RePoE PoE 2 : bases d'armes, pour les attaques
     tree.json     arbre passif de Path of Building PoE 2
                   (src/TreeData/<version>/tree.json, licence MIT)
@@ -116,18 +119,44 @@ def _ailments(stat_set: dict, level: dict) -> list:
     return out
 
 
-def _degats(stat_set: dict, level: dict) -> dict:
-    """Dégâts de base du sort à ce niveau, par type ({} s'il n'en a pas)."""
+def _degats(stat_set: dict, level: dict, prefixe: str = "spell") -> dict:
+    """Dégâts de base à ce niveau, par type ({} s'il n'en a pas).
+
+    `prefixe` : « spell » (sorts) ou « secondary » (dégâts secondaires des
+    cris, auras et effets au sol : Seismic Cry, Radiance, Flamewalker…).
+    """
     out = {}
     for jeu, cle in ELEMENTS.items():
-        dmin = _stat_value(stat_set, level, f"spell_minimum_base_{jeu}_damage")
-        dmax = _stat_value(stat_set, level, f"spell_maximum_base_{jeu}_damage")
+        dmin = _stat_value(stat_set, level, f"{prefixe}_minimum_base_{jeu}_damage")
+        dmax = _stat_value(stat_set, level, f"{prefixe}_maximum_base_{jeu}_damage")
         if dmin is not None and dmax is not None and dmax > 0:
             out[cle] = [dmin, dmax]
     return out
 
 
-def _set_de_degats(s: dict) -> dict | None:
+def _ids(stat_set: dict) -> set:
+    return {x.get("id") for x in (stat_set.get("static") or {}).get("stats") or []}
+
+
+# Mécaniques que la formule générique ne sait pas chiffrer : le dégât dépend
+# d'un autre dégât (overkill, saignement restant…), pas de la gemme ni de l'arme.
+MECANIQUES_A_PART = {
+    "herald_of_ash_%_overkill_damage_as_fire_attack_damage": "dégâts tirés de l'overkill",
+    "triggered_blood_moon_crystals_physical_damage_equal_to_x_permilliage_of_remaining_bleed_damage": (
+        "dégâts tirés du saignement restant"
+    ),
+}
+
+
+def _mecanique_a_part(s: dict) -> str | None:
+    for st in s.get("stat_sets") or []:
+        for stat_id in _ids(st):
+            if stat_id in MECANIQUES_A_PART:
+                return MECANIQUES_A_PART[stat_id]
+    return None
+
+
+def _set_de_degats(s: dict, prefixe: str = "spell") -> dict | None:
     """Premier jeu de stats qui porte des dégâts de sort à chaque niveau.
 
     Le premier est souvent celui de l'impact ; certains sorts (Frostflame Nova,
@@ -135,7 +164,7 @@ def _set_de_degats(s: dict) -> dict | None:
     """
     for st in s.get("stat_sets") or []:
         levels = st.get("per_level") or {}
-        if levels and all(_degats(st, lv) for lv in levels.values()):
+        if levels and all(_degats(st, lv, prefixe) for lv in levels.values()):
             return st
     return None
 
@@ -183,11 +212,13 @@ def _ajouter_dot(s: dict, out: dict) -> None:
         out["dot_sort"] = True
 
 
-def active(skills: dict, skill_id: str, name: str, verifiee: bool = True) -> dict:
+def active(
+    skills: dict, skill_id: str, name: str, verifiee: bool = True, prefixe: str = "spell"
+) -> dict:
     s = skills.get(skill_id)
     if not isinstance(s, dict):
         raise DonneesError(f"compétence {skill_id} absente de skills.json")
-    stat_set = s["stat_sets"][0] if verifiee else _set_de_degats(s)
+    stat_set = s["stat_sets"][0] if verifiee else _set_de_degats(s, prefixe)
     # Sort sans coup (Contagion, Tornado…) : seulement des dégâts dans le temps.
     sans_coup = stat_set is None and not verifiee and _set_de_dot(s) is not None
     if sans_coup:
@@ -197,7 +228,7 @@ def active(skills: dict, skill_id: str, name: str, verifiee: bool = True) -> dic
     static = stat_set["static"]
     niveaux = {}
     for lvl, data in sorted(stat_set["per_level"].items(), key=lambda kv: int(kv[0])):
-        degats = _degats(stat_set, data)
+        degats = _degats(stat_set, data, prefixe)
         if not degats and not sans_coup:
             raise DonneesError(f"{skill_id} niveau {lvl} : dégâts absents")
         n = {"degats": degats}
@@ -228,6 +259,8 @@ def active(skills: dict, skill_id: str, name: str, verifiee: bool = True) -> dic
     }
     if declenche:
         out["declenche"] = True
+    if prefixe == "secondary":
+        out["genre"] = "secondaire"
     if not verifiee:
         _ajouter_dot(s, out)
     for q in static.get("quality_stats") or []:
@@ -244,15 +277,38 @@ def active(skills: dict, skill_id: str, name: str, verifiee: bool = True) -> dic
     return out
 
 
-def sort_generique(skill_id: str, s: dict) -> str | None:
-    """Nom du sort si c'est une gemme de joueur à dégâts calculable, sinon None."""
-    if not skill_id.endswith("Player") or s.get("is_support"):
+def _joueur(skill_id: str, s: dict, accordees: dict) -> bool:
+    """Compétence du joueur : suffixe « Player », ou accordée par une gemme."""
+    if s.get("is_support"):
+        return False
+    if skill_id in accordees:
+        return True
+    return skill_id.endswith("Player") and not skill_id.startswith(("GS", "GT", "Mtx", "Archnemesis"))
+
+
+def _nom(skill_id: str, s: dict, accordees: dict) -> str | None:
+    """Nom affiché ; celui de la gemme quand le jeu le complète (« Spectre: {0} »)."""
+    name = ((s.get("active_skill") or {}).get("display_name") or "").strip()
+    if name.startswith("["):
         return None
-    if skill_id.startswith(("GS", "GT", "Mtx", "Archnemesis")):
+    # Effet secondaire sans nom (le tir d'une baliste, l'explosion d'une
+    # illusion) : nom de la gemme.
+    if not name or "{" in name or "[" in name:
+        name = accordees.get(skill_id) or ""
+    name = name.replace("{0}", "").strip(" :")
+    if not name or "[" in name or "{" in name:
+        return None
+    return name
+
+
+def sort_generique(skill_id: str, s: dict, accordees: dict | None = None) -> str | None:
+    """Nom du sort si c'est une gemme de joueur à dégâts calculable, sinon None."""
+    accordees = accordees or {}
+    if not _joueur(skill_id, s, accordees):
         return None
     a = s.get("active_skill") or {}
-    name = (a.get("display_name") or "").strip()
-    if not name or "[" in name or "Spell" not in (a.get("types") or []):
+    name = _nom(skill_id, s, accordees)
+    if not name or "Spell" not in (a.get("types") or []):
         return None
     try:
         if _set_de_degats(s) is not None or _set_de_dot(s) is not None:
@@ -262,23 +318,112 @@ def sort_generique(skill_id: str, s: dict) -> str | None:
         return None
 
 
-def actives(skills: dict) -> dict:
-    """Archétypes vérifiés, puis tous les autres sorts à dégâts (formule générique)."""
+def secondaire(skill_id: str, s: dict, accordees: dict | None = None) -> str | None:
+    """Nom de la compétence si ses dégâts sont « secondaires » (ni sort ni attaque)."""
+    accordees = accordees or {}
+    if not _joueur(skill_id, s, accordees):
+        return None
+    name = _nom(skill_id, s, accordees)
+    if not name:
+        return None
+    types = (s.get("active_skill") or {}).get("types") or []
+    try:
+        if _set_de_degats(s, "secondary") is not None:
+            return name
+        # Dégâts dans le temps seuls, hors sort (Blood Pool) : même traitement.
+        if "Spell" not in types and "Attack" not in types and _set_de_dot(s) is not None:
+            return name
+        return None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def gemmes_accordees(gems: dict | None) -> tuple[dict, list]:
+    """Compétences accordées par les gemmes actives publiées.
+
+    Renvoie {compétence: nom de la gemme} et, pour chaque gemme, son nom et la
+    liste de ses compétences dans l'ordre du jeu (la première est celle que
+    Path of Building enregistre dans `skillId`).
+    """
+    accordees, par_gemme = {}, []
+    for gm in (gems or {}).values():
+        if not isinstance(gm, dict) or gm.get("gem_type") not in ("active", "spirit"):
+            continue
+        base = gm.get("base_item") or {}
+        nom = (base.get("display_name") or "").strip()
+        if base.get("release_state") != "released" or not nom or nom.startswith(("[", "Playtest")):
+            continue
+        effets = [e for e in gm.get("grants_skills") or [] if e]
+        if not effets:
+            continue
+        par_gemme.append((nom, effets))
+        for e in effets:
+            accordees.setdefault(e, nom)
+    return accordees, par_gemme
+
+
+def actives(skills: dict, accordees: dict | None = None) -> dict:
+    """Archétypes vérifiés, puis toutes les autres compétences à dégâts (formule générique)."""
+    accordees = accordees or {}
     out = {k: active(skills, k, v) for k, v in ACTIVES.items()}
     for skill_id, s in skills.items():
-        if skill_id in out or not isinstance(s, dict):
+        if skill_id in out or not isinstance(s, dict) or _mecanique_a_part(s):
             continue
-        name = sort_generique(skill_id, s)
+        name = sort_generique(skill_id, s, accordees)
         if name:
             out[skill_id] = active(skills, skill_id, name, verifiee=False)
             continue
-        m = minion(skill_id, s)
+        m = minion(skill_id, s, accordees)
         if m:
             out[skill_id] = m
             continue
-        a = attaque(skill_id, s)
+        a = attaque(skill_id, s, accordees)
         if a:
             out[skill_id] = a
+            continue
+        name = secondaire(skill_id, s, accordees)
+        if name:
+            out[skill_id] = active(skills, skill_id, name, verifiee=False, prefixe="secondary")
+    return dict(sorted(out.items()))
+
+
+def alias(par_gemme: list, calculees: dict) -> dict:
+    """Compétence enregistrée par PoB -> compétence calculée de la même gemme.
+
+    Pour une munition d'arbalète, un piège, un totem ou un cri, PoB enregistre
+    le premier effet de la gemme (« Load Explosive Shot », le lancer du piège),
+    qui n'a pas de dégâts ; le tir, l'explosion ou l'onde de choc est le
+    deuxième. On prend le premier effet calculé, dans l'ordre du jeu.
+    """
+    out = {}
+    for _, effets in par_gemme:
+        principal = effets[0]
+        if principal in calculees:
+            continue
+        autre = next((e for e in effets[1:] if e in calculees), None)
+        if autre:
+            out[principal] = autre
+    return dict(sorted(out.items()))
+
+
+def sans_dps(par_gemme: list, skills: dict, calculees: dict, liens: dict) -> dict:
+    """Gemmes actives sans DPS calculé, et pourquoi (message de l'overlay)."""
+    out = {}
+    for _, effets in par_gemme:
+        principal = effets[0]
+        if principal in calculees or principal in liens:
+            continue
+        types = ((skills.get(principal) or {}).get("active_skill") or {}).get("types") or []
+        defaut = (
+            "offrande : renforce les minions, pas de dégâts propres"
+            if "Offering" in types
+            else "pas de dégâts propres (aura, buff, marque, malédiction ou méta-gemme)"
+        )
+        raison = next(
+            (r for e in effets if (r := _mecanique_a_part(skills.get(e) or {}))),
+            defaut,
+        )
+        out[principal] = raison
     return dict(sorted(out.items()))
 
 
@@ -299,28 +444,41 @@ DEGATS_ALLIE = [
 ]
 
 
-def minion(skill_id: str, s: dict) -> dict | None:
+def minion(skill_id: str, s: dict, accordees: dict | None = None) -> dict | None:
     """Gemme de minions : dégâts relatifs d'un minion allié à son niveau.
 
     Les dégâts propres à chaque minion (multiplicateur, temps d'attaque) ne
     sont pas dans RePoE : le DPS est un indice, juste en % entre deux objets.
     """
-    if not skill_id.endswith("Player") or s.get("is_support"):
+    accordees = accordees or {}
+    if not _joueur(skill_id, s, accordees):
         return None
     a = s.get("active_skill") or {}
-    name = (a.get("display_name") or "").strip()
+    name = _nom(skill_id, s, accordees)
     types = a.get("types") or []
-    if not name or "[" in name or "{" in name or "CreatesMinion" not in types:
+    if not name or "CreatesMinion" not in types:
         return None
     ids = {
         x.get("id")
         for st in s.get("stat_sets") or []
         for x in (st.get("static") or {}).get("stats") or []
     }
-    if "base_deal_no_damage" in ids:
+    mt = a.get("minion_types")
+    # « base_deal_no_damage » vise la compétence du joueur (l'invocation), pas
+    # ses minions : seuls ceux qui ne frappent pas (aucun type) sont écartés.
+    if "base_deal_no_damage" in ids and not mt:
         return None
-    mt = a.get("minion_types") or []
-    genre = "minion_attaque" if "Attack" in mt else "minion_sort" if "Spell" in mt else None
+    mt = mt or []
+    if "Attack" in mt:
+        genre = "minion_attaque"
+    elif "Spell" in mt:
+        genre = "minion_sort"
+    elif "Aura" in mt:
+        genre = None
+    else:
+        # Type de minion non renseigné (Squire, Demon Magus…) : indice d'attaque,
+        # sauf pour une offrande (un buff de minions, pas un minion qui frappe).
+        genre = "minion_attaque" if not mt and "Offering" not in types else None
     levels = sorted((s.get("per_level") or {}), key=int)
     if genre is None or len(levels) < 2:
         return None
@@ -342,25 +500,33 @@ def minion(skill_id: str, s: dict) -> dict | None:
 CONVERSION = "active_skill_base_physical_damage_%_to_convert_to_"
 
 
-def attaque(skill_id: str, s: dict) -> dict | None:
-    """Attaque de joueur à dégâts : efficacité par niveau, vitesse, conversion."""
-    if not skill_id.endswith("Player") or s.get("is_support"):
-        return None
-    if skill_id.startswith(("GS", "GT", "Mtx", "Archnemesis")):
+def attaque(skill_id: str, s: dict, accordees: dict | None = None) -> dict | None:
+    """Attaque de joueur à dégâts : efficacité par niveau, vitesse, conversion.
+
+    Le premier jeu de stats est parfois un effet sans dégâts (le cristal de
+    Frozen Locus, l'impulsion d'Elemental Sundering, le roulé de Rolling Slam) :
+    on prend le premier qui frappe.
+    """
+    accordees = accordees or {}
+    if not _joueur(skill_id, s, accordees):
         return None
     a = s.get("active_skill") or {}
-    name = (a.get("display_name") or "").strip()
+    name = _nom(skill_id, s, accordees)
     types = a.get("types") or []
-    if not name or "[" in name or "Attack" not in types:
+    if not name or "Attack" not in types:
         return None
-    sets = s.get("stat_sets") or []
-    if not sets or not sets[0].get("per_level"):
+    st = next(
+        (
+            x
+            for x in s.get("stat_sets") or []
+            if x.get("per_level") and "base_deal_no_damage" not in _ids(x)
+        ),
+        None,
+    )
+    if st is None:
         return None
-    st = sets[0]
     stats = (st.get("static") or {}).get("stats") or []
     ids = {x.get("id"): x for x in stats}
-    if "base_deal_no_damage" in ids:
-        return None
     niveaux = {}
     for lvl, data in sorted(st["per_level"].items(), key=lambda kv: int(kv[0])):
         niveaux[lvl] = {"degats": {}, "multiplicateur": float(data.get("damage_multiplier") or 100)}
@@ -467,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--skills", type=Path, required=True)
     p.add_argument("--bases", type=Path, help="base_items.json de RePoE (armes)")
+    p.add_argument("--gems", type=Path, help="skill_gems.json de RePoE (effets de chaque gemme)")
     p.add_argument("--tree", type=Path, required=True)
     p.add_argument("--tree-version", required=True)
     p.add_argument("--repoe-version", help="version RePoE de skills.json, notée dans gemmes.json")
@@ -475,10 +642,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         skills = json.loads(a.skills.read_text(encoding="utf-8"))
         tree_data = json.loads(a.tree.read_text(encoding="utf-8-sig"))
+        gems = json.loads(a.gems.read_text(encoding="utf-8")) if a.gems else None
+        accordees, par_gemme = gemmes_accordees(gems)
+        calculees = actives(skills, accordees)
         gemmes = {
-            "actives": actives(skills),
+            "actives": calculees,
             "supports": supports(skills),
         }
+        if gems is not None:
+            liens = alias(par_gemme, calculees)
+            gemmes["alias"] = liens
+            gemmes["sans_dps"] = sans_dps(par_gemme, skills, calculees, liens)
         if a.bases:
             gemmes["armes"] = armes(json.loads(a.bases.read_text(encoding="utf-8")))
         if a.repoe_version:
@@ -491,7 +665,8 @@ def main(argv: list[str] | None = None) -> int:
     write(a.out / "gemmes.json", gemmes)
     write(a.out / "arbre.json", arbre)
     print(
-        f"{len(gemmes['actives'])} compétences, {len(gemmes.get('armes', {}))} armes, "
+        f"{len(gemmes['actives'])} compétences ({len(gemmes.get('alias', {}))} par un second effet), "
+        f"{len(gemmes.get('armes', {}))} armes, "
         f"{len(gemmes['supports'])} supports, "
         f"{len(arbre['passifs'])} passifs "
         f"(arbre {a.tree_version})"

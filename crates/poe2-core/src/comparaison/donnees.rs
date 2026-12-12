@@ -74,7 +74,8 @@ pub struct GemmeActive {
     /// Les mods de dégâts des sorts s'appliquent à ses dégâts dans le temps.
     #[serde(default)]
     pub dot_sort: bool,
-    /// « sort » (défaut), « attaque », « minion_attaque » ou « minion_sort ».
+    /// « sort » (défaut), « attaque », « minion_attaque », « minion_sort » ou
+    /// « secondaire » (dégâts secondaires : Seismic Cry, Radiance…).
     /// Pour les minions, les dégâts de chaque niveau sont ceux d'un monstre
     /// allié de niveau 2 × niveau de la gemme : un indice, juste en %.
     #[serde(default)]
@@ -103,6 +104,10 @@ pub struct BaseArme {
 impl GemmeActive {
     pub fn est_attaque(&self) -> bool {
         self.genre.as_deref() == Some("attaque")
+    }
+
+    pub fn est_secondaire(&self) -> bool {
+        self.genre.as_deref() == Some("secondaire")
     }
 
     pub fn est_minion(&self) -> bool {
@@ -154,9 +159,25 @@ pub struct Gemmes {
     /// Version de l'export RePoE d'où viennent les sorts (absente avant le 18/11/2026).
     #[serde(default)]
     pub repoe_version: Option<String>,
+    /// Compétence enregistrée par PoB (premier effet de la gemme, sans dégâts :
+    /// « Load Explosive Shot », lancer d'un piège) -> effet de la même gemme
+    /// qui porte les dégâts.
+    #[serde(default)]
+    pub alias: BTreeMap<String, String>,
+    /// Gemmes actives sans DPS calculé, avec la raison affichée.
+    #[serde(default)]
+    pub sans_dps: BTreeMap<String, String>,
 }
 
 impl Gemmes {
+    /// Compétence calculée pour l'identifiant que PoB enregistre, en passant
+    /// par l'effet de la gemme qui porte les dégâts quand ce n'est pas le premier.
+    pub fn active(&self, skill_id: &str) -> Option<&GemmeActive> {
+        self.actives
+            .get(skill_id)
+            .or_else(|| self.alias.get(skill_id).and_then(|id| self.actives.get(id)))
+    }
+
     /// Base d'arme d'après le nom de base (un objet magique l'entoure de ses
     /// affixes : « Heavy Gemini Bow of Skill »). Le nom le plus long gagne.
     pub fn base_arme(&self, nom: &str) -> Option<(&str, &BaseArme)> {

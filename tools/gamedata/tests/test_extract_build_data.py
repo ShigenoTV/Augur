@@ -278,3 +278,88 @@ def test_ailments_de_la_gemme() -> None:
         ["ignite_chance", "more", -100.0],
     ]
     assert eb._ailments({"static": {"stats": []}}, {}) == []
+
+
+def _set(stats: list[str], per_level: dict, label: str = "x") -> dict:
+    return {"id": label, "static": {"stats": [{"id": s} for s in stats]}, "per_level": per_level}
+
+
+def test_second_effet_secondaire_et_mecaniques_a_part() -> None:
+    """Toutes les gemmes à dégâts : second effet, premier bloc sans dégâts, dégâts secondaires."""
+    attaque = {"types": ["Attack", "Hit"]}
+    skills = {
+        # Munition d'arbalète : le chargement n'a pas de dégâts, le tir oui.
+        "ShotAmmoPlayer": {
+            "active_skill": {"display_name": "Load Shot", "types": ["CrossbowAmmoSkill", "Attack"]},
+            "stat_sets": [_set(["base_deal_no_damage"], {"1": {}})],
+        },
+        "ShotPlayer": {
+            "active_skill": {"display_name": "", **attaque},
+            "stat_sets": [_set([], {"1": {"damage_multiplier": 120}})],
+        },
+        # Premier bloc sans dégâts (le cristal), le second frappe.
+        "LocusPlayer": {
+            "active_skill": {"display_name": "Locus", **attaque},
+            "stat_sets": [
+                _set(["base_deal_no_damage"], {"1": {}}),
+                _set([], {"1": {"damage_multiplier": 150}}),
+            ],
+        },
+        # Dégâts secondaires (cri).
+        "CryPlayer": {
+            "active_skill": {"display_name": "Cry", "types": ["Area"]},
+            "cast_time": 800,
+            "stat_sets": [
+                {
+                    "static": {
+                        "stats": [
+                            {"id": "secondary_minimum_base_physical_damage"},
+                            {"id": "secondary_maximum_base_physical_damage"},
+                        ]
+                    },
+                    "per_level": {"1": {"stats": [{"value": 10}, {"value": 20}]}},
+                }
+            ],
+        },
+        # Overkill : pas de formule générique.
+        "HeraldPlayer": {
+            "active_skill": {"display_name": "Herald", **attaque},
+            "stat_sets": [
+                _set(["base_deal_no_damage"], {"1": {}}),
+                _set(["herald_of_ash_%_overkill_damage_as_fire_attack_damage"], {"1": {}}),
+            ],
+        },
+        "AuraPlayer": {
+            "active_skill": {"display_name": "Aura", "types": ["Buff", "Aura"]},
+            "stat_sets": [_set(["base_deal_no_damage"], {"1": {}})],
+        },
+    }
+    gems = {
+        f"Metadata/Items/Gems/{k}": {
+            "gem_type": t,
+            "base_item": {"display_name": n, "release_state": "released"},
+            "grants_skills": e,
+        }
+        for k, t, n, e in [
+            ("Shot", "active", "Shot", ["ShotAmmoPlayer", "ShotPlayer"]),
+            ("Locus", "active", "Locus", ["LocusPlayer"]),
+            ("Cry", "active", "Cry", ["CryPlayer"]),
+            ("Herald", "spirit", "Herald", ["HeraldPlayer"]),
+            ("Aura", "spirit", "Aura", ["AuraPlayer"]),
+            ("Test", "active", "Playtest Attack", ["ShotPlayer"]),
+        ]
+    }
+    accordees, par_gemme = eb.gemmes_accordees(gems)
+    calculees = eb.actives({**SKILLS, **skills}, accordees)
+    assert calculees["ShotPlayer"]["nom"] == "Shot"  # nom de la gemme, l'effet n'en a pas
+    assert calculees["ShotPlayer"]["niveaux"]["1"]["multiplicateur"] == 120
+    assert calculees["LocusPlayer"]["niveaux"]["1"]["multiplicateur"] == 150
+    cry = calculees["CryPlayer"]
+    assert cry["genre"] == "secondaire" and cry["niveaux"]["1"]["degats"] == {"physique": [10.0, 20.0]}
+    assert "HeraldPlayer" not in calculees and "AuraPlayer" not in calculees
+    liens = eb.alias(par_gemme, calculees)
+    assert liens == {"ShotAmmoPlayer": "ShotPlayer"}
+    raisons = eb.sans_dps(par_gemme, skills, calculees, liens)
+    assert raisons["HeraldPlayer"] == "dégâts tirés de l'overkill"
+    assert raisons["AuraPlayer"].startswith("pas de dégâts propres")
+    assert set(raisons) == {"HeraldPlayer", "AuraPlayer"}

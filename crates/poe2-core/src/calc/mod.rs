@@ -52,6 +52,10 @@ pub enum GenreCompetence {
     MinionAttaque,
     /// Minions qui lancent des sorts (`minion_cast_speed`).
     MinionSort,
+    /// Dégâts « secondaires » (cris, auras, effets au sol : Seismic Cry,
+    /// Radiance, Flamewalker…) : ni sort ni attaque, pas de dégâts ajoutés,
+    /// seuls les mods généraux de dégâts s'appliquent.
+    Secondaire,
 }
 
 impl GenreCompetence {
