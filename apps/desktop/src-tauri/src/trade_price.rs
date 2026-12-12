@@ -5,7 +5,8 @@
 //! Exchange 2, la recherche part du PC du joueur, une fois par appui, et suit
 //! les limites que GGG renvoie (`X-Rate-Limit-*`, via `augur-ratelimit`). Au
 //! premier refus (429), Augur s'arrête et affiche le temps d'attente donné par
-//! GGG. Une cote = deux requêtes : `search` puis un `fetch` des
+//! GGG. Une cote = une à trois recherches (stricte, puis élargie si aucune
+//! annonce : voir `cote::etapes_trade`) et un `fetch` des
 //! [`cote::ANNONCES_MAX`] annonces les moins chères.
 
 use std::time::Duration;
@@ -47,6 +48,11 @@ pub struct TradePriceCheck {
     pub url: String,
     /// Mods que le site de trade ne sait pas chercher (recherche plus large).
     pub ignored: Vec<String>,
+    /// Recherche élargie faute d'annonce avec tous les mods (`None` : stricte).
+    pub widened: Option<cote::Elargissement>,
+    /// Mods exigés au moins sur le total cherché (recherche élargie).
+    pub min_mods: u32,
+    pub total_mods: u32,
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -166,14 +172,25 @@ pub async fn coter(app: &AppHandle, item: &ParsedItem) -> Result<TradePriceCheck
     let budget = &app.state::<TradeBudget>().0;
     let enc = crate::forge_prices::encode;
 
-    let recu = envoyer(
-        budget,
-        "trade2-search",
-        http.post(format!("{API}/search/poe2/{}", enc(&ligue)))
-            .header("Content-Type", "application/json")
-            .body(recherche.requete.to_string()),
-    )
-    .await?;
+    // Recherche stricte, puis élargie tant qu'aucune annonce ne correspond
+    // (1 à 2 recherches de plus, sous le même budget).
+    let etapes = cote::etapes_trade(&objet, &recherche);
+    let mut i = 0;
+    let (recu, etape) = loop {
+        let e = &etapes[i];
+        let recu = envoyer(
+            budget,
+            "trade2-search",
+            http.post(format!("{API}/search/poe2/{}", enc(&ligue)))
+                .header("Content-Type", "application/json")
+                .body(e.requete.to_string()),
+        )
+        .await?;
+        i += 1;
+        if recu["total"].as_u64().unwrap_or(0) > 0 || i == etapes.len() {
+            break (recu, e);
+        }
+    };
     let id = recu["id"]
         .as_str()
         .ok_or_else(|| erreur(ErrorCode::Network, "Réponse de recherche sans identifiant."))?
@@ -192,6 +209,9 @@ pub async fn coter(app: &AppHandle, item: &ParsedItem) -> Result<TradePriceCheck
         total,
         url,
         ignored: recherche.ignorees,
+        widened: etape.elargissement,
+        min_mods: etape.mods_min as u32,
+        total_mods: etape.mods_total as u32,
     };
     if annonces.is_empty() {
         return Ok(check);
