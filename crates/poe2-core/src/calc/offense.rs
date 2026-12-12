@@ -521,7 +521,7 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
     let t_cadence_affichee = Trace::feuille("incantations par seconde (panneau)", cadence_affichee)
         .avec_formule(format!("arrondi à 2 décimales de {}", nombre(cadence)))
         .avec_enfant(incantations_par_seconde.clone());
-    let dps_coups = net * mult_crit * cadence_affichee;
+    let dps_coups = net * mult_crit * cadence_affichee * comp.coups_par_attaque.max(0.0);
     let dps_dot = dps_dot(db, comp, cible);
     let mut dps = Trace::feuille(
         format!("DPS de {}", comp.nom),

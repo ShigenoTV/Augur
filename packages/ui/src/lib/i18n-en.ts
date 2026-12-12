@@ -81,16 +81,14 @@ export const EN: Record<string, string> = {
   "Set d'armes : bonus passifs du set": "Weapon set: set passive bonuses",
   "Réservation de Spirit": "Spirit reservation",
   "Ordre des opérations des dégâts": "Damage order of operations",
-  "Formules de dégâts encore à mesurer en jeu":
-    "Damage formulas still to be measured in game",
   "Certains mods de cet objet ne sont pas comptés":
     "Some mods on this item are not counted",
   "Certains mods de ton équipement ne sont pas comptés":
     "Some mods on your gear are not counted",
   "Certains passifs ne sont pas comptés": "Some passives are not counted",
   "Certains supports ne sont pas comptés": "Some supports are not counted",
-  "Sort pas encore vérifié en jeu (calcul générique)":
-    "Spell not yet checked in game (generic calculation)",
+  "Calcul générique : effets propres du sort non comptés":
+    "Generic calculation: the spell's own effects are not counted",
   "Sort déclenché : cadence supposée": "Triggered spell: assumed rate",
   "Minions : DPS relatif (le % reste juste)":
     "Minions: relative DPS (the % is still right)",

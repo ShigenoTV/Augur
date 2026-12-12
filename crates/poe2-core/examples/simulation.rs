@@ -7,6 +7,8 @@ use poe2_core::{comparaison, pob};
 
 fn main() {
     let mut out = std::io::stdout().lock();
+    // AUGUR_TRACE=1 : écrit aussi la trace du DPS sur la sortie d'erreur.
+    let trace = std::env::var_os("AUGUR_TRACE").is_some();
     for chemin in std::env::args().skip(1) {
         let ligne = match std::fs::read_to_string(&chemin)
             .map_err(|e| e.to_string())
@@ -14,6 +16,11 @@ fn main() {
             .and_then(|b| comparaison::simuler(&b).map_err(|e| e.to_string()))
         {
             Ok((competence, r, rapport)) => {
+                if trace {
+                    if let Some(t) = r.trace("dps") {
+                        eprintln!("{t}");
+                    }
+                }
                 let valeurs: serde_json::Map<String, serde_json::Value> = r
                     .valeurs
                     .iter()

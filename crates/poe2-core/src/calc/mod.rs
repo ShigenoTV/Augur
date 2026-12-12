@@ -67,6 +67,10 @@ impl GenreCompetence {
     }
 }
 
+fn un() -> f64 {
+    1.0
+}
+
 fn cent() -> f64 {
     100.0
 }
@@ -124,6 +128,9 @@ pub struct Competence {
     /// accéléré par la vitesse d'attaque et `rechargement_more` (%).
     #[serde(default)]
     pub munitions: Option<Munitions>,
+    /// Coups par attaque (2 quand les deux armes frappent ensemble).
+    #[serde(default = "un")]
+    pub coups_par_attaque: f64,
     /// Dégâts dans le temps de base de la compétence, par seconde et par type
     /// (RePoE `base_<type>_damage_to_deal_per_minute` / 60). Un seul effet
     /// actif à la fois est supposé : ils ne dépendent pas de la cadence.

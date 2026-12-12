@@ -216,6 +216,29 @@ def _ajouter_dot(s: dict, out: dict) -> None:
 VITESSE_JEU_DE_STATS = "supplementary_stat_container_attack_speed_+%_final"
 
 
+DEUX_ARMES_DEGATS = "active_skill_damage_+%_final_while_dual_wielding"
+DEUX_ARMES_VITESSE = "active_skill_attack_speed_+%_final_while_dual_wielding"
+DEUX_ARMES_COUPS = ("skill_double_hits_when_dual_wielding", DEUX_ARMES_DEGATS)
+
+
+def _ajouter_deux_armes(st: dict, out: dict) -> None:
+    """Règles de l'attaque à deux armes (stats du jeu de stats qui frappe) : les deux
+    armes frappent à chaque attaque (« Hits with both weapons »), dégâts et vitesse
+    « more » propres au maniement de deux armes. Sans ces stats, les attaques
+    alternent entre les mains."""
+    niveau = (st.get("per_level") or {}).get("20") or {}
+    ids = _ids(st)
+    regle = {}
+    if any(i in ids for i in DEUX_ARMES_COUPS):
+        regle["deux_coups"] = True
+    for cle, stat in (("degats_more", DEUX_ARMES_DEGATS), ("vitesse_more", DEUX_ARMES_VITESSE)):
+        v = _stat_value(st, niveau, stat)
+        if v:
+            regle[cle] = v
+    if regle:
+        out["deux_armes"] = regle
+
+
 def _ajouter_recharge(s: dict, out: dict) -> None:
     """Temps de recharge d'une compétence lancée : il plafonne sa cadence. Avec
     plusieurs utilisations stockées, il n'est pas arrondi au tick serveur."""
@@ -596,6 +619,7 @@ def attaque(
         out["conversion"] = {"physique": conversion}
     _ajouter_recharge(s, out)
     _ajouter_munitions(skill_id, toutes or {}, out)
+    _ajouter_deux_armes(st, out)
     _ajouter_dot(s, out)
     return out
 

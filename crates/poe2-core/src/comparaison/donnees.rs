@@ -77,6 +77,9 @@ pub struct GemmeActive {
     /// Utilisations stockées (plus d'une : recharge non arrondie au tick).
     #[serde(default)]
     pub utilisations_stockees: Option<u32>,
+    /// Règles de l'attaque à deux armes.
+    #[serde(default)]
+    pub deux_armes: Option<DeuxArmes>,
     /// Carreaux d'arbalète par chargement (compétence de munitions de la gemme).
     #[serde(default)]
     pub carreaux: Option<f64>,
@@ -102,6 +105,20 @@ pub struct GemmeActive {
 
 fn cent() -> f64 {
     100.0
+}
+
+/// Attaque à deux armes : règles propres à la compétence (données du jeu).
+#[derive(Debug, Clone, Deserialize)]
+pub struct DeuxArmes {
+    /// Les deux armes frappent à chaque attaque (sinon, alternance).
+    #[serde(default)]
+    pub deux_coups: bool,
+    /// Dégâts « more » en maniant deux armes, en %.
+    #[serde(default)]
+    pub degats_more: Option<f64>,
+    /// Vitesse d'attaque « more » en maniant deux armes, en %.
+    #[serde(default)]
+    pub vitesse_more: Option<f64>,
 }
 
 /// Base d'arme : dégâts physiques, temps d'attaque (s), critique (%).

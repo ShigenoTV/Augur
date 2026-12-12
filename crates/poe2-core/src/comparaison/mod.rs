@@ -414,6 +414,8 @@ fn modeliser(
     let nom = format!("{} (niveau {niveau})", active.nom);
     let dot = data.dot();
     rapport.dot_suppose = !dot.is_empty();
+    let mut deux_coups = false;
+    let mut bonus_deux_armes: Vec<Modificateur> = Vec::new();
     let competence = if active.est_minion() {
         Competence {
             nom: format!("{} (minions, niveau {})", active.nom, (2 * niveau).min(100)),
@@ -436,6 +438,7 @@ fn modeliser(
             temps_recharge: None,
             recharge_non_arrondie: false,
             munitions: None,
+            coups_par_attaque: 1.0,
             dot: Default::default(),
             dot_sort: false,
         }
@@ -443,7 +446,30 @@ fn modeliser(
         // La main droite d'abord ; avec deux armes, les attaques alternent.
         let a = match armes {
             [Some(a), Some(b)] => {
-                rapport.double_arme = true;
+                // Règles du jeu par compétence : les deux armes frappent ensemble ou
+                // les attaques alternent, avec leurs dégâts et vitesse « more ». Seule
+                // la moyenne des critiques de deux armes différentes reste approchée.
+                rapport.double_arme = (a.critique - b.critique).abs() > 1e-9;
+                if let Some(r) = &active.deux_armes {
+                    deux_coups = r.deux_coups;
+                    let source = format!("Deux armes : {}", active.nom);
+                    if let Some(v) = r.degats_more {
+                        bonus_deux_armes.push(Modificateur::new(
+                            crate::calc::stats::DAMAGE,
+                            crate::calc::modifier::TypeModificateur::More,
+                            v,
+                            source.clone(),
+                        ));
+                    }
+                    if let Some(v) = r.vitesse_more {
+                        bonus_deux_armes.push(Modificateur::new(
+                            crate::calc::stats::ATTACK_SPEED,
+                            crate::calc::modifier::TypeModificateur::More,
+                            v,
+                            source,
+                        ));
+                    }
+                }
                 arme::double(&a, &b)
             }
             [Some(a), None] => a,
@@ -483,6 +509,7 @@ fn modeliser(
                 }),
                 _ => None,
             },
+            coups_par_attaque: if deux_coups { 2.0 } else { 1.0 },
             dot,
             dot_sort: active.dot_sort,
         }
@@ -510,11 +537,13 @@ fn modeliser(
             temps_recharge: active.temps_recharge,
             recharge_non_arrondie: active.utilisations_stockees.is_some_and(|u| u > 1),
             munitions: None,
+            coups_par_attaque: 1.0,
             dot,
             dot_sort: active.dot_sort,
         }
     };
     let mut modificateurs = acc.mods;
+    modificateurs.extend(bonus_deux_armes);
     if !active.est_minion() {
         modificateurs.extend(data.ailments.iter().map(|(stat, kind, v)| {
             Modificateur::new(stat.clone(), *kind, *v, format!("Gemme : {}", active.nom))
@@ -1376,7 +1405,8 @@ Bloodletting Dagger
         // L'arme neuve rapporte plus à la place de la plus faible, à gauche.
         assert_eq!(c.emplacement, "Weapon 2");
         assert!(c.dps_apres > c.dps_avant, "{c:?}");
-        assert!(c.rapport.double_arme);
+        // Même critique de base des deux côtés : l'alternance est calculée exactement.
+        assert!(!c.rapport.double_arme);
         // Une seule arme : la main gauche n'est pas proposée.
         let seule = build_sort("Lightning Arrow", "LightningArrowPlayer", ARC_BOW);
         let c = comparer_objet(

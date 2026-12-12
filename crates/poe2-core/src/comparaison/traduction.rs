@@ -136,6 +136,7 @@ struct Motifs {
     vitesse: Regex,
     critique: Regex,
     bonus_critique: Regex,
+    bonus_critique_plat: Regex,
     ajoutes: Regex,
     gain: Regex,
     niveaux: Regex,
@@ -168,6 +169,11 @@ fn motifs() -> &'static Motifs {
             )),
             bonus_critique: r(format!(
                 r"^{n}% (increased|reduced) Critical (Spell )?Damage Bonus( for Spells)?$"
+            )),
+            // Bonus plat : il s'ajoute au bonus de base de 100 % (Path of Building :
+            // « +20% to Critical Damage Bonus » donne un multiplicateur de 2,2).
+            bonus_critique_plat: r(format!(
+                r"^\+{n}% to Critical (Spell )?Damage Bonus( for Spells)?$"
             )),
             ajoutes: r(format!(
                 r"^Adds {n} to {n} (Physical|Fire|Cold|Lightning|Chaos) Damage to (Spells|Attacks)$"
@@ -433,6 +439,19 @@ pub fn traduire(ligne: &str, source: &str) -> Traduction {
             stat,
             TypeModificateur::Increased,
             nombre(&c[1]) * signe(&c[2]),
+            source,
+        )]);
+    }
+    if let Some(c) = m.bonus_critique_plat.captures(&l) {
+        let stat = if c.get(2).is_some() || c.get(3).is_some() {
+            stats::SPELL_CRITICAL_DAMAGE_BONUS
+        } else {
+            stats::CRITICAL_DAMAGE_BONUS
+        };
+        return mods(vec![Modificateur::new(
+            stat,
+            TypeModificateur::Added,
+            nombre(&c[1]),
             source,
         )]);
     }

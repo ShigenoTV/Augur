@@ -134,11 +134,13 @@ fn defense_delta(d: &defense::DefenseComparee) -> (StatDelta, Vec<ResistanceDelt
     )
 }
 
-/// Convertit une comparaison du moteur. Toujours « approximatif » : les
-/// formules de l'archétype sont encore « supposées » (fiches du Theorycrafter).
+/// Convertit une comparaison du moteur. Les formules générales (dégâts,
+/// critique, cadence, recharges) sont confrontées à Path of Building PoE 2 par le
+/// banc de simulation (`tools/simulation`) : seules les limites propres au
+/// calcul de cet objet sont signalées.
 pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
     let r = &c.rapport;
-    let mut mechanics = vec![note("formules-supposees")];
+    let mut mechanics = Vec::new();
     if r.formule_generique {
         mechanics.push(note_avec(
             "formule-generique",
@@ -181,7 +183,7 @@ pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
         mechanics.push(note_avec(
             "ailments",
             vec![format!(
-                "{} compté{} dans le DPS : cible immobile de ton niveau (85 au plus), un seul ignite et un seul saignement actifs à la fois, poison selon tes mods ; moyenne de Path of Building, pas encore mesurée en jeu",
+                "{} compté{} dans le DPS : cible immobile de ton niveau (85 au plus), un seul ignite et un seul saignement actifs à la fois, poison selon tes mods ; moyenne de Path of Building",
                 noms.join(", "),
                 if noms.len() > 1 { "s" } else { "" }
             )],
@@ -411,7 +413,7 @@ Implicits: 0
             vec!["Triggered Spells deal 16% increased Spell Damage"]
         );
         assert_eq!(details("supports-non-modelises"), vec!["Mystery"]);
-        assert!(details("formules-supposees").is_empty());
+        assert!(!d.mechanics.iter().any(|n| n.mechanic == "formules-supposees"));
     }
 
     #[test]

@@ -242,6 +242,7 @@ fn competence(nom: &str) -> Competence {
         temps_recharge: None,
         recharge_non_arrondie: false,
         munitions: None,
+        coups_par_attaque: 1.0,
         dot: Default::default(),
         dot_sort: false,
         infusion: None,
