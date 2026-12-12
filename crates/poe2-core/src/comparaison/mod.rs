@@ -1371,7 +1371,7 @@ Bloodletting Dagger
         assert_eq!(
             comparer(&orb, "Wands", "X", &[]),
             Err(ErreurComparaison::CompetenceNonSupportee(
-                "Herald of Ash".into()
+                "Herald of Ash (dégâts tirés de l'overkill)".into()
             ))
         );
     }
