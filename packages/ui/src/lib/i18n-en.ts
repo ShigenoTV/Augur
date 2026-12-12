@@ -928,6 +928,12 @@ export const EN: Record<string, string> = {
   "recherche élargie : au moins {min} mods sur {total}": "wider search: at least {min} of {total} mods",
   "recherche élargie : au moins {min} mods sur {total}, toutes les bases":
     "wider search: at least {min} of {total} mods, any base",
+  "DPS de l'arme": "Weapon DPS",
+  "DPS": "DPS",
+  "Physique": "Physical",
+  "Élémentaire": "Elemental",
+  "Chaos": "Chaos",
+  "Résistances totales": "Total resistance",
   "Glisser pour déplacer l'overlay épinglé": "Drag to move the pinned overlay",
   "Mesures en cours : objet enregistré": "Measuring: item recorded",
   "{n} annonce comparable en ligne : voir sur le trade":

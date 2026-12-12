@@ -239,7 +239,7 @@ fn tient_deux_armes(build: &BuildPob) -> bool {
 /// Emplacements qui comptent pour le personnage : ni set d'armes de
 /// rechange, ni flacons, ni charmes.
 fn compte(emplacement: &str) -> bool {
-    !(emplacement.ends_with("Swap")
+    !(crate::pob::emplacement_de_rechange(emplacement)
         || emplacement.starts_with("Flask")
         || emplacement.starts_with("Charm"))
 }
@@ -1460,5 +1460,50 @@ Implicits: 0
         assert_eq!((feu_ap.valeur(), feu_ap.maximale), (60.0, 75.0));
         let froid = d.apres.resistance(TypeDegats::Froid).unwrap();
         assert_eq!(froid.valeur(), 60.0);
+    }
+
+    /// Armes rangées sur le jeu d'armes 2 à l'import, compétence principale
+    /// sans dégâts : l'attaque est comparée avec les armes du jeu 2.
+    #[test]
+    fn attaque_avec_les_armes_du_jeu_2() {
+        let b = pob::lire_xml(
+            r#"<PathOfBuilding2><Build level="52" className="Duelist" mainSocketGroup="2"/>
+<Skills activeSkillSet="1"><SkillSet id="1">
+<Skill enabled="true"><Gem nameSpec="Parry" skillId="ParryPlayer" level="1"/></Skill>
+<Skill enabled="true"><Gem nameSpec="War Banner" skillId="WarBannerReservationPlayer" level="12"/></Skill>
+</SkillSet></Skills>
+<Items activeItemSet="1" weaponSet="1"><Item id="1">Rarity: RARE
+Gloom Fang
+Skinning Knife
+Implicits: 0
+Adds 10 to 20 Physical Damage
+</Item><Item id="2">Rarity: RARE
+Rune Edge
+Obsidian Dagger
+Implicits: 0
+59% increased Physical Damage
+</Item><ItemSet id="1" weaponSet="1"><Slot name="Weapon 1" itemId="0"/><Slot name="Weapon 1 Swap" itemId="1"/>
+<Slot name="Weapon 2" itemId="0"/><Slot name="Weapon 2 Swap" itemId="2"/></ItemSet></Items></PathOfBuilding2>"#,
+        )
+        .unwrap();
+        let c = comparer_objet(
+            &b,
+            &ObjetCompare {
+                classe: "Two Hand Swords",
+                nom: "Vortex Razor",
+                base: Some("Rippled Longsword"),
+                qualite: None,
+                lignes: &lignes(&[
+                    "40% increased Physical Damage",
+                    "Adds 8 to 9 Physical Damage",
+                ]),
+                defenses: Default::default(),
+            },
+        )
+        .unwrap();
+        assert_eq!(c.competence, "Parry");
+        assert_eq!(c.emplacement, "Weapon 1");
+        assert_eq!(c.remplace.as_deref(), Some("Gloom Fang"));
+        assert!(c.dps_avant > 0.0 && c.dps_apres > 0.0);
     }
 }

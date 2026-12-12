@@ -1,6 +1,9 @@
 import type { ItemMod, ModKind, ParsedItem, Rarity } from "../types";
 import { cx } from "../lib/cx";
+import { formatDecimal, formatNumber } from "../lib/format";
 import { nt, t } from "../lib/i18n";
+import { totalResistance } from "../lib/totalResistance";
+import { weaponDps } from "../lib/weaponDps";
 
 const rarityText: Record<Rarity, string> = {
   normal: "text-rarity-normal",
@@ -45,6 +48,8 @@ const modTag: Partial<Record<ModKind, string>> = {
 export function ItemHeader({ item, className }: { item: ParsedItem; className?: string }) {
   const title = item.name ?? item.baseType;
   const showBase = Boolean(item.name) && item.name !== item.baseType;
+  const dps = weaponDps(item.rawText);
+  const resistances = totalResistance(item.mods);
   return (
     <header className={cx("min-w-0", className)}>
       <h2
@@ -66,6 +71,38 @@ export function ItemHeader({ item, className }: { item: ParsedItem; className?: 
           <span className="shrink-0 font-semibold uppercase text-mod-corrupted">{t("Corrompu")}</span>
         )}
       </p>
+      {dps && (
+        <p className="flex flex-wrap items-baseline gap-x-3 text-xs text-text-muted" aria-label={t("DPS de l'arme")}>
+          <span>
+            {t("DPS")} <span className="font-semibold tabular-nums text-text-primary">{formatDecimal(dps.total)}</span>
+          </span>
+          {dps.physical > 0 && (
+            <span>
+              {t("Physique")} <span className="tabular-nums text-text-primary">{formatDecimal(dps.physical)}</span>
+            </span>
+          )}
+          {dps.elemental > 0 && (
+            <span>
+              {t("Élémentaire")} <span className="tabular-nums text-text-primary">{formatDecimal(dps.elemental)}</span>
+            </span>
+          )}
+          {dps.chaos > 0 && (
+            <span>
+              {t("Chaos")} <span className="tabular-nums text-text-primary">{formatDecimal(dps.chaos)}</span>
+            </span>
+          )}
+        </p>
+      )}
+      {resistances !== null && (
+        <p className="text-xs text-text-muted">
+          {t("Résistances totales")}{" "}
+          <span className="font-semibold tabular-nums text-text-primary">
+            {resistances > 0 ? "+" : ""}
+            {formatNumber(resistances)}
+            {" %"}
+          </span>
+        </p>
+      )}
     </header>
   );
 }

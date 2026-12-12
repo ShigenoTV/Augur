@@ -297,7 +297,14 @@ pub fn evaluate(
     );
     let ms = u32::try_from(debut.elapsed().as_millis()).unwrap_or(u32::MAX);
     match resultat {
-        Ok(c) => Ok(to_delta(&c, ms)),
+        Ok(c) => {
+            let mut d = to_delta(&c, ms);
+            // Les armes comparées sont celles du jeu d'armes retenu à l'import.
+            if d.weapon_set.is_some() {
+                d.weapon_set = Some(build.jeu_armes);
+            }
+            Ok(d)
+        }
         Err(
             ErreurComparaison::CompetenceNonSupportee(_)
             | ErreurComparaison::AucuneCompetence

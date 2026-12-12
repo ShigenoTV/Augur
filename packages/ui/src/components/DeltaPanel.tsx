@@ -191,7 +191,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-subtle">
           <span>
             {slotLabel(delta.slot)}
-            {delta.weaponSet && ` · ${t("set d'armes {n}", { n: delta.weaponSet === 1 ? "I" : "II" })}`}
+            {delta.weaponSet && ` · ${t("set d'armes {n}", { n: ["I", "II", "III"][delta.weaponSet - 1] ?? String(delta.weaponSet) })}`}
           </span>
           {delta.equippedName && (
             <span className="truncate">
