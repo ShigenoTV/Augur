@@ -928,7 +928,7 @@ export const commands = {
   getOverlayState: () => invoke<OverlayState>("get_overlay_state"),
   hideOverlay: () => invoke<void>("hide_overlay"),
   fitOverlay: (width: number, height: number) =>
-    invoke<void>("fit_overlay", { width, height }),
+    invoke<boolean>("fit_overlay", { width, height }),
   setOverlayDisplay: (compact: boolean, scale: number) =>
     invoke<Settings>("set_overlay_display", { compact, scale }),
   setOverlayPinned: (pinned: boolean) =>
