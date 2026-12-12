@@ -62,6 +62,11 @@ export type TradePriceCheck = {
   url: string;
   /** Mods que le site de trade ne sait pas chercher. */
   ignored: string[];
+  /** Recherche élargie faute d'annonce avec tous les mods (null : stricte). */
+  widened: "moitieDesMods" | "categorie" | null;
+  /** Mods exigés au moins, sur le total cherché (recherche élargie). */
+  minMods: number;
+  totalMods: number;
 };
 
 /** Jeu actif du sélecteur « POE 1 / POE 2 » (src-tauri/src/game.rs). */

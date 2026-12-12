@@ -9,7 +9,7 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
-import type { TargetProgress } from "../bridge";
+import type { TargetProgress, TradePriceCheck } from "../bridge";
 import { EVALUATING_DELAY_MS, runCopilot, tradable } from "./copilot";
 
 /** Épingle l'overlay : il reste ouvert et à sa place jusqu'à Échap. */
@@ -121,7 +121,14 @@ function Overlay() {
       .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
   };
   // Cote trade (Alt+D) : une recherche à la fois, résultats ouvrables dans le navigateur.
-  const [trade, setTrade] = useState<{ url: string; total: number; ignored: number } | null>(null);
+  const [trade, setTrade] = useState<{
+    url: string;
+    total: number;
+    ignored: number;
+    widened: TradePriceCheck["widened"];
+    minMods: number;
+    totalMods: number;
+  } | null>(null);
   const tradeBusy = useRef(false);
   const priceCheck = () => {
     const v = shown.current;
@@ -135,7 +142,14 @@ function Overlay() {
       .tradePriceCheck(v.item)
       .then((r) => {
         if (run.current !== id) return;
-        setTrade({ url: r.url, total: r.total, ignored: r.ignored.length });
+        setTrade({
+          url: r.url,
+          total: r.total,
+          ignored: r.ignored.length,
+          widened: r.widened ?? null,
+          minMods: r.minMods ?? 0,
+          totalMods: r.totalMods ?? 0,
+        });
         setView({
           ...v,
           price: r.price ?? undefined,
@@ -402,6 +416,10 @@ function Overlay() {
         >
           {tn(trade.total, "{n} annonce comparable en ligne : voir sur le trade", "{n} annonces comparables en ligne : voir sur le trade")}
           {trade.ignored > 0 && ` (${tn(trade.ignored, "{n} mod non cherché", "{n} mods non cherchés")})`}
+          {trade.widened === "moitieDesMods" &&
+            ` · ${t("recherche élargie : au moins {min} mods sur {total}", { min: trade.minMods, total: trade.totalMods })}`}
+          {trade.widened === "categorie" &&
+            ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
       )}
       {search && !forge && !forgePoe1 && (
