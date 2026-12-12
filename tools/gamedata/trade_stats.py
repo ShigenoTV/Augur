@@ -68,14 +68,21 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
         if not brut:
             continue
         stat = json.loads(brut)
-        ids = ((stat.get("trade") or {}).get("ids") or {}).get("explicit")
-        if not ids:
-            continue
-        for m in stat.get("matchers", []):
-            cle = normaliser(m["string"])
-            entree = {"ids": sorted(ids)}
-            if m.get("negate"):
-                entree["negate"] = True
+        # Depuis décembre 2026, Exiled Exchange 2 regroupe les stats de même texte (stat locale d'une
+        # pièce d'équipement et stat globale) sous `{"resolve": …, "stats": [...]}` : on réunit leurs
+        # identifiants, comme quand ils étaient sur une seule ligne.
+        groupe: dict[str, dict] = {}
+        for sous in stat["stats"] if "resolve" in stat else [stat]:
+            ids = ((sous.get("trade") or {}).get("ids") or {}).get("explicit")
+            if not ids:
+                continue
+            for m in sous.get("matchers", []):
+                cle = normaliser(m["string"])
+                entree = groupe.setdefault(cle, {"ids": []})
+                entree["ids"] = sorted(set(entree["ids"]) | set(ids))
+                if m.get("negate"):
+                    entree["negate"] = True
+        for cle, entree in groupe.items():
             table.setdefault(cle, entree)
     return table
 
