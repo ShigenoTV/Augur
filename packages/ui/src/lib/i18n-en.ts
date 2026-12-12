@@ -925,6 +925,12 @@ export const EN: Record<string, string> = {
   "Recherche ouverte dans ton navigateur (défense seule) : {stats}":
     "Search opened in your browser (defence only): {stats}",
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
+  "DPS de l'arme": "Weapon DPS",
+  "DPS": "DPS",
+  "Physique": "Physical",
+  "Élémentaire": "Elemental",
+  "Chaos": "Chaos",
+  "Résistances totales": "Total resistance",
   "Glisser pour déplacer l'overlay épinglé": "Drag to move the pinned overlay",
   "Mesures en cours : objet enregistré": "Measuring: item recorded",
   "{n} annonce comparable en ligne : voir sur le trade":
