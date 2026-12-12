@@ -72,3 +72,8 @@ export function formatDuration(ms: number): string {
   const s = total % 60;
   return `${m}${NNBSP}min${NNBSP}${String(s).padStart(2, "0")}`;
 }
+
+/** « 58,1 » : une décimale. */
+export function formatDecimal(value: number): string {
+  return fmt().oneDecimal.format(value);
+}
