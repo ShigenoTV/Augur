@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -212,6 +213,42 @@ def _ajouter_dot(s: dict, out: dict) -> None:
         out["dot_sort"] = True
 
 
+VITESSE_JEU_DE_STATS = "supplementary_stat_container_attack_speed_+%_final"
+
+
+def _ajouter_recharge(s: dict, out: dict) -> None:
+    """Temps de recharge d'une compétence lancée : il plafonne sa cadence. Avec
+    plusieurs utilisations stockées, il n'est pas arrondi au tick serveur."""
+    static = s.get("static") or {}
+    # Recharge fixe, sinon celle du niveau 20 (Pounce, Rending Dash).
+    cooldown = static.get("cooldown") or ((s.get("per_level") or {}).get("20") or {}).get("cooldown") or 0
+    if not cooldown:
+        return
+    out["temps_recharge"] = cooldown / 1000
+    stockees = int(static.get("stored_uses") or 1)
+    if stockees > 1:
+        out["utilisations_stockees"] = stockees
+
+
+def _ajouter_munitions(skill_id: str, toutes: dict, out: dict) -> None:
+    """Carreaux d'arbalète par chargement et vitesse de rechargement propre, lus
+    sur la compétence de munitions de la gemme (« Load … », `<nom>AmmoPlayer`)."""
+    if not skill_id.endswith("Player"):
+        return
+    m = toutes.get(skill_id[: -len("Player")] + "AmmoPlayer")
+    if not isinstance(m, dict):
+        return
+    for st in m.get("stat_sets") or []:
+        niveau = (st.get("per_level") or {}).get("20") or {}
+        carreaux = _stat_value(st, niveau, "base_number_of_crossbow_bolts")
+        if carreaux:
+            out["carreaux"] = carreaux
+            vitesse = _stat_value(st, niveau, "active_skill_reload_speed_+%_final")
+            if vitesse:
+                out["rechargement_more"] = vitesse
+            return
+
+
 def active(
     skills: dict, skill_id: str, name: str, verifiee: bool = True, prefixe: str = "spell"
 ) -> dict:
@@ -259,6 +296,8 @@ def active(
     }
     if declenche:
         out["declenche"] = True
+    else:
+        _ajouter_recharge(s, out)
     if prefixe == "secondary":
         out["genre"] = "secondaire"
     if not verifiee:
@@ -377,7 +416,7 @@ def actives(skills: dict, accordees: dict | None = None) -> dict:
         if m:
             out[skill_id] = m
             continue
-        a = attaque(skill_id, s, accordees)
+        a = attaque(skill_id, s, accordees, skills)
         if a:
             out[skill_id] = a
             continue
@@ -500,7 +539,9 @@ def minion(skill_id: str, s: dict, accordees: dict | None = None) -> dict | None
 CONVERSION = "active_skill_base_physical_damage_%_to_convert_to_"
 
 
-def attaque(skill_id: str, s: dict, accordees: dict | None = None) -> dict | None:
+def attaque(
+    skill_id: str, s: dict, accordees: dict | None = None, toutes: dict | None = None
+) -> dict | None:
     """Attaque de joueur à dégâts : efficacité par niveau, vitesse, conversion.
 
     Le premier jeu de stats est parfois un effet sans dégâts (le cristal de
@@ -539,6 +580,8 @@ def attaque(skill_id: str, s: dict, accordees: dict | None = None) -> dict | Non
         if x and x.get("value"):
             conversion[cle] = float(x["value"])
     asm = ((s.get("static") or {}).get("attack_speed_multiplier")) or 0
+    # Vitesse d'attaque propre au jeu de stats qui frappe (« more », Charged Slash +15 %).
+    vit = _stat_value(st, (st.get("per_level") or {}).get("20") or {}, VITESSE_JEU_DE_STATS) or 0
     out = {
         "nom": name,
         "genre": "attaque",
@@ -547,10 +590,12 @@ def attaque(skill_id: str, s: dict, accordees: dict | None = None) -> dict | Non
         "niveaux": niveaux,
         "elements": sorted({TAGS[t] for t in types if t in TAGS}),
         "verifiee": False,
-        "vitesse_attaque": 100.0 + asm,
+        "vitesse_attaque": round((100.0 + asm) * (1 + vit / 100), 6),
     }
     if conversion:
         out["conversion"] = {"physique": conversion}
+    _ajouter_recharge(s, out)
+    _ajouter_munitions(skill_id, toutes or {}, out)
     _ajouter_dot(s, out)
     return out
 
@@ -574,8 +619,63 @@ CLASSES_ARMES = {
 }
 
 
-def armes(bases: dict) -> dict:
-    """Bases d'armes : dégâts physiques, temps d'attaque, critique."""
+# Implicites cachés des bases d'armes (RePoE `mods.json`) : part des dégâts de base
+# d'un autre type (« % base damage is fire ») et dégâts de base ajoutés (arcs : chaos,
+# bâtons de combat : foudre). Le jeu ne les affiche pas comme une ligne d'objet : ils
+# sont dans les dégâts de la base, comme dans Path of Building.
+IMPLICITE_CONVERSION = "local_weapon_implicit_hidden_%_base_damage_is_"
+IMPLICITE_AJOUT = "local_weapon_implicit_hidden_added_{}_{}_damage"
+TYPES_IMPLICITES = {"fire": "feu", "cold": "froid", "lightning": "foudre", "chaos": "chaos"}
+
+
+def degats_base(p: dict, implicites: list[str], mods: dict | None) -> dict:
+    """Dégâts de base par type (physique, puis éléments et chaos des implicites cachés)."""
+    phys = [float(p.get("physical_damage_min") or 0), float(p.get("physical_damage_max") or 0)]
+    conv: dict[str, float] = {}
+    ajout: dict[str, list[float]] = {}
+    for mod_id in implicites if mods else []:
+        for st in (mods.get(mod_id) or {}).get("stats") or []:
+            sid, v = st.get("id") or "", float(st.get("min") or 0)
+            if sid.startswith(IMPLICITE_CONVERSION):
+                t = TYPES_IMPLICITES.get(sid[len(IMPLICITE_CONVERSION) :])
+                if t:
+                    conv[t] = conv.get(t, 0.0) + v
+            for t_en, t in TYPES_IMPLICITES.items():
+                for i, borne in enumerate(("minimum", "maximum")):
+                    if sid == IMPLICITE_AJOUT.format(borne, t_en):
+                        ajout.setdefault(t, [0.0, 0.0])[i] += v
+    total = min(sum(conv.values()), 100.0)
+    out = {}
+    reste = [float(math.floor(x * (100.0 - total) / 100.0)) for x in phys]
+    if reste[1] > 0:
+        out["physique"] = reste
+    for t in TYPES_IMPLICITES.values():
+        d = [float(math.floor(x * conv.get(t, 0.0) / 100.0)) for x in phys]
+        a = ajout.get(t, [0.0, 0.0])
+        d = [d[0] + a[0], d[1] + a[1]]
+        if d[1] > 0:
+            out[t] = d
+    return out
+
+
+def rechargements_pob(chemin: Path | None) -> dict:
+    """Temps de rechargement des arbalètes par base (`ReloadTimeBase` de Path of
+    Building, Data/Bases/crossbow.lua) : la table WeaponTypes du jeu n'est pas
+    dans RePoE."""
+    if chemin is None or not chemin.exists():
+        return {}
+    texte = chemin.read_text(encoding="utf-8")
+    out = {}
+    for bloc in texte.split("itemBases[")[1:]:
+        nom = re.search(r'name = "([^"]+)"', bloc)
+        r = re.search(r"ReloadTimeBase = ([0-9.]+)", bloc)
+        if nom and r:
+            out[nom.group(1)] = float(r.group(1))
+    return out
+
+
+def armes(bases: dict, mods: dict | None = None, rechargements: dict | None = None) -> dict:
+    """Bases d'armes : dégâts de base par type, temps d'attaque, critique."""
     out = {}
     for b in bases.values():
         classe = CLASSES_ARMES.get(b.get("item_class"))
@@ -583,12 +683,17 @@ def armes(bases: dict) -> dict:
         name = (b.get("name") or "").strip()
         if not classe or not name or not p.get("attack_time"):
             continue
+        degats = degats_base(p, b.get("implicits") or [], mods)
         out[name] = {
             "classe": classe,
-            "physique": [float(p.get("physical_damage_min") or 0), float(p.get("physical_damage_max") or 0)],
+            "physique": degats.pop("physique", [0.0, 0.0]),
             "temps_attaque": p["attack_time"] / 1000,
             "critique": (p.get("critical_strike_chance") or 0) / 100,
         }
+        if degats:
+            out[name]["elements"] = degats
+        if (rechargements or {}).get(name):
+            out[name]["rechargement"] = rechargements[name]
     return dict(sorted(out.items()))
 
 
@@ -633,6 +738,10 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--skills", type=Path, required=True)
     p.add_argument("--bases", type=Path, help="base_items.json de RePoE (armes)")
+    p.add_argument("--mods", type=Path, help="mods.json de RePoE (implicites cachés des armes)")
+    p.add_argument(
+        "--pob-arbaletes", type=Path, help="Data/Bases/crossbow.lua de PoB PoE 2 (rechargement)"
+    )
     p.add_argument("--gems", type=Path, help="skill_gems.json de RePoE (effets de chaque gemme)")
     p.add_argument("--tree", type=Path, required=True)
     p.add_argument("--tree-version", required=True)
@@ -654,7 +763,12 @@ def main(argv: list[str] | None = None) -> int:
             gemmes["alias"] = liens
             gemmes["sans_dps"] = sans_dps(par_gemme, skills, calculees, liens)
         if a.bases:
-            gemmes["armes"] = armes(json.loads(a.bases.read_text(encoding="utf-8")))
+            mods = json.loads(a.mods.read_text(encoding="utf-8")) if a.mods else None
+            gemmes["armes"] = armes(
+                json.loads(a.bases.read_text(encoding="utf-8")),
+                mods,
+                rechargements_pob(a.pob_arbaletes),
+            )
         if a.repoe_version:
             gemmes["repoe_version"] = a.repoe_version
         arbre = {"version": a.tree_version, "passifs": tree(tree_data)}

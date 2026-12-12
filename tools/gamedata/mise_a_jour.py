@@ -224,6 +224,7 @@ def regenerer(
             [
                 "--skills", str(sources / "skills.json"),
                 "--bases", str(sources / "base_items.json"),
+                "--mods", str(sources / "mods.min.json"),
                 # Effets de chaque gemme (munitions, pièges, totems…) ; absent des
                 # anciens dossiers de sources.
                 *(["--gems", str(sources / "skill_gems.json")]

@@ -433,6 +433,9 @@ fn modeliser(
             chaines_par_qualite: 0.0,
             infusion: None,
             cadence_fixe: false,
+            temps_recharge: None,
+            recharge_non_arrondie: false,
+            munitions: None,
             dot: Default::default(),
             dot_sort: false,
         }
@@ -470,6 +473,16 @@ fn modeliser(
             chaines_par_qualite: 0.0,
             infusion: None,
             cadence_fixe: false,
+            temps_recharge: active.temps_recharge,
+            recharge_non_arrondie: active.utilisations_stockees.is_some_and(|u| u > 1),
+            munitions: match (active.carreaux, a.rechargement) {
+                (Some(carreaux), Some(rechargement)) => Some(calc::Munitions {
+                    carreaux,
+                    rechargement,
+                    rechargement_more: active.rechargement_more.unwrap_or(0.0),
+                }),
+                _ => None,
+            },
             dot,
             dot_sort: active.dot_sort,
         }
@@ -494,6 +507,9 @@ fn modeliser(
             // Cadence des dégâts secondaires (cri, aura, effet au sol) : celle
             // de la compétence, sans les mods de vitesse d'incantation.
             cadence_fixe: active.declenche || active.est_secondaire(),
+            temps_recharge: active.temps_recharge,
+            recharge_non_arrondie: active.utilisations_stockees.is_some_and(|u| u > 1),
+            munitions: None,
             dot,
             dot_sort: active.dot_sort,
         }
@@ -607,6 +623,28 @@ pub fn chiffres(build: &BuildPob) -> Chiffres {
         approximatif: !rapport.complet() || !defense.etalonnee,
         defenses: defense.avant,
     }
+}
+
+/// Toutes les sorties du moteur pour la compétence comparée du build, avec le
+/// rapport de ce qui n'est pas compté. Sert au banc de simulation
+/// (`tools/simulation`), qui confronte le moteur à Path of Building PoE 2.
+pub fn simuler(build: &BuildPob) -> Result<(String, calc::Resultats, Rapport), ErreurComparaison> {
+    let mut rapport = Rapport::default();
+    let (groupe, gemme, supportee) = competence_comparee(build)
+        .ok_or_else(|| ErreurComparaison::Calcul("aucune compétence".into()))?;
+    if !supportee {
+        return Err(non_supportee(gemme));
+    }
+    let (perso, _) = modeliser(build, groupe, gemme, &[], None, &mut rapport)?;
+    let r = calc::calculer(&perso, &Conditions::default()).map_err(|e| {
+        ErreurComparaison::Calcul(
+            e.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(" ; "),
+        )
+    })?;
+    Ok((gemme.nom.clone(), r, rapport))
 }
 
 /// Compare un objet (classe du jeu, nom, lignes de mods telles qu'affichées)

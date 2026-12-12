@@ -71,6 +71,18 @@ pub struct GemmeActive {
     /// est son temps de recharge, ou 1 s s'il n'en a pas.
     #[serde(default)]
     pub declenche: bool,
+    /// Temps de recharge d'une compétence lancée, en secondes.
+    #[serde(default)]
+    pub temps_recharge: Option<f64>,
+    /// Utilisations stockées (plus d'une : recharge non arrondie au tick).
+    #[serde(default)]
+    pub utilisations_stockees: Option<u32>,
+    /// Carreaux d'arbalète par chargement (compétence de munitions de la gemme).
+    #[serde(default)]
+    pub carreaux: Option<f64>,
+    /// Vitesse de rechargement propre à la gemme (« more », en %).
+    #[serde(default)]
+    pub rechargement_more: Option<f64>,
     /// Les mods de dégâts des sorts s'appliquent à ses dégâts dans le temps.
     #[serde(default)]
     pub dot_sort: bool,
@@ -99,6 +111,13 @@ pub struct BaseArme {
     pub physique: [f64; 2],
     pub temps_attaque: f64,
     pub critique: f64,
+    /// Dégâts de base d'autres types, venus des implicites cachés de la base
+    /// (part des dégâts de base convertie, dégâts ajoutés des arcs et bâtons).
+    #[serde(default)]
+    pub elements: BTreeMap<String, [f64; 2]>,
+    /// Temps de rechargement de base d'une arbalète, en secondes.
+    #[serde(default)]
+    pub rechargement: Option<f64>,
 }
 
 impl GemmeActive {
