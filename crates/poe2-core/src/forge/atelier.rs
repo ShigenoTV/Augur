@@ -2415,4 +2415,14 @@ mod recoupement {
         }
         std::fs::write(&sortie, serde_json::to_string_pretty(&out).unwrap()).unwrap();
     }
+
+    /// Objet normal à qualité : le jeu préfixe son nom de « Superior », la Forge retrouve la base.
+    #[test]
+    fn objet_depart_superior() {
+        let texte = "Item Class: Body Armours\nRarity: Normal\nSuperior Maraketh Cuirass\n--------\nQuality: +11% (augmented)\nArmour: 198 (augmented)\n--------\nRequires: Level 20, 33 (augmented) Str\n--------\nItem Level: 34\n";
+        let o = analyser_objet(texte).unwrap();
+        assert_eq!(o.base_nom, "Maraketh Cuirass");
+        assert_eq!(o.ilvl, Some(34));
+        assert!(o.mods.is_empty());
+    }
 }
