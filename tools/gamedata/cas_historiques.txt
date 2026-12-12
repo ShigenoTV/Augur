@@ -1,0 +1,19 @@
+# Cas golden mesurés en jeu qui ne seront jamais re-mesurés (décision de Max, 12/12/2026) :
+# ils restent des tests de non-régression du moteur, sans avertissement « à re-mesurer ».
+# Un identifiant de cas par ligne.
+arc-panneau-mesure-001
+arc-panneau-sans-urgent-totems-002
+arc-panneau-sans-zenith-003
+arc-zenith-mana-plein-004
+arc-zenith-mana-bas-005
+arc-cadence-spell-totem-006
+arc-cadence-sans-urgent-totems-007
+arc-chaines-niveau-22-001
+arc-chaines-niveau-32-002
+arc-chaines-dominus-003
+es-objet-casque-mesure-001
+es-objet-torse-mesure-002
+es-objet-gants-mesure-003
+es-objet-bottes-mesure-004
+resistance-chaos-mesuree-001
+resistance-feu-mesuree-001
