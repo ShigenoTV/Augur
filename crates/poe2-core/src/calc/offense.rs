@@ -45,18 +45,17 @@ pub struct Offense {
 
 fn stats_degats(t: TypeDegats, genre: GenreCompetence) -> Vec<String> {
     let propre = match genre {
-        GenreCompetence::Sort => stats::SPELL_DAMAGE,
-        GenreCompetence::Attaque => stats::ATTACK_DAMAGE,
+        GenreCompetence::Sort => Some(stats::SPELL_DAMAGE),
+        GenreCompetence::Attaque => Some(stats::ATTACK_DAMAGE),
+        // Dégâts secondaires : ni sort ni attaque, seuls les mods généraux comptent.
+        GenreCompetence::Secondaire => None,
         // Les mods du personnage ne touchent pas ses minions.
         GenreCompetence::MinionAttaque | GenreCompetence::MinionSort => {
             return vec![stats::MINION_DAMAGE.to_string()];
         }
     };
-    let mut v = vec![
-        stats::DAMAGE.to_string(),
-        stats::HIT_DAMAGE.to_string(),
-        propre.to_string(),
-    ];
+    let mut v = vec![stats::DAMAGE.to_string(), stats::HIT_DAMAGE.to_string()];
+    v.extend(propre.map(str::to_string));
     if t.est_elementaire() {
         v.push(stats::ELEMENTAL_DAMAGE.to_string());
     }
@@ -78,10 +77,11 @@ fn degats_avant_conversion(
     let (smin, smax) = match comp.genre {
         GenreCompetence::Sort => (t.stat_ajoutes_min(), t.stat_ajoutes_max()),
         GenreCompetence::Attaque => (t.stat_ajoutes_attaque_min(), t.stat_ajoutes_attaque_max()),
-        // Aucun dégât ajouté du personnage pour ses minions.
-        GenreCompetence::MinionAttaque | GenreCompetence::MinionSort => {
-            (String::new(), String::new())
-        }
+        // Aucun dégât ajouté du personnage pour ses minions, ni pour des
+        // dégâts secondaires.
+        GenreCompetence::MinionAttaque
+        | GenreCompetence::MinionSort
+        | GenreCompetence::Secondaire => (String::new(), String::new()),
     };
     let amin = db.somme(TypeModificateur::Added, &[smin.as_str()]);
     let amax = db.somme(TypeModificateur::Added, &[smax.as_str()]);
@@ -415,6 +415,11 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
             &[stats::CRITICAL_DAMAGE_BONUS],
             "critique de base de l'arme",
         ),
+        GenreCompetence::Secondaire => (
+            &[stats::CRITICAL_HIT_CHANCE],
+            &[stats::CRITICAL_DAMAGE_BONUS],
+            "critique de base de la compétence",
+        ),
         GenreCompetence::MinionAttaque | GenreCompetence::MinionSort => (
             &[stats::MINION_CRITICAL_HIT_CHANCE],
             &[stats::MINION_CRITICAL_DAMAGE_BONUS],
@@ -451,7 +456,7 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
         0.0
     };
     let s = [match comp.genre {
-        GenreCompetence::Sort => stats::CAST_SPEED,
+        GenreCompetence::Sort | GenreCompetence::Secondaire => stats::CAST_SPEED,
         GenreCompetence::Attaque => stats::ATTACK_SPEED,
         GenreCompetence::MinionAttaque => stats::MINION_ATTACK_SPEED,
         GenreCompetence::MinionSort => stats::MINION_CAST_SPEED,

@@ -28,10 +28,26 @@ use crate::calc::{self, Competence, Conditions, GenreCompetence, Modificateur, P
 use crate::pob::{BuildPob, GemmePob, ObjetPob};
 use traduction::{Niveaux, Traduction, traduire};
 
-/// Le moteur sait-il calculer le DPS de cette compétence ? Tous les sorts à
-/// impact des données embarquées (Lightning Bolt et Arc vérifiés en jeu).
+/// Le moteur sait-il calculer le DPS de cette compétence ? Toutes les
+/// compétences à dégâts des données embarquées, y compris celles dont le dégât
+/// est porté par un second effet de la gemme (Lightning Bolt et Arc vérifiés
+/// en jeu, les autres en formule générique, donc approximatives).
 pub fn competence_supportee(skill_id: &str) -> bool {
-    donnees::gemmes().actives.contains_key(skill_id)
+    donnees::gemmes().active(skill_id).is_some()
+}
+
+/// Pourquoi Augur ne calcule pas le DPS de cette gemme, quand on le sait
+/// (« pas de dégâts propres », « dégâts tirés de l'overkill »…).
+pub fn raison_sans_dps(skill_id: &str) -> Option<&'static str> {
+    donnees::gemmes().sans_dps.get(skill_id).map(String::as_str)
+}
+
+/// Message d'erreur d'une compétence non calculée, avec sa raison si connue.
+fn non_supportee(gemme: &GemmePob) -> ErreurComparaison {
+    ErreurComparaison::CompetenceNonSupportee(match raison_sans_dps(&gemme.skill_id) {
+        Some(r) => format!("{} ({r})", gemme.nom),
+        None => gemme.nom.clone(),
+    })
 }
 
 #[derive(Debug, Error, PartialEq)]
@@ -269,9 +285,8 @@ fn modeliser(
 ) -> Result<(Personnage, u32), ErreurComparaison> {
     let donnees = donnees::gemmes();
     let active = donnees
-        .actives
-        .get(&gemme.skill_id)
-        .ok_or_else(|| ErreurComparaison::CompetenceNonSupportee(gemme.nom.clone()))?;
+        .active(&gemme.skill_id)
+        .ok_or_else(|| non_supportee(gemme))?;
     let mut acc = Accumulateur::default();
     // Armes des deux mains : leurs dégâts portent les attaques.
     let mut armes: [Option<arme::Arme>; 2] = [None, None];
@@ -387,6 +402,8 @@ fn modeliser(
     rapport.minion_relatif = active.est_minion();
     let bonus = if active.est_minion() {
         acc.niveaux.pour_minion()
+    } else if active.est_attaque() || active.est_secondaire() {
+        acc.niveaux.pour_autre()
     } else {
         acc.niveaux.pour_sort(&active.elements())
     };
@@ -459,7 +476,11 @@ fn modeliser(
     } else {
         Competence {
             nom,
-            genre: GenreCompetence::Sort,
+            genre: if active.est_secondaire() {
+                GenreCompetence::Secondaire
+            } else {
+                GenreCompetence::Sort
+            },
             temps_incantation: active.temps_incantation,
             critique_base: active.critique_base,
             efficacite_degats_ajoutes: 100.0,
@@ -470,7 +491,9 @@ fn modeliser(
             qualite: gemme.qualite as f64,
             chaines_par_qualite: active.chaines_par_qualite,
             infusion: active.infusion.clone(),
-            cadence_fixe: active.declenche,
+            // Cadence des dégâts secondaires (cri, aura, effet au sol) : celle
+            // de la compétence, sans les mods de vitesse d'incantation.
+            cadence_fixe: active.declenche || active.est_secondaire(),
             dot,
             dot_sort: active.dot_sort,
         }
@@ -617,7 +640,7 @@ pub fn comparer_objet(
     let (groupe, gemme, supportee) =
         competence_comparee(build).ok_or(ErreurComparaison::AucuneCompetence)?;
     if !supportee {
-        return Err(ErreurComparaison::CompetenceNonSupportee(gemme.nom.clone()));
+        return Err(non_supportee(gemme));
     }
     let (choix, liberes) = emplacements(classe)
         .ok_or_else(|| ErreurComparaison::EmplacementNonSupporte(format!("classe « {classe} »")))?;
@@ -1067,6 +1090,96 @@ Adds 10 to 20 Physical Damage
         assert!(c.rapport.mods_non_traduits.is_empty(), "{:?}", c.rapport);
     }
 
+    const ARBALETE: &str = r#"<Item id="1">Rarity: RARE
+Storm Bolt
+Alloy Crossbow
+Implicits: 0
+Adds 10 to 20 Physical Damage
+</Item>
+<ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet>"#;
+
+    #[test]
+    fn munition_d_arbalete_calculee_par_son_tir() {
+        // PoB enregistre le chargement (« Load Explosive Shot »), sans dégâts ;
+        // le tir est le second effet de la gemme.
+        let g = donnees::gemmes();
+        assert!(!g.actives.contains_key("ExplosiveShotAmmoPlayer"));
+        assert_eq!(g.alias["ExplosiveShotAmmoPlayer"], "ExplosiveShotPlayer");
+        assert!(competence_supportee("ExplosiveShotAmmoPlayer"));
+        let b = build_sort("Explosive Shot", "ExplosiveShotAmmoPlayer", ARBALETE);
+        let c = comparer(&b, "Rings", "X", &lignes(&["50% increased Fire Damage"])).unwrap();
+        assert!(c.dps_avant > 0.0);
+        assert!(c.dps_apres > c.dps_avant, "{c:?}");
+        assert!(c.rapport.formule_generique);
+    }
+
+    #[test]
+    fn toutes_les_familles_de_gemmes_sont_branchees() {
+        // Pièges, totems, cris, étendards : le dégât est un second effet.
+        for id in [
+            "FireTrapThrowPlayer",
+            "ShockwaveTotemPlayer",
+            "FlameEffigyPlayer",
+            "AncestralCryPlayer",
+            "CulturalBannerMarakethPlayer",
+            "ApocalypsePlayer",
+            // Premier bloc de stats sans dégâts, dégâts secondaires, minions.
+            "RollingSlamPlayer",
+            "FrozenLocusPlayer",
+            "SeismicCryPlayer",
+            "RadiancePlayer",
+            "SummonSpectrePlayer",
+        ] {
+            assert!(competence_supportee(id), "{id}");
+        }
+        assert_eq!(
+            donnees::gemmes().actives["SummonSpectrePlayer"].nom,
+            "Spectre"
+        );
+    }
+
+    #[test]
+    fn degats_secondaires_sans_les_mods_de_sort() {
+        let b = build_sort("Seismic Cry", "SeismicCryPlayer", "");
+        assert!(donnees::gemmes().actives["SeismicCryPlayer"].est_secondaire());
+        let sort = comparer(&b, "Rings", "X", &lignes(&["100% increased Spell Damage"])).unwrap();
+        assert!(sort.dps_avant > 0.0);
+        assert!((sort.dps_apres - sort.dps_avant).abs() < 1e-9, "{sort:?}");
+        let phys = comparer(
+            &b,
+            "Rings",
+            "X",
+            &lignes(&["100% increased Physical Damage"]),
+        )
+        .unwrap();
+        assert!(phys.dps_apres > phys.dps_avant * 1.9, "{phys:?}");
+        // Les niveaux « Spell Skills » ne s'appliquent pas non plus.
+        let niv = comparer(
+            &b,
+            "Rings",
+            "X",
+            &lignes(&["+3 to Level of all Spell Skills"]),
+        )
+        .unwrap();
+        assert_eq!(niv.niveau_avant, niv.niveau_apres);
+        assert!(sort.rapport.formule_generique);
+    }
+
+    #[test]
+    fn gemme_sans_dps_dit_pourquoi() {
+        let b = build_sort("Herald of Ash", "HeraldOfAshPlayer", BAGUETTE);
+        let e = comparer(&b, "Rings", "X", &lignes(&["10% increased Fire Damage"])).unwrap_err();
+        assert_eq!(
+            e,
+            ErreurComparaison::CompetenceNonSupportee(
+                "Herald of Ash (dégâts tirés de l'overkill)".into()
+            )
+        );
+        assert!(
+            raison_sans_dps("PurityOfFirePlayer").is_some_and(|r| r.starts_with("pas de dégâts"))
+        );
+    }
+
     #[test]
     fn une_nouvelle_arme_remplace_les_degats_de_base() {
         let b = build_sort("Lightning Arrow", "LightningArrowPlayer", ARC_BOW);
@@ -1258,7 +1371,7 @@ Bloodletting Dagger
         assert_eq!(
             comparer(&orb, "Wands", "X", &[]),
             Err(ErreurComparaison::CompetenceNonSupportee(
-                "Herald of Ash".into()
+                "Herald of Ash (dégâts tirés de l'overkill)".into()
             ))
         );
     }

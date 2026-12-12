@@ -3,8 +3,8 @@
 
 Enchaîne les outils existants, dans l'ordre :
 
-1. télécharge RePoE PoE 2 (https://repoe-fork.github.io/poe2/ : skills.json, base_items.json,
-   mods.min.json, base_items.min.json) et l'arbre passif de Path of Building PoE 2
+1. télécharge RePoE PoE 2 (https://repoe-fork.github.io/poe2/ : skills.json, skill_gems.json,
+   base_items.json, mods.min.json, base_items.min.json) et l'arbre passif de Path of Building PoE 2
    (dernière version d'arbre annoncée par `src/GameVersions.lua`, ou celle demandée) ;
 2. en option, rafraîchit les poids et les Essences :
    `--coe` (Craft of Exile, deux fichiers, rapide) et `--poe2db` (relevé poe2db, LENT :
@@ -67,7 +67,13 @@ EE2_STATS = (
 )
 USER_AGENT = "Augur-donnees/0.1 (+https://github.com/ShigenoTV/Augur)"
 
-FICHIERS_REPOE = ("skills.json", "base_items.json", "mods.min.json", "base_items.min.json")
+FICHIERS_REPOE = (
+    "skills.json",
+    "skill_gems.json",
+    "base_items.json",
+    "mods.min.json",
+    "base_items.min.json",
+)
 # Traductions de stats du jeu : texte des mods quand RePoE ne le donne plus (0.5.5.10 et suivants).
 TRADUCTIONS = "stat_translations/stat_descriptions.min.json"
 
@@ -218,6 +224,10 @@ def regenerer(
             [
                 "--skills", str(sources / "skills.json"),
                 "--bases", str(sources / "base_items.json"),
+                # Effets de chaque gemme (munitions, pièges, totems…) ; absent des
+                # anciens dossiers de sources.
+                *(["--gems", str(sources / "skill_gems.json")]
+                  if (sources / "skill_gems.json").exists() else []),
                 "--tree", str(sources / "tree.json"),
                 "--tree-version", versions["arbre"],
                 "--repoe-version", versions["repoe"],

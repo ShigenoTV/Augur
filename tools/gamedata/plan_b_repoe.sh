@@ -6,7 +6,7 @@
 # le jeu installé, ni le PC de Max. Ce script :
 #
 #   1. clone repoe-fork/repoe et repoe-fork/PyPoE (ou les met à jour) dans un dossier de travail ;
-#   2. exporte base_items, mods, stat_translations et skills pour PoE 2 ;
+#   2. exporte base_items, mods, stat_translations, skills et skill_gems pour PoE 2 ;
 #   3. assemble un dossier prêt pour `mise_a_jour.py --depuis` (arbre PoB et stats de trade téléchargés
 #      comme d'habitude), puis lance `mise_a_jour.py --essai --depuis` pour le rapport.
 #
@@ -88,7 +88,7 @@ fi
 etape "2. Export RePoE PoE 2 (serveur de patch : ${AUGUR_CDN_URL:-$(curl -fsS 'https://ggpk.exposed/version?poe=2')})"
 rm -rf export && mkdir export
 # Un processus par module : tous ensemble, l'export 1.0 dépasse 8 Go de mémoire.
-for module in base_items mods stat_translations skills; do
+for module in base_items mods stat_translations skills skill_gems; do
   (cd repoe && TRADE2_STATS_FILE="$TRAVAIL/trade2-vide.json" \
     python -m RePoE.run_parser -2 -o "$TRAVAIL/export" "$module")
 done
@@ -99,7 +99,7 @@ cd "$RACINE"
 # fichiers RePoE par notre export.
 python tools/gamedata/mise_a_jour.py --essai --cache "$TRAVAIL/cache" --rapport "$TRAVAIL/rapport-publie.md" >/dev/null
 rm -rf "$TRAVAIL/sources" && cp -r "$TRAVAIL/cache" "$TRAVAIL/sources"
-for f in base_items.json base_items.min.json mods.min.json skills.json; do
+for f in base_items.json base_items.min.json mods.min.json skills.json skill_gems.json; do
   cp "$TRAVAIL/export/$f" "$TRAVAIL/sources/$f"
 done
 cp "$TRAVAIL/export/stat_translations/stat_descriptions.min.json" "$TRAVAIL/sources/"

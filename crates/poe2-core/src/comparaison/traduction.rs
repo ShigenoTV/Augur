@@ -45,6 +45,12 @@ impl Niveaux {
         self.toutes + self.sorts + if elementaire { self.elementaires } else { 0 } + propre
     }
 
+    /// Niveaux gagnés par une attaque ou des dégâts secondaires : seulement
+    /// « all Skills » (les bonus « Spell Skills » ne s'appliquent qu'aux sorts).
+    pub fn pour_autre(&self) -> i32 {
+        self.toutes
+    }
+
     /// Niveaux gagnés par une gemme de minions.
     pub fn pour_minion(&self) -> i32 {
         self.toutes + self.minions
