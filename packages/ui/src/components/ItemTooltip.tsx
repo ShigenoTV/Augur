@@ -1,7 +1,8 @@
 import type { ItemMod, ModKind, ParsedItem, Rarity } from "../types";
 import { cx } from "../lib/cx";
-import { formatDecimal } from "../lib/format";
+import { formatDecimal, formatNumber } from "../lib/format";
 import { nt, t } from "../lib/i18n";
+import { totalResistance } from "../lib/totalResistance";
 import { weaponDps } from "../lib/weaponDps";
 
 const rarityText: Record<Rarity, string> = {
@@ -48,6 +49,7 @@ export function ItemHeader({ item, className }: { item: ParsedItem; className?: 
   const title = item.name ?? item.baseType;
   const showBase = Boolean(item.name) && item.name !== item.baseType;
   const dps = weaponDps(item.rawText);
+  const resistances = totalResistance(item.mods);
   return (
     <header className={cx("min-w-0", className)}>
       <h2
@@ -89,6 +91,16 @@ export function ItemHeader({ item, className }: { item: ParsedItem; className?: 
               {t("Chaos")} <span className="tabular-nums text-text-primary">{formatDecimal(dps.chaos)}</span>
             </span>
           )}
+        </p>
+      )}
+      {resistances !== null && (
+        <p className="text-xs text-text-muted">
+          {t("Résistances totales")}{" "}
+          <span className="font-semibold tabular-nums text-text-primary">
+            {resistances > 0 ? "+" : ""}
+            {formatNumber(resistances)}
+            {" %"}
+          </span>
         </p>
       )}
     </header>
