@@ -38,3 +38,19 @@ def test_table_et_negate():
     sortie = ts.construire({"# to maximum life", "eternal iron hook"}, table)
     assert list(sortie["stats"]) == ["# to maximum life"]
     assert sortie["sans_stat"] == ["eternal iron hook"]
+
+
+def test_groupes_resolve_reunis():
+    # Format d'Exiled Exchange 2 depuis décembre 2026 : stat locale et globale regroupées.
+    ndjson = [json.dumps({
+        "resolve": {"strat": "select", "test": ["ARMOUR", None]},
+        "stats": [
+            {"ref": "# to Armour", "matchers": [{"string": "# to Armour"}],
+             "trade": {"ids": {"explicit": ["explicit.stat_3484657501"]}}},
+            {"ref": "# to Armour", "matchers": [{"string": "# to Armour"}],
+             "trade": {"ids": {"explicit": ["explicit.stat_809229260"]}}},
+            {"ref": "# to Armour", "matchers": [{"string": "# to Armour"}], "trade": {"ids": {}}},
+        ],
+    })]
+    table = ts.table_trade(ndjson)
+    assert table["# to armour"] == {"ids": ["explicit.stat_3484657501", "explicit.stat_809229260"]}
