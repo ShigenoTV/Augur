@@ -96,7 +96,7 @@ pub fn ecart(actuel: &BuildPob, cible: &BuildPob) -> Ecart {
 
 /// Emplacements ignorés : sets d'armes de rechange.
 fn compte(emplacement: &str) -> bool {
-    !emplacement.ends_with("Swap")
+    !crate::pob::emplacement_de_rechange(emplacement)
 }
 
 /// Ordre d'affichage des emplacements (ceux qui ne sont pas listés à la fin).
