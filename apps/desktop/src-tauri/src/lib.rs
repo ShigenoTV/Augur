@@ -161,6 +161,7 @@ pub fn run() {
             commands::trade_price_check,
             commands::open_trade_listings,
             commands::import_pob_code,
+            commands::set_main_skill,
             commands::clear_character,
             commands::get_target,
             commands::import_target_code,

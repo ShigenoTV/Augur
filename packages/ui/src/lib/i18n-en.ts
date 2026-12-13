@@ -361,6 +361,13 @@ export const EN: Record<string, string> = {
   "L'import fonctionne dans l'application.": "Import works in the app.",
   "{classe} niveau {niveau}": "{classe} level {niveau}",
   "Supports : {liste}": "Supports: {liste}",
+  "DPS calculé sur": "DPS calculated on",
+  "Automatique (compétence principale du build)": "Automatic (build's main skill)",
+  "{nom} niveau {niveau} (groupe {groupe})": "{nom} level {niveau} (group {groupe})",
+  "{nom} niveau {niveau}": "{nom} level {niveau}",
+  "DPS de {competence}": "{competence} DPS",
+  "Compétence introuvable dans le build.": "Skill not found in the build.",
+  "Aucun personnage PoE 2 importé.": "No PoE 2 character imported.",
   "{objets} objets équipés, {passifs} passifs":
     "{objets} items equipped, {passifs} passives",
   "PoE 1 : Path of Building tourne dans Augur. Ctrl+C sur un objet en jeu dit s'il est mieux que le tien (DPS, EHP, vie, résistances).":

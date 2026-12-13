@@ -148,18 +148,30 @@ impl Comparaison {
     }
 }
 
+/// Compétence choisie par le joueur : groupe (0 = premier du set actif) et
+/// identifiants d'effet acceptés, dans l'ordre de préférence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Choix {
+    pub groupe: usize,
+    pub ids: Vec<String>,
+}
+
 type Reponse<T> = mpsc::Sender<Result<T, ErreurPob>>;
 
+/// Build chargé : XML, compétence choisie et ce que PoB en a compris.
+type Charge = (String, Option<Choix>, InfoBuild);
+
 enum Demande {
-    Charger(String, Reponse<InfoBuild>),
+    Charger(String, Option<Choix>, Reponse<InfoBuild>),
     Comparer(String, Reponse<Comparaison>),
 }
 
 /// Poignée vers le thread qui possède Path of Building.
 pub struct Moteur {
     tx: Mutex<mpsc::Sender<Demande>>,
-    /// XML du build chargé, pour ne pas le recharger à chaque objet.
-    charge: Arc<Mutex<Option<String>>>,
+    /// Build chargé (XML et compétence choisie), pour ne pas le recharger à
+    /// chaque objet, et ce que PoB en a compris.
+    charge: Arc<Mutex<Option<Charge>>>,
 }
 
 impl Moteur {
@@ -187,20 +199,31 @@ impl Moteur {
         rrx.recv().map_err(|_| ErreurPob::Arrete)?
     }
 
-    /// Charge le build (XML d'un code PoB PoE 2). Bloquant : jusqu'à quelques secondes.
-    pub fn charger(&self, xml: &str) -> Result<InfoBuild, ErreurPob> {
-        let info = self.envoyer(|r| Demande::Charger(xml.to_string(), r))?;
-        *self.charge.lock().unwrap_or_else(|e| e.into_inner()) = Some(xml.to_string());
+    /// Charge le build (XML d'un code PoB PoE 2), avec la compétence choisie
+    /// s'il y en a une. Bloquant : jusqu'à quelques secondes.
+    pub fn charger(&self, xml: &str, choix: Option<Choix>) -> Result<InfoBuild, ErreurPob> {
+        let info = self.envoyer(|r| Demande::Charger(xml.to_string(), choix.clone(), r))?;
+        *self.charge.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((xml.to_string(), choix, info.clone()));
         Ok(info)
     }
 
-    /// Le build `xml` est-il celui déjà chargé ?
-    pub fn est_charge(&self, xml: &str) -> bool {
+    /// Ce build, avec cette compétence, est-il celui déjà chargé ?
+    pub fn est_charge(&self, xml: &str, choix: Option<&Choix>) -> bool {
         self.charge
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .as_deref()
-            == Some(xml)
+            .as_ref()
+            .is_some_and(|(x, c, _)| x == xml && c.as_ref() == choix)
+    }
+
+    /// Le build chargé tel que PoB l'a compris (compétence principale…).
+    pub fn info(&self) -> Option<InfoBuild> {
+        self.charge
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|(_, _, i)| i.clone())
     }
 
     /// Compare l'objet copié en jeu à celui porté par le build chargé.
@@ -224,14 +247,14 @@ fn boucle(cache: &Path, rx: mpsc::Receiver<Demande>) {
     }
     for demande in rx {
         match (&pob, demande) {
-            (Err(e), Demande::Charger(_, r)) => {
+            (Err(e), Demande::Charger(_, _, r)) => {
                 let _ = r.send(Err(e.clone()));
             }
             (Err(e), Demande::Comparer(_, r)) => {
                 let _ = r.send(Err(e.clone()));
             }
-            (Ok(lua), Demande::Charger(xml, r)) => {
-                let _ = r.send(charger(lua, &xml));
+            (Ok(lua), Demande::Charger(xml, choix, r)) => {
+                let _ = r.send(charger(lua, &xml, choix.as_ref()));
             }
             (Ok(lua), Demande::Comparer(texte, r)) => {
                 let _ = r.send(comparer(lua, &texte));
@@ -378,8 +401,19 @@ fn appel<T: serde::de::DeserializeOwned>(lua: &Lua, nom: &str, arg: &str) -> Res
     lua.from_value(v).map_err(err)
 }
 
-fn charger(lua: &Lua, xml: &str) -> Result<InfoBuild, ErreurPob> {
-    appel(lua, "augur_load", xml)
+fn charger(lua: &Lua, xml: &str, choix: Option<&Choix>) -> Result<InfoBuild, ErreurPob> {
+    let err = |e: mlua::Error| ErreurPob::Calcul(texte_erreur(&e));
+    let args = lua.create_table().map_err(err)?;
+    args.set("xml", xml).map_err(err)?;
+    if let Some(c) = choix {
+        let t = lua.create_table().map_err(err)?;
+        t.set("groupe", c.groupe + 1).map_err(err)?;
+        t.set("ids", c.ids.clone()).map_err(err)?;
+        args.set("choix", t).map_err(err)?;
+    }
+    let f: Function = lua.globals().get("augur_load").map_err(err)?;
+    let v: Value = f.call(args).map_err(err)?;
+    lua.from_value(v).map_err(err)
 }
 
 fn comparer(lua: &Lua, texte: &str) -> Result<Comparaison, ErreurPob> {

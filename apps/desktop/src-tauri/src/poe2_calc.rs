@@ -38,13 +38,12 @@ impl Poe2Calc {
 
 /// Charge le build PoE 2 importé dans PoB s'il ne l'est pas déjà. Bloquant.
 fn assurer_build(app: &AppHandle) -> Result<(), ErreurPob> {
-    let xml = app
-        .state::<CharacterState>()
-        .poe2_xml()
-        .ok_or(ErreurPob::SansBuild)?;
+    let etat = app.state::<CharacterState>();
+    let xml = etat.poe2_xml().ok_or(ErreurPob::SansBuild)?;
+    let choix = etat.poe2_choix();
     let moteur = app.state::<Poe2Calc>().inner().moteur(app);
-    if !moteur.est_charge(&xml) {
-        let info = moteur.charger(&xml)?;
+    if !moteur.est_charge(&xml, choix.as_ref()) {
+        let info = moteur.charger(&xml, choix)?;
         log::info!(
             "build PoE 2 chargé dans PoB : {} {}, {}",
             info.ascendancy
@@ -119,7 +118,7 @@ fn emplacement_de_base(slot: &str) -> (&str, Option<u8>) {
     (slot, arme.then_some(1))
 }
 
-fn delta(c: &Comparaison, e: &Emplacement) -> ItemDelta {
+fn delta(c: &Comparaison, e: &Emplacement, skill: Option<String>) -> ItemDelta {
     let (base, weapon_set) = emplacement_de_base(&e.slot);
     ItemDelta {
         slot: crate::evaluation::slot_id(base),
@@ -127,6 +126,7 @@ fn delta(c: &Comparaison, e: &Emplacement) -> ItemDelta {
         weapon_set,
         // Calcul de Path of Building lui-même : aucune approximation d'Augur.
         support: SupportLevel::Verified,
+        skill,
         dps: StatDelta {
             before: c.before.dps(),
             after: e.after.dps(),
@@ -146,10 +146,12 @@ fn delta(c: &Comparaison, e: &Emplacement) -> ItemDelta {
 /// `None` : PoB pas encore prêt (il démarre en tâche de fond), objet non compris
 /// ou sans emplacement ; le moteur d'Augur prend alors le relais.
 pub fn evaluer(app: &AppHandle, item: &ParsedItem) -> Option<ItemDelta> {
-    let xml = app.state::<CharacterState>().poe2_xml()?;
+    let etat = app.state::<CharacterState>();
+    let xml = etat.poe2_xml()?;
+    let choix = etat.poe2_choix();
     let calc = app.state::<Poe2Calc>();
     let moteur = calc.inner().moteur(app);
-    if !moteur.est_charge(&xml) {
+    if !moteur.est_charge(&xml, choix.as_ref()) {
         prechauffer(app);
         return None;
     }
@@ -157,7 +159,10 @@ pub fn evaluer(app: &AppHandle, item: &ParsedItem) -> Option<ItemDelta> {
         return None;
     }
     match moteur.comparer(&item.raw_text) {
-        Ok(c) => c.meilleur().map(|e| delta(&c, e)),
+        Ok(c) => {
+            let skill = moteur.info().and_then(|i| i.main_skill);
+            c.meilleur().map(|e| delta(&c, e, skill))
+        }
         Err(e) => {
             log::info!("Path of Building PoE 2 : {e} ; moteur d'Augur à la place");
             None

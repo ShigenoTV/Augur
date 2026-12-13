@@ -65,6 +65,9 @@ pub struct ItemDelta {
     #[ts(type = "1 | 2 | null")]
     pub weapon_set: Option<u8>,
     pub support: SupportLevel,
+    /// Compétence dont le DPS est comparé (« Lightning Arrow »).
+    #[serde(default)]
+    pub skill: Option<String>,
     pub dps: StatDelta,
     pub ehp: StatDelta,
     #[serde(default)]
