@@ -152,16 +152,15 @@ export function CopilotOverlay({
       return sh(
         <>
           <ItemHeader item={state.item} />
+          {state.pricing && flags?.tradePriceCheck !== false && (
+            <div className="mt-2">
+              <PriceTag pricing={state.pricing} price={state.price} note={state.priceNote} priceCheckKey={coter} prominent now={now} />
+            </div>
+          )}
           {divider}
           <StatePanel icon="user" title={t("Aucun personnage importé")} variant="info">
             {t("Importe ton personnage depuis la fenêtre Augur (connexion officielle GGG ou code Path of Building) pour voir le gain de DPS et d'EHP.")}
           </StatePanel>
-          {state.pricing && flags?.tradePriceCheck !== false && (
-            <>
-              {divider}
-              <PriceTag pricing={state.pricing} price={state.price} note={state.priceNote} priceCheckKey={coter} now={now} />
-            </>
-          )}
           {footer}
         </>,
       );
@@ -193,8 +192,9 @@ export function CopilotOverlay({
         return sh(
           <>
             <ItemHeader item={item} />
-            {divider}
-            <PriceTag pricing={pricing} price={price} rateLimit={rateLimit} note={priceNote} now={now} />
+            <div className="mt-2">
+              <PriceTag pricing={pricing} price={price} rateLimit={rateLimit} note={priceNote} prominent now={now} />
+            </div>
             {footer}
           </>,
         );
@@ -214,6 +214,21 @@ export function CopilotOverlay({
             </p>
           )}
 
+          {/* Prix en haut, juste sous le nom de l'objet : c'est la première chose lue. */}
+          {flags?.tradePriceCheck !== false && (
+            <div className="mt-2">
+              <PriceTag
+                pricing={pricing}
+                price={price}
+                rateLimit={rateLimit}
+                note={priceNote}
+                priceCheckKey={coter}
+                prominent
+                now={now}
+              />
+            </div>
+          )}
+
           {divider}
           {delta ? (
             <DeltaPanel delta={delta} price={price} exaltedPerDivine={exaltedPerDivine} compact={compact} />
@@ -221,20 +236,6 @@ export function CopilotOverlay({
             <StatePanel icon="pause" title={t("Comparaison en pause")} variant="neutral">
               {t("Le calcul du gain est coupé temporairement. Le prix reste disponible.")}
             </StatePanel>
-          )}
-
-          {flags?.tradePriceCheck !== false && (
-            <>
-              {divider}
-              <PriceTag
-                pricing={pricing}
-                price={price}
-                rateLimit={rateLimit}
-                note={priceNote}
-                priceCheckKey={coter}
-                now={now}
-              />
-            </>
           )}
 
           {item.mods.length > 0 && !compact && (

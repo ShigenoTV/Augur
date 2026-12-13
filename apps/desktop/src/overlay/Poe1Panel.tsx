@@ -1,4 +1,4 @@
-import { cx, DeltaPanel, Kbd, StatePanel, formatNumber, slotLabel, locale, nt, t, tn } from "@augur/ui";
+import { cx, DeltaPanel, Kbd, prixEnAvant, StatePanel, formatNumber, slotLabel, locale, nt, t, tn } from "@augur/ui";
 import { useEffect, useState } from "react";
 import type { Poe1Evaluation, Poe1ItemInfo, Poe1Line, Poe1Price } from "../bridge";
 
@@ -189,6 +189,24 @@ function Contenu({
       <p className="text-sm font-semibold">{info.name ?? info.base}</p>
       {info.name && <p className="text-2xs text-text-muted">{info.base}</p>}
       {!compact && <p className="mt-0.5 text-2xs text-text-subtle">{details.join(" · ")}</p>}
+      {/* Prix en haut, juste sous le nom de l'objet : c'est la première chose lue. */}
+      {info.price ? (
+        <div className={cx("mt-2", prixEnAvant)}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-xs text-text-subtle">{t("Prix")}</span>
+            <span className="text-2xl font-semibold leading-none tabular-nums text-accent-strong">{formatCote(info.price)}</span>
+          </div>
+          {!compact && (
+            <p className="mt-1 text-2xs text-text-subtle">
+              {t("Cote approximative en {ligue}", { ligue: info.league })}
+              {info.price.annonces !== null ? `, ${tn(info.price.annonces, "{n} annonce", "{n} annonces")}` : ""}
+              {info.price.liens ? `, ${t("{n} liens", { n: info.price.liens })}` : ""}.
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2 text-2xs text-text-subtle">{info.priceNote ? t(info.priceNote) : t("Pas de cote.")}</p>
+      )}
       {!compact && info.mods.length > 0 && (
         <ul className="mt-2 max-h-40 space-y-0.5 overflow-hidden text-2xs text-text-muted">
           {info.mods.slice(0, 10).map((m, i) => (
@@ -201,21 +219,6 @@ function Contenu({
           {separateur}
           <Comparaison view={evaluation} compact={compact} />
         </>
-      )}
-      {separateur}
-      {info.price ? (
-        <div>
-          <p className="text-base font-semibold text-signal-gain">{formatCote(info.price)}</p>
-          {!compact && (
-            <p className="text-2xs text-text-subtle">
-            {t("Cote approximative en {ligue}", { ligue: info.league })}
-            {info.price.annonces !== null ? `, ${tn(info.price.annonces, "{n} annonce", "{n} annonces")}` : ""}
-            {info.price.liens ? `, ${t("{n} liens", { n: info.price.liens })}` : ""}.
-          </p>
-          )}
-        </div>
-      ) : (
-        <p className="text-2xs text-text-subtle">{info.priceNote ? t(info.priceNote) : t("Pas de cote.")}</p>
       )}
       {!compact && info.tradeSummary.length > 0 && (
         <p className="mt-2 text-2xs text-text-subtle">{t("Recherche de trade : {liste}.", { liste: info.tradeSummary.join(", ") })}</p>
