@@ -1,9 +1,8 @@
 import "@augur/ui/styles.css";
-import { cx, t, useLangue } from "@augur/ui";
+import { t, useLangue } from "@augur/ui";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { commands, isTauri, on, suivreLangue, type LedgerStatus } from "../bridge";
-import { formatPoe1, useAffichagePoe1 } from "../index/devisePoe1";
 import { segments } from "./bandeau";
 
 /** Relecture du bilan (maps, rythme) même sans changement de zone. */
@@ -16,7 +15,6 @@ const APERCU: LedgerStatus = {
   summary: null,
   lastSavedId: null,
   storageError: null,
-  gain: { chaos: 1240, chaosPerHour: 1030 },
 };
 
 /**
@@ -27,8 +25,6 @@ function Bandeau() {
   useLangue();
   const [status, setStatus] = useState<LedgerStatus | null>(isTauri() ? null : APERCU);
   const [now, setNow] = useState(() => Date.now());
-  // Même monnaie d'affichage que la fenêtre principale (Chaos ou Divine).
-  const { affichage } = useAffichagePoe1();
   const active = status?.active ?? false;
 
   useEffect(() => {
@@ -50,7 +46,7 @@ function Bandeau() {
     };
   }, [active]);
 
-  const items = segments(status, now, (v) => formatPoe1(v, affichage));
+  const items = segments(status, now);
   if (items.length === 0) return null;
 
   return (
@@ -63,15 +59,7 @@ function Bandeau() {
         {items.map((s) => (
           <span key={s.label} className="flex items-baseline gap-1">
             <span className="text-2xs text-text-subtle">{t(s.label)}</span>
-            <span
-              className={cx(
-                "font-mono tabular-nums",
-                s.tone === "gain" && "text-signal-gain",
-                s.tone === "loss" && "text-signal-loss",
-              )}
-            >
-              {s.value}
-            </span>
+            <span className="font-mono tabular-nums">{s.value}</span>
           </span>
         ))}
       </div>

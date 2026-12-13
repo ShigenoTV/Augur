@@ -37,7 +37,6 @@ mod overlay;
 pub mod placement;
 mod poe1_calc;
 mod poe1_items;
-mod poe1_stash;
 mod poe2_calc;
 mod poe2_exchange;
 mod poe2_price;
@@ -128,13 +127,6 @@ pub fn run() {
             commands::evaluate_poe1_item,
             commands::open_poe1_upgrade_search,
             commands::open_poe1_trade_search,
-            commands::get_poe1_stash,
-            commands::connect_poe1_stash,
-            commands::forget_poe1_stash_session,
-            commands::list_poe1_stash_tabs,
-            commands::set_poe1_stash_tabs,
-            commands::take_poe1_stash_snapshot,
-            commands::set_poe1_stash_auto,
             commands::get_leagues,
             commands::set_league,
             commands::set_upgrade_budget,
@@ -218,7 +210,6 @@ pub fn run() {
                 game::Game::Poe2 => poe2_calc::prechauffer(handle),
             }
             app.manage(ledger::LedgerState::open(handle));
-            app.manage(poe1_stash::Poe1Stash::load(handle));
             app.manage(forge_prices::ForgePrices::load(handle));
             app.manage(forge::ForgePlanner::load(handle));
             app.manage(forge_poe1::ForgePoe1State::load(handle));
@@ -238,7 +229,9 @@ pub fn run() {
             tray::create(handle)?;
             clipboard::spawn_watcher(handle.clone());
             client_log::spawn(handle.clone());
-            poe1_stash::spawn_auto(handle.clone());
+            // Coffres PoE 1 retirés (13/12/2026) : la session POESESSID
+            // enregistrée par une version précédente est effacée de Windows.
+            secret::effacer();
             updates::spawn_periodic_check(handle.clone());
             Ok(())
         })

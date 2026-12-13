@@ -217,13 +217,6 @@ export const EN: Record<string, string> = {
     "No item since Augur opened: press",
   "sur un objet en jeu, il s'affichera ici.":
     "on an item in game and it will show here.",
-  "Coffres PoE 1": "PoE 1 stash",
-  Coffres: "Stash",
-  "Valeur des onglets de coffre que tu choisis, onglet par onglet, et son évolution relevé après relevé.":
-    "Value of the stash tabs you pick, tab by tab, and how it changes snapshot after snapshot.",
-  "Pas encore disponible en PoE 2": "Not available in PoE 2 yet",
-  "GGG ne donne pas encore accès aux coffres de PoE 2. Le suivi arrivera ici dès que l'API sera ouverte. En attendant, passe en POE 1 en haut à gauche.":
-    "GGG does not give access to PoE 2 stashes yet. Tracking will show up here as soon as the API opens. Meanwhile, switch to POE 1 at the top left.",
   "Session de mesures": "Measuring session",
   "Banc d'essai du parseur": "Parser test bench",
   "Colle ici le texte d'un objet copié en jeu (Ctrl+C).":
@@ -459,6 +452,7 @@ export const EN: Record<string, string> = {
   "Personnage (import Path of Building)": "Character (Path of Building import)",
   Forge: "Forge",
   "Atlas Ledger": "Atlas Ledger",
+  Historique: "History",
   Autre: "Other",
   "Prix et recherche sur le trade": "Prices and trade search",
   "Outils (session de mesures, banc d'essai)":
@@ -533,60 +527,10 @@ export const EN: Record<string, string> = {
   Supprimer: "Delete",
   "Valeur du butin : à venir, l'API des réserves n'est pas ouverte pour PoE 2. Rien n'est envoyé : l'historique reste sur ce PC.":
     "Loot value: coming later, the stash API isn't open for PoE 2. Nothing is sent: the history stays on this PC.",
-  "Augur lit tes onglets sur pathofexile.com avec ta session de connexion (cookie POESESSID). Elle reste chiffrée sur ce PC (Gestionnaire d'identification Windows), n'est envoyée qu'à pathofexile.com, et sert uniquement à lire tes coffres.":
-    "Augur reads your tabs on pathofexile.com with your login session (POESESSID cookie). It stays encrypted on this PC (Windows Credential Manager), is only sent to pathofexile.com, and is only used to read your stash.",
-  "Cette valeur donne accès à ton compte : ne la donne à personne d'autre. Elle change quand tu te déconnectes du site ; il faudra alors la recopier.":
-    "This value gives access to your account: don't give it to anyone else. It changes when you log out of the site; you'll then need to copy it again.",
-  "Pour la trouver : connecté sur pathofexile.com, ouvre les outils du navigateur (F12) > Application (ou Stockage) > Cookies > www.pathofexile.com, et copie la valeur de POESESSID.":
-    "To find it: logged in on pathofexile.com, open the browser tools (F12) > Application (or Storage) > Cookies > www.pathofexile.com, and copy the POESESSID value.",
-  "Nom de compte, ex. Nom#1234": "Account name, e.g. Name#1234",
-  "Nom de compte": "Account name",
-  "POESESSID (inchangée si vide)": "POESESSID (unchanged if empty)",
-  "Voie non officielle : ce point d'accès du site n'est pas dans la documentation de GGG, et leurs conditions d'utilisation interdisent les points d'accès non documentés. GGG peut le couper ou refuser la lecture à tout moment ; tu l'utilises à tes risques.":
-    "Unofficial route: this site endpoint is not in GGG's documentation, and their terms of use forbid undocumented endpoints. GGG may shut it down or refuse reads at any time; use it at your own risk.",
   "Augur n'est ni affilié à Grinding Gear Games ni approuvé par eux.":
     "This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
   Connecter: "Connect",
   Compte: "Account",
-  "Changer de compte": "Change account",
-  Ligue: "League",
-  "Ligue des coffres": "Stash league",
-  "Oublier ma session": "Forget my session",
-  "Onglets suivis ({n})": "Tracked tabs ({n})",
-  "Actualiser la liste": "Refresh the list",
-  "Choisir les onglets": "Choose tabs",
-  "Onglet {n}": "Tab {n}",
-  Onglet: "Tab",
-  "Chaque onglet est une lecture sur le site (une toutes les 2,5 s, 20 onglets au plus). Les onglets de cartes et d'uniques spéciaux peuvent revenir vides. Les onglets suivis sont propres à chaque ligue : changer de ligue les décoche. La ligue choisie sert aussi aux prix.":
-    "Each tab is one read on the site (one every 2.5 s, 20 tabs at most). Map and special unique tabs may come back empty. Tracked tabs are per league: changing league unticks them. The chosen league is also used for prices.",
-  "Relevé en cours…": "Snapshot in progress…",
-  "Relever mes coffres": "Snapshot my stash",
-  "Relevé automatique au début et à la fin d'une session Ledger":
-    "Automatic snapshot at the start and end of a Ledger session",
-  "Pendant la session, relever": "During the session, snapshot",
-  jamais: "never",
-  "toutes les {n} min": "every {n} min",
-  "Relevé automatique arrêté pour cette session : {erreur} Un relevé à la main le relance.":
-    "Automatic snapshots stopped for this session: {erreur} A manual snapshot restarts them.",
-  "Valeur relevée": "Snapshot value",
-  "le {date}": "on {date}",
-  "Depuis le relevé du {date}": "Since the snapshot of {date}",
-  "Objets sans cote": "Unpriced items",
-  "rares, objets que poe.ninja ne suit pas":
-    "rares, items poe.ninja doesn't track",
-  "Ce qui a bougé": "What changed",
-  "Plus grosses valeurs": "Biggest values",
-  "Valeur par onglet": "Value per tab",
-  "Les {n} objets les plus précieux": "Top {n} most valuable items",
-  "Valeur totale": "Total value",
-  "Prix à l'unité": "Unit price",
-  Historique: "History",
-  "Historique ({n} relevés)": "History ({n} snapshots)",
-  "La courbe apparaît à partir de deux relevés dans cette ligue.":
-    "The chart appears after two snapshots in this league.",
-  "Valeur des coffres relevé après relevé, de {min} à {max}":
-    "Stash value snapshot after snapshot, from {min} to {max}",
-  "Coffres non lus": "Stash not read",
   "Avec mon budget": "With my budget",
   "ex. 200": "e.g. 200",
   Budget: "Budget",
@@ -1025,7 +969,6 @@ export const EN: Record<string, string> = {
   Session: "Session",
   Maps: "Maps",
   Gain: "Profit",
-  "Par heure": "Per hour",
   "Craft proposé selon budget":
     "Suggested craft for a budget",
   "Augur part de l'objet porté et cherche les crafts qui le rapprochent de l'objet de la cible, avec la chance de finir dans ton budget et le gain de DPS et d'EHP.":
