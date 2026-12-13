@@ -17,8 +17,8 @@ export const EN: Record<string, string> = {
   "chercher mieux": "find better",
   "Analyse de l'objet": "Analysing item",
   "Aucun personnage importé": "No character imported",
-  "Importe ton personnage depuis la fenêtre Augur (connexion officielle GGG ou code Path of Building) pour voir le gain de DPS et d'EHP.":
-    "Import your character from the Augur window (official GGG login or Path of Building code) to see the DPS and EHP gain.",
+  "Importe ton personnage depuis la fenêtre Augur (code Path of Building) pour voir le gain de DPS et d'EHP.":
+    "Import your character from the Augur window (Path of Building code) to see the DPS and EHP gain.",
   "Objet non reconnu": "Item not recognised",
   "Code\u00a0: {code}": "Code: {code}",
   "Copilot en pause": "Copilot paused",
@@ -542,6 +542,10 @@ export const EN: Record<string, string> = {
   "Nom de compte, ex. Nom#1234": "Account name, e.g. Name#1234",
   "Nom de compte": "Account name",
   "POESESSID (inchangée si vide)": "POESESSID (unchanged if empty)",
+  "Voie non officielle : ce point d'accès du site n'est pas dans la documentation de GGG, et leurs conditions d'utilisation interdisent les points d'accès non documentés. GGG peut le couper ou refuser la lecture à tout moment ; tu l'utilises à tes risques.":
+    "Unofficial route: this site endpoint is not in GGG's documentation, and their terms of use forbid undocumented endpoints. GGG may shut it down or refuse reads at any time; use it at your own risk.",
+  "Augur n'est ni affilié à Grinding Gear Games ni approuvé par eux.":
+    "This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
   Connecter: "Connect",
   Compte: "Account",
   "Changer de compte": "Change account",

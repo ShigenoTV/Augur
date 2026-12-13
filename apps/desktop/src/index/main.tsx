@@ -343,6 +343,10 @@ function App() {
             >
               {t("Proposer une idée")}
             </button>
+            {/* Mention demandée par GGG aux outils tiers (pathofexile.com/developer/docs). */}
+            <p className="pt-1 text-[10px] leading-snug text-text-subtle">
+              {t("Augur n'est ni affilié à Grinding Gear Games ni approuvé par eux.")}
+            </p>
           </div>
         </aside>
 

@@ -92,6 +92,17 @@ pub(crate) async fn get_json(
     serde_json::from_str(&body).map_err(|e| network(format!("Réponse poe.ninja inattendue ({e}).")))
 }
 
+/// Contact donné à GGG et à poe.ninja dans le User-Agent (tickets du dépôt public).
+pub(crate) const CONTACT: &str = "https://github.com/ShigenoTV/Augur/issues";
+
+/// User-Agent identifiable de toutes les requêtes d'Augur, au format demandé par GGG
+/// (« nom/version (contact: …) », suivi d'un texte libre) :
+/// <https://www.pathofexile.com/developer/docs>. Augur n'a pas de client OAuth,
+/// d'où l'absence du préfixe `OAuth`.
+pub(crate) fn user_agent(version: &str, usage: &str) -> String {
+    format!("Augur/{version} (contact: {CONTACT}) {usage}")
+}
+
 pub(crate) fn client(version: &str) -> Result<reqwest::Client, AppError> {
     // reqwest est compilé sans fournisseur de chiffrement (« rustls-no-provider », imposé par
     // tauri-plugin-updater) : on installe ring, comme le fait le plugin.
@@ -99,8 +110,9 @@ pub(crate) fn client(version: &str) -> Result<reqwest::Client, AppError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
     reqwest::Client::builder()
-        .user_agent(format!(
-            "Augur/{version} (outil personnel de craft PoE 2 ; actualisation manuelle, 5 min au moins)"
+        .user_agent(user_agent(
+            version,
+            "outil personnel ; actualisation manuelle, 5 min au moins",
         ))
         .timeout(Duration::from_secs(20))
         .build()

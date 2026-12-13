@@ -8,15 +8,18 @@
 //!   de redirection ;
 //! - lecture seule, un onglet à la fois, une pause de [`PAUSE`] entre deux
 //!   requêtes, au plus [`MAX_ONGLETS`] onglets suivis ;
-//! - arrêt au premier refus (403, 429) avec un message clair ;
+//! - limites renvoyées par le site suivies (`X-Rate-Limit-*` via `augur-ratelimit`) ;
+//! - arrêt au premier refus (403, 429) avec un message clair, et plus aucune
+//!   requête avant la fin du délai donné par le site (`Retry-After`) ;
 //! - un relevé ne garde que des noms d'objets, des quantités et des valeurs
 //!   (`coffres-poe1.json`), jamais la session.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use augur_ratelimit::{BudgetManager, Priority, parse_policy_from_pairs};
 use poe2_core::poe1::coffre::{self, Ecart, Onglet, PointHistorique, Releve};
 use poe2_core::poe1::ninja;
 use serde::{Deserialize, Serialize};
@@ -37,6 +40,10 @@ const PAUSE: Duration = Duration::from_millis(2500);
 pub const MAX_ONGLETS: usize = 20;
 /// Seule adresse à qui la session est envoyée.
 const SITE: &str = "https://www.pathofexile.com/character-window/get-stash-items";
+/// Attente maximale d'un créneau libre dans les limites du site.
+const ATTENTE_MAX: Duration = Duration::from_secs(30);
+/// Pause après un 429 sans `Retry-After`.
+const PAUSE_REFUS: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -54,6 +61,10 @@ pub struct Poe1Stash {
     /// Relevé automatique arrêté par une erreur : session Ledger (son début)
     /// et message. Un relevé réussi le relance.
     auto_erreur: Mutex<Option<(String, String)>>,
+    /// Limites du site (`X-Rate-Limit-*`), partagées par tous les relevés.
+    budget: BudgetManager,
+    /// Pas de requête avant cet instant (429 du site, durée de `Retry-After`).
+    pause: Mutex<Option<Instant>>,
 }
 
 /// Intervalle entre deux vérifications du relevé automatique.
@@ -110,7 +121,25 @@ impl Poe1Stash {
             releves: Mutex::new(f),
             occupe: AtomicBool::new(false),
             auto_erreur: Mutex::new(None),
+            budget: BudgetManager::default(),
+            pause: Mutex::new(None),
         }
+    }
+
+    /// Secondes restantes de la pause demandée par le site, s'il y en a une.
+    fn pause_restante(&self) -> Option<u64> {
+        let mut g = self.pause.lock().unwrap_or_else(|e| e.into_inner());
+        match *g {
+            Some(fin) if fin > Instant::now() => Some((fin - Instant::now()).as_secs().max(1)),
+            _ => {
+                *g = None;
+                None
+            }
+        }
+    }
+
+    fn pause_pour(&self, duree: Duration) {
+        *self.pause.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now() + duree);
     }
 
     fn enregistrer(&self, app: &AppHandle, f: &Fichier) {
@@ -233,13 +262,24 @@ fn erreur(message: impl Into<String>) -> AppError {
     app_error(ErrorCode::Internal, message.into())
 }
 
+/// Refus pour limite du site : plus aucune lecture pendant `secondes`.
+fn limite(secondes: u64) -> AppError {
+    let mut e = app_error(
+        ErrorCode::RateLimited,
+        format!("pathofexile.com limite les lectures : réessaie dans {secondes} secondes."),
+    );
+    e.retry_after_ms = Some(u32::try_from(secondes.saturating_mul(1000)).unwrap_or(u32::MAX));
+    e
+}
+
 /// Client du site : pas de redirection suivie (la session ne part nulle part ailleurs).
 fn client_site(version: &str) -> Result<reqwest::Client, AppError> {
     // Même fournisseur de chiffrement que le client poe.ninja.
     let _ = crate::forge_prices::client(version)?;
     reqwest::Client::builder()
-        .user_agent(format!(
-            "Augur/{version} (outil personnel, lecture des coffres)"
+        .user_agent(crate::forge_prices::user_agent(
+            version,
+            "outil personnel ; lecture des coffres",
         ))
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(20))
@@ -248,6 +288,7 @@ fn client_site(version: &str) -> Result<reqwest::Client, AppError> {
 }
 
 async fn lire_onglet(
+    state: &Poe1Stash,
     client: &reqwest::Client,
     sid: &str,
     compte: &str,
@@ -262,30 +303,50 @@ async fn lire_onglet(
         enc(compte),
         u8::from(avec_liste)
     );
-    let resp = client
+    if let Some(s) = state.pause_restante() {
+        return Err(limite(s));
+    }
+    let permis = tokio::time::timeout(
+        ATTENTE_MAX,
+        state.budget.acquire("stash", Priority::Interactive),
+    )
+    .await
+    .map_err(|_| limite(ATTENTE_MAX.as_secs()))?;
+    let resp = match client
         .get(&url)
         .header("Cookie", format!("POESESSID={sid}"))
         .send()
         .await
-        .map_err(|e| {
-            app_error(
+    {
+        Ok(r) => r,
+        Err(e) => {
+            drop(permis);
+            return Err(app_error(
                 ErrorCode::Network,
                 format!("pathofexile.com injoignable ({e})."),
-            )
-        })?;
+            ));
+        }
+    };
     let code = resp.status().as_u16();
+    let paires: Vec<(String, String)> = resp
+        .headers()
+        .iter()
+        .filter_map(|(k, v)| Some((k.as_str().to_string(), v.to_str().ok()?.to_string())))
+        .collect();
+    let politique = parse_policy_from_pairs(paires.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+        .ok()
+        .flatten();
+    permis.complete(politique.as_ref(), code);
     match code {
         200 => {}
         429 => {
-            let attente = resp
-                .headers()
-                .get("retry-after")
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("quelques");
-            return Err(app_error(
-                ErrorCode::Network,
-                format!("pathofexile.com limite les lectures : réessaie dans {attente} secondes."),
-            ));
+            let attente = paires
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case("retry-after"))
+                .and_then(|(_, v)| v.trim().parse::<u64>().ok())
+                .map_or(PAUSE_REFUS, Duration::from_secs);
+            state.pause_pour(attente);
+            return Err(limite(attente.as_secs()));
         }
         301..=303 | 307 | 308 | 401 | 403 => {
             return Err(erreur(
@@ -368,7 +429,16 @@ pub fn oublier(app: &AppHandle) {
 pub async fn onglets(app: &AppHandle) -> Result<Vec<Onglet>, AppError> {
     let (compte, sid, ligue) = identifiants(app)?;
     let client = client_site(&app.package_info().version.to_string())?;
-    let doc = lire_onglet(&client, &sid, &compte, &ligue, 0, true).await?;
+    let doc = lire_onglet(
+        &app.state::<Poe1Stash>(),
+        &client,
+        &sid,
+        &compte,
+        &ligue,
+        0,
+        true,
+    )
+    .await?;
     Ok(coffre::onglets(&doc))
 }
 
@@ -418,7 +488,7 @@ pub async fn relever(app: &AppHandle) -> Result<StashStatus, AppError> {
         if n > 0 {
             tokio::time::sleep(PAUSE).await;
         }
-        let doc = lire_onglet(&client, &sid, &compte, &ligue, index, n == 0).await?;
+        let doc = lire_onglet(&state, &client, &sid, &compte, &ligue, index, n == 0).await?;
         if n == 0 {
             noms = coffre::onglets(&doc);
         }
@@ -482,6 +552,20 @@ pub async fn relever(app: &AppHandle) -> Result<StashStatus, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_refus_du_site_bloque_les_lectures_jusqu_au_retry_after() {
+        let state = Poe1Stash::default();
+        assert_eq!(state.pause_restante(), None);
+        state.pause_pour(Duration::from_secs(90));
+        let reste = state.pause_restante().expect("pause active");
+        assert!((89..=90).contains(&reste));
+        let e = limite(90);
+        assert_eq!(e.retry_after_ms, Some(90_000));
+        assert!(e.message.contains("90 secondes"));
+        state.pause_pour(Duration::ZERO);
+        assert_eq!(state.pause_restante(), None);
+    }
 
     #[test]
     fn releve_automatique_du_apres_l_intervalle() {

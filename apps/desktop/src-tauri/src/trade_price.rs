@@ -63,8 +63,9 @@ fn client(version: &str) -> Result<reqwest::Client, AppError> {
     // Même fournisseur de chiffrement que le client poe.ninja.
     let _ = crate::forge_prices::client(version)?;
     reqwest::Client::builder()
-        .user_agent(format!(
-            "Augur/{version} (outil personnel PoE 2 ; cote à la demande du joueur)"
+        .user_agent(crate::forge_prices::user_agent(
+            version,
+            "outil personnel PoE 2 ; cote à la demande du joueur",
         ))
         .timeout(Duration::from_secs(15))
         .build()

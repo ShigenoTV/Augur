@@ -163,6 +163,9 @@ export function StashCard({ onSettings }: { onSettings?: (s: Settings) => void }
             {t("Augur lit tes onglets sur pathofexile.com avec ta session de connexion (cookie POESESSID). Elle reste chiffrée sur ce PC (Gestionnaire d'identification Windows), n'est envoyée qu'à pathofexile.com, et sert uniquement à lire tes coffres.")}
           </p>
           <p className="text-xs text-signal-warn">
+            {t("Voie non officielle : ce point d'accès du site n'est pas dans la documentation de GGG, et leurs conditions d'utilisation interdisent les points d'accès non documentés. GGG peut le couper ou refuser la lecture à tout moment ; tu l'utilises à tes risques.")}
+          </p>
+          <p className="text-xs text-signal-warn">
             {t("Cette valeur donne accès à ton compte : ne la donne à personne d'autre. Elle change quand tu te déconnectes du site ; il faudra alors la recopier.")}
           </p>
           <p className="text-xs text-text-subtle">
