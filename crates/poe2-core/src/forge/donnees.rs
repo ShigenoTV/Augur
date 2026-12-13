@@ -244,7 +244,8 @@ pub fn page_poe2db(base: &BaseTable) -> Option<String> {
         "Boots" => return page_armure("Boots", base),
         "Gloves" => return page_armure("Gloves", base),
         "Helmet" => return page_armure("Helmets", base),
-        "Shield" => return page_armure("Shields", base),
+        // 1.0 : les boucliers sont séparés en trois classes ; poe2db garde ses pages « Shields ».
+        "Shield" | "TowerShield" | "CrestShield" | "Targe" => return page_armure("Shields", base),
         "Talisman" => "Talismans",
         "TrapTool" => "Traps",
         "LifeFlask" => "Life_Flasks",

@@ -8,7 +8,7 @@ export { Shimmer } from "./components/PriceTag";
 export { SupportBadge } from "./components/SupportBadge";
 export { ItemHeader, ItemTooltip } from "./components/ItemTooltip";
 export { DeltaPanel, type DeltaPanelProps } from "./components/DeltaPanel";
-export { PriceTag, RateLimitNotice, summarizeRateLimit, type PriceTagProps } from "./components/PriceTag";
+export { PriceTag, RateLimitNotice, prixEnAvant, summarizeRateLimit, type PriceTagProps } from "./components/PriceTag";
 export * from "./lib/labels";
 export * from "./lib/i18n";
 export { StatePanel, Kbd } from "./components/StatePanel";

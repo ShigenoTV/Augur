@@ -21,7 +21,11 @@ equippedName: string | null,
 /**
  * Set d'armes concerné (PoE 2 : 1 ou 2), absent hors armes.
  */
-weaponSet: 1 | 2 | null, support: SupportLevel, dps: StatDelta, ehp: StatDelta, resistances: Array<ResistanceDelta>, 
+weaponSet: 1 | 2 | null, support: SupportLevel, 
+/**
+ * Compétence dont le DPS est comparé (« Lightning Arrow »).
+ */
+skill: string | null, dps: StatDelta, ehp: StatDelta, resistances: Array<ResistanceDelta>, 
 /**
  * Spirit restant, si l'objet le modifie.
  */

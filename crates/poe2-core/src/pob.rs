@@ -120,6 +120,12 @@ pub struct BuildPob {
     /// Stats calculées par Path of Building (`<PlayerStat stat="Life"
     /// value="4210"/>`) : vie, résistances, EHP… Vide si l'export n'en a pas.
     pub stats: BTreeMap<String, f64>,
+    /// Jeu d'armes retenu (1 à 3). Ses armes sont rangées en « Weapon 1 » et
+    /// « Weapon 2 », celles des autres jeux en « … Swap » ou « … Set 3 ».
+    pub jeu_armes: u8,
+    /// La compétence principale a été choisie par le joueur dans Augur
+    /// ([`BuildPob::imposer_competence`]) : elle est comparée telle quelle.
+    pub principale_imposee: bool,
 }
 
 impl BuildPob {
@@ -132,6 +138,37 @@ impl BuildPob {
             return None;
         }
         actives.nth(self.gemme_principale.min(n - 1))
+    }
+
+    /// Gemmes actives des groupes activés : (groupe, rang parmi les actives du
+    /// groupe, gemme), dans l'ordre de PoB.
+    pub fn competences(&self) -> Vec<(usize, usize, &GemmePob)> {
+        self.groupes
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| g.actif)
+            .flat_map(|(i, g)| {
+                g.actives()
+                    .enumerate()
+                    .filter(|(_, gemme)| gemme.active)
+                    .map(move |(k, gemme)| (i, k, gemme))
+            })
+            .collect()
+    }
+
+    /// Compétence choisie par le joueur : elle devient la principale et sera
+    /// comparée telle quelle. `false` si le groupe ou la gemme n'existe pas.
+    pub fn imposer_competence(&mut self, groupe: usize, gemme: usize) -> bool {
+        let existe = self
+            .groupes
+            .get(groupe)
+            .is_some_and(|g| g.actives().count() > gemme);
+        if existe {
+            self.groupe_principal = Some(groupe);
+            self.gemme_principale = gemme;
+            self.principale_imposee = true;
+        }
+        existe
     }
 
     /// Supports du groupe principal.
@@ -270,7 +307,7 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         .map(str::to_string);
     let socket_principal = attr_u32(build, "mainSocketGroup").unwrap_or(1);
 
-    let (groupes, gemme_principale) = lire_competences(racine);
+    let (groupes, gemme_principale, jeux) = lire_competences(racine);
     let groupe_principal = (socket_principal as usize)
         .checked_sub(1)
         .filter(|&i| i < groupes.len());
@@ -287,6 +324,28 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         })
         .collect();
 
+    let mut objets = lire_objets(racine, &passifs);
+    let mut groupes = groupes;
+    let jeu_armes = match attendue {
+        Racine::Poe2 => {
+            let jeu = choisir_jeu_armes(
+                jeu_armes_actif(racine),
+                groupe_principal.and_then(|i| jeux.get(i)),
+                &objets,
+            );
+            ranger_jeu_armes(&mut objets, jeu);
+            // Comme Path of Building : les compétences réservées à un autre jeu
+            // d'armes ne comptent pas.
+            for (g, j) in groupes.iter_mut().zip(&jeux) {
+                if !j[usize::from(jeu) - 1] {
+                    g.actif = false;
+                }
+            }
+            jeu
+        }
+        Racine::Poe1 => 1,
+    };
+
     Ok(BuildPob {
         niveau,
         classe,
@@ -294,18 +353,100 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         groupes,
         groupe_principal,
         gemme_principale,
-        objets: lire_objets(racine, &passifs),
+        objets,
         passifs,
         version_arbre,
         stats,
+        jeu_armes,
+        principale_imposee: false,
     })
 }
 
+/// Emplacement d'un jeu d'armes qui n'est pas celui retenu (« Weapon 1 Swap »,
+/// « Weapon 2 Set 3 ») : il ne compte pas pour le personnage.
+pub fn emplacement_de_rechange(emplacement: &str) -> bool {
+    emplacement.ends_with(" Swap") || emplacement.ends_with(" Set 3")
+}
+
+/// Nom PoB d'une main dans un jeu d'armes (« Weapon 1 Swap » pour le jeu 2).
+fn nom_main(main: &str, jeu: u8) -> String {
+    match jeu {
+        2 => format!("{main} Swap"),
+        3 => format!("{main} Set 3"),
+        _ => main.to_string(),
+    }
+}
+
+/// Jeu d'armes actif enregistré par PoB (`weaponSet`, anciennement
+/// `useSecondWeaponSet`), sur le set d'objets actif ou sur `<Items>`.
+fn jeu_armes_actif(racine: roxmltree::Node) -> u8 {
+    let Some(items) = enfants(racine, "Items").next() else {
+        return 1;
+    };
+    let lire = |n: roxmltree::Node| {
+        n.attribute("weaponSet")
+            .and_then(|v| v.parse::<u8>().ok())
+            .or_else(|| (n.attribute("useSecondWeaponSet") == Some("true")).then_some(2))
+    };
+    let set_actif = items.attribute("activeItemSet").unwrap_or("1");
+    enfants(items, "ItemSet")
+        .find(|s| s.attribute("id") == Some(set_actif))
+        .and_then(lire)
+        .or_else(|| lire(items))
+        .filter(|j| (1..=3).contains(j))
+        .unwrap_or(1)
+}
+
+/// Jeu d'armes du calcul : celui de PoB (le jeu actif, sauf si la compétence
+/// principale lui est interdite). Si ce jeu n'a aucune arme et qu'un autre en
+/// a, c'est forcément avec celui-là que le personnage se bat (import du jeu
+/// avec les armes rangées sur le jeu 2, par exemple).
+fn choisir_jeu_armes(actif: u8, principal: Option<&[bool; 3]>, objets: &[ObjetPob]) -> u8 {
+    let mut jeu = actif;
+    if let Some(p) = principal
+        && !p[usize::from(actif) - 1]
+        && let Some(i) = p.iter().position(|&ok| ok)
+    {
+        jeu = i as u8 + 1;
+    }
+    let arme = |j: u8| {
+        ["Weapon 1", "Weapon 2"]
+            .iter()
+            .any(|m| objets.iter().any(|o| o.emplacement == nom_main(m, j)))
+    };
+    if !arme(jeu)
+        && let Some(autre) = (1..=3).find(|&j| arme(j))
+    {
+        jeu = autre;
+    }
+    jeu
+}
+
+/// Range les armes du jeu retenu en « Weapon 1 » et « Weapon 2 » (ce que lit
+/// tout le reste d'Augur), et celles du jeu 1 à la place qu'il libère.
+fn ranger_jeu_armes(objets: &mut [ObjetPob], jeu: u8) {
+    if jeu == 1 {
+        return;
+    }
+    for o in objets.iter_mut() {
+        for main in ["Weapon 1", "Weapon 2"] {
+            let rechange = nom_main(main, jeu);
+            if o.emplacement == rechange {
+                o.emplacement = main.to_string();
+            } else if o.emplacement == main {
+                o.emplacement = rechange;
+            }
+        }
+    }
+    objets.sort_by(|a, b| a.emplacement.cmp(&b.emplacement));
+}
+
 /// Groupes du set de compétences actif, et pour chacun l'index de sa gemme
-/// active principale (`mainActiveSkill`, 1 dans PoB).
-fn lire_competences(racine: roxmltree::Node) -> (Vec<GroupePob>, Vec<usize>) {
+/// active principale (`mainActiveSkill`, 1 dans PoB) et les jeux d'armes où il
+/// est utilisable (`set1` à `set3`, tous par défaut).
+fn lire_competences(racine: roxmltree::Node) -> (Vec<GroupePob>, Vec<usize>, Vec<[bool; 3]>) {
     let Some(skills) = enfants(racine, "Skills").next() else {
-        return (Vec::new(), Vec::new());
+        return (Vec::new(), Vec::new(), Vec::new());
     };
     let set_actif = skills.attribute("activeSkillSet").unwrap_or("1");
     // Anciens builds : les <Skill> sont directement sous <Skills>.
@@ -316,17 +457,35 @@ fn lire_competences(racine: roxmltree::Node) -> (Vec<GroupePob>, Vec<usize>) {
 
     let mut groupes = Vec::new();
     let mut principales = Vec::new();
+    let mut jeux = Vec::new();
     for skill in enfants(conteneur, "Skill") {
+        jeux.push([
+            attr_bool(skill, "set1", true),
+            attr_bool(skill, "set2", true),
+            attr_bool(skill, "set3", true),
+        ]);
         let gemmes = enfants(skill, "Gem")
             .map(|g| {
                 let skill_id = g.attribute("skillId").unwrap_or("").to_string();
                 let gem_id = g.attribute("gemId").unwrap_or("");
                 GemmePob {
-                    nom: g
-                        .attribute("nameSpec")
-                        .filter(|n| !n.is_empty())
-                        .unwrap_or(&skill_id)
-                        .to_string(),
+                    // Compétence sans gemme (Thorns, accordée par un objet ou
+                    // un passif) : nom vide, on prend le libellé du groupe.
+                    nom: [
+                        g.attribute("nameSpec"),
+                        skill.attribute("label"),
+                        skill.attribute("source"),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .find(|n| !n.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        skill_id
+                            .strip_suffix("Player")
+                            .unwrap_or(&skill_id)
+                            .to_string()
+                    }),
                     support: skill_id.starts_with("Support") || gem_id.contains("/SupportGem"),
                     skill_id,
                     niveau: attr_u32(g, "level").unwrap_or(1),
@@ -349,7 +508,7 @@ fn lire_competences(racine: roxmltree::Node) -> (Vec<GroupePob>, Vec<usize>) {
             gemmes,
         });
     }
-    (groupes, principales)
+    (groupes, principales, jeux)
 }
 
 /// Spec actif de l'arbre.
@@ -616,5 +775,128 @@ Implicits: 0
         assert_eq!(b.competence_principale(), None);
         assert!(b.objets.is_empty() && b.passifs.is_empty());
         assert_eq!(b.classe_affichee(), "Monk");
+    }
+
+    #[test]
+    fn competence_sans_gemme_nommee_par_son_groupe() {
+        let b = lire_xml(
+            r#"<PathOfBuilding2><Build level="56" className="Duelist"/><Skills activeSkillSet="1"><SkillSet id="1">
+<Skill enabled="true" label="Thorns" source="Thorns"><Gem nameSpec="" skillId="ThornsPlayer" level="1"/></Skill>
+<Skill enabled="true"><Gem nameSpec="" skillId="FooPlayer" level="1"/></Skill>
+</SkillSet></Skills></PathOfBuilding2>"#,
+        )
+        .unwrap();
+        let noms: Vec<_> = b
+            .competences()
+            .iter()
+            .map(|(_, _, g)| g.nom.clone())
+            .collect();
+        assert_eq!(noms, vec!["Thorns", "Foo"]);
+    }
+
+    /// Build à deux groupes (`set1`… sur chacun) et des armes rangées par jeu.
+    fn build_jeux(items_attr: &str, groupes: [&str; 2], principal: u32, slots: &str) -> BuildPob {
+        lire_xml(&format!(
+            r#"<PathOfBuilding2><Build level="52" className="Duelist" mainSocketGroup="{principal}"/>
+<Skills activeSkillSet="1"><SkillSet id="1">
+<Skill enabled="true" {}><Gem nameSpec="Parry" skillId="ParryPlayer" level="1"/></Skill>
+<Skill enabled="true" {}><Gem nameSpec="War Banner" skillId="WarBannerReservationPlayer" level="12"/></Skill>
+</SkillSet></Skills>
+<Items activeItemSet="1" {items_attr}>
+<Item id="1">Rarity: RARE
+Gloom Fang
+Skinning Knife
+Implicits: 0
+Adds 10 to 20 Physical Damage
+</Item>
+<Item id="2">Rarity: RARE
+Rune Edge
+Obsidian Dagger
+Implicits: 0
+59% increased Physical Damage
+</Item>
+<Item id="3">Rarity: RARE
+Old Staff
+Gnarled Quarterstaff
+Implicits: 0
+</Item>
+<ItemSet id="1" {items_attr}>{slots}</ItemSet></Items></PathOfBuilding2>"#,
+            groupes[0], groupes[1]
+        ))
+        .unwrap()
+    }
+
+    fn arme(b: &BuildPob, emplacement: &str) -> Option<String> {
+        b.objet(emplacement).and_then(|o| o.nom.clone())
+    }
+
+    #[test]
+    fn armes_du_jeu_2_quand_le_jeu_1_est_vide() {
+        // Import du jeu : jeu actif 1, mais les armes sont sur le jeu 2.
+        let b = build_jeux(
+            r#"weaponSet="1""#,
+            ["", ""],
+            2,
+            r#"<Slot name="Weapon 1" itemId="0"/><Slot name="Weapon 1 Swap" itemId="1"/>
+<Slot name="Weapon 2" itemId="0"/><Slot name="Weapon 2 Swap" itemId="2"/>"#,
+        );
+        assert_eq!(b.jeu_armes, 2);
+        assert_eq!(arme(&b, "Weapon 1").as_deref(), Some("Gloom Fang"));
+        assert_eq!(arme(&b, "Weapon 2").as_deref(), Some("Rune Edge"));
+        assert!(b.objet("Weapon 1 Swap").is_none());
+    }
+
+    #[test]
+    fn jeu_actif_de_pob() {
+        let slots = r#"<Slot name="Weapon 1" itemId="3"/><Slot name="Weapon 1 Swap" itemId="1"/>
+<Slot name="Weapon 2 Swap" itemId="2"/>"#;
+        let b = build_jeux(r#"weaponSet="2""#, ["", ""], 1, slots);
+        assert_eq!(b.jeu_armes, 2);
+        assert_eq!(arme(&b, "Weapon 1").as_deref(), Some("Gloom Fang"));
+        // Le bâton du jeu 1 passe en rechange et ne compte plus.
+        assert_eq!(arme(&b, "Weapon 1 Swap").as_deref(), Some("Old Staff"));
+        assert!(emplacement_de_rechange("Weapon 1 Swap"));
+        assert!(emplacement_de_rechange("Weapon 2 Set 3"));
+        assert!(!emplacement_de_rechange("Weapon 1"));
+
+        // Ancien attribut.
+        let b = build_jeux(r#"useSecondWeaponSet="true""#, ["", ""], 1, slots);
+        assert_eq!(b.jeu_armes, 2);
+
+        // Sans attribut, le jeu 1 s'il a une arme.
+        let b = build_jeux("", ["", ""], 1, slots);
+        assert_eq!(b.jeu_armes, 1);
+        assert_eq!(arme(&b, "Weapon 1").as_deref(), Some("Old Staff"));
+    }
+
+    #[test]
+    fn competence_principale_reservee_a_un_jeu() {
+        let slots = r#"<Slot name="Weapon 1" itemId="3"/><Slot name="Weapon 1 Swap" itemId="1"/>"#;
+        // Parry (principale) interdite au jeu 1 actif : PoB calcule sur le jeu 2.
+        let b = build_jeux(
+            r#"weaponSet="1""#,
+            [r#"set1="false""#, r#"set2="false""#],
+            1,
+            slots,
+        );
+        assert_eq!(b.jeu_armes, 2);
+        assert_eq!(arme(&b, "Weapon 1").as_deref(), Some("Gloom Fang"));
+        // War Banner, réservée au jeu 1, ne compte plus.
+        assert!(b.groupes[0].actif);
+        assert!(!b.groupes[1].actif);
+    }
+
+    #[test]
+    fn poe1_garde_ses_emplacements() {
+        let b = importer_poe1(&encoder(
+            r#"<PathOfBuilding><Build level="90" className="Duelist"/>
+<Items activeItemSet="1" useSecondWeaponSet="true"><Item id="1">Rarity: RARE
+X
+Rusted Sword
+</Item><ItemSet id="1"><Slot name="Weapon 1 Swap" itemId="1"/></ItemSet></Items></PathOfBuilding>"#,
+        ))
+        .unwrap();
+        assert_eq!(b.jeu_armes, 1);
+        assert!(b.objet("Weapon 1 Swap").is_some());
     }
 }

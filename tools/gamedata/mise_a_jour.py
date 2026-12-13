@@ -3,8 +3,8 @@
 
 Enchaîne les outils existants, dans l'ordre :
 
-1. télécharge RePoE PoE 2 (https://repoe-fork.github.io/poe2/ : skills.json, base_items.json,
-   mods.min.json, base_items.min.json) et l'arbre passif de Path of Building PoE 2
+1. télécharge RePoE PoE 2 (https://repoe-fork.github.io/poe2/ : skills.json, skill_gems.json,
+   base_items.json, mods.min.json, base_items.min.json) et l'arbre passif de Path of Building PoE 2
    (dernière version d'arbre annoncée par `src/GameVersions.lua`, ou celle demandée) ;
 2. en option, rafraîchit les poids et les Essences :
    `--coe` (Craft of Exile, deux fichiers, rapide) et `--poe2db` (relevé poe2db, LENT :
@@ -51,6 +51,7 @@ RACINE = ICI.parents[1]
 THEORYCRAFT = RACINE / "tools" / "theorycraft"
 sys.path[:0] = [str(ICI), str(THEORYCRAFT)]
 
+import arbre_lua
 import cas_mesures
 import echange_data
 import extract_build_data
@@ -66,7 +67,13 @@ EE2_STATS = (
 )
 USER_AGENT = "Augur-donnees/0.1 (+https://github.com/ShigenoTV/Augur)"
 
-FICHIERS_REPOE = ("skills.json", "base_items.json", "mods.min.json", "base_items.min.json")
+FICHIERS_REPOE = (
+    "skills.json",
+    "skill_gems.json",
+    "base_items.json",
+    "mods.min.json",
+    "base_items.min.json",
+)
 # Traductions de stats du jeu : texte des mods quand RePoE ne le donne plus (0.5.5.10 et suivants).
 TRADUCTIONS = "stat_translations/stat_descriptions.min.json"
 
@@ -105,6 +112,21 @@ def lire_url(url: str) -> bytes:
         raise Echec(f"téléchargement impossible : {url} ({e})") from e
 
 
+def lire_arbre(arbre: str, lire=lire_url) -> bytes:
+    """`tree.json` de PoB 2 ; depuis l'arbre 1_0, PoB ne publie plus que `tree.lua` (converti)."""
+    try:
+        return lire(f"{POB}TreeData/{arbre}/tree.json")
+    except Echec as json_absent:
+        try:
+            lua = lire(f"{POB}TreeData/{arbre}/tree.lua")
+        except Echec:
+            raise json_absent from None
+    try:
+        return arbre_lua.arbre_depuis_lua(lua)
+    except arbre_lua.ErreurLua as e:
+        raise Echec(f"tree.lua de l'arbre {arbre} illisible : {e}") from e
+
+
 def version_repoe(page: str) -> str:
     m = re.search(r"PoE2 version ([0-9][0-9.]*[0-9])", page)
     if not m:
@@ -137,7 +159,9 @@ def telecharger(dossier: Path, arbre: str, coe: bool, lire=lire_url) -> dict:
     if arbre == "auto":
         arbre = derniere_version_arbre(lire(POB + "GameVersions.lua").decode("utf-8"))
     versions["arbre"] = arbre
-    (dossier / "tree.json").write_bytes(lire(f"{POB}TreeData/{arbre}/tree.json"))
+    (dossier / "tree.json").write_bytes(lire_arbre(arbre, lire))
+    # Temps de rechargement des arbalètes : absent de RePoE, pris dans PoB PoE 2.
+    (dossier / "crossbow.lua").write_bytes(lire(POB + "Data/Bases/crossbow.lua"))
     (dossier / "stats.ndjson").write_bytes(lire(EE2_STATS))
     if coe:
         v = version_coe(lire(COE + "?game=poe2").decode("utf-8", "replace"))
@@ -202,6 +226,13 @@ def regenerer(
             [
                 "--skills", str(sources / "skills.json"),
                 "--bases", str(sources / "base_items.json"),
+                "--mods", str(sources / "mods.min.json"),
+                *(["--pob-arbaletes", str(sources / "crossbow.lua")]
+                  if (sources / "crossbow.lua").exists() else []),
+                # Effets de chaque gemme (munitions, pièges, totems…) ; absent des
+                # anciens dossiers de sources.
+                *(["--gems", str(sources / "skill_gems.json")]
+                  if (sources / "skill_gems.json").exists() else []),
                 "--tree", str(sources / "tree.json"),
                 "--tree-version", versions["arbre"],
                 "--repoe-version", versions["repoe"],
@@ -626,7 +657,9 @@ def executer(a: argparse.Namespace, lire=lire_url, racine: Path = RACINE) -> int
         avant = charger(lambda c: _lire(racine / c))
         apres = charger(lambda c: _lire(travail / sortie[c]))
         modifies = [c for c, n in sortie.items() if _lire(racine / c) != _lire(travail / n)]
-        remesurer = cas_mesures.a_remesurer(cas_mesures.lire_cas(racine), apres["repoe"])
+        remesurer = cas_mesures.a_remesurer(
+            cas_mesures.lire_cas(racine), apres["repoe"], cas_mesures.lire_historiques(racine)
+        )
         texte, resume = rapport(avant, apres, date, journal, modifies, remesurer)
 
         a.rapport.parent.mkdir(parents=True, exist_ok=True)

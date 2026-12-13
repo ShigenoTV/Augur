@@ -96,7 +96,7 @@ pub fn ecart(actuel: &BuildPob, cible: &BuildPob) -> Ecart {
 
 /// Emplacements ignorés : sets d'armes de rechange.
 fn compte(emplacement: &str) -> bool {
-    !emplacement.ends_with("Swap")
+    !crate::pob::emplacement_de_rechange(emplacement)
 }
 
 /// Ordre d'affichage des emplacements (ceux qui ne sont pas listés à la fin).
@@ -686,7 +686,7 @@ mod tests {
     fn build(classe: &str, groupes: &str, objets: &str, passifs: &str) -> BuildPob {
         let xml = format!(
             r#"<PathOfBuilding2><Build level="90" className="{classe}" ascendClassName="None" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec nodes="{passifs}" treeVersion="0_5"/></Tree>
+<Tree activeSpec="1"><Spec nodes="{passifs}" treeVersion="1_0"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">{groupes}</SkillSet></Skills>
 <Items activeItemSet="1">{objets}</Items></PathOfBuilding2>"#
         );

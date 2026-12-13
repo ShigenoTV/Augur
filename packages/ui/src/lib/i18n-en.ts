@@ -81,23 +81,21 @@ export const EN: Record<string, string> = {
   "Set d'armes : bonus passifs du set": "Weapon set: set passive bonuses",
   "Réservation de Spirit": "Spirit reservation",
   "Ordre des opérations des dégâts": "Damage order of operations",
-  "Formules de dégâts encore à mesurer en jeu":
-    "Damage formulas still to be measured in game",
   "Certains mods de cet objet ne sont pas comptés":
     "Some mods on this item are not counted",
   "Certains mods de ton équipement ne sont pas comptés":
     "Some mods on your gear are not counted",
   "Certains passifs ne sont pas comptés": "Some passives are not counted",
   "Certains supports ne sont pas comptés": "Some supports are not counted",
-  "Sort pas encore vérifié en jeu (calcul générique)":
-    "Spell not yet checked in game (generic calculation)",
+  "Calcul générique : effets propres du sort non comptés":
+    "Generic calculation: the spell's own effects are not counted",
   "Sort déclenché : cadence supposée": "Triggered spell: assumed rate",
   "Minions : DPS relatif (le % reste juste)":
     "Minions: relative DPS (the % is still right)",
   "Dégâts dans le temps : un seul effet actif supposé":
     "Damage over time: one active effect assumed",
-  "Deux armes : attaques en alternance supposées":
-    "Dual wielding: alternating attacks assumed",
+  "Deux armes : critique moyen des deux mains":
+    "Dual wielding: critical chance averaged over both hands",
   "Ailments (ignite, poison, saignement) : calcul moyen supposé":
     "Ailments (ignite, poison, bleeding): average calculation assumed",
   "Build fait sur une autre version de l'arbre":
@@ -137,9 +135,6 @@ export const EN: Record<string, string> = {
   "{prix} l'unité": "{prix} each",
   "{n} annonces": "{n} listings",
   "{n} annonce": "{n} listing",
-  Vérifié: "Verified",
-  "Archétype couvert par des cas de test validés en jeu.":
-    "Archetype covered by test cases validated in game.",
   Approximatif: "Approximate",
   "Certaines mécaniques de ce build ne sont pas encore modélisées.":
     "Some mechanics of this build are not modelled yet.",
@@ -366,6 +361,13 @@ export const EN: Record<string, string> = {
   "L'import fonctionne dans l'application.": "Import works in the app.",
   "{classe} niveau {niveau}": "{classe} level {niveau}",
   "Supports : {liste}": "Supports: {liste}",
+  "DPS calculé sur": "DPS calculated on",
+  "Automatique (compétence principale du build)": "Automatic (build's main skill)",
+  "{nom} niveau {niveau} (groupe {groupe})": "{nom} level {niveau} (group {groupe})",
+  "{nom} niveau {niveau}": "{nom} level {niveau}",
+  "DPS de {competence}": "{competence} DPS",
+  "Compétence introuvable dans le build.": "Skill not found in the build.",
+  "Aucun personnage PoE 2 importé.": "No PoE 2 character imported.",
   "{objets} objets équipés, {passifs} passifs":
     "{objets} items equipped, {passifs} passives",
   "PoE 1 : Path of Building tourne dans Augur. Ctrl+C sur un objet en jeu dit s'il est mieux que le tien (DPS, EHP, vie, résistances).":
@@ -598,6 +600,13 @@ export const EN: Record<string, string> = {
   Dézoomer: "Zoom out",
   "Taille réelle": "Actual size",
   Zoomer: "Zoom in",
+  Ajuster: "Fit",
+  "Faire tenir tout l'arbre dans la zone": "Fit the whole tree in view",
+  "Plein écran": "Full screen",
+  "Quitter le plein écran": "Exit full screen",
+  "Quitter le plein écran (Échap)": "Exit full screen (Esc)",
+  "Afficher l'arbre sur toute la fenêtre": "Show the tree across the whole window",
+  "Glisse pour te déplacer, Ctrl + molette pour zoomer.": "Drag to pan, Ctrl + mouse wheel to zoom.",
   "Objectif atteint": "Goal reached",
   "{n} fois par craft en moyenne": "{n} times per craft on average",
   "Abandonner l'objet": "Abandon the item",
@@ -920,6 +929,15 @@ export const EN: Record<string, string> = {
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
   "Objet normal : cote de la base seule, à prendre comme un ordre d'idée.":
     "Normal item: base-only price, a rough idea at best.",
+  "recherche élargie : au moins {min} mods sur {total}": "wider search: at least {min} of {total} mods",
+  "recherche élargie : au moins {min} mods sur {total}, toutes les bases":
+    "wider search: at least {min} of {total} mods, any base",
+  "DPS de l'arme": "Weapon DPS",
+  "DPS": "DPS",
+  "Physique": "Physical",
+  "Élémentaire": "Elemental",
+  "Chaos": "Chaos",
+  "Résistances totales": "Total resistance",
   "Glisser pour déplacer l'overlay épinglé": "Drag to move the pinned overlay",
   "Mesures en cours : objet enregistré": "Measuring: item recorded",
   "{n} annonce comparable en ligne : voir sur le trade":

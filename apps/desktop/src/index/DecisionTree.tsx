@@ -1,5 +1,5 @@
 import { nt, t } from "@augur/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ForgeActionNode, ForgePlan, ForgeTerminalNode } from "../bridge";
 import { useCout } from "./devise";
 import { arbre, decrireEtat, formatCount, formatPercent, libelleCourt, type NoeudArbre } from "./forge";
@@ -9,6 +9,10 @@ const H = 76;
 const PAS_X = 290;
 const PAS_Y = 96;
 const MARGE = 16;
+
+const ZOOM_MIN = 0.3;
+const ZOOM_MAX = 1.5;
+const borner = (z: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
 
 const x = (n: NoeudArbre) => MARGE + n.col * PAS_X;
 const y = (n: NoeudArbre) => MARGE + n.row * PAS_Y;
@@ -32,6 +36,11 @@ export function DecisionTree({
   const cout = formatCout ?? coutPoe2;
   const [retours, setRetours] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [pleinEcran, setPleinEcran] = useState(false);
+  const zone = useRef<HTMLDivElement>(null);
+  const zoomCourant = useRef(zoom);
+  zoomCourant.current = zoom;
+  const glisse = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const arb = useMemo(() => arbre(plan), [plan]);
   const labels = plan.goal.map((g) => libelleCourt(g.label));
   const pos = new Map(arb.noeuds.map((n) => [n.id, n]));
@@ -39,8 +48,64 @@ export function DecisionTree({
   const largeur = MARGE * 2 + (arb.colonnes - 1) * PAS_X + L;
   const hauteur = MARGE * 2 + (arb.lignes - 1) * PAS_Y + H + (retours ? 40 : 0);
 
+  // Échap quitte le plein écran (capturé avant les autres raccourcis de la fenêtre).
+  useEffect(() => {
+    if (!pleinEcran) return;
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setPleinEcran(false);
+      }
+    };
+    window.addEventListener("keydown", touche, true);
+    return () => window.removeEventListener("keydown", touche, true);
+  }, [pleinEcran]);
+
+  // Ctrl + molette : zoom autour du curseur (la molette seule fait défiler).
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return;
+    const molette = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const cx = e.clientX - r.left;
+      const cy = e.clientY - r.top;
+      const z = zoomCourant.current;
+      const nz = borner(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+      if (nz === z) return;
+      const k = nz / z;
+      zoomCourant.current = nz;
+      setZoom(nz);
+      requestAnimationFrame(() => {
+        el.scrollLeft = (el.scrollLeft + cx) * k - cx;
+        el.scrollTop = (el.scrollTop + cy) * k - cy;
+      });
+    };
+    el.addEventListener("wheel", molette, { passive: false });
+    return () => el.removeEventListener("wheel", molette);
+  }, []);
+
+  /** Zoom qui fait tenir tout l'arbre dans la zone visible. */
+  const ajuster = () => {
+    const el = zone.current;
+    if (!el) return;
+    setZoom(borner(Math.min((el.clientWidth - 2) / largeur, (el.clientHeight - 2) / hauteur, 1)));
+    el.scrollTo({ left: 0, top: 0 });
+  };
+
+  // En entrant ou sortant du plein écran, l'arbre se recale sur la nouvelle taille de la zone.
+  useEffect(() => {
+    if (pleinEcran) requestAnimationFrame(ajuster);
+    else setZoom(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pleinEcran]);
+
+  const bouton = "rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800";
+
   return (
-    <div className="space-y-2">
+    <div className={pleinEcran ? "fixed inset-0 z-50 flex flex-col gap-2 bg-ink-950 p-4" : "space-y-2"}>
       <div className="flex flex-wrap items-center gap-4 text-xs text-text-subtle">
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
@@ -65,24 +130,48 @@ export function DecisionTree({
         </label>
         <span className="ml-auto flex items-center gap-1">
           {[
-            ["−", () => setZoom((z) => Math.max(0.5, z - 0.1)), nt("Dézoomer")],
-            ["100 %", () => setZoom(1), nt("Taille réelle")],
-            ["+", () => setZoom((z) => Math.min(1.5, z + 0.1)), nt("Zoomer")],
-          ].map(([txt, f, aide]) => (
-            <button
-              key={txt as string}
-              type="button"
-              onClick={f as () => void}
-              aria-label={t(aide as string)}
-              className="rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800"
-            >
+            ["−", () => setZoom((z) => borner(z - 0.1)), nt("Dézoomer")],
+            [`${Math.round(zoom * 100)} %`, () => setZoom(1), nt("Taille réelle")],
+            ["+", () => setZoom((z) => borner(z + 0.1)), nt("Zoomer")],
+          ].map(([txt, f, aide], i) => (
+            <button key={i} type="button" onClick={f as () => void} aria-label={t(aide as string)} title={t(aide as string)} className={bouton}>
               {txt as string}
             </button>
           ))}
+          <button type="button" onClick={ajuster} title={t("Faire tenir tout l'arbre dans la zone")} className={bouton}>
+            {t("Ajuster")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPleinEcran((v) => !v)}
+            title={pleinEcran ? t("Quitter le plein écran (Échap)") : t("Afficher l'arbre sur toute la fenêtre")}
+            className={`${bouton} ${pleinEcran ? "border-accent text-accent" : ""}`}
+          >
+            {pleinEcran ? t("Quitter le plein écran") : t("Plein écran")}
+          </button>
         </span>
       </div>
 
-      <div className="max-h-[560px] overflow-auto rounded-panel border border-ink-700 bg-ink-950">
+      <div
+        ref={zone}
+        className={`overflow-auto rounded-panel border border-ink-700 bg-ink-950 cursor-grab active:cursor-grabbing select-none ${
+          pleinEcran ? "min-h-0 flex-1" : "max-h-[560px]"
+        }`}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const el = e.currentTarget;
+          glisse.current = { x: e.clientX, y: e.clientY, sx: el.scrollLeft, sy: el.scrollTop };
+          el.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const g = glisse.current;
+          if (!g) return;
+          e.currentTarget.scrollLeft = g.sx - (e.clientX - g.x);
+          e.currentTarget.scrollTop = g.sy - (e.clientY - g.y);
+        }}
+        onPointerUp={() => (glisse.current = null)}
+        onPointerCancel={() => (glisse.current = null)}
+      >
         <div style={{ width: largeur * zoom, height: hauteur * zoom }}>
           <div className="relative origin-top-left" style={{ width: largeur, height: hauteur, transform: `scale(${zoom})` }}>
             <svg width={largeur} height={hauteur} className="absolute inset-0" aria-hidden>
@@ -201,7 +290,8 @@ export function DecisionTree({
         </div>
       </div>
       <p className="text-[11px] text-text-subtle">
-        {t("Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état. Les résultats les plus rares sont regroupés (+N) ; survole une case pour l'état complet.")}
+        {t("Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état. Les résultats les plus rares sont regroupés (+N) ; survole une case pour l'état complet.")}{" "}
+        {t("Glisse pour te déplacer, Ctrl + molette pour zoomer.")}
       </p>
     </div>
   );

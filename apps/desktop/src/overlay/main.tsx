@@ -9,7 +9,7 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
-import type { TargetProgress } from "../bridge";
+import type { TargetProgress, TradePriceCheck } from "../bridge";
 import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, runCopilot, tradable } from "./copilot";
 
 /** Épingle l'overlay : il reste ouvert et à sa place jusqu'à Échap. */
@@ -121,7 +121,14 @@ function Overlay() {
       .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
   };
   // Cote trade (Alt+D) : une recherche à la fois, résultats ouvrables dans le navigateur.
-  const [trade, setTrade] = useState<{ url: string; total: number; ignored: number } | null>(null);
+  const [trade, setTrade] = useState<{
+    url: string;
+    total: number;
+    ignored: number;
+    widened: TradePriceCheck["widened"];
+    minMods: number;
+    totalMods: number;
+  } | null>(null);
   const tradeBusy = useRef(false);
   const priceCheck = () => {
     const v = shown.current;
@@ -135,7 +142,14 @@ function Overlay() {
       .tradePriceCheck(v.item)
       .then((r) => {
         if (run.current !== id) return;
-        setTrade({ url: r.url, total: r.total, ignored: r.ignored.length });
+        setTrade({
+          url: r.url,
+          total: r.total,
+          ignored: r.ignored.length,
+          widened: r.widened ?? null,
+          minMods: r.minMods ?? 0,
+          totalMods: r.totalMods ?? 0,
+        });
         setView({
           ...v,
           price: r.price ?? undefined,
@@ -333,12 +347,24 @@ function Overlay() {
   }, []);
 
   // La fenêtre épouse le panneau : aucune zone transparente ne vole les clics au jeu.
+  // Elle suit chaque changement de contenu (cote Alt+D, liste des mods…). Pas de
+  // barres de défilement : un débord d'une fraction de pixel les faisait
+  // apparaître, et leur largeur faisait déborder le panneau à son tour. Le
+  // défilement vertical ne revient que si le panneau dépasse la hauteur de l'écran.
   useLayoutEffect(() => {
     if (!isTauri() || !panel.current) return;
     const el = panel.current;
+    const root = document.documentElement;
+    root.style.overflow = "hidden";
     const observer = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) void commands.fitOverlay(Math.ceil(r.width), Math.ceil(r.height));
+      if (r.width <= 0 || r.height <= 0) return;
+      void commands
+        .fitOverlay(r.width, r.height)
+        .then((clamped) => {
+          root.style.overflowY = clamped ? "auto" : "hidden";
+        })
+        .catch(() => undefined);
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -406,6 +432,10 @@ function Overlay() {
         >
           {tn(trade.total, "{n} annonce comparable en ligne : voir sur le trade", "{n} annonces comparables en ligne : voir sur le trade")}
           {trade.ignored > 0 && ` (${tn(trade.ignored, "{n} mod non cherché", "{n} mods non cherchés")})`}
+          {trade.widened === "moitieDesMods" &&
+            ` · ${t("recherche élargie : au moins {min} mods sur {total}", { min: trade.minMods, total: trade.totalMods })}`}
+          {trade.widened === "categorie" &&
+            ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
       )}
       {search && !forge && !forgePoe1 && (

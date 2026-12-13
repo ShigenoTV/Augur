@@ -320,6 +320,86 @@ fn recherche_normal(objet: &Objet) -> Option<RechercheAchat> {
     })
 }
 
+/// Élargissement d'une recherche de trade de rare, quand la précédente n'a
+/// trouvé aucune annonce.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Elargissement {
+    /// Même base, au moins la moitié des mods (arrondie au-dessus).
+    MoitieDesMods,
+    /// Comme [`Elargissement::MoitieDesMods`], toutes les bases de la catégorie
+    /// (« toutes les épées à deux mains »).
+    Categorie,
+}
+
+/// Étape d'une cote trade : la recherche, et ce qu'elle a d'élargi.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EtapeTrade {
+    pub requete: Value,
+    pub elargissement: Option<Elargissement>,
+    /// Mods exigés au moins (recherche élargie) sur le total cherché.
+    pub mods_min: usize,
+    pub mods_total: usize,
+}
+
+/// Recherches à essayer dans l'ordre jusqu'à trouver des annonces : la
+/// stricte ([`recherche_trade`]), puis pour un rare d'au moins 2 mods
+/// reconnus, la même base avec au moins la moitié des mods, puis toute la
+/// catégorie de l'objet. Exiger tous les mods d'un rare ne donne presque
+/// jamais d'annonce.
+pub fn etapes_trade(objet: &Objet, stricte: &RechercheAchat) -> Vec<EtapeTrade> {
+    let total = stricte.filtres.len();
+    let mut etapes = vec![EtapeTrade {
+        requete: stricte.requete.clone(),
+        elargissement: None,
+        mods_min: total,
+        mods_total: total,
+    }];
+    if objet.rarete != Rarete::Rare || total < 2 {
+        return etapes;
+    }
+    let min = total.div_ceil(2);
+    // Tous les identifiants dans un seul groupe « count » : un filtre à deux
+    // identifiants (stat globale ou locale) ne compte qu'une fois sur l'annonce.
+    let filtres: Vec<Value> = stricte.requete["query"]["stats"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|g| g["filters"].as_array().cloned().unwrap_or_default())
+        .collect();
+    let mut moitie = stricte.requete.clone();
+    moitie["query"]["stats"] = serde_json::json!([{
+        "type": "count",
+        "value": { "min": min },
+        "filters": filtres,
+    }]);
+    etapes.push(EtapeTrade {
+        requete: moitie.clone(),
+        elargissement: Some(Elargissement::MoitieDesMods),
+        mods_min: min,
+        mods_total: total,
+    });
+    if let Some(cat) = objet
+        .classe
+        .as_deref()
+        .and_then(crate::comparaison::recherche::categorie)
+    {
+        let mut categorie = moitie;
+        if let Some(q) = categorie["query"].as_object_mut() {
+            q.remove("type");
+        }
+        categorie["query"]["filters"]["type_filters"]["filters"]["category"] =
+            serde_json::json!({ "option": cat });
+        etapes.push(EtapeTrade {
+            requete: categorie,
+            elargissement: Some(Elargissement::Categorie),
+            mods_min: min,
+            mods_total: total,
+        });
+    }
+    etapes
+}
+
 /// Valeur en Exalted de chaque devise de la page `Currency` de poe.ninja (identifiants communs au
 /// site de trade : `exalted`, `divine`, `chaos`, `alch`…).
 pub fn taux_devises(page_devises: &Value) -> BTreeMap<String, f64> {
@@ -480,6 +560,47 @@ mod tests {
         );
         assert!(recherche_trade(&corpus("rare-non-identifie.txt")).is_none());
         assert!(recherche_trade(&corpus("devise.txt")).is_none());
+    }
+
+    #[test]
+    fn elargit_la_recherche_d_un_rare() {
+        let objet = parser(
+            "Item Class: Two Hand Swords\nRarity: Rare\nVortex Razor\nRippled Longsword\n--------\nItem Level: 19\n--------\n28% increased Physical Damage (rune)\n--------\nGain 4 Mana per enemy killed\n40% increased Physical Damage\nAdds 8 to 9 Physical Damage\n22% increased Elemental Damage with Attacks\n+10% to Critical Damage Bonus\n+2 to Level of all Melee Skills\n",
+        )
+        .unwrap();
+        let stricte = recherche_trade(&objet).unwrap();
+        let e = etapes_trade(&objet, &stricte);
+        assert_eq!(e.len(), 3);
+        assert_eq!(e[0].requete, stricte.requete);
+        assert_eq!(e[0].elargissement, None);
+        let n = stricte.filtres.len();
+        assert_eq!(n, 6);
+        // Au moins la moitié des mods, même base.
+        let m = &e[1];
+        assert_eq!(m.elargissement, Some(Elargissement::MoitieDesMods));
+        assert_eq!((m.mods_min, m.mods_total), (3, 6));
+        let groupes = m.requete["query"]["stats"].as_array().unwrap();
+        assert_eq!(groupes.len(), 1);
+        assert_eq!(groupes[0]["type"], "count");
+        assert_eq!(groupes[0]["value"]["min"], 3);
+        assert_eq!(groupes[0]["filters"].as_array().unwrap().len(), 6);
+        assert_eq!(m.requete["query"]["type"], "Rippled Longsword");
+        // Puis toute la catégorie.
+        let c = &e[2];
+        assert_eq!(c.elargissement, Some(Elargissement::Categorie));
+        assert!(c.requete["query"].get("type").is_none());
+        assert_eq!(
+            c.requete["query"]["filters"]["type_filters"]["filters"]["category"]["option"],
+            "weapon.twosword"
+        );
+        assert_eq!(
+            c.requete["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "nonunique"
+        );
+
+        // Un unique n'est jamais élargi.
+        let u = corpus("unique-gants.txt");
+        assert_eq!(etapes_trade(&u, &recherche_trade(&u).unwrap()).len(), 1);
     }
 
     #[test]

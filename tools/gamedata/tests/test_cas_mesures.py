@@ -76,3 +76,24 @@ def test_vrais_cas_du_depot() -> None:
     mesures = [c for c in cas if c["confiance"] in cm.CONFIANCES_MESUREES]
     assert mesures, "aucun cas mesuré trouvé : le format des YAML golden a changé ?"
     assert all(c["patch"] for c in cas), [c["id"] for c in cas if not c["patch"]]
+
+
+def test_cas_historiques_jamais_a_remesurer(tmp_path: Path, capsys) -> None:
+    racine = _depot(tmp_path)
+    cas = cm.lire_cas(racine)
+    assert cm.a_remesurer(cas, "1.0.0.1", {"arc-001"}) == []
+    historiques = racine / cm.HISTORIQUES
+    historiques.parent.mkdir(parents=True)
+    historiques.write_text("# commentaire\narc-001  # Arc 0.5\n\n", encoding="utf-8")
+    assert cm.lire_historiques(racine) == {"arc-001"}
+    assert cm.principal(["--version", "1.0.0.1", "--github"], racine) == 0
+    sortie = capsys.readouterr().out
+    assert "Aucun cas mesuré à refaire." in sortie
+    assert "::warning" not in sortie
+
+
+def test_historiques_du_depot_existent() -> None:
+    ids = {c["id"] for c in cm.lire_cas(DEPOT)}
+    historiques = cm.lire_historiques(DEPOT)
+    assert historiques, "cas_historiques.txt vide ou absent"
+    assert historiques <= ids, sorted(historiques - ids)

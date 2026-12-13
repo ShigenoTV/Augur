@@ -45,18 +45,17 @@ pub struct Offense {
 
 fn stats_degats(t: TypeDegats, genre: GenreCompetence) -> Vec<String> {
     let propre = match genre {
-        GenreCompetence::Sort => stats::SPELL_DAMAGE,
-        GenreCompetence::Attaque => stats::ATTACK_DAMAGE,
+        GenreCompetence::Sort => Some(stats::SPELL_DAMAGE),
+        GenreCompetence::Attaque => Some(stats::ATTACK_DAMAGE),
+        // Dégâts secondaires : ni sort ni attaque, seuls les mods généraux comptent.
+        GenreCompetence::Secondaire => None,
         // Les mods du personnage ne touchent pas ses minions.
         GenreCompetence::MinionAttaque | GenreCompetence::MinionSort => {
             return vec![stats::MINION_DAMAGE.to_string()];
         }
     };
-    let mut v = vec![
-        stats::DAMAGE.to_string(),
-        stats::HIT_DAMAGE.to_string(),
-        propre.to_string(),
-    ];
+    let mut v = vec![stats::DAMAGE.to_string(), stats::HIT_DAMAGE.to_string()];
+    v.extend(propre.map(str::to_string));
     if t.est_elementaire() {
         v.push(stats::ELEMENTAL_DAMAGE.to_string());
     }
@@ -78,10 +77,11 @@ fn degats_avant_conversion(
     let (smin, smax) = match comp.genre {
         GenreCompetence::Sort => (t.stat_ajoutes_min(), t.stat_ajoutes_max()),
         GenreCompetence::Attaque => (t.stat_ajoutes_attaque_min(), t.stat_ajoutes_attaque_max()),
-        // Aucun dégât ajouté du personnage pour ses minions.
-        GenreCompetence::MinionAttaque | GenreCompetence::MinionSort => {
-            (String::new(), String::new())
-        }
+        // Aucun dégât ajouté du personnage pour ses minions, ni pour des
+        // dégâts secondaires.
+        GenreCompetence::MinionAttaque
+        | GenreCompetence::MinionSort
+        | GenreCompetence::Secondaire => (String::new(), String::new()),
     };
     let amin = db.somme(TypeModificateur::Added, &[smin.as_str()]);
     let amax = db.somme(TypeModificateur::Added, &[smax.as_str()]);
@@ -318,6 +318,9 @@ fn mitigation_cible(db: &ModDb, cible: &Cible, t: TypeDegats, moyenne: f64) -> T
     .avec_enfant(t_pen)
 }
 
+/// Durée d'un tick serveur, en secondes (recharges arrondies au tick supérieur).
+pub const TICK_SERVEUR: f64 = 0.033;
+
 /// Cadence utilisée par le DPS du panneau : arrondie à 2 décimales (I-16).
 /// Le petit décalage absorbe les erreurs de représentation (1 / 0,8 s).
 pub fn arrondi_cadence(cadence: f64) -> f64 {
@@ -415,6 +418,11 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
             &[stats::CRITICAL_DAMAGE_BONUS],
             "critique de base de l'arme",
         ),
+        GenreCompetence::Secondaire => (
+            &[stats::CRITICAL_HIT_CHANCE],
+            &[stats::CRITICAL_DAMAGE_BONUS],
+            "critique de base de la compétence",
+        ),
         GenreCompetence::MinionAttaque | GenreCompetence::MinionSort => (
             &[stats::MINION_CRITICAL_HIT_CHANCE],
             &[stats::MINION_CRITICAL_DAMAGE_BONUS],
@@ -451,7 +459,7 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
         0.0
     };
     let s = [match comp.genre {
-        GenreCompetence::Sort => stats::CAST_SPEED,
+        GenreCompetence::Sort | GenreCompetence::Secondaire => stats::CAST_SPEED,
         GenreCompetence::Attaque => stats::ATTACK_SPEED,
         GenreCompetence::MinionAttaque => stats::MINION_ATTACK_SPEED,
         GenreCompetence::MinionSort => stats::MINION_CAST_SPEED,
@@ -459,21 +467,61 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
     let s: &[&str] = if comp.cadence_fixe { &[] } else { &s };
     let t_inc = db.trace_increased("increased", s);
     let t_more = db.trace_more("more", s);
-    let cadence = base_cadence * t_inc.valeur * t_more.valeur;
+    let mut cadence_libre = base_cadence * t_inc.valeur * t_more.valeur;
+    // Arbalète : chaque chargement de N carreaux est suivi d'un rechargement,
+    // accéléré par les mêmes mods de vitesse d'attaque.
+    let mut texte_munitions = None;
+    if let Some(m) = comp
+        .munitions
+        .filter(|m| m.carreaux > 0.0 && cadence_libre > 0.0)
+    {
+        let mult = t_inc.valeur * t_more.valeur * (1.0 + m.rechargement_more / 100.0);
+        let rechargement = m.rechargement / mult.max(1e-9);
+        let tir = cadence_libre;
+        cadence_libre = m.carreaux / (m.carreaux / tir + rechargement);
+        texte_munitions = Some(format!(
+            "{} carreaux / ({} / {} + {} s de rechargement)",
+            nombre(m.carreaux),
+            nombre(m.carreaux),
+            nombre(tir),
+            nombre(rechargement)
+        ));
+    }
+    let recharge = comp
+        .temps_recharge
+        .filter(|r| *r > 0.0 && !comp.cadence_fixe)
+        .map(|r| {
+            if comp.recharge_non_arrondie {
+                r
+            } else {
+                (r / TICK_SERVEUR - 1e-9).ceil() * TICK_SERVEUR
+            }
+        });
+    let cadence = match recharge {
+        Some(r) => cadence_libre.min(1.0 / r),
+        None => cadence_libre,
+    };
+    let mut formule = format!(
+        "1 / {} s × {} × {}",
+        nombre(comp.temps_incantation),
+        nombre(t_inc.valeur),
+        nombre(t_more.valeur)
+    );
+    if let Some(t) = texte_munitions {
+        formule = format!("{formule} → {t}");
+    }
+    if let Some(r) = recharge {
+        formule = format!("min({formule} ; 1 / {} s de recharge)", nombre(r));
+    }
     let incantations_par_seconde = Trace::feuille("incantations par seconde", cadence)
-        .avec_formule(format!(
-            "1 / {} s × {} × {}",
-            nombre(comp.temps_incantation),
-            nombre(t_inc.valeur),
-            nombre(t_more.valeur)
-        ))
+        .avec_formule(formule)
         .avec_enfants([t_inc, t_more]);
 
     let cadence_affichee = arrondi_cadence(cadence);
     let t_cadence_affichee = Trace::feuille("incantations par seconde (panneau)", cadence_affichee)
         .avec_formule(format!("arrondi à 2 décimales de {}", nombre(cadence)))
         .avec_enfant(incantations_par_seconde.clone());
-    let dps_coups = net * mult_crit * cadence_affichee;
+    let dps_coups = net * mult_crit * cadence_affichee * comp.coups_par_attaque.max(0.0);
     let dps_dot = dps_dot(db, comp, cible);
     let mut dps = Trace::feuille(
         format!("DPS de {}", comp.nom),

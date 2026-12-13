@@ -1240,3 +1240,12 @@ fn verrou_partiel_sur_un_cote_trop_plein() {
     assert_eq!(r.depart.as_ref().map(Vec::len), Some(4));
     assert!(r.plan.is_none());
 }
+
+/// Objets normal et magique à qualité : « Superior » est retiré avant de chercher la base.
+#[test]
+fn objet_depart_superior() {
+    let normal = "Item Class: Body Armours\nRarity: Normal\nSuperior Shabby Jerkin\n--------\nQuality: +20% (augmented)\nEvasion Rating: 30 (augmented)\n--------\nItem Level: 40\n";
+    assert_eq!(analyser_objet(normal).unwrap().base_nom, "Shabby Jerkin");
+    let magique = "Item Class: Body Armours\nRarity: Magic\nSuperior Healthy Shabby Jerkin of the Fox\n--------\nQuality: +20% (augmented)\n--------\nItem Level: 40\n--------\n{ Prefix Modifier \"Healthy\" (Tier: 7) — Life }\n+25(20-29) to maximum Life\n{ Suffix Modifier \"of the Fox\" (Tier: 7) — Attribute }\n+12(8-12) to Dexterity\n";
+    assert_eq!(analyser_objet(magique).unwrap().base_nom, "Shabby Jerkin");
+}

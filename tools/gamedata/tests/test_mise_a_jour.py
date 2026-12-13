@@ -178,11 +178,13 @@ def _faux_reseau(skills: dict, tree: dict, arbres: str = GAME_VERSIONS, repoe: s
     fichiers = {
         maj.REPOE: f"<title>RePoE - PoE2 version {repoe}</title>".encode(),
         maj.REPOE + "skills.json": json.dumps(skills).encode(),
+        maj.REPOE + "skill_gems.json": b"{}",
         maj.REPOE + "base_items.json": (REPOE_TEST / "base_items.min.json").read_bytes(),
         maj.REPOE + "base_items.min.json": (REPOE_TEST / "base_items.min.json").read_bytes(),
         maj.REPOE + "mods.min.json": (REPOE_TEST / "mods.min.json").read_bytes(),
         maj.REPOE + maj.TRADUCTIONS: (REPOE_TEST / "stat_descriptions.min.json").read_bytes(),
         maj.POB + "GameVersions.lua": arbres.encode(),
+        maj.POB + "Data/Bases/crossbow.lua": b'itemBases["Test Crossbow"] = {\n\tname = "Test Crossbow",\n\tweapon = { ReloadTimeBase = 0.8, },\n}\n',
         maj.EE2_STATS: STATS_NDJSON.encode(),
     }
     demandes = []

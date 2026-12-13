@@ -49,6 +49,58 @@ recevoir une fiche mécanique et des cas golden mesurés en jeu.
 | Ailments à dégâts (`calc::ailments`, supposé) | ignite (20 % du feu du coup par s, 4 s), poison (20 % du physique et du chaos, 2 s), saignement (15 % du physique, 5 s) ; base = dégâts du coup avant mitigation, critiques compris. Chance : `<ailment>_chance` (added, × increased × more, avec `ailment_chance`) ; pour l'ignite, + Flammability = 20 × feu du coup / seuil d'ailment de la cible (`cible.seuil_ailments`, sinon table de Path of Building au niveau `cible.niveau`, par défaut niveau du perso plafonné à 85). Actifs = min(chance × coups/s × durée, maximum) ; maximum 1, poison 1 + `poison_stacks`. × magnitude (`<ailment>_magnitude`, `ailment_magnitude`) × vitesse (`<ailment>_faster`) × (1 − résistance feu ou chaos). Cible immobile (saignement non doublé). Sorties `dps_ignite`, `dps_poison`, `dps_saignement`, `chance_*`, `dps_ailments` et `dps_total` = `dps` + ailments ; `dps` reste le DPS du panneau |
 | Arrondis | seulement la cadence du DPS (ci-dessus) ; les autres relèvent de l'affichage et des tolérances |
 
+## Couverture des compétences (1.0)
+
+Données : `crates/poe2-core/data/gemmes.json` (`tools/gamedata/extract_build_data.py`, RePoE
+`skills.json` + `skill_gems.json`). Sur les 587 gemmes actives de PoB 2, 421 infligent des
+dégâts ; 418 sont calculées. Lightning Bolt et Arc ont leur archétype ; les autres passent par la
+formule générique, signalée « approximatif » sauf pour les compétences qui concordent avec Path of
+Building PoE 2 sur le banc de simulation (`data/simulation.json`, voir plus bas).
+
+- Second effet de la gemme (`alias`) : PoB enregistre le premier effet (« Load Explosive Shot »,
+  lancer d'un piège, pose d'un totem, étendard), sans dégâts ; le calcul prend l'effet de la même
+  gemme qui frappe (munitions d'arbalète, pièges, totems, effigies, cris, étendards, Apocalypse…).
+- Attaques dont le premier bloc de stats ne frappe pas (Rolling Slam, Frozen Locus, Spearfield) :
+  premier bloc qui frappe.
+- Dégâts secondaires (`genre: secondaire` : Seismic Cry, Radiance, Flamewalker, Midnight Zenith…) :
+  ni sort ni attaque, ni dégâts ajoutés, ni niveaux « Spell Skills », seuls les mods généraux.
+- Minions (Spectre, Companion, Raging Spirits…) : indice relatif, juste en % entre deux objets.
+- Sans DPS (`sans_dps`, raison affichée) : auras, buffs, marques, malédictions, méta-gemmes,
+  offrandes, et deux mécaniques à part (Herald of Ash sur l'overkill, Bloodmoon Crystals sur le
+  saignement restant).
+
+## Banc de simulation (Path of Building PoE 2)
+
+`tools/simulation/` rejoue chaque gemme calculée dans Path of Building PoE 2 (sans interface) et
+dans le moteur, puis compare coup moyen, chance de critique, cadence et DPS (tolérance 1 %, puis 3 %).
+Cas : chaque gemme seule (niveau 20, perso niveau 90, ennemi sans résistance ni armure, arme du bon
+type pour les attaques), avec trois objets rares, en deux armes à une main, et chaque support lié à
+Fireball, Lightning Arrow (arc) et Boneshatter (masse à deux mains), soit 2 911 cas.
+
+```
+tools/simulation/preparer.sh          # LuaJIT ≥ 2460b3ff, lua-utf8, PoB PoE 2 à un commit fixé
+tools/simulation/lancer.sh --donnees crates/poe2-core/data/simulation.json   # met la liste à jour
+tools/simulation/lancer.sh --verifier crates/poe2-core/data/simulation.json  # CI
+```
+
+PoB PoE 2 utilise des extensions récentes de LuaJIT (`+=`, `?.`, `continue`) : il faut LuaJIT
+upstream au commit 2460b3ff (20/07/2026) ou plus récent. La CI (`simulation-pob2.yml`) relance le
+banc sur toute PR qui touche le moteur ou ses données.
+
+Résultats (12/12/2026, PoB PoE 2 v0.25.0, données 1.0) : 230 gemmes seules à moins de 3 %, 215
+compétences concordantes dans tous leurs cas ; supports : 1 920 cas sur 1 974. Corrections tirées
+du banc : dégâts cachés des bases d'armes, temps de recharge (tick serveur de 33 ms), arbalètes
+(carreaux et rechargement), deux armes (alternance ou double coup, more de la compétence), bonus
+critique plat, compatibilité des supports (types requis, exclus, ajoutés), niveaux, recharge,
+vitesse de compétence et dégâts de mêlée des supports.
+
+Écarts gardés, Augur suit le texte du jeu là où PoB ne l'applique pas : infusion du panneau d'Arc
+(I-17), compétences 1.0 sans le drapeau « spell » dans PoB (Shard of Winter, Blazing Glare,
+Bunkerbuster, Geyser : pas de Spell Damage), multiplicateur de Sandblast, supports dont PoB n'a
+pas la stat (Brutality, Searing Flame III, Hyrri's Draw) ou qu'il conditionne (Combo Finisher,
+Meginord's Pride, Zenith). Restent propres à PoB : cadences de touche (Ball Lightning, Icestorm,
+Bonestorm), exposition, choc, cadavres, flacons de concoction, minions.
+
 ## Pas encore couvert
 
 Mesure en jeu des ailments, saignement aggravé ou sur cible en mouvement, buildup (Electrocute, Freeze),

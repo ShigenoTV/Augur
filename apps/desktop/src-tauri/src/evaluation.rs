@@ -58,6 +58,7 @@ fn unsupported(slot: &str, ms: u32) -> ItemDelta {
         equipped_name: None,
         weapon_set: None,
         support: SupportLevel::Unsupported,
+        skill: None,
         dps: zero(),
         ehp: zero(),
         resistances: Vec::new(),
@@ -134,11 +135,13 @@ fn defense_delta(d: &defense::DefenseComparee) -> (StatDelta, Vec<ResistanceDelt
     )
 }
 
-/// Convertit une comparaison du moteur. Toujours « approximatif » : les
-/// formules de l'archétype sont encore « supposées » (fiches du Theorycrafter).
+/// Convertit une comparaison du moteur. Les formules générales (dégâts,
+/// critique, cadence, recharges) sont confrontées à Path of Building PoE 2 par le
+/// banc de simulation (`tools/simulation`) : seules les limites propres au
+/// calcul de cet objet sont signalées.
 pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
     let r = &c.rapport;
-    let mut mechanics = vec![note("formules-supposees")];
+    let mut mechanics = Vec::new();
     if r.formule_generique {
         mechanics.push(note_avec(
             "formule-generique",
@@ -181,7 +184,7 @@ pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
         mechanics.push(note_avec(
             "ailments",
             vec![format!(
-                "{} compté{} dans le DPS : cible immobile de ton niveau (85 au plus), un seul ignite et un seul saignement actifs à la fois, poison selon tes mods ; moyenne de Path of Building, pas encore mesurée en jeu",
+                "{} compté{} dans le DPS : cible immobile de ton niveau (85 au plus), un seul ignite et un seul saignement actifs à la fois, poison selon tes mods ; moyenne de Path of Building",
                 noms.join(", "),
                 if noms.len() > 1 { "s" } else { "" }
             )],
@@ -191,7 +194,7 @@ pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
         mechanics.push(note_avec(
             "double-arme",
             vec![
-                "Deux armes : les attaques sont supposées alterner entre les mains (moyenne des dégâts, du temps d'attaque et du critique)"
+                "Deux armes de critique de base différent : la chance de critique est la moyenne des deux mains"
                     .to_string(),
             ],
         ));
@@ -245,6 +248,7 @@ pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
         equipped_name: c.remplace.clone(),
         weapon_set,
         support: SupportLevel::Approximate,
+        skill: Some(c.competence.clone()),
         dps: StatDelta {
             before: c.dps_avant,
             after: c.dps_apres,
@@ -297,7 +301,14 @@ pub fn evaluate(
     );
     let ms = u32::try_from(debut.elapsed().as_millis()).unwrap_or(u32::MAX);
     match resultat {
-        Ok(c) => Ok(to_delta(&c, ms)),
+        Ok(c) => {
+            let mut d = to_delta(&c, ms);
+            // Les armes comparées sont celles du jeu d'armes retenu à l'import.
+            if d.weapon_set.is_some() {
+                d.weapon_set = Some(build.jeu_armes);
+            }
+            Ok(d)
+        }
         Err(
             ErreurComparaison::CompetenceNonSupportee(_)
             | ErreurComparaison::AucuneCompetence
@@ -404,12 +415,18 @@ Implicits: 0
             vec!["Triggered Spells deal 16% increased Spell Damage"]
         );
         assert_eq!(details("supports-non-modelises"), vec!["Mystery"]);
-        assert!(details("formules-supposees").is_empty());
+        assert!(
+            !d.mechanics
+                .iter()
+                .any(|n| n.mechanic == "formules-supposees")
+        );
     }
 
     #[test]
     fn sort_generique_approximatif() {
-        let b = build(r#"<Gem nameSpec="Fireball" skillId="FireballPlayer" level="20"/>"#);
+        // Ball Lightning : formule générique, pas concordante avec PoB (cadence de touche).
+        let b =
+            build(r#"<Gem nameSpec="Ball Lightning" skillId="BallLightningPlayer" level="20"/>"#);
         let d = evaluate(Some(&b), &baguette()).unwrap();
         assert_eq!(d.support, SupportLevel::Approximate);
         assert!(

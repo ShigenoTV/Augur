@@ -178,6 +178,9 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
             {formatSignedPercent(tete.ratio)}
             <span className="self-end pb-1 text-sm font-medium text-text-muted">{nomTete}</span>
           </p>
+          {delta.skill && (
+            <p className="truncate text-2xs text-text-subtle">{t("DPS de {competence}", { competence: delta.skill })}</p>
+          )}
         </div>
         {perEx !== undefined && (
           <div className="text-right">
@@ -191,7 +194,7 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-subtle">
           <span>
             {slotLabel(delta.slot)}
-            {delta.weaponSet && ` · ${t("set d'armes {n}", { n: delta.weaponSet === 1 ? "I" : "II" })}`}
+            {delta.weaponSet && ` · ${t("set d'armes {n}", { n: ["I", "II", "III"][delta.weaponSet - 1] ?? String(delta.weaponSet) })}`}
           </span>
           {delta.equippedName && (
             <span className="truncate">

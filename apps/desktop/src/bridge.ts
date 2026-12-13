@@ -62,6 +62,11 @@ export type TradePriceCheck = {
   url: string;
   /** Mods que le site de trade ne sait pas chercher. */
   ignored: string[];
+  /** Recherche élargie faute d'annonce avec tous les mods (null : stricte). */
+  widened: "moitieDesMods" | "categorie" | null;
+  /** Mods exigés au moins, sur le total cherché (recherche élargie). */
+  minMods: number;
+  totalMods: number;
 };
 
 /** Jeu actif du sélecteur « POE 1 / POE 2 » (src-tauri/src/game.rs). */
@@ -329,6 +334,8 @@ export type LedgerSession = {
 
 /** Personnage importé d'un code Path of Building (apps/desktop/src-tauri/src/character.rs). */
 export type GemInfo = { name: string; level: number; quality: number };
+/** Compétence du build proposée pour le calcul du DPS (PoE 2). */
+export type SkillChoice = { group: number; index: number; name: string; level: number; selected: boolean };
 export type CharacterInfo = {
   summary: CharacterSummary;
   importedAt: string;
@@ -338,6 +345,10 @@ export type CharacterInfo = {
   equippedSlots: string[];
   passives: number;
   treeVersion: string | null;
+  /** Compétences que le joueur peut choisir pour le DPS (PoE 2, sinon vide). */
+  skills?: SkillChoice[];
+  /** La compétence comparée a été choisie par le joueur (sinon automatique). */
+  skillChosen?: boolean;
 };
 
 /** Écart actuel → cible (apps/desktop/src-tauri/src/gap.rs). */
@@ -923,7 +934,7 @@ export const commands = {
   getOverlayState: () => invoke<OverlayState>("get_overlay_state"),
   hideOverlay: () => invoke<void>("hide_overlay"),
   fitOverlay: (width: number, height: number) =>
-    invoke<void>("fit_overlay", { width, height }),
+    invoke<boolean>("fit_overlay", { width, height }),
   setOverlayDisplay: (compact: boolean, scale: number) =>
     invoke<Settings>("set_overlay_display", { compact, scale }),
   setOverlayPinned: (pinned: boolean) =>
@@ -996,6 +1007,9 @@ export const commands = {
   importPobCode: (code: string) =>
     invoke<CharacterInfo>("import_pob_code", { code }),
   clearCharacter: () => invoke<void>("clear_character"),
+  /** Compétence du DPS (PoE 2) ; `null` : retour au choix automatique. */
+  setMainSkill: (choice: { group: number; index: number } | null) =>
+    invoke<CharacterInfo>("set_main_skill", { group: choice?.group ?? null, index: choice?.index ?? null }),
   getTarget: () => invoke<CharacterInfo | null>("get_target"),
   importTargetCode: (code: string) =>
     invoke<CharacterInfo>("import_target_code", { code }),

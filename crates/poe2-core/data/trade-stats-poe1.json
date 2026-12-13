@@ -1,54 +1,50 @@
 {
  "sans_stat": [
-  "# [valourfunction|valour] consumed for that banner",
   "# metres to melee strike range if you have killed recently",
+  "# prefix modifiers cannot be changed",
+  "# suffix modifiers cannot be changed",
   "# to maximum number of spectral spirits",
-  "#% chance to block attack damage if there are at least # nearby enemies",
-  "#% critical strike multiplier while a rare or unique enemy is nearby",
-  "#% increased attack and cast speed for each nearby enemy, up to a maximum of #%",
-  "#% increased attack speed while a rare or unique enemy is nearby",
-  "#% increased movement speed for each nearby enemy, up to a maximum of #%",
-  "#% increased rarity of items dropped by slain rare or unique enemies",
-  "#% increased rarity of items found",
-  "#% increased rarity of items found from slain unique enemies",
+  "# valour consumed for that banner",
+  "#% chance that if you would gain power charges, you instead gain up to",
+  "#% increased mana burn rate",
+  "&lt;random fishing hook&gt;",
+  "&lt;random fishing lure&gt;",
   "bow attacks fire an additional arrow",
-  "chill nearby enemies when you block",
   "drops burning ground while moving, dealing # fire damage per second for # seconds",
-  "eternal iron hook",
-  "gain [phasing] on hit with this weapon",
+  "effect does not queue",
+  "effect is not removed when unreserved mana is filled",
+  "gain # charges when you are hit by an enemy",
+  "gain added spell damage equal to #% of damage of equipped dagger",
+  "gain added spell damage equal to #% of damage of equipped wand",
   "gain alchemist's genius when you use a flask",
-  "grants level # clarity skill",
-  "grants level # convocation skill",
-  "grants level # decoy totem skill",
-  "grants level # enduring cry skill",
-  "grants level # envy skill",
-  "grants level # herald of ash skill",
-  "grants level # herald of ice skill",
-  "grants level # herald of thunder skill",
-  "grants level # intimidating cry skill",
-  "grants level # rallying cry skill",
-  "grants level # vitality skill",
-  "nearby enemies are blinded",
-  "nearby enemies have #% to chaos resistance",
-  "nearby enemies have #% to cold resistance",
-  "nearby enemies have #% to fire resistance",
-  "nearby enemies have #% to lightning resistance",
-  "nearby enemies take #% increased elemental damage",
-  "nearby enemies take #% increased physical damage",
+  "gain phasing on hit with this weapon",
+  "grants immunity to bleeding for # seconds if used while bleeding",
+  "grants immunity to chill for # seconds if used while chilled",
+  "grants immunity to corrupted blood for # seconds if used while affected by corrupted blood",
+  "grants immunity to freeze for # seconds if used while frozen",
+  "grants immunity to ignite for # seconds if used while ignited",
+  "has # abyssal socket",
+  "if two daggers are equipped, each contributes #% as much added damage",
+  "if two wands are equipped, each contributes half as much added damage",
+  "ignites you inflict during effect spread to other enemies within # metres",
+  "ignore stuns while using socketed attack skills",
+  "immunity to ignite during effect",
+  "intimidate enemies for # seconds on hit",
   "non-channelling skills have -# to total mana cost",
-  "prefixes cannot be changed",
+  "non-vaal strike skills target # additional nearby enemies",
   "projectiles pierce an additional target",
-  "regenerate # energy shield per second while a rare or unique enemy is nearby",
-  "shock nearby enemies for # seconds when you focus",
-  "socketed gems are supported by level # power charge on critical strike",
+  "removes all burning when used",
+  "removes burning on use",
   "spells triggered this way have #% more cost",
-  "suffixes cannot be changed",
-  "totemic wood lure",
+  "the first # mana burn applied to you have no effect",
   "trigger a socketed spell when you use a skill, with a # second cooldown",
   "trigger socketed spells when you focus, with a # second cooldown",
   "triggers level # spectral spirits when equipped",
+  "unnerve enemies for # seconds on hit",
   "you and allies near your banner have #% to damage over time multiplier per",
-  "you can apply an additional curse"
+  "you can apply an additional curse",
+  "you can apply an additional curse during effect",
+  "your maximum number of power charges"
  ],
  "schema": 1,
  "source": "Path of Building Community (PoE 1), src/Data/TradeSiteStats.lua (https://github.com/PathOfBuildingCommunity/PathOfBuilding), licence MIT",
@@ -68,14 +64,274 @@
     "explicit.stat_350598685"
    ]
   },
+  "# prefix modifier cannot be changed": {
+   "ids": [
+    "explicit.stat_181387736"
+   ]
+  },
+  "# suffix modifier cannot be changed": {
+   "ids": [
+    "explicit.stat_2390914662"
+   ]
+  },
+  "# to # added chaos damage with bow attacks": {
+   "ids": [
+    "explicit.stat_3478075311"
+   ]
+  },
+  "# to # added chaos damage with claw attacks": {
+   "ids": [
+    "explicit.stat_4191067677"
+   ]
+  },
+  "# to # added chaos damage with dagger attacks": {
+   "ids": [
+    "explicit.stat_3248691197"
+   ]
+  },
   "# to # added cold damage per frenzy charge": {
    "ids": [
     "explicit.stat_3648858570"
    ]
   },
+  "# to # added cold damage with axe attacks": {
+   "ids": [
+    "explicit.stat_1782176131"
+   ]
+  },
+  "# to # added cold damage with bow attacks": {
+   "ids": [
+    "explicit.stat_215124030"
+   ]
+  },
+  "# to # added cold damage with claw attacks": {
+   "ids": [
+    "explicit.stat_2848646243"
+   ]
+  },
+  "# to # added cold damage with dagger attacks": {
+   "ids": [
+    "explicit.stat_1263342750"
+   ]
+  },
+  "# to # added cold damage with mace or sceptre attacks": {
+   "ids": [
+    "explicit.stat_187418672"
+   ]
+  },
+  "# to # added cold damage with staff attacks": {
+   "ids": [
+    "explicit.stat_1261958804"
+   ]
+  },
+  "# to # added cold damage with sword attacks": {
+   "ids": [
+    "explicit.stat_972201717"
+   ]
+  },
+  "# to # added cold damage with wand attacks": {
+   "ids": [
+    "explicit.stat_2383797932"
+   ]
+  },
   "# to # added fire damage against burning enemies": {
    "ids": [
     "explicit.stat_165402179"
+   ]
+  },
+  "# to # added fire damage with axe attacks": {
+   "ids": [
+    "explicit.stat_2461965653"
+   ]
+  },
+  "# to # added fire damage with bow attacks": {
+   "ids": [
+    "explicit.stat_3120164895"
+   ]
+  },
+  "# to # added fire damage with claw attacks": {
+   "ids": [
+    "explicit.stat_2154290807"
+   ]
+  },
+  "# to # added fire damage with dagger attacks": {
+   "ids": [
+    "explicit.stat_1910361436"
+   ]
+  },
+  "# to # added fire damage with mace or sceptre attacks": {
+   "ids": [
+    "explicit.stat_3146788701"
+   ]
+  },
+  "# to # added fire damage with staff attacks": {
+   "ids": [
+    "explicit.stat_3220927448"
+   ]
+  },
+  "# to # added fire damage with sword attacks": {
+   "ids": [
+    "explicit.stat_601249293"
+   ]
+  },
+  "# to # added fire damage with wand attacks": {
+   "ids": [
+    "explicit.stat_87098247"
+   ]
+  },
+  "# to # added lightning damage with axe attacks": {
+   "ids": [
+    "explicit.stat_1582068183"
+   ]
+  },
+  "# to # added lightning damage with bow attacks": {
+   "ids": [
+    "explicit.stat_1040269876"
+   ]
+  },
+  "# to # added lightning damage with claw attacks": {
+   "ids": [
+    "explicit.stat_4231842891"
+   ]
+  },
+  "# to # added lightning damage with dagger attacks": {
+   "ids": [
+    "explicit.stat_3479683016"
+   ]
+  },
+  "# to # added lightning damage with mace or sceptre attacks": {
+   "ids": [
+    "explicit.stat_2096159630"
+   ]
+  },
+  "# to # added lightning damage with staff attacks": {
+   "ids": [
+    "explicit.stat_3212481075"
+   ]
+  },
+  "# to # added lightning damage with sword attacks": {
+   "ids": [
+    "explicit.stat_1237708713"
+   ]
+  },
+  "# to # added lightning damage with wand attacks": {
+   "ids": [
+    "explicit.stat_2787733863"
+   ]
+  },
+  "# to # added physical damage with axe attacks": {
+   "ids": [
+    "explicit.stat_311030839"
+   ]
+  },
+  "# to # added physical damage with bow attacks": {
+   "ids": [
+    "explicit.stat_1760576992"
+   ]
+  },
+  "# to # added physical damage with claw attacks": {
+   "ids": [
+    "explicit.stat_3303015"
+   ]
+  },
+  "# to # added physical damage with dagger attacks": {
+   "ids": [
+    "explicit.stat_1298238534"
+   ]
+  },
+  "# to # added physical damage with mace or sceptre attacks": {
+   "ids": [
+    "explicit.stat_3882662078"
+   ]
+  },
+  "# to # added physical damage with staff attacks": {
+   "ids": [
+    "explicit.stat_69898010"
+   ]
+  },
+  "# to # added physical damage with sword attacks": {
+   "ids": [
+    "explicit.stat_1040189894"
+   ]
+  },
+  "# to # added physical damage with wand attacks": {
+   "ids": [
+    "explicit.stat_133683091"
+   ]
+  },
+  "# to # added spell chaos damage while dual wielding": {
+   "ids": [
+    "explicit.stat_1865428306"
+   ]
+  },
+  "# to # added spell chaos damage while holding a shield": {
+   "ids": [
+    "explicit.stat_1181129483"
+   ]
+  },
+  "# to # added spell chaos damage while wielding a two handed weapon": {
+   "ids": [
+    "explicit.stat_1743759111"
+   ]
+  },
+  "# to # added spell cold damage while dual wielding": {
+   "ids": [
+    "explicit.stat_3376452528"
+   ]
+  },
+  "# to # added spell cold damage while holding a shield": {
+   "ids": [
+    "explicit.stat_2671663397"
+   ]
+  },
+  "# to # added spell cold damage while wielding a two handed weapon": {
+   "ids": [
+    "explicit.stat_2464689927"
+   ]
+  },
+  "# to # added spell fire damage while dual wielding": {
+   "ids": [
+    "explicit.stat_662691280"
+   ]
+  },
+  "# to # added spell fire damage while holding a shield": {
+   "ids": [
+    "explicit.stat_44182350"
+   ]
+  },
+  "# to # added spell fire damage while wielding a two handed weapon": {
+   "ids": [
+    "explicit.stat_2135335407"
+   ]
+  },
+  "# to # added spell lightning damage while dual wielding": {
+   "ids": [
+    "explicit.stat_3352373076"
+   ]
+  },
+  "# to # added spell lightning damage while holding a shield": {
+   "ids": [
+    "explicit.stat_1801889979"
+   ]
+  },
+  "# to # added spell lightning damage while wielding a two handed weapon": {
+   "ids": [
+    "explicit.stat_2398198236"
+   ]
+  },
+  "# to # added spell physical damage while dual wielding": {
+   "ids": [
+    "explicit.stat_4255924189"
+   ]
+  },
+  "# to # added spell physical damage while holding a shield": {
+   "ids": [
+    "explicit.stat_3954157711"
+   ]
+  },
+  "# to # added spell physical damage while wielding a two handed weapon": {
+   "ids": [
+    "explicit.stat_2921084940"
    ]
   },
   "# to # fire damage per endurance charge": {
@@ -237,6 +493,11 @@
     "explicit.stat_1645459191"
    ]
   },
+  "# to level of socketed dexterity gems": {
+   "ids": [
+    "explicit.stat_2718698372"
+   ]
+  },
   "# to level of socketed fire gems": {
    "ids": [
     "explicit.stat_339179093"
@@ -250,6 +511,11 @@
   "# to level of socketed gems while there is a single gem socketed in this item": {
    "ids": [
     "explicit.stat_3298991976"
+   ]
+  },
+  "# to level of socketed intelligence gems": {
+   "ids": [
+    "explicit.stat_1719423857"
    ]
   },
   "# to level of socketed lightning gems": {
@@ -272,9 +538,19 @@
     "explicit.stat_524797741"
    ]
   },
+  "# to level of socketed strength gems": {
+   "ids": [
+    "explicit.stat_916797432"
+   ]
+  },
   "# to level of socketed support gems": {
    "ids": [
     "explicit.stat_4154259475"
+   ]
+  },
+  "# to maximum charges": {
+   "ids": [
+    "explicit.stat_1437957544"
    ]
   },
   "# to maximum endurance charges": {
@@ -323,6 +599,11 @@
     "explicit.stat_1225383362"
    ]
   },
+  "# to maximum number of spectres": {
+   "ids": [
+    "explicit.stat_125218179"
+   ]
+  },
   "# to maximum number of summoned totems": {
    "ids": [
     "explicit.stat_429867172"
@@ -369,6 +650,11 @@
     "explicit.stat_774059442"
    ]
   },
+  "#% additional elemental resistances during effect": {
+   "ids": [
+    "explicit.stat_962725504"
+   ]
+  },
   "#% additional physical damage reduction": {
    "ids": [
     "explicit.stat_3771516363"
@@ -379,9 +665,25 @@
     "explicit.stat_3753650187"
    ]
   },
+  "#% chance that if you would gain endurance charges, you instead gain up to maximum endurance charges": {
+   "ids": [
+    "explicit.stat_2713233613"
+   ]
+  },
+  "#% chance that if you would gain frenzy charges, you instead gain up to your maximum number of frenzy charges": {
+   "ids": [
+    "explicit.stat_2119664154"
+   ]
+  },
   "#% chance to avoid being chilled": {
    "ids": [
     "explicit.stat_3483999943"
+   ]
+  },
+  "#% chance to avoid being chilled during effect": {
+   "ids": [
+    "explicit.stat_1053326368",
+    "explicit.stat_1619168299"
    ]
   },
   "#% chance to avoid being frozen": {
@@ -389,9 +691,20 @@
     "explicit.stat_1514829491"
    ]
   },
+  "#% chance to avoid being frozen during effect": {
+   "ids": [
+    "explicit.stat_2872815301",
+    "explicit.stat_475518267"
+   ]
+  },
   "#% chance to avoid being ignited": {
    "ids": [
     "explicit.stat_1783006896"
+   ]
+  },
+  "#% chance to avoid being ignited during effect": {
+   "ids": [
+    "explicit.stat_20251177"
    ]
   },
   "#% chance to avoid being poisoned": {
@@ -404,14 +717,29 @@
     "explicit.stat_1871765599"
    ]
   },
+  "#% chance to avoid being shocked during effect": {
+   "ids": [
+    "explicit.stat_3642618258"
+   ]
+  },
   "#% chance to avoid being stunned": {
    "ids": [
     "explicit.stat_4262448838"
    ]
   },
+  "#% chance to avoid being stunned during effect": {
+   "ids": [
+    "explicit.stat_2312652600"
+   ]
+  },
   "#% chance to avoid bleeding": {
    "ids": [
     "explicit.stat_1618589784"
+   ]
+  },
+  "#% chance to avoid blind": {
+   "ids": [
+    "explicit.stat_2961618300"
    ]
   },
   "#% chance to avoid cold damage from hits": {
@@ -427,6 +755,11 @@
   "#% chance to avoid elemental ailments": {
    "ids": [
     "explicit.stat_3005472710"
+   ]
+  },
+  "#% chance to avoid elemental ailments while you have elusive": {
+   "ids": [
+    "explicit.stat_2662268382"
    ]
   },
   "#% chance to avoid fire damage from hits": {
@@ -449,6 +782,11 @@
     "explicit.stat_3452269808"
    ]
   },
+  "#% chance to avoid projectiles if you've taken projectile damage recently": {
+   "ids": [
+    "explicit.stat_3114696875"
+   ]
+  },
   "#% chance to blind enemies on hit": {
    "ids": [
     "explicit.stat_2301191210"
@@ -463,6 +801,11 @@
    "ids": [
     "explicit.stat_1702195217",
     "explicit.stat_2530372417"
+   ]
+  },
+  "#% chance to block attack damage if there are at least # enemies within # metres": {
+   "ids": [
+    "explicit.stat_1214532298"
    ]
   },
   "#% chance to block attack damage if you have blocked attack damage recently": {
@@ -486,6 +829,16 @@
     "explicit.stat_2166444903"
    ]
   },
+  "#% chance to block attack damage while holding a shield": {
+   "ids": [
+    "explicit.stat_4061558269"
+   ]
+  },
+  "#% chance to block attack damage while wielding a staff": {
+   "ids": [
+    "explicit.stat_1778298516"
+   ]
+  },
   "#% chance to block spell damage": {
    "ids": [
     "explicit.stat_19803471",
@@ -502,10 +855,25 @@
     "explicit.stat_1101206134"
    ]
   },
+  "#% chance to block spell damage while dual wielding": {
+   "ids": [
+    "explicit.stat_138741818"
+   ]
+  },
+  "#% chance to block spell damage while holding a shield": {
+   "ids": [
+    "explicit.stat_938645499"
+   ]
+  },
   "#% chance to block spell damage while on low life": {
    "ids": [
     "explicit.stat_2253286128",
     "explicit.stat_4070519133"
+   ]
+  },
+  "#% chance to block spell damage while wielding a staff": {
+   "ids": [
+    "explicit.stat_2120297997"
    ]
   },
   "#% chance to cause bleeding on hit": {
@@ -543,6 +911,11 @@
     "explicit.stat_2908886986"
    ]
   },
+  "#% chance to deal double damage with attacks if attack time is longer than # second": {
+   "ids": [
+    "explicit.stat_3532157821"
+   ]
+  },
   "#% chance to defend with #% of armour": {
    "ids": [
     "explicit.stat_327253797"
@@ -561,6 +934,17 @@
   "#% chance to freeze, shock and ignite": {
    "ids": [
     "explicit.stat_800141891"
+   ]
+  },
+  "#% chance to freeze, shock and ignite during effect": {
+   "ids": [
+    "explicit.stat_97064873"
+   ]
+  },
+  "#% chance to gain a flask charge when you deal a critical strike": {
+   "ids": [
+    "explicit.stat_2858921304",
+    "explicit.stat_3738001379"
    ]
   },
   "#% chance to gain a frenzy charge on critical strike": {
@@ -665,6 +1049,11 @@
     "explicit.stat_3562211447"
    ]
   },
+  "#% chance to gain unholy might for # seconds on melee kill": {
+   "ids": [
+    "explicit.stat_3166317791"
+   ]
+  },
   "#% chance to hinder enemies on hit with spells": {
    "ids": [
     "explicit.stat_3002506763"
@@ -710,6 +1099,11 @@
   "#% chance to intimidate enemies for # seconds on hit with attacks": {
    "ids": [
     "explicit.stat_3438201750"
+   ]
+  },
+  "#% chance to knock enemies back on hit": {
+   "ids": [
+    "explicit.stat_977908611"
    ]
   },
   "#% chance to maim on hit": {
@@ -769,6 +1163,11 @@
     "explicit.stat_2266636761"
    ]
   },
+  "#% critical strike multiplier while a rare or unique enemy is within # metres": {
+   "ids": [
+    "explicit.stat_3992439283"
+   ]
+  },
   "#% faster restoration of ward": {
    "ids": [
     "explicit.stat_1130670241"
@@ -789,6 +1188,11 @@
     "explicit.stat_3700381193"
    ]
   },
+  "#% increased amount recovered": {
+   "ids": [
+    "explicit.stat_700317374"
+   ]
+  },
   "#% increased area damage": {
    "ids": [
     "explicit.stat_4251717817"
@@ -802,6 +1206,11 @@
   "#% increased area of effect if you have stunned an enemy recently": {
    "ids": [
     "explicit.stat_430248187"
+   ]
+  },
+  "#% increased area of effect if you've dealt a culling strike recently": {
+   "ids": [
+    "explicit.stat_1785568076"
    ]
   },
   "#% increased area of effect if you've killed recently": {
@@ -835,6 +1244,21 @@
     "explicit.stat_2451402625"
    ]
   },
+  "#% increased armour during effect": {
+   "ids": [
+    "explicit.stat_1693613464"
+   ]
+  },
+  "#% increased armour from equipped boots and gloves": {
+   "ids": [
+    "explicit.stat_1901408736"
+   ]
+  },
+  "#% increased armour if you haven't killed recently": {
+   "ids": [
+    "explicit.stat_2424133568"
+   ]
+  },
   "#% increased armour, evasion and energy shield": {
    "ids": [
     "explicit.stat_3523867985"
@@ -845,9 +1269,34 @@
     "explicit.stat_2672805335"
    ]
   },
+  "#% increased attack and cast speed for each enemy within # metres, up to a maximum of #%": {
+   "ids": [
+    "explicit.stat_1027670161"
+   ]
+  },
+  "#% increased attack and cast speed if you've consumed a corpse recently": {
+   "ids": [
+    "explicit.stat_672563185"
+   ]
+  },
   "#% increased attack and cast speed while focused": {
    "ids": [
     "explicit.stat_2628163981"
+   ]
+  },
+  "#% increased attack critical strike chance while dual wielding": {
+   "ids": [
+    "explicit.stat_3702513529"
+   ]
+  },
+  "#% increased attack damage while dual wielding": {
+   "ids": [
+    "explicit.stat_444174528"
+   ]
+  },
+  "#% increased attack damage while holding a shield": {
+   "ids": [
+    "explicit.stat_1393393937"
    ]
   },
   "#% increased attack speed": {
@@ -866,14 +1315,99 @@
     "explicit.stat_4137521191"
    ]
   },
+  "#% increased attack speed if you've dealt a critical strike recently": {
+   "ids": [
+    "explicit.stat_1585344030"
+   ]
+  },
   "#% increased attack speed if you've killed recently": {
    "ids": [
     "explicit.stat_1507059769"
    ]
   },
+  "#% increased attack speed per enemy in close range": {
+   "ids": [
+    "explicit.stat_3459071185"
+   ]
+  },
+  "#% increased attack speed while a rare or unique enemy is within # metres": {
+   "ids": [
+    "explicit.stat_314741699"
+   ]
+  },
+  "#% increased attack speed while dual wielding": {
+   "ids": [
+    "explicit.stat_4249220643"
+   ]
+  },
   "#% increased attack speed while fortified": {
    "ids": [
     "explicit.stat_122450405"
+   ]
+  },
+  "#% increased attack speed while holding a shield": {
+   "ids": [
+    "explicit.stat_3805075944"
+   ]
+  },
+  "#% increased attack speed while not on low mana": {
+   "ids": [
+    "explicit.stat_779663446"
+   ]
+  },
+  "#% increased attack speed with axes": {
+   "ids": [
+    "explicit.stat_3550868361"
+   ]
+  },
+  "#% increased attack speed with bows": {
+   "ids": [
+    "explicit.stat_3759735052"
+   ]
+  },
+  "#% increased attack speed with claws": {
+   "ids": [
+    "explicit.stat_1421645223"
+   ]
+  },
+  "#% increased attack speed with daggers": {
+   "ids": [
+    "explicit.stat_2538566497"
+   ]
+  },
+  "#% increased attack speed with maces or sceptres": {
+   "ids": [
+    "explicit.stat_2515515064"
+   ]
+  },
+  "#% increased attack speed with one handed melee weapons": {
+   "ids": [
+    "explicit.stat_1813451228"
+   ]
+  },
+  "#% increased attack speed with staves": {
+   "ids": [
+    "explicit.stat_1394963553"
+   ]
+  },
+  "#% increased attack speed with swords": {
+   "ids": [
+    "explicit.stat_3293699237"
+   ]
+  },
+  "#% increased attack speed with two handed melee weapons": {
+   "ids": [
+    "explicit.stat_1917910910"
+   ]
+  },
+  "#% increased attack speed with wands": {
+   "ids": [
+    "explicit.stat_3720627346"
+   ]
+  },
+  "#% increased attack, cast and movement speed while you have onslaught": {
+   "ids": [
+    "explicit.stat_879520319"
    ]
   },
   "#% increased attributes": {
@@ -884,6 +1418,11 @@
   "#% increased bleeding duration": {
    "ids": [
     "explicit.stat_1459321413"
+   ]
+  },
+  "#% increased block and stun recovery during effect": {
+   "ids": [
+    "explicit.stat_3479987487"
    ]
   },
   "#% increased brand attachment range": {
@@ -906,9 +1445,54 @@
     "explicit.stat_252194507"
    ]
   },
+  "#% increased cast speed if a minion has been killed recently": {
+   "ids": [
+    "explicit.stat_3110907148"
+   ]
+  },
+  "#% increased cast speed if you've dealt a critical strike recently": {
+   "ids": [
+    "explicit.stat_1174076861"
+   ]
+  },
   "#% increased cast speed if you've killed recently": {
    "ids": [
     "explicit.stat_2072625596"
+   ]
+  },
+  "#% increased cast speed while dual wielding": {
+   "ids": [
+    "explicit.stat_2382196858"
+   ]
+  },
+  "#% increased cast speed while holding a shield": {
+   "ids": [
+    "explicit.stat_1612163368"
+   ]
+  },
+  "#% increased cast speed while wielding a staff": {
+   "ids": [
+    "explicit.stat_2066542501"
+   ]
+  },
+  "#% increased cast speed with cold skills": {
+   "ids": [
+    "explicit.stat_928238845"
+   ]
+  },
+  "#% increased cast speed with fire skills": {
+   "ids": [
+    "explicit.stat_1476643878"
+   ]
+  },
+  "#% increased cast speed with lightning skills": {
+   "ids": [
+    "explicit.stat_1788635023"
+   ]
+  },
+  "#% increased cast speed with minion skills": {
+   "ids": [
+    "explicit.stat_1516375869"
    ]
   },
   "#% increased chance to block": {
@@ -924,6 +1508,26 @@
   "#% increased chaos damage over time": {
    "ids": [
     "explicit.stat_601272515"
+   ]
+  },
+  "#% increased charge duration": {
+   "ids": [
+    "explicit.stat_2171629017"
+   ]
+  },
+  "#% increased charge recovery": {
+   "ids": [
+    "explicit.stat_3196823591"
+   ]
+  },
+  "#% increased charges per use": {
+   "ids": [
+    "explicit.stat_388617051"
+   ]
+  },
+  "#% increased chill duration on enemies": {
+   "ids": [
+    "explicit.stat_3485067555"
    ]
   },
   "#% increased cold damage": {
@@ -957,6 +1561,11 @@
     "explicit.stat_276103140"
    ]
   },
+  "#% increased critical strike chance during effect": {
+   "ids": [
+    "explicit.stat_2008255263"
+   ]
+  },
   "#% increased critical strike chance if you have killed recently": {
    "ids": [
     "explicit.stat_3914638685"
@@ -967,9 +1576,54 @@
     "explicit.stat_2856328513"
    ]
   },
+  "#% increased critical strike chance if you've been shocked recently": {
+   "ids": [
+    "explicit.stat_1434381067"
+   ]
+  },
+  "#% increased critical strike chance per # strength": {
+   "ids": [
+    "explicit.stat_2511370818"
+   ]
+  },
   "#% increased critical strike chance with bows": {
    "ids": [
     "explicit.stat_2091591880"
+   ]
+  },
+  "#% increased critical strike chance with cold skills": {
+   "ids": [
+    "explicit.stat_3337344042"
+   ]
+  },
+  "#% increased critical strike chance with elemental skills": {
+   "ids": [
+    "explicit.stat_439950087"
+   ]
+  },
+  "#% increased critical strike chance with fire skills": {
+   "ids": [
+    "explicit.stat_1104796138"
+   ]
+  },
+  "#% increased critical strike chance with lightning skills": {
+   "ids": [
+    "explicit.stat_1186596295"
+   ]
+  },
+  "#% increased critical strike chance with one handed melee weapons": {
+   "ids": [
+    "explicit.stat_2381842786"
+   ]
+  },
+  "#% increased critical strike chance with spells which remove the maximum number of seals": {
+   "ids": [
+    "explicit.stat_2897207025"
+   ]
+  },
+  "#% increased critical strike chance with two handed melee weapons": {
+   "ids": [
+    "explicit.stat_764295120"
    ]
   },
   "#% increased damage": {
@@ -982,9 +1636,39 @@
     "explicit.stat_2947215268"
    ]
   },
+  "#% increased damage if you have consumed a corpse recently": {
+   "ids": [
+    "explicit.stat_2118708619"
+   ]
+  },
+  "#% increased damage if you've been ignited recently": {
+   "ids": [
+    "explicit.stat_430821956"
+   ]
+  },
+  "#% increased damage if you've killed recently": {
+   "ids": [
+    "explicit.stat_1072119541"
+   ]
+  },
   "#% increased damage over time": {
    "ids": [
     "explicit.stat_967627487"
+   ]
+  },
+  "#% increased damage over time while dual wielding": {
+   "ids": [
+    "explicit.stat_214001793"
+   ]
+  },
+  "#% increased damage over time while holding a shield": {
+   "ids": [
+    "explicit.stat_1244360317"
+   ]
+  },
+  "#% increased damage over time while wielding a two handed weapon": {
+   "ids": [
+    "explicit.stat_4193088553"
    ]
   },
   "#% increased damage per # dexterity": {
@@ -1027,6 +1711,11 @@
     "explicit.stat_310246444"
    ]
   },
+  "#% increased damage with axes": {
+   "ids": [
+    "explicit.stat_3314142259"
+   ]
+  },
   "#% increased damage with bleeding": {
    "ids": [
     "explicit.stat_1294118672"
@@ -1037,9 +1726,40 @@
     "explicit.stat_1241625305"
    ]
   },
+  "#% increased damage with bows": {
+   "ids": [
+    "explicit.stat_4188894176"
+   ]
+  },
+  "#% increased damage with claws": {
+   "ids": [
+    "explicit.stat_1069260037"
+   ]
+  },
+  "#% increased damage with claws against enemies that are on low life": {
+   "ids": [
+    "explicit.stat_2529155377"
+   ]
+  },
+  "#% increased damage with daggers": {
+   "ids": [
+    "explicit.stat_3586984690"
+   ]
+  },
   "#% increased damage with hits against chilled enemies": {
    "ids": [
     "explicit.stat_2805714016"
+   ]
+  },
+  "#% increased damage with hits and ailments against blinded enemies": {
+   "ids": [
+    "explicit.stat_3503466234",
+    "explicit.stat_3565956680"
+   ]
+  },
+  "#% increased damage with maces or sceptres": {
+   "ids": [
+    "explicit.stat_1181419800"
    ]
   },
   "#% increased damage with non-vaal skills during soul gain prevention": {
@@ -1047,9 +1767,29 @@
     "explicit.stat_1583385065"
    ]
   },
+  "#% increased damage with one handed weapons": {
+   "ids": [
+    "explicit.stat_1010549321"
+   ]
+  },
   "#% increased damage with poison": {
    "ids": [
     "explicit.stat_1290399200"
+   ]
+  },
+  "#% increased damage with staves": {
+   "ids": [
+    "explicit.stat_4087089130"
+   ]
+  },
+  "#% increased damage with swords": {
+   "ids": [
+    "explicit.stat_83050999"
+   ]
+  },
+  "#% increased damage with two handed weapons": {
+   "ids": [
+    "explicit.stat_1836374041"
    ]
   },
   "#% increased damage with vaal skills": {
@@ -1057,9 +1797,19 @@
     "explicit.stat_2257141320"
    ]
   },
+  "#% increased damage with wands": {
+   "ids": [
+    "explicit.stat_379328644"
+   ]
+  },
   "#% increased dexterity": {
    "ids": [
     "explicit.stat_4139681126"
+   ]
+  },
+  "#% increased duration": {
+   "ids": [
+    "explicit.stat_1256719186"
    ]
   },
   "#% increased duration of ailments of types you haven't inflicted recently": {
@@ -1077,9 +1827,25 @@
     "explicit.stat_1840751341"
    ]
   },
+  "#% increased duration of elemental ailments from melee weapon attacks": {
+   "ids": [
+    "explicit.stat_3284469689"
+   ]
+  },
+  "#% increased effect": {
+   "ids": [
+    "explicit.stat_2448920197",
+    "explicit.stat_3529940209"
+   ]
+  },
   "#% increased effect of cold ailments": {
    "ids": [
     "explicit.stat_1793818220"
+   ]
+  },
+  "#% increased effect of cruelty": {
+   "ids": [
+    "explicit.stat_1123294660"
    ]
   },
   "#% increased effect of lightning ailments": {
@@ -1100,6 +1866,11 @@
   "#% increased effect of offerings": {
    "ids": [
     "explicit.stat_3191479793"
+   ]
+  },
+  "#% increased effect of tailwind on you": {
+   "ids": [
+    "explicit.stat_2172944497"
    ]
   },
   "#% increased effect of your curses": {
@@ -1132,6 +1903,16 @@
     "explicit.stat_387439868"
    ]
   },
+  "#% increased elusive effect": {
+   "ids": [
+    "explicit.stat_240857668"
+   ]
+  },
+  "#% increased endurance charge duration": {
+   "ids": [
+    "explicit.stat_1170174456"
+   ]
+  },
   "#% increased energy shield": {
    "ids": [
     "explicit.stat_4015621042"
@@ -1152,6 +1933,11 @@
     "explicit.stat_988575597"
    ]
   },
+  "#% increased energy shield recovery rate if you haven't killed recently": {
+   "ids": [
+    "explicit.stat_2698606393"
+   ]
+  },
   "#% increased evasion and energy shield": {
    "ids": [
     "explicit.stat_1999113824"
@@ -1163,9 +1949,24 @@
     "explicit.stat_2106365538"
    ]
   },
+  "#% increased evasion rating during effect": {
+   "ids": [
+    "explicit.stat_299054775"
+   ]
+  },
+  "#% increased evasion rating from equipped body armour": {
+   "ids": [
+    "explicit.stat_3509362078"
+   ]
+  },
   "#% increased evasion rating while focused": {
    "ids": [
     "explicit.stat_3839620417"
+   ]
+  },
+  "#% increased evasion rating while moving": {
+   "ids": [
+    "explicit.stat_734823525"
    ]
   },
   "#% increased experience gain": {
@@ -1193,6 +1994,11 @@
     "explicit.stat_1452809865"
    ]
   },
+  "#% increased flask charges gained from kills with melee weapons": {
+   "ids": [
+    "explicit.stat_6637015"
+   ]
+  },
   "#% increased flask effect duration": {
    "ids": [
     "explicit.stat_3741323227"
@@ -1211,6 +2017,11 @@
   "#% increased freeze duration on enemies": {
    "ids": [
     "explicit.stat_1073942215"
+   ]
+  },
+  "#% increased frenzy charge duration": {
+   "ids": [
+    "explicit.stat_3338298622"
    ]
   },
   "#% increased global accuracy rating": {
@@ -1248,9 +2059,19 @@
     "explicit.stat_656461285"
    ]
   },
+  "#% increased life recovered": {
+   "ids": [
+    "explicit.stat_1261982764"
+   ]
+  },
   "#% increased life recovery rate": {
    "ids": [
     "explicit.stat_3240073117"
+   ]
+  },
+  "#% increased life recovery rate if you haven't killed recently": {
+   "ids": [
+    "explicit.stat_3353368340"
    ]
   },
   "#% increased life regeneration rate": {
@@ -1278,9 +2099,24 @@
     "explicit.stat_4101445926"
    ]
   },
+  "#% increased mana recovered": {
+   "ids": [
+    "explicit.stat_1811130680"
+   ]
+  },
+  "#% increased mana recovery from flasks": {
+   "ids": [
+    "explicit.stat_2222186378"
+   ]
+  },
   "#% increased mana recovery rate": {
    "ids": [
     "explicit.stat_3513180117"
+   ]
+  },
+  "#% increased mana recovery rate if you haven't killed recently": {
+   "ids": [
+    "explicit.stat_630994130"
    ]
   },
   "#% increased mana regeneration rate": {
@@ -1288,9 +2124,25 @@
     "explicit.stat_789117908"
    ]
   },
+  "#% increased mana regeneration rate while moving": {
+   "ids": [
+    "explicit.stat_1327522346"
+   ]
+  },
   "#% increased mana regeneration rate while shocked": {
    "ids": [
     "explicit.stat_2076519255"
+   ]
+  },
+  "#% increased mana regeneration rate while stationary": {
+   "ids": [
+    "explicit.stat_3308030688"
+   ]
+  },
+  "#% increased mana reservation efficiency of curse aura skills": {
+   "ids": [
+    "explicit.stat_443165947",
+    "explicit.stat_714566414"
    ]
   },
   "#% increased mana reservation efficiency of skills": {
@@ -1325,6 +2177,16 @@
     "explicit.stat_4118987751"
    ]
   },
+  "#% increased maximum total mana recovery per second from leech": {
+   "ids": [
+    "explicit.stat_96977651"
+   ]
+  },
+  "#% increased melee critical strike chance": {
+   "ids": [
+    "explicit.stat_1199429645"
+   ]
+  },
   "#% increased melee damage": {
    "ids": [
     "explicit.stat_1002362373"
@@ -1333,6 +2195,16 @@
   "#% increased melee damage during any flask effect": {
    "ids": [
     "explicit.stat_4091369450"
+   ]
+  },
+  "#% increased melee weapon attack speed": {
+   "ids": [
+    "explicit.stat_2038105340"
+   ]
+  },
+  "#% increased melee weapon damage against enemies that are on low life": {
+   "ids": [
+    "explicit.stat_259714394"
    ]
   },
   "#% increased mine damage": {
@@ -1345,6 +2217,11 @@
     "explicit.stat_1896971621"
    ]
   },
+  "#% increased mirage archer duration": {
+   "ids": [
+    "explicit.stat_3663580344"
+   ]
+  },
   "#% increased movement speed": {
    "ids": [
     "explicit.stat_2250533757"
@@ -1355,15 +2232,40 @@
     "explicit.stat_304970526"
    ]
   },
+  "#% increased movement speed during effect": {
+   "ids": [
+    "explicit.stat_3182498570"
+   ]
+  },
+  "#% increased movement speed for each enemy within # metres, up to a maximum of #%": {
+   "ids": [
+    "explicit.stat_1426967889"
+   ]
+  },
   "#% increased movement speed if you haven't been hit recently": {
    "ids": [
     "explicit.stat_1177358866",
     "explicit.stat_308396001"
    ]
   },
+  "#% increased movement speed if you haven't taken damage recently": {
+   "ids": [
+    "explicit.stat_3854949926"
+   ]
+  },
   "#% increased movement speed if you've hit an enemy recently": {
    "ids": [
     "explicit.stat_3178542354"
+   ]
+  },
+  "#% increased movement speed if you've killed recently": {
+   "ids": [
+    "explicit.stat_279227559"
+   ]
+  },
+  "#% increased movement speed per frenzy charge": {
+   "ids": [
+    "explicit.stat_1541516339"
    ]
   },
   "#% increased physical attack damage while dual wielding": {
@@ -1389,6 +2291,11 @@
   "#% increased poison duration": {
    "ids": [
     "explicit.stat_2011656677"
+   ]
+  },
+  "#% increased power charge duration": {
+   "ids": [
+    "explicit.stat_3872306017"
    ]
   },
   "#% increased projectile attack damage": {
@@ -1424,6 +2331,16 @@
   "#% increased rarity of fish caught": {
    "ids": [
     "explicit.stat_3310914132"
+   ]
+  },
+  "#% increased recovery rate": {
+   "ids": [
+    "explicit.stat_173226756"
+   ]
+  },
+  "#% increased shock duration on enemies": {
+   "ids": [
+    "explicit.stat_3668351662"
    ]
   },
   "#% increased skill effect duration": {
@@ -1463,6 +2380,21 @@
     "explicit.stat_4249521944"
    ]
   },
+  "#% increased spell damage while dual wielding": {
+   "ids": [
+    "explicit.stat_1678690824"
+   ]
+  },
+  "#% increased spell damage while holding a shield": {
+   "ids": [
+    "explicit.stat_1766142294"
+   ]
+  },
+  "#% increased spell damage while wielding a staff": {
+   "ids": [
+    "explicit.stat_3496944181"
+   ]
+  },
   "#% increased strength": {
    "ids": [
     "explicit.stat_734614379"
@@ -1493,6 +2425,11 @@
     "explicit.stat_3851254963"
    ]
   },
+  "#% increased totem life": {
+   "ids": [
+    "explicit.stat_686254215"
+   ]
+  },
   "#% increased totem placement speed": {
    "ids": [
     "explicit.stat_3374165039"
@@ -1511,6 +2448,16 @@
   "#% increased trap throwing speed": {
    "ids": [
     "explicit.stat_118398748"
+   ]
+  },
+  "#% increased trap trigger area of effect": {
+   "ids": [
+    "explicit.stat_497716276"
+   ]
+  },
+  "#% increased unarmed attack speed with melee skills": {
+   "ids": [
+    "explicit.stat_1584440377"
    ]
   },
   "#% increased warcry buff effect": {
@@ -1533,14 +2480,35 @@
     "explicit.stat_830161081"
    ]
   },
+  "#% increased ward during effect": {
+   "ids": [
+    "explicit.stat_2891175306"
+   ]
+  },
+  "#% less duration": {
+   "ids": [
+    "explicit.stat_1506355899"
+   ],
+   "negate": true
+  },
   "#% more melee damage while burning": {
    "ids": [
     "explicit.stat_1353128245"
    ]
   },
+  "#% more recovery if used while on low life": {
+   "ids": [
+    "explicit.stat_886931978"
+   ]
+  },
   "#% of armour applies to fire, cold and lightning damage taken from hits if you have blocked recently": {
    "ids": [
     "explicit.stat_1239225602"
+   ]
+  },
+  "#% of attack damage leeched as life during effect": {
+   "ids": [
+    "explicit.stat_1173558568"
    ]
   },
   "#% of chaos damage leeched as life": {
@@ -1558,6 +2526,11 @@
     "explicit.stat_3999401129"
    ]
   },
+  "#% of cold damage taken recouped as life": {
+   "ids": [
+    "explicit.stat_3679418014"
+   ]
+  },
   "#% of damage is taken from mana before life while focused": {
    "ids": [
     "explicit.stat_1588539856"
@@ -1566,6 +2539,11 @@
   "#% of damage leeched as life while focused": {
    "ids": [
     "explicit.stat_3324747104"
+   ]
+  },
+  "#% of damage taken from hits is leeched as life during effect": {
+   "ids": [
+    "explicit.stat_3824033729"
    ]
   },
   "#% of damage taken recouped as life": {
@@ -1593,6 +2571,11 @@
     "explicit.stat_3848282610"
    ]
   },
+  "#% of fire damage taken recouped as life": {
+   "ids": [
+    "explicit.stat_1742651309"
+   ]
+  },
   "#% of lightning damage leeched as energy shield": {
    "ids": [
     "explicit.stat_308127151"
@@ -1601,6 +2584,11 @@
   "#% of lightning damage leeched as life": {
    "ids": [
     "explicit.stat_80079005"
+   ]
+  },
+  "#% of lightning damage taken recouped as life": {
+   "ids": [
+    "explicit.stat_2970621759"
    ]
   },
   "#% of physical attack damage leeched as life": {
@@ -1660,6 +2648,22 @@
     "explicit.stat_3764265320"
    ]
   },
+  "#% of recovery applied instantly": {
+   "ids": [
+    "explicit.stat_2503377690"
+   ]
+  },
+  "#% of spell damage leeched as energy shield during effect": {
+   "ids": [
+    "explicit.stat_1456464057"
+   ]
+  },
+  "#% reduced amount recovered": {
+   "ids": [
+    "explicit.stat_700317374"
+   ],
+   "negate": true
+  },
   "#% reduced attribute requirements": {
    "ids": [
     "explicit.stat_3639275092"
@@ -1677,10 +2681,35 @@
     "explicit.stat_3762784591"
    ]
   },
+  "#% reduced charges per use": {
+   "ids": [
+    "explicit.stat_388617051"
+   ],
+   "negate": true
+  },
   "#% reduced damage taken from damage over time": {
    "ids": [
     "explicit.stat_1101403182"
    ]
+  },
+  "#% reduced damage taken if you've been frozen recently": {
+   "ids": [
+    "explicit.stat_3616645755"
+   ],
+   "negate": true
+  },
+  "#% reduced duration": {
+   "ids": [
+    "explicit.stat_1256719186"
+   ],
+   "negate": true
+  },
+  "#% reduced effect": {
+   "ids": [
+    "explicit.stat_2448920197",
+    "explicit.stat_3529940209"
+   ],
+   "negate": true
   },
   "#% reduced effect of chill and shock on you": {
    "ids": [
@@ -1693,10 +2722,26 @@
     "explicit.stat_1478653032"
    ]
   },
+  "#% reduced effect of chill on you during effect": {
+   "ids": [
+    "explicit.stat_2434101731"
+   ]
+  },
   "#% reduced effect of curses on you": {
    "ids": [
     "explicit.stat_3407849389"
    ]
+  },
+  "#% reduced effect of curses on you during effect": {
+   "ids": [
+    "explicit.stat_4265534424"
+   ]
+  },
+  "#% reduced effect of curses on you while on consecrated ground": {
+   "ids": [
+    "explicit.stat_3444629796"
+   ],
+   "negate": true
   },
   "#% reduced effect of freeze on you": {
    "ids": [
@@ -1708,6 +2753,18 @@
    "ids": [
     "explicit.stat_3801067695"
    ]
+  },
+  "#% reduced effect of shock on you during effect": {
+   "ids": [
+    "explicit.stat_1878455805"
+   ],
+   "negate": true
+  },
+  "#% reduced elemental damage taken": {
+   "ids": [
+    "explicit.stat_2734809852"
+   ],
+   "negate": true
   },
   "#% reduced elemental damage taken while stationary": {
    "ids": [
@@ -1741,10 +2798,27 @@
     "explicit.stat_2160282525"
    ]
   },
+  "#% reduced freeze duration on you during effect": {
+   "ids": [
+    "explicit.stat_774474440"
+   ],
+   "negate": true
+  },
   "#% reduced ignite duration on you": {
    "ids": [
     "explicit.stat_986397080"
    ]
+  },
+  "#% reduced mana burn rate": {
+   "ids": [
+    "explicit.stat_116232170"
+   ]
+  },
+  "#% reduced physical damage taken": {
+   "ids": [
+    "explicit.stat_3853018505"
+   ],
+   "negate": true
   },
   "#% reduced poison duration on you": {
    "ids": [
@@ -1752,9 +2826,20 @@
    ],
    "negate": true
   },
+  "#% reduced recovery rate": {
+   "ids": [
+    "explicit.stat_173226756"
+   ],
+   "negate": true
+  },
   "#% to all elemental resistances": {
    "ids": [
     "explicit.stat_2901986750"
+   ]
+  },
+  "#% to all maximum elemental resistances": {
+   "ids": [
+    "explicit.stat_1978899297"
    ]
   },
   "#% to all maximum resistances": {
@@ -1812,6 +2897,11 @@
     "explicit.stat_2355615476"
    ]
   },
+  "#% to critical strike multiplier for spell damage": {
+   "ids": [
+    "explicit.stat_274716455"
+   ]
+  },
   "#% to critical strike multiplier if you have blocked recently": {
    "ids": [
     "explicit.stat_3527458221"
@@ -1832,9 +2922,44 @@
     "explicit.stat_536929014"
    ]
   },
+  "#% to critical strike multiplier while dual wielding": {
+   "ids": [
+    "explicit.stat_2546185479"
+   ]
+  },
   "#% to critical strike multiplier with bows": {
    "ids": [
     "explicit.stat_1712221299"
+   ]
+  },
+  "#% to critical strike multiplier with cold skills": {
+   "ids": [
+    "explicit.stat_915908446"
+   ]
+  },
+  "#% to critical strike multiplier with elemental skills": {
+   "ids": [
+    "explicit.stat_1569407745"
+   ]
+  },
+  "#% to critical strike multiplier with fire skills": {
+   "ids": [
+    "explicit.stat_2307547323"
+   ]
+  },
+  "#% to critical strike multiplier with lightning skills": {
+   "ids": [
+    "explicit.stat_2441475928"
+   ]
+  },
+  "#% to critical strike multiplier with one handed melee weapons": {
+   "ids": [
+    "explicit.stat_670153687"
+   ]
+  },
+  "#% to critical strike multiplier with two handed melee weapons": {
+   "ids": [
+    "explicit.stat_252507949"
    ]
   },
   "#% to damage over time multiplier": {
@@ -1855,6 +2980,11 @@
   "#% to damage over time multiplier with attack skills": {
    "ids": [
     "explicit.stat_693959086"
+   ]
+  },
+  "#% to damage over time multiplier with melee weapon attacks": {
+   "ids": [
+    "explicit.stat_1867426121"
    ]
   },
   "#% to fire and chaos resistances": {
@@ -1890,6 +3020,27 @@
   "#% to global critical strike multiplier": {
    "ids": [
     "explicit.stat_3556824919"
+   ]
+  },
+  "#% to item rarity": {
+   "ids": [
+    "explicit.stat_3917489142"
+   ]
+  },
+  "#% to item rarity during effect": {
+   "ids": [
+    "explicit.stat_1740200922",
+    "explicit.stat_3251705960"
+   ]
+  },
+  "#% to item rarity from slain rare or unique enemies": {
+   "ids": [
+    "explicit.stat_2161689853"
+   ]
+  },
+  "#% to item rarity from slain unique enemies": {
+   "ids": [
+    "explicit.stat_121185030"
    ]
   },
   "#% to lightning and chaos resistances": {
@@ -1932,6 +3083,21 @@
     "explicit.stat_1011760251"
    ]
   },
+  "#% to melee critical strike multiplier": {
+   "ids": [
+    "explicit.stat_4237442815"
+   ]
+  },
+  "#% to melee weapon critical strike multiplier": {
+   "ids": [
+    "explicit.stat_605218169"
+   ]
+  },
+  "#% to off hand critical strike chance while dual wielding": {
+   "ids": [
+    "explicit.stat_3547436813"
+   ]
+  },
   "#% to physical damage over time multiplier": {
    "ids": [
     "explicit.stat_1314617696"
@@ -1942,9 +3108,39 @@
     "explicit.stat_709768359"
    ]
   },
+  "#% to quality of socketed chaos gems": {
+   "ids": [
+    "explicit.stat_2062835769"
+   ]
+  },
+  "#% to quality of socketed cold gems": {
+   "ids": [
+    "explicit.stat_1164882313"
+   ]
+  },
+  "#% to quality of socketed fire gems": {
+   "ids": [
+    "explicit.stat_3422008440"
+   ]
+  },
   "#% to quality of socketed gems": {
    "ids": [
     "explicit.stat_3828613551"
+   ]
+  },
+  "#% to quality of socketed lightning gems": {
+   "ids": [
+    "explicit.stat_1065580342"
+   ]
+  },
+  "#% to quality of socketed skill gems": {
+   "ids": [
+    "explicit.stat_1325783255"
+   ]
+  },
+  "#% to quality of socketed support gems": {
+   "ids": [
+    "explicit.stat_1328548975"
    ]
   },
   "#% to spell critical strike chance": {
@@ -2083,6 +3279,11 @@
     "explicit.stat_960081730"
    ]
   },
+  "adds # to # physical damage for each impale on enemy": {
+   "ids": [
+    "explicit.stat_1455766505"
+   ]
+  },
   "adds # to # physical damage if you've dealt a critical strike recently": {
    "ids": [
     "explicit.stat_2723101291"
@@ -2134,6 +3335,11 @@
     "explicit.stat_2572042788"
    ]
   },
+  "attacks with axes or swords grant # rage on hit": {
+   "ids": [
+    "explicit.stat_326480871"
+   ]
+  },
   "attacks with this weapon penetrate #% chaos resistance": {
    "ids": [
     "explicit.stat_3762412853"
@@ -2177,6 +3383,11 @@
   "bow attacks fire # additional arrows": {
    "ids": [
     "explicit.stat_3885405204"
+   ]
+  },
+  "brand recall has #% increased cooldown recovery rate": {
+   "ids": [
+    "explicit.stat_2795287443"
    ]
   },
   "can have up to # crafted modifiers": {
@@ -2224,14 +3435,34 @@
     "explicit.stat_289885185"
    ]
   },
+  "chill enemies within # metres when you block": {
+   "ids": [
+    "explicit.stat_583277599"
+   ]
+  },
   "cold resistance cannot be penetrated": {
    "ids": [
     "explicit.stat_1864616755"
    ]
   },
+  "convocation has #% increased cooldown recovery rate": {
+   "ids": [
+    "explicit.stat_2680060124"
+   ]
+  },
+  "corpses you spawn have #% increased maximum life": {
+   "ids": [
+    "explicit.stat_586568910"
+   ]
+  },
   "corrupted blood cannot be inflicted on you": {
    "ids": [
     "explicit.stat_1658498488"
+   ]
+  },
+  "critical strikes with bows have a #% chance to poison the enemy": {
+   "ids": [
+    "explicit.stat_1928468569"
    ]
   },
   "culling strike": {
@@ -2285,6 +3516,11 @@
     "explicit.stat_3392890360"
    ]
   },
+  "damage penetrates #% elemental resistances if you haven't killed recently": {
+   "ids": [
+    "explicit.stat_455556407"
+   ]
+  },
   "damage penetrates #% fire resistance": {
    "ids": [
     "explicit.stat_2653955271"
@@ -2293,6 +3529,16 @@
   "damage penetrates #% lightning resistance": {
    "ids": [
     "explicit.stat_818778753"
+   ]
+  },
+  "damage penetrates #% of enemy elemental resistances": {
+   "ids": [
+    "explicit.stat_697807915"
+   ]
+  },
+  "damaging ailments deal damage #% faster": {
+   "ids": [
+    "explicit.stat_538241406"
    ]
   },
   "determination has #% increased mana reservation efficiency": {
@@ -2307,14 +3553,91 @@
     "explicit.stat_2081344089"
    ]
   },
+  "effects of consecrated ground you create linger for # second": {
+   "ids": [
+    "explicit.stat_4113372195"
+   ]
+  },
+  "enemies blinded by you have #% reduced critical strike chance": {
+   "ids": [
+    "explicit.stat_4216282855"
+   ],
+   "negate": true
+  },
   "enemies have #% reduced evasion if you have hit them recently": {
    "ids": [
     "explicit.stat_1773891268"
    ]
   },
+  "enemies hindered by you have #% reduced life regeneration rate": {
+   "ids": [
+    "explicit.stat_3709502856"
+   ],
+   "negate": true
+  },
+  "enemies ignited by you during effect have malediction": {
+   "ids": [
+    "explicit.stat_1558071928"
+   ]
+  },
+  "enemies intimidated by you have #% increased duration of stuns against them": {
+   "ids": [
+    "explicit.stat_1919892065"
+   ]
+  },
   "enemies killed with attack or spell hits explode, dealing #% of their life as fire damage": {
    "ids": [
     "explicit.stat_3457687358"
+   ]
+  },
+  "enemies maimed by you take #% increased damage over time": {
+   "ids": [
+    "explicit.stat_2745149002"
+   ]
+  },
+  "enemies withered by you have #% to all resistances": {
+   "ids": [
+    "explicit.stat_1032614900"
+   ]
+  },
+  "enemies within # metres are blinded": {
+   "ids": [
+    "explicit.stat_2826979740"
+   ]
+  },
+  "enemies within # metres have #% to chaos resistance": {
+   "ids": [
+    "explicit.stat_1902595112"
+   ]
+  },
+  "enemies within # metres have #% to cold resistance": {
+   "ids": [
+    "explicit.stat_2674336304"
+   ]
+  },
+  "enemies within # metres have #% to fire resistance": {
+   "ids": [
+    "explicit.stat_3914021960"
+   ]
+  },
+  "enemies within # metres have #% to lightning resistance": {
+   "ids": [
+    "explicit.stat_1849749435"
+   ]
+  },
+  "enemies within # metres take #% increased elemental damage": {
+   "ids": [
+    "explicit.stat_639595152"
+   ]
+  },
+  "enemies within # metres take #% increased physical damage": {
+   "ids": [
+    "explicit.stat_415837237"
+   ]
+  },
+  "enemies you kill have a #% chance to explode, dealing a quarter of their maximum life as chaos damage": {
+   "ids": [
+    "explicit.stat_1776945532"
    ]
   },
   "enemies you kill have a #% chance to explode, dealing a tenth of their maximum life as physical damage": {
@@ -2337,6 +3660,11 @@
     "explicit.stat_1569101201"
    ]
   },
+  "final repeat of spells has #% increased area of effect": {
+   "ids": [
+    "explicit.stat_1775318819"
+   ]
+  },
   "fire resistance cannot be penetrated": {
    "ids": [
     "explicit.stat_1138860262"
@@ -2352,9 +3680,24 @@
     "explicit.stat_3610263531"
    ]
   },
+  "freeze enemies as though dealing #% more damage": {
+   "ids": [
+    "explicit.stat_1302208736"
+   ]
+  },
+  "gain # charge when you are hit by an enemy": {
+   "ids": [
+    "explicit.stat_1582728645"
+   ]
+  },
   "gain # endurance charge every second if you've been hit recently": {
    "ids": [
     "explicit.stat_2894476716"
+   ]
+  },
+  "gain # energy shield per enemy hit with attacks": {
+   "ids": [
+    "explicit.stat_211381198"
    ]
   },
   "gain # life per blinded enemy hit with this weapon": {
@@ -2367,6 +3710,11 @@
     "explicit.stat_2797971005"
    ]
   },
+  "gain # life per enemy hit with melee weapons": {
+   "ids": [
+    "explicit.stat_3497810785"
+   ]
+  },
   "gain # life per enemy hit with spells": {
    "ids": [
     "explicit.stat_2018035324"
@@ -2377,9 +3725,19 @@
     "explicit.stat_3695891184"
    ]
   },
+  "gain # life per enemy killed with melee weapons": {
+   "ids": [
+    "explicit.stat_2507321875"
+   ]
+  },
   "gain # mana per enemy hit with attacks": {
    "ids": [
     "explicit.stat_820939409"
+   ]
+  },
+  "gain # mana per enemy hit with melee weapons": {
+   "ids": [
+    "explicit.stat_766380077"
    ]
   },
   "gain # mana per enemy hit with spells": {
@@ -2390,6 +3748,11 @@
   "gain # mana per enemy killed": {
    "ids": [
     "explicit.stat_1368271171"
+   ]
+  },
+  "gain # mana per enemy killed with melee weapons": {
+   "ids": [
+    "explicit.stat_2230910022"
    ]
   },
   "gain #% of cold damage as extra chaos damage": {
@@ -2435,6 +3798,11 @@
   "gain #% of physical damage as extra fire damage": {
    "ids": [
     "explicit.stat_369494213"
+   ]
+  },
+  "gain #% of physical damage as extra fire damage if you've dealt a critical strike recently": {
+   "ids": [
+    "explicit.stat_2810434465"
    ]
   },
   "gain #% of physical damage as extra lightning damage": {
@@ -2488,39 +3856,121 @@
     "explicit.stat_821021828"
    ]
   },
-  "grants level # anger skill": {
+  "grants #% of life recovery to minions": {
    "ids": [
-    "explicit.stat_449494711"
+    "explicit.stat_2416869319"
    ]
   },
-  "grants level # determination skill": {
+  "grants immunity to hinder for # seconds if used while hindered": {
    "ids": [
-    "explicit.stat_3231614028"
+    "explicit.stat_4003593289"
    ]
   },
-  "grants level # discipline skill": {
+  "grants immunity to maim for # seconds if used while maimed": {
    "ids": [
-    "explicit.stat_2578176147"
+    "explicit.stat_4232582040"
    ]
   },
-  "grants level # grace skill": {
+  "grants immunity to poison for # seconds if used while poisoned": {
    "ids": [
-    "explicit.stat_3914774028"
+    "explicit.stat_3596333054",
+    "explicit.stat_542375676"
    ]
   },
-  "grants level # haste skill": {
+  "grants immunity to shock for # seconds if used while shocked": {
    "ids": [
-    "explicit.stat_2923442950"
+    "explicit.stat_1823903967",
+    "explicit.stat_3854439683"
    ]
   },
-  "grants level # hatred skill": {
+  "grants level # anger": {
    "ids": [
-    "explicit.stat_178394804"
+    "explicit.effect_2014162730"
    ]
   },
-  "grants level # wrath skill": {
+  "grants level # clarity": {
    "ids": [
-    "explicit.stat_1568319697"
+    "explicit.effect_2190102120"
+   ]
+  },
+  "grants level # convocation": {
+   "ids": [
+    "explicit.effect_234218186"
+   ]
+  },
+  "grants level # decoy totem": {
+   "ids": [
+    "explicit.effect_476766308"
+   ]
+  },
+  "grants level # determination": {
+   "ids": [
+    "explicit.effect_723113949"
+   ]
+  },
+  "grants level # discipline": {
+   "ids": [
+    "explicit.effect_599791292"
+   ]
+  },
+  "grants level # enduring cry": {
+   "ids": [
+    "explicit.effect_1255519432"
+   ]
+  },
+  "grants level # envy": {
+   "ids": [
+    "explicit.effect_2236653998"
+   ]
+  },
+  "grants level # grace": {
+   "ids": [
+    "explicit.effect_3568418482"
+   ]
+  },
+  "grants level # haste": {
+   "ids": [
+    "explicit.effect_2559654739"
+   ]
+  },
+  "grants level # hatred": {
+   "ids": [
+    "explicit.effect_3051142611"
+   ]
+  },
+  "grants level # herald of ash": {
+   "ids": [
+    "explicit.effect_415209642"
+   ]
+  },
+  "grants level # herald of ice": {
+   "ids": [
+    "explicit.effect_1659491511"
+   ]
+  },
+  "grants level # herald of thunder": {
+   "ids": [
+    "explicit.effect_2128724272"
+   ]
+  },
+  "grants level # intimidating cry": {
+   "ids": [
+    "explicit.effect_3337525114"
+   ]
+  },
+  "grants level # rallying cry": {
+   "ids": [
+    "explicit.effect_1702053472"
+   ]
+  },
+  "grants level # vitality": {
+   "ids": [
+    "explicit.effect_2649350521"
+   ]
+  },
+  "grants level # wrath": {
+   "ids": [
+    "explicit.effect_2461314210"
    ]
   },
   "has no attribute requirements": {
@@ -2537,6 +3987,16 @@
    "ids": [
     "explicit.stat_1920370417",
     "explicit.stat_2156140483"
+   ]
+  },
+  "hinders enemies within # metres with #% reduced movement speed if used while not on full life": {
+   "ids": [
+    "explicit.stat_1462364052"
+   ]
+  },
+  "hinders enemies within # metres with #% reduced movement speed if used while not on full mana": {
+   "ids": [
+    "explicit.stat_2313899959"
    ]
   },
   "hits can't be evaded": {
@@ -2569,15 +4029,70 @@
     "explicit.stat_2443492284"
    ]
   },
+  "immunity to bleeding and corrupted blood during effect": {
+   "ids": [
+    "explicit.stat_3965637181"
+   ]
+  },
+  "immunity to freeze and chill during effect": {
+   "ids": [
+    "explicit.stat_3838369929"
+   ]
+  },
+  "immunity to poison during effect": {
+   "ids": [
+    "explicit.stat_1349296959"
+   ]
+  },
+  "immunity to shock during effect": {
+   "ids": [
+    "explicit.stat_589991690"
+   ]
+  },
+  "increases and reductions to minion attack speed also affect you": {
+   "ids": [
+    "explicit.stat_2293111154"
+   ]
+  },
+  "increases and reductions to minion cast speed also affect you": {
+   "ids": [
+    "explicit.stat_2284852387"
+   ]
+  },
+  "increases and reductions to minion damage also affect you": {
+   "ids": [
+    "explicit.stat_1631928082"
+   ]
+  },
+  "instant recovery": {
+   "ids": [
+    "explicit.stat_1526933524"
+   ]
+  },
+  "instant recovery when on low life": {
+   "ids": [
+    "explicit.stat_3812107348"
+   ]
+  },
   "items and gems have #% reduced attribute requirements": {
    "ids": [
     "explicit.stat_752930724"
    ],
    "negate": true
   },
+  "leech #% of expected ignite damage as life when you ignite an enemy during effect": {
+   "ids": [
+    "explicit.stat_96869632"
+   ]
+  },
   "left ring slot: skills supported by unleash have # to maximum number of seals": {
    "ids": [
     "explicit.stat_597522922"
+   ]
+  },
+  "life flasks gain # charge every # seconds": {
+   "ids": [
+    "explicit.stat_2592686757"
    ]
   },
   "light radius is based on energy shield instead of life": {
@@ -2601,6 +4116,16 @@
     "explicit.stat_3383226338"
    ]
   },
+  "mana flasks gain # charge every # seconds": {
+   "ids": [
+    "explicit.stat_1193925814"
+   ]
+  },
+  "mana recovery occurs instantly at the end of effect": {
+   "ids": [
+    "explicit.stat_4204954479"
+   ]
+  },
   "melee attacks knock enemies back on hit": {
    "ids": [
     "explicit.stat_3962823719"
@@ -2616,14 +4141,104 @@
     "explicit.stat_3814785829"
    ]
   },
+  "melee weapon damage penetrates #% elemental resistances": {
+   "ids": [
+    "explicit.stat_2499808413"
+   ]
+  },
+  "melee weapon hits have #% chance to ignore enemy physical damage reduction": {
+   "ids": [
+    "explicit.stat_1676663186"
+   ]
+  },
+  "minions are aggressive": {
+   "ids": [
+    "explicit.stat_128585622"
+   ]
+  },
+  "minions convert #% of physical damage to cold damage": {
+   "ids": [
+    "explicit.stat_264042266"
+   ]
+  },
+  "minions convert #% of physical damage to fire damage": {
+   "ids": [
+    "explicit.stat_1045292082"
+   ]
+  },
+  "minions convert #% of physical damage to lightning damage": {
+   "ids": [
+    "explicit.stat_2105061711"
+   ]
+  },
+  "minions deal # to # additional chaos damage": {
+   "ids": [
+    "explicit.stat_2889601781"
+   ]
+  },
+  "minions deal # to # additional cold damage": {
+   "ids": [
+    "explicit.stat_3152982863"
+   ]
+  },
+  "minions deal # to # additional fire damage": {
+   "ids": [
+    "explicit.stat_3351784991"
+   ]
+  },
+  "minions deal # to # additional lightning damage": {
+   "ids": [
+    "explicit.stat_2930653471"
+   ]
+  },
+  "minions deal # to # additional physical damage": {
+   "ids": [
+    "explicit.stat_1172029298"
+   ]
+  },
   "minions deal #% increased damage": {
    "ids": [
     "explicit.stat_1589917703"
    ]
   },
+  "minions deal #% increased damage if you've used a minion skill recently": {
+   "ids": [
+    "explicit.stat_412745376"
+   ]
+  },
   "minions have #% additional physical damage reduction": {
    "ids": [
     "explicit.stat_3119612865"
+   ]
+  },
+  "minions have #% chance to blind on hit with attacks": {
+   "ids": [
+    "explicit.stat_2431643207"
+   ]
+  },
+  "minions have #% chance to cause bleeding with attacks": {
+   "ids": [
+    "explicit.stat_3998967779"
+   ]
+  },
+  "minions have #% chance to hinder enemies on hit with spells": {
+   "ids": [
+    "explicit.stat_2323739383"
+   ]
+  },
+  "minions have #% chance to ignite": {
+   "ids": [
+    "explicit.stat_3945908658"
+   ]
+  },
+  "minions have #% chance to poison enemies on hit": {
+   "ids": [
+    "explicit.stat_1974445926"
+   ]
+  },
+  "minions have #% chance to taunt on hit with attacks": {
+   "ids": [
+    "explicit.stat_2911442053"
    ]
   },
   "minions have #% increased attack and cast speed": {
@@ -2666,14 +4281,34 @@
     "explicit.stat_10224385"
    ]
   },
+  "minions have #% to chaos resistance": {
+   "ids": [
+    "explicit.stat_3837707023"
+   ]
+  },
   "minions have #% to critical strike multiplier": {
    "ids": [
     "explicit.stat_1854213750"
    ]
   },
+  "minions leech #% of damage as life": {
+   "ids": [
+    "explicit.stat_2770782267"
+   ]
+  },
   "minions recover #% of their life when you focus": {
    "ids": [
     "explicit.stat_3500359417"
+   ]
+  },
+  "minions regenerate # life per second": {
+   "ids": [
+    "explicit.stat_3062329212"
+   ]
+  },
+  "minions regenerate #% of life per second": {
+   "ids": [
+    "explicit.stat_2479683456"
    ]
   },
   "movement speed cannot be modified to below base value": {
@@ -2696,9 +4331,29 @@
     "explicit.stat_1661253443"
    ]
   },
+  "offering skills have #% increased duration": {
+   "ids": [
+    "explicit.stat_2957407601"
+   ]
+  },
   "poisons you inflict deal damage #% faster": {
    "ids": [
     "explicit.stat_2907156609"
+   ]
+  },
+  "prefix modifiers cannot be changed": {
+   "ids": [
+    "explicit.stat_2879723104"
+   ]
+  },
+  "prevent #% of reflected damage": {
+   "ids": [
+    "explicit.stat_1571797746"
+   ]
+  },
+  "prevent #% of reflected damage during effect": {
+   "ids": [
+    "explicit.stat_603134774"
    ]
   },
   "prevent #% of suppressed spell damage": {
@@ -2720,6 +4375,11 @@
   "projectiles deal #% increased damage with hits and ailments for each enemy pierced": {
    "ids": [
     "explicit.stat_883169830"
+   ]
+  },
+  "projectiles deal #% increased damage with hits and ailments for each time they have chained": {
+   "ids": [
+    "explicit.stat_1923210508"
    ]
   },
   "projectiles from socketed gems fork": {
@@ -2749,6 +4409,31 @@
    "ids": [
     "explicit.stat_1450978702",
     "explicit.stat_3411256933"
+   ]
+  },
+  "raised spectres fire # additional projectiles": {
+   "ids": [
+    "explicit.stat_1275218140"
+   ]
+  },
+  "raised spectres have #% increased area of effect": {
+   "ids": [
+    "explicit.stat_3724637507"
+   ]
+  },
+  "raised spectres have #% to all maximum resistances": {
+   "ids": [
+    "explicit.stat_2472962676"
+   ]
+  },
+  "raised spectres have #% to critical strike chance": {
+   "ids": [
+    "explicit.stat_2341487846"
+   ]
+  },
+  "recover # life when you block": {
+   "ids": [
+    "explicit.stat_1678831767"
    ]
   },
   "recover #% of energy shield on kill": {
@@ -2787,9 +4472,25 @@
     "explicit.stat_3041288981"
    ]
   },
+  "recover an additional #% of flask's life recovery amount over # seconds if used while not on full life": {
+   "ids": [
+    "explicit.stat_307410279"
+   ]
+  },
   "reflects # physical damage to melee attackers": {
    "ids": [
     "explicit.stat_3767873853"
+   ]
+  },
+  "regenerate # energy shield per second": {
+   "ids": [
+    "explicit.stat_1330109706",
+    "explicit.stat_2561836520"
+   ]
+  },
+  "regenerate # energy shield per second while a rare or unique enemy is within # metres": {
+   "ids": [
+    "explicit.stat_2238019079"
    ]
   },
   "regenerate # life per second": {
@@ -2802,9 +4503,39 @@
     "explicit.stat_4291461939"
    ]
   },
+  "regenerate #% of energy shield per second if you've consumed a corpse recently": {
+   "ids": [
+    "explicit.stat_2160190507"
+   ]
+  },
+  "regenerate #% of life per second during effect": {
+   "ids": [
+    "explicit.stat_871270154"
+   ]
+  },
+  "regenerate #% of life per second if you've consumed a corpse recently": {
+   "ids": [
+    "explicit.stat_1107877645"
+   ]
+  },
+  "regenerate #% of life per second if you've detonated a mine recently": {
+   "ids": [
+    "explicit.stat_1373957102"
+   ]
+  },
+  "regenerate #% of life per second while moving": {
+   "ids": [
+    "explicit.stat_908516597"
+   ]
+  },
   "regenerate #% of mana per second": {
    "ids": [
     "explicit.stat_3188455409"
+   ]
+  },
+  "regenerate #% of mana per second if you've consumed a corpse recently": {
+   "ids": [
+    "explicit.stat_1309492287"
    ]
   },
   "remove chill and freeze when you use a flask": {
@@ -2822,14 +4553,45 @@
     "explicit.stat_561861132"
    ]
   },
+  "removes #% of life recovered from mana when used": {
+   "ids": [
+    "explicit.stat_648019518"
+   ]
+  },
+  "removes #% of mana recovered from life when used": {
+   "ids": [
+    "explicit.stat_959641748"
+   ]
+  },
   "removes bleeding when you use a warcry": {
    "ids": [
     "explicit.stat_3936926420"
    ]
   },
+  "removes curses on use": {
+   "ids": [
+    "explicit.stat_3895393544"
+   ]
+  },
   "right ring slot: shockwave has # to cooldown uses": {
    "ids": [
     "explicit.stat_651133374"
+   ]
+  },
+  "shock enemies as though dealing #% more damage": {
+   "ids": [
+    "explicit.stat_2206792089",
+    "explicit.stat_451866048"
+   ]
+  },
+  "shock enemies within # metres for # seconds when you focus": {
+   "ids": [
+    "explicit.stat_3031766858"
+   ]
+  },
+  "skills cost life instead of #% of mana cost": {
+   "ids": [
+    "explicit.stat_2480498143"
    ]
   },
   "skills fire an additional projectile": {
@@ -2840,6 +4602,11 @@
   "skills supported by unleash have # to maximum number of seals": {
    "ids": [
     "explicit.stat_1264919148"
+   ]
+  },
+  "skills that summon a totem have #% chance to summon two totems instead of one": {
+   "ids": [
+    "explicit.stat_1870732546"
    ]
   },
   "socketed attacks have # to total mana cost": {
@@ -2857,309 +4624,314 @@
     "explicit.stat_356456977"
    ]
   },
-  "socketed gems are supported by level # added fire damage": {
+  "socketed gems are supported by level # added fire damage support": {
    "ids": [
-    "explicit.indexable_support_126"
+    "explicit.effect_1571191461"
    ]
   },
-  "socketed gems are supported by level # additional accuracy": {
+  "socketed gems are supported by level # additional accuracy support": {
    "ids": [
-    "explicit.indexable_support_124"
+    "explicit.effect_338557223"
    ]
   },
-  "socketed gems are supported by level # advanced traps": {
+  "socketed gems are supported by level # advanced traps support": {
    "ids": [
-    "explicit.indexable_support_6"
+    "explicit.effect_3479500684"
    ]
   },
-  "socketed gems are supported by level # ancestral call": {
+  "socketed gems are supported by level # ancestral call support": {
    "ids": [
-    "explicit.indexable_support_14"
+    "explicit.effect_3672428602"
    ]
   },
-  "socketed gems are supported by level # arcane surge": {
+  "socketed gems are supported by level # arcane surge support": {
    "ids": [
-    "explicit.indexable_support_123"
+    "explicit.effect_3438910899"
    ]
   },
-  "socketed gems are supported by level # ballista totem": {
+  "socketed gems are supported by level # ballista totem support": {
    "ids": [
-    "explicit.indexable_support_27"
+    "explicit.effect_2686067790"
    ]
   },
-  "socketed gems are supported by level # blastchain mine": {
+  "socketed gems are supported by level # blastchain mine support": {
    "ids": [
-    "explicit.indexable_support_23"
+    "explicit.effect_3082206530"
    ]
   },
-  "socketed gems are supported by level # blind": {
+  "socketed gems are supported by level # blind support": {
    "ids": [
-    "explicit.indexable_support_118"
+    "explicit.effect_3972941836"
    ]
   },
-  "socketed gems are supported by level # brutality": {
+  "socketed gems are supported by level # brutality support": {
    "ids": [
-    "explicit.indexable_support_114"
+    "explicit.effect_3869346801"
    ]
   },
-  "socketed gems are supported by level # burning damage": {
+  "socketed gems are supported by level # burning damage support": {
    "ids": [
-    "explicit.indexable_support_68"
+    "explicit.effect_1200122555"
    ]
   },
-  "socketed gems are supported by level # cast on critical strike": {
+  "socketed gems are supported by level # cast on critical strike support": {
    "ids": [
-    "explicit.indexable_support_113"
+    "explicit.effect_4267977279"
    ]
   },
-  "socketed gems are supported by level # cast on melee kill": {
+  "socketed gems are supported by level # cast on melee kill support": {
    "ids": [
-    "explicit.indexable_support_110"
+    "explicit.effect_2640673956"
    ]
   },
-  "socketed gems are supported by level # cast when damage taken": {
+  "socketed gems are supported by level # cast when damage taken support": {
    "ids": [
-    "explicit.indexable_support_112"
+    "explicit.effect_2581493934"
    ]
   },
-  "socketed gems are supported by level # cast while channelling": {
+  "socketed gems are supported by level # cast while channelling support": {
    "ids": [
-    "explicit.indexable_support_108"
+    "explicit.effect_1723015380"
    ]
   },
-  "socketed gems are supported by level # chance to bleed": {
+  "socketed gems are supported by level # chance to bleed support": {
    "ids": [
-    "explicit.indexable_support_106"
+    "explicit.effect_1561428496"
    ]
   },
-  "socketed gems are supported by level # chance to poison": {
+  "socketed gems are supported by level # chance to poison support": {
    "ids": [
-    "explicit.indexable_support_54"
+    "explicit.effect_2141384509"
    ]
   },
-  "socketed gems are supported by level # cold penetration": {
+  "socketed gems are supported by level # cold penetration support": {
    "ids": [
-    "explicit.indexable_support_100"
+    "explicit.effect_3851855898"
    ]
   },
-  "socketed gems are supported by level # combustion": {
+  "socketed gems are supported by level # combustion support": {
    "ids": [
-    "explicit.indexable_support_105"
+    "explicit.effect_3985111281"
    ]
   },
-  "socketed gems are supported by level # concentrated effect": {
+  "socketed gems are supported by level # concentrated effect support": {
    "ids": [
-    "explicit.indexable_support_98"
+    "explicit.effect_3293595800"
    ]
   },
-  "socketed gems are supported by level # controlled destruction": {
+  "socketed gems are supported by level # controlled destruction support": {
    "ids": [
-    "explicit.indexable_support_97"
+    "explicit.effect_3431656752"
    ]
   },
-  "socketed gems are supported by level # critical strike affliction": {
+  "socketed gems are supported by level # critical strike affliction support": {
    "ids": [
-    "explicit.indexable_support_31"
+    "explicit.effect_602948540"
    ]
   },
-  "socketed gems are supported by level # efficacy": {
+  "socketed gems are supported by level # efficacy support": {
    "ids": [
-    "explicit.indexable_support_91"
+    "explicit.effect_2795990092"
    ]
   },
-  "socketed gems are supported by level # elemental damage with attacks": {
+  "socketed gems are supported by level # elemental damage with attacks support": {
    "ids": [
-    "explicit.indexable_support_76"
+    "explicit.effect_468251502"
    ]
   },
-  "socketed gems are supported by level # elemental focus": {
+  "socketed gems are supported by level # elemental focus support": {
    "ids": [
-    "explicit.indexable_support_90"
+    "explicit.effect_2722476813"
    ]
   },
-  "socketed gems are supported by level # elemental proliferation": {
+  "socketed gems are supported by level # elemental proliferation support": {
    "ids": [
-    "explicit.indexable_support_89"
+    "explicit.effect_3828086965"
    ]
   },
-  "socketed gems are supported by level # endurance charge on melee stun": {
+  "socketed gems are supported by level # endurance charge on melee stun support": {
    "ids": [
-    "explicit.indexable_support_88"
+    "explicit.effect_144941225"
    ]
   },
-  "socketed gems are supported by level # faster attacks": {
+  "socketed gems are supported by level # faster attacks support": {
    "ids": [
-    "explicit.indexable_support_86"
+    "explicit.effect_4291787627"
    ]
   },
-  "socketed gems are supported by level # faster casting": {
+  "socketed gems are supported by level # faster casting support": {
    "ids": [
-    "explicit.indexable_support_85"
+    "explicit.effect_1324938267"
    ]
   },
-  "socketed gems are supported by level # faster projectiles": {
+  "socketed gems are supported by level # faster projectiles support": {
    "ids": [
-    "explicit.indexable_support_84"
+    "explicit.effect_1770376530"
    ]
   },
-  "socketed gems are supported by level # fire penetration": {
+  "socketed gems are supported by level # fire penetration support": {
    "ids": [
-    "explicit.indexable_support_82"
+    "explicit.effect_3161142268"
    ]
   },
-  "socketed gems are supported by level # fortify": {
+  "socketed gems are supported by level # fortify support": {
    "ids": [
-    "explicit.indexable_support_79"
+    "explicit.effect_3543464371"
    ]
   },
-  "socketed gems are supported by level # hypothermia": {
+  "socketed gems are supported by level # hypothermia support": {
    "ids": [
-    "explicit.indexable_support_74"
+    "explicit.effect_1214076534"
    ]
   },
-  "socketed gems are supported by level # immolate": {
+  "socketed gems are supported by level # immolate support": {
    "ids": [
-    "explicit.indexable_support_71"
+    "explicit.effect_1199731147"
    ]
   },
-  "socketed gems are supported by level # increased area of effect": {
+  "socketed gems are supported by level # increased area of effect support": {
    "ids": [
-    "explicit.indexable_support_69"
+    "explicit.effect_3737592146"
    ]
   },
-  "socketed gems are supported by level # increased critical damage": {
+  "socketed gems are supported by level # increased critical damage support": {
    "ids": [
-    "explicit.indexable_support_67"
+    "explicit.effect_4278342035"
    ]
   },
-  "socketed gems are supported by level # increased critical strikes": {
+  "socketed gems are supported by level # increased critical strikes support": {
    "ids": [
-    "explicit.indexable_support_66"
+    "explicit.effect_1355803435"
    ]
   },
-  "socketed gems are supported by level # innervate": {
+  "socketed gems are supported by level # innervate support": {
    "ids": [
-    "explicit.indexable_support_60"
+    "explicit.effect_1994599451"
    ]
   },
-  "socketed gems are supported by level # inspiration": {
+  "socketed gems are supported by level # inspiration support": {
    "ids": [
-    "explicit.indexable_support_24"
+    "explicit.effect_859488427"
    ]
   },
-  "socketed gems are supported by level # item rarity": {
+  "socketed gems are supported by level # item rarity support": {
    "ids": [
-    "explicit.indexable_support_57"
+    "explicit.effect_3334987531"
    ]
   },
-  "socketed gems are supported by level # less duration": {
+  "socketed gems are supported by level # less duration support": {
    "ids": [
-    "explicit.indexable_support_25"
+    "explicit.effect_4185976903"
    ]
   },
-  "socketed gems are supported by level # life leech": {
+  "socketed gems are supported by level # life leech support": {
    "ids": [
-    "explicit.indexable_support_52"
+    "explicit.effect_2713755048"
    ]
   },
-  "socketed gems are supported by level # lightning penetration": {
+  "socketed gems are supported by level # lightning penetration support": {
    "ids": [
-    "explicit.indexable_support_51"
+    "explicit.effect_724848072"
    ]
   },
-  "socketed gems are supported by level # maim": {
+  "socketed gems are supported by level # maim support": {
    "ids": [
-    "explicit.indexable_support_50"
+    "explicit.effect_1243416714"
    ]
   },
-  "socketed gems are supported by level # mana leech": {
+  "socketed gems are supported by level # mana leech support": {
    "ids": [
-    "explicit.indexable_support_49"
+    "explicit.effect_952649073"
    ]
   },
-  "socketed gems are supported by level # melee physical damage": {
+  "socketed gems are supported by level # melee physical damage support": {
    "ids": [
-    "explicit.indexable_support_46"
+    "explicit.effect_369135889"
    ]
   },
-  "socketed gems are supported by level # melee splash": {
+  "socketed gems are supported by level # melee splash support": {
    "ids": [
-    "explicit.indexable_support_45"
+    "explicit.effect_682681978"
    ]
   },
-  "socketed gems are supported by level # minion damage": {
+  "socketed gems are supported by level # minion damage support": {
    "ids": [
-    "explicit.indexable_support_64"
+    "explicit.effect_174595432"
    ]
   },
-  "socketed gems are supported by level # minion life": {
+  "socketed gems are supported by level # minion life support": {
    "ids": [
-    "explicit.indexable_support_63"
+    "explicit.effect_3858590323"
    ]
   },
-  "socketed gems are supported by level # momentum": {
+  "socketed gems are supported by level # momentum support": {
    "ids": [
-    "explicit.indexable_support_37"
+    "explicit.effect_3893320621"
    ]
   },
-  "socketed gems are supported by level # more duration": {
+  "socketed gems are supported by level # more duration support": {
    "ids": [
-    "explicit.indexable_support_65"
+    "explicit.effect_1544569957"
    ]
   },
-  "socketed gems are supported by level # multiple projectiles": {
+  "socketed gems are supported by level # multiple projectiles support": {
    "ids": [
-    "explicit.indexable_support_55"
+    "explicit.effect_1153652646"
    ]
   },
-  "socketed gems are supported by level # multistrike": {
+  "socketed gems are supported by level # multistrike support": {
    "ids": [
-    "explicit.indexable_support_41"
+    "explicit.effect_2100902429"
    ]
   },
-  "socketed gems are supported by level # ruthless": {
+  "socketed gems are supported by level # power charge on critical support": {
    "ids": [
-    "explicit.indexable_support_21"
+    "explicit.effect_949715883"
    ]
   },
-  "socketed gems are supported by level # slower projectiles": {
+  "socketed gems are supported by level # ruthless support": {
    "ids": [
-    "explicit.indexable_support_18"
+    "explicit.effect_3921181872"
    ]
   },
-  "socketed gems are supported by level # spell cascade": {
+  "socketed gems are supported by level # slower projectiles support": {
    "ids": [
-    "explicit.indexable_support_17"
+    "explicit.effect_1276857842"
    ]
   },
-  "socketed gems are supported by level # spell echo": {
+  "socketed gems are supported by level # spell cascade support": {
    "ids": [
-    "explicit.indexable_support_42"
+    "explicit.effect_3678242906"
    ]
   },
-  "socketed gems are supported by level # spell totem": {
+  "socketed gems are supported by level # spell echo support": {
    "ids": [
-    "explicit.indexable_support_15"
+    "explicit.effect_3995245401"
    ]
   },
-  "socketed gems are supported by level # trap": {
+  "socketed gems are supported by level # spell totem support": {
    "ids": [
-    "explicit.indexable_support_8"
+    "explicit.effect_1858870975"
    ]
   },
-  "socketed gems are supported by level # trap and mine damage": {
+  "socketed gems are supported by level # trap and mine damage support": {
    "ids": [
-    "explicit.indexable_support_7"
+    "explicit.effect_4174205387"
    ]
   },
-  "socketed gems are supported by level # unbound ailments": {
+  "socketed gems are supported by level # trap support": {
    "ids": [
-    "explicit.indexable_support_5"
+    "explicit.effect_1854569159"
    ]
   },
-  "socketed gems are supported by level # volley": {
+  "socketed gems are supported by level # unbound ailments support": {
    "ids": [
-    "explicit.indexable_support_36"
+    "explicit.effect_880096186"
+   ]
+  },
+  "socketed gems are supported by level # volley support": {
+   "ids": [
+    "explicit.effect_3022937704"
    ]
   },
   "socketed gems chain # additional times": {
@@ -3237,6 +5009,26 @@
     "explicit.stat_2813626504"
    ]
   },
+  "suffix modifiers cannot be changed": {
+   "ids": [
+    "explicit.stat_3464137628"
+   ]
+  },
+  "take no extra damage from critical strikes if energy shield recharge started recently": {
+   "ids": [
+    "explicit.stat_3753680856"
+   ]
+  },
+  "totems gain #% to all elemental resistances": {
+   "ids": [
+    "explicit.stat_1809006367"
+   ]
+  },
+  "transfiguration of mind": {
+   "ids": [
+    "explicit.stat_2571899044"
+   ]
+  },
   "trigger level # ghostly artillery when you attack with this weapon": {
    "ids": [
     "explicit.stat_1273709603"
@@ -3252,6 +5044,11 @@
     "explicit.stat_1643688236"
    ]
   },
+  "unaffected by chill": {
+   "ids": [
+    "explicit.stat_937372143"
+   ]
+  },
   "unaffected by chilled ground": {
    "ids": [
     "explicit.stat_3653191834"
@@ -3260,6 +5057,21 @@
   "unaffected by desecrated ground": {
    "ids": [
     "explicit.stat_4004298002"
+   ]
+  },
+  "unaffected by ignite": {
+   "ids": [
+    "explicit.stat_2635869389"
+   ]
+  },
+  "unaffected by poison": {
+   "ids": [
+    "explicit.stat_1953432004"
+   ]
+  },
+  "unaffected by shock": {
+   "ids": [
+    "explicit.stat_1473289174"
    ]
   },
   "unaffected by shocked ground": {
@@ -3308,9 +5120,19 @@
     "explicit.stat_1818622832"
    ]
   },
+  "you are affected by delirium fog": {
+   "ids": [
+    "explicit.stat_1248307887"
+   ]
+  },
   "you are immune to ailments while focused": {
    "ids": [
     "explicit.stat_1766730250"
+   ]
+  },
+  "you can have two offerings of different types": {
+   "ids": [
+    "explicit.stat_3639765866"
    ]
   },
   "you gain onslaught for # seconds when hit": {
@@ -3371,6 +5193,16 @@
   "your hits inflict decay, dealing # chaos damage per second for # seconds": {
    "ids": [
     "explicit.stat_3322709337"
+   ]
+  },
+  "your linked targets deal #% increased damage": {
+   "ids": [
+    "explicit.stat_2670735758"
+   ]
+  },
+  "your physical damage can ignite during effect": {
+   "ids": [
+    "explicit.stat_3914001710"
    ]
   },
   "your warcries open chests": {
