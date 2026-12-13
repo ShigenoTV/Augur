@@ -24,7 +24,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  # Seules les PR annulent leur CI précédente : une relance manuelle sur main
+  # (workflow_dispatch, faite par release.yml) ne doit jamais annuler la CI du
+  # push, sinon son « Prêt à fusionner » finit en échec (release v0.1.59).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APP_DIR: apps/desktop            # application Tauri (src-tauri dedans)
