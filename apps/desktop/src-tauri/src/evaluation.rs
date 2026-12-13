@@ -422,7 +422,9 @@ Implicits: 0
 
     #[test]
     fn sort_generique_approximatif() {
-        let b = build(r#"<Gem nameSpec="Fireball" skillId="FireballPlayer" level="20"/>"#);
+        // Ball Lightning : formule générique, pas concordante avec PoB (cadence de touche).
+        let b =
+            build(r#"<Gem nameSpec="Ball Lightning" skillId="BallLightningPlayer" level="20"/>"#);
         let d = evaluate(Some(&b), &baguette()).unwrap();
         assert_eq!(d.support, SupportLevel::Approximate);
         assert!(
