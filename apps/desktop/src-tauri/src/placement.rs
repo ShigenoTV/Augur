@@ -36,6 +36,47 @@ pub fn keep_inside(pos: (f64, f64), panel: (f64, f64), screen: Rect) -> (f64, f6
     (pos.0.clamp(screen.x, max_x), pos.1.clamp(screen.y, max_y))
 }
 
+/// Bornes de la fenêtre de l'overlay, en pixels CSS.
+const FIT_MIN: (f64, f64) = (200.0, 80.0);
+const FIT_MAX: (f64, f64) = (720.0, 1200.0);
+
+/// Taille de l'overlay en pixels physiques, pour un panneau de `css` pixels CSS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FittedSize {
+    pub width: u32,
+    pub height: u32,
+    /// La hauteur a été limitée à celle de l'écran : le panneau défile.
+    pub clamped: bool,
+}
+
+/// Taille de fenêtre qui contient tout le panneau : arrondie vers le haut en
+/// pixels physiques (jamais une fraction de pixel trop petite), hauteur
+/// limitée à celle de l'écran (`screen_height`, pixels physiques).
+pub fn fit_size(css: (f64, f64), scale: f64, screen_height: Option<f64>) -> FittedSize {
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
+    let w = css.0.clamp(FIT_MIN.0, FIT_MAX.0);
+    let h = css.1.clamp(FIT_MIN.1, FIT_MAX.1);
+    // Marge d'un dixième de pixel : absorbe les écarts de calcul flottant.
+    let width = (w * scale - 0.1).ceil().max(1.0);
+    let mut height = (h * scale - 0.1).ceil().max(1.0);
+    let mut clamped = css.1 > FIT_MAX.1;
+    if let Some(max) = screen_height.filter(|m| *m > 0.0)
+        && height > max
+    {
+        height = max.floor();
+        clamped = true;
+    }
+    FittedSize {
+        width: width as u32,
+        height: height as u32,
+        clamped,
+    }
+}
+
 /// Place d'un bandeau centré en haut de l'écran, à `margin` du bord.
 pub fn top_center(width: f64, screen: Rect, margin: f64) -> (f64, f64) {
     let x = screen.x + ((screen.width - width) / 2.0).max(0.0);
@@ -61,6 +102,29 @@ pub fn should_dismiss(anchor: (f64, f64), cursor: (f64, f64), panel: Rect) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fit_arrondit_vers_le_haut_en_pixels_physiques() {
+        // 780,9 px CSS à 125 % = 976,125 px : il faut 977, pas 976.
+        let f = fit_size((360.0, 780.9), 1.25, None);
+        assert_eq!((f.width, f.height, f.clamped), (450, 977, false));
+        assert_eq!(fit_size((360.0, 400.0), 1.0, None).height, 400);
+        assert_eq!(fit_size((360.0, 400.2), 1.0, None).height, 401);
+    }
+
+    #[test]
+    fn fit_reste_dans_l_ecran() {
+        let f = fit_size((360.0, 1100.0), 1.0, Some(1040.0));
+        assert_eq!((f.height, f.clamped), (1040, true));
+        assert_eq!(
+            fit_size((50.0, 10.0), 1.0, None),
+            FittedSize {
+                width: 200,
+                height: 80,
+                clamped: false
+            }
+        );
+    }
 
     const SCREEN: Rect = Rect {
         x: 0.0,
