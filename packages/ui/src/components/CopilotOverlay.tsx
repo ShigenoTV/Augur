@@ -34,10 +34,10 @@ export interface CopilotOverlayProps {
 
 const defaultHotkeys = { close: "Échap", upgradeSearch: "Alt+U" };
 
-/** Uniques et rares : cotés sur le trade à la demande. */
+/** Uniques, rares et objets normaux : cotés sur le trade à la demande. */
 function tradable(state: CopilotView): boolean {
   if (state.status !== "ready" && state.status !== "noCharacter") return false;
-  return state.item.rarity === "unique" || state.item.rarity === "rare";
+  return state.item.rarity === "unique" || state.item.rarity === "rare" || state.item.rarity === "normal";
 }
 
 function Shell({ children, compact, className }: { children: React.ReactNode; compact?: boolean; className?: string }) {

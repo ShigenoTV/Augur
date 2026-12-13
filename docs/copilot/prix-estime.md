@@ -55,7 +55,7 @@ officiel de GGG ; poe.ninja ne sert plus que de secours. PoE 1 reste sur poe.nin
 - `apps/desktop/src-tauri/src/poe2_price.rs` télécharge une page à la demande et la garde
   30 minutes : relire des objets de la même famille ne refait aucune requête.
 
-## Cote trade (uniques et rares)
+## Cote trade (uniques, rares et objets normaux)
 
 Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exchange 2 ».
 
@@ -66,7 +66,11 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   s'arrête et affiche l'attente demandée par GGG. Aucune requête n'est faite sans appui du joueur.
 - Recherche : l'unique par son nom et sa base ; le rare par sa base et ses mods explicites à au
   moins 80 % de leur valeur (même règle que la recherche de l'objet cible). Les mods que le trade
-  ne sait pas chercher sont comptés et signalés sous l'overlay.
+  ne sait pas chercher sont comptés et signalés sous l'overlay. L'objet normal (blanc, demande de
+  Max du 13/12/2026) par sa base seule : rareté normale, niveau d'objet au moins égal, qualité au
+  moins égale s'il en a, même état de corruption, sans filtre de mod (les implicites sont ceux de
+  la base). Le prix affiché est suivi de « Objet normal : cote de la base seule, à prendre comme un
+  ordre d'idée » : beaucoup de bases s'affichent au prix plancher.
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.

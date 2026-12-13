@@ -10,7 +10,7 @@ import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
 import type { TargetProgress, TradePriceCheck } from "../bridge";
-import { EVALUATING_DELAY_MS, runCopilot, tradable } from "./copilot";
+import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, runCopilot, tradable } from "./copilot";
 
 /** Épingle l'overlay : il reste ouvert et à sa place jusqu'à Échap. */
 function PinButton({ pinned, compact, onToggle }: { pinned: boolean; compact: boolean; onToggle: () => void }) {
@@ -154,7 +154,11 @@ function Overlay() {
           ...v,
           price: r.price ?? undefined,
           pricing: r.price ? "done" : "unpriced",
-          priceNote: r.price ? undefined : t("Aucune annonce comparable en ligne."),
+          priceNote: r.price
+            ? v.item.rarity === "normal"
+              ? t(NOTE_BASE_NORMALE)
+              : undefined
+            : t("Aucune annonce comparable en ligne."),
         });
       })
       .catch((error: unknown) => {

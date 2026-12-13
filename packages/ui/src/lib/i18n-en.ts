@@ -927,6 +927,8 @@ export const EN: Record<string, string> = {
   "Recherche ouverte dans ton navigateur (défense seule) : {stats}":
     "Search opened in your browser (defence only): {stats}",
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
+  "Objet normal : cote de la base seule, à prendre comme un ordre d'idée.":
+    "Normal item: base-only price, a rough idea at best.",
   "recherche élargie : au moins {min} mods sur {total}": "wider search: at least {min} of {total} mods",
   "recherche élargie : au moins {min} mods sur {total}, toutes les bases":
     "wider search: at least {min} of {total} mods, any base",
