@@ -235,13 +235,14 @@ dependencies = [
 
 [[package]]
 name = "augur-desktop"
-version = "0.1.54"
+version = "0.1.56"
 dependencies = [
  "arboard",
  "augur-contracts",
  "augur-ratelimit",
  "log",
  "pob-poe1",
+ "pob-poe2",
  "poe2-core",
  "reqwest",
  "rusqlite",
@@ -2880,6 +2881,19 @@ dependencies = [
 
 [[package]]
 name = "pob-poe1"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "mlua",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pob-poe2"
 version = "0.1.0"
 dependencies = [
  "flate2",

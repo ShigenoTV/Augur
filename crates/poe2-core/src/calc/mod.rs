@@ -67,6 +67,10 @@ impl GenreCompetence {
     }
 }
 
+fn un() -> f64 {
+    1.0
+}
+
 fn cent() -> f64 {
     100.0
 }
@@ -113,6 +117,20 @@ pub struct Competence {
     /// ou 1 s par convention).
     #[serde(default)]
     pub cadence_fixe: bool,
+    /// Temps de recharge d'une compétence lancée, en secondes : la cadence ne
+    /// dépasse pas une utilisation par recharge, arrondie au tick serveur
+    /// (33 ms) sauf avec plusieurs utilisations stockées.
+    #[serde(default)]
+    pub temps_recharge: Option<f64>,
+    #[serde(default)]
+    pub recharge_non_arrondie: bool,
+    /// Arbalète : carreaux par chargement et temps de rechargement de base (s),
+    /// accéléré par la vitesse d'attaque et `rechargement_more` (%).
+    #[serde(default)]
+    pub munitions: Option<Munitions>,
+    /// Coups par attaque (2 quand les deux armes frappent ensemble).
+    #[serde(default = "un")]
+    pub coups_par_attaque: f64,
     /// Dégâts dans le temps de base de la compétence, par seconde et par type
     /// (RePoE `base_<type>_damage_to_deal_per_minute` / 60). Un seul effet
     /// actif à la fois est supposé : ils ne dépendent pas de la cadence.
@@ -122,6 +140,15 @@ pub struct Competence {
     /// (Contagion, Tornado : `spell_damage_modifiers_apply_to_skill_dot`).
     #[serde(default)]
     pub dot_sort: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Munitions {
+    pub carreaux: f64,
+    pub rechargement: f64,
+    #[serde(default)]
+    pub rechargement_more: f64,
 }
 
 /// Effet d'une infusion consommée (Arc : « 200% more damage » et « Chain 6

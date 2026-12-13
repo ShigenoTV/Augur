@@ -178,6 +178,9 @@ export function DeltaPanel({ delta, price, exaltedPerDivine, compact = false }: 
             {formatSignedPercent(tete.ratio)}
             <span className="self-end pb-1 text-sm font-medium text-text-muted">{nomTete}</span>
           </p>
+          {delta.skill && (
+            <p className="truncate text-2xs text-text-subtle">{t("DPS de {competence}", { competence: delta.skill })}</p>
+          )}
         </div>
         {perEx !== undefined && (
           <div className="text-right">

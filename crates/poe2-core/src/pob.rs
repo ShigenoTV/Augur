@@ -123,6 +123,9 @@ pub struct BuildPob {
     /// Jeu d'armes retenu (1 à 3). Ses armes sont rangées en « Weapon 1 » et
     /// « Weapon 2 », celles des autres jeux en « … Swap » ou « … Set 3 ».
     pub jeu_armes: u8,
+    /// La compétence principale a été choisie par le joueur dans Augur
+    /// ([`BuildPob::imposer_competence`]) : elle est comparée telle quelle.
+    pub principale_imposee: bool,
 }
 
 impl BuildPob {
@@ -135,6 +138,37 @@ impl BuildPob {
             return None;
         }
         actives.nth(self.gemme_principale.min(n - 1))
+    }
+
+    /// Gemmes actives des groupes activés : (groupe, rang parmi les actives du
+    /// groupe, gemme), dans l'ordre de PoB.
+    pub fn competences(&self) -> Vec<(usize, usize, &GemmePob)> {
+        self.groupes
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| g.actif)
+            .flat_map(|(i, g)| {
+                g.actives()
+                    .enumerate()
+                    .filter(|(_, gemme)| gemme.active)
+                    .map(move |(k, gemme)| (i, k, gemme))
+            })
+            .collect()
+    }
+
+    /// Compétence choisie par le joueur : elle devient la principale et sera
+    /// comparée telle quelle. `false` si le groupe ou la gemme n'existe pas.
+    pub fn imposer_competence(&mut self, groupe: usize, gemme: usize) -> bool {
+        let existe = self
+            .groupes
+            .get(groupe)
+            .is_some_and(|g| g.actives().count() > gemme);
+        if existe {
+            self.groupe_principal = Some(groupe);
+            self.gemme_principale = gemme;
+            self.principale_imposee = true;
+        }
+        existe
     }
 
     /// Supports du groupe principal.
@@ -324,6 +358,7 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         version_arbre,
         stats,
         jeu_armes,
+        principale_imposee: false,
     })
 }
 

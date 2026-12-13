@@ -363,3 +363,33 @@ def test_second_effet_secondaire_et_mecaniques_a_part() -> None:
     assert raisons["HeraldPlayer"] == "dégâts tirés de l'overkill"
     assert raisons["AuraPlayer"].startswith("pas de dégâts propres")
     assert set(raisons) == {"HeraldPlayer", "AuraPlayer"}
+
+
+def test_compatibilite_des_supports() -> None:
+    skills = {
+        "SupportHourglassPlayer": {
+            "is_support": True,
+            "static": {"cooldown": 10000, "stored_uses": 1},
+            "support_gem": {"allowed_types": ["Spell", "Attack", "OR"], "added_types": ["Cooldown"],
+                            "excluded_types": None, "supports_gems_only": False},
+        },
+        "SupportMetaCastOnMeleeKillPlayer": {
+            "is_support": True,
+            "static": {"cooldown": 200},
+            "support_gem": {"allowed_types": ["Melee"]},
+        },
+        "SupportAmalgamPlayer": {
+            "is_support": True,
+            "static": {"cooldown": 6000, "stored_uses": 3},
+            "support_gem": {"allowed_types": ["Projectile"]},
+        },
+        "FireballPlayer": {"active_skill": {"types": ["Spell"]}},
+    }
+    c = eb.compatibilite(skills)
+    assert c["SupportHourglassPlayer"] == {
+        "requis": ["Spell", "Attack", "OR"], "ajoutes": ["Cooldown"], "recharge": 10.0,
+    }
+    # Méta-gemme : sa recharge est celle du déclenchement, pas de la compétence.
+    assert "recharge" not in c["SupportMetaCastOnMeleeKillPlayer"]
+    assert c["SupportAmalgamPlayer"]["recharge_non_arrondie"] is True
+    assert "FireballPlayer" not in c
