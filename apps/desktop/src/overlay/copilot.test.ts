@@ -73,7 +73,8 @@ describe("runCopilot", () => {
   it("objet normal sans cote automatique : cote trade proposée", async () => {
     const ceinture = { ...fixtures.rareBow, rarity: "normal" as const, name: null, baseType: "Utility Belt" };
     expect(tradable(ceinture)).toBe(true);
-    expect(tradable({ ...ceinture, rarity: "magic" })).toBe(false);
+    expect(tradable({ ...ceinture, rarity: "magic" })).toBe(true);
+    expect(tradable({ ...ceinture, rarity: "currency" })).toBe(false);
     const final = await runCopilot(
       ceinture,
       deps({ price: async () => Promise.reject({ code: "unsupported", message: "Pas de cote", retryAfterMs: null }) }),

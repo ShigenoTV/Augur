@@ -248,13 +248,18 @@ pub fn arrondi(v: f64) -> f64 {
 /// Annonces lues au plus par cote (une seule requête `fetch`).
 pub const ANNONCES_MAX: usize = 10;
 
-/// Recherche de trade d'objets comparables : l'unique par son nom, le rare par sa base et ses mods
-/// explicites à au moins 80 % de leur valeur, l'objet normal par sa base (même niveau d'objet ou
-/// plus, même état de corruption). `None` : objet que le trade ne sait pas comparer (magique,
-/// unique non identifié, rare sans mod reconnu).
+/// Recherche de trade d'objets comparables, pour toutes les raretés d'équipement : l'unique par son
+/// nom, le rare et le magique par leur base et leurs mods explicites à au moins 80 % de leur valeur,
+/// l'objet normal et l'objet non identifié par leur base (même niveau d'objet ou plus, même état de
+/// corruption). `None` : objet que le trade ne sait pas comparer (monnaie, gemme, rare sans mod
+/// reconnu, magique dont ni la base ni la catégorie ne sont connues).
 pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
-    if objet.rarete == Rarete::Normal {
-        return recherche_normal(objet);
+    match objet.rarete {
+        Rarete::Normal => return recherche_base(objet, "normal"),
+        Rarete::Rare if objet.non_identifie => return recherche_base(objet, "rare"),
+        Rarete::Unique if objet.non_identifie => return recherche_base(objet, "unique"),
+        Rarete::Magique => return recherche_magique(objet),
+        _ => {}
     }
     let o = match objet.rarete {
         Rarete::Unique => ObjetCible {
@@ -285,23 +290,37 @@ pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
     (o.unique.is_some() || !r.filtres.is_empty()).then_some(r)
 }
 
-/// Objet normal (blanc) : seule sa base compte. Les implicites sont ceux de la base, inutile de
-/// les chercher ; le niveau d'objet (paliers de mods accessibles au craft) sert de plancher, comme
-/// la qualité quand l'objet en a.
-fn recherche_normal(objet: &Objet) -> Option<RechercheAchat> {
+/// Objet normal (blanc) ou non identifié : seule sa base compte. Les implicites sont ceux de la
+/// base, inutile de les chercher ; le niveau d'objet (paliers de mods accessibles) sert de plancher,
+/// sauf pour un unique (ses mods ne dépendent pas du niveau d'objet), comme la qualité quand
+/// l'objet en a.
+fn recherche_base(objet: &Objet, rarete: &str) -> Option<RechercheAchat> {
     let base = objet.base.trim();
     if base.is_empty() || empilable(objet) {
         return None;
     }
     let mut types = serde_json::Map::new();
-    types.insert("rarity".into(), serde_json::json!({ "option": "normal" }));
-    if let Some(ilvl) = objet.niveau_objet.filter(|n| *n > 0) {
+    types.insert("rarity".into(), serde_json::json!({ "option": rarete }));
+    if rarete != "unique"
+        && let Some(ilvl) = objet.niveau_objet.filter(|n| *n > 0)
+    {
         types.insert("ilvl".into(), serde_json::json!({ "min": ilvl }));
     }
     if let Some(q) = objet.qualite.filter(|q| *q > 0) {
         types.insert("quality".into(), serde_json::json!({ "min": q }));
     }
     let corrompu = if objet.corrompu { "true" } else { "false" };
+    let mut divers = serde_json::Map::new();
+    divers.insert(
+        "corrupted".into(),
+        serde_json::json!({ "option": corrompu }),
+    );
+    if objet.non_identifie {
+        divers.insert(
+            "identified".into(),
+            serde_json::json!({ "option": "false" }),
+        );
+    }
     Some(RechercheAchat {
         base_nom: base.to_string(),
         requete: serde_json::json!({
@@ -310,7 +329,7 @@ fn recherche_normal(objet: &Objet) -> Option<RechercheAchat> {
                 "type": base,
                 "filters": {
                     "type_filters": { "filters": types },
-                    "misc_filters": { "filters": { "corrupted": { "option": corrompu } } },
+                    "misc_filters": { "filters": divers },
                 },
             },
             "sort": { "price": "asc" },
@@ -318,6 +337,65 @@ fn recherche_normal(objet: &Objet) -> Option<RechercheAchat> {
         filtres: Vec::new(),
         ignorees: Vec::new(),
     })
+}
+
+/// Type de base d'un objet magique, dont le nom porte préfixe et suffixe (« Glowing Amber Amulet
+/// of the Wind ») : le plus long nom de base connu contenu dans son nom.
+fn base_magique(objet: &Objet) -> Option<String> {
+    crate::forge::atelier::bases()
+        .ok()?
+        .into_iter()
+        .map(|b| b.nom)
+        .filter(|n| objet.base.contains(n.as_str()))
+        .max_by_key(String::len)
+}
+
+/// Objet magique : sa base (ou, base inconnue, sa catégorie) et ses mods explicites à au moins
+/// 80 % de leur valeur, même état de corruption. Sans mod reconnu, la base seule.
+fn recherche_magique(objet: &Objet) -> Option<RechercheAchat> {
+    if objet.non_identifie {
+        return None;
+    }
+    let base = base_magique(objet);
+    let categorie = objet
+        .classe
+        .as_deref()
+        .and_then(crate::comparaison::recherche::categorie);
+    if base.is_none() && categorie.is_none() {
+        return None;
+    }
+    let o = ObjetCible {
+        emplacement: String::new(),
+        unique: None,
+        base: base.clone(),
+        lignes: objet
+            .mods
+            .iter()
+            .filter(|m| matches!(m.genre, GenreMod::Explicite | GenreMod::Fracture))
+            .map(|m| m.texte.clone())
+            .collect(),
+    };
+    let mut r = achat::recherche_objet_cible(&o, false);
+    let q = &mut r.requete["query"];
+    if r.filtres.is_empty()
+        && let Some(q) = q.as_object_mut()
+    {
+        q.remove("stats");
+    }
+    if base.is_none()
+        && let Some(q) = q.as_object_mut()
+    {
+        q.remove("type");
+    }
+    let types = &mut q["filters"]["type_filters"]["filters"];
+    types["rarity"] = serde_json::json!({ "option": "magic" });
+    if base.is_none() {
+        types["category"] = serde_json::json!({ "option": categorie });
+    }
+    let corrompu = if objet.corrompu { "true" } else { "false" };
+    q["filters"]["misc_filters"]["filters"]["corrupted"] =
+        serde_json::json!({ "option": corrompu });
+    Some(r)
 }
 
 /// Élargissement d'une recherche de trade de rare, quand la précédente n'a
@@ -536,7 +614,32 @@ mod tests {
         let r = recherche_trade(&corpus("rare-bague-avance.txt")).unwrap();
         assert!(!r.filtres.is_empty());
         assert_eq!(r.requete["sort"]["price"], "asc");
-        assert!(recherche_trade(&corpus("magique-amulette.txt")).is_none());
+        // Objet magique : base retrouvée dans le nom, mods explicites, rareté magique.
+        let m = recherche_trade(&corpus("magique-amulette.txt")).unwrap();
+        let q = &m.requete["query"];
+        assert_eq!(q["type"], "Amber Amulet");
+        assert_eq!(
+            q["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "magic"
+        );
+        assert_eq!(
+            q["filters"]["misc_filters"]["filters"]["corrupted"]["option"],
+            "false"
+        );
+        assert!(!m.filtres.is_empty(), "{:?}", m.ignorees);
+        // Non identifié : la base, le niveau d'objet, « non identifié ».
+        let r = recherche_trade(&corpus("rare-non-identifie.txt")).unwrap();
+        let q = &r.requete["query"];
+        assert_eq!(q["type"], "Votive Raiment");
+        assert_eq!(
+            q["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "rare"
+        );
+        assert_eq!(q["filters"]["type_filters"]["filters"]["ilvl"]["min"], 82);
+        assert_eq!(
+            q["filters"]["misc_filters"]["filters"]["identified"]["option"],
+            "false"
+        );
         // Objet normal : sa base, son niveau d'objet en plancher, pas de mods.
         let n = recherche_trade(&parser(CEINTURE_NORMALE).unwrap()).unwrap();
         let q = &n.requete["query"];
@@ -558,7 +661,6 @@ mod tests {
             bouclier.requete["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
             "normal"
         );
-        assert!(recherche_trade(&corpus("rare-non-identifie.txt")).is_none());
         assert!(recherche_trade(&corpus("devise.txt")).is_none());
     }
 
