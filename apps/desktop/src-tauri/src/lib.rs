@@ -38,6 +38,7 @@ pub mod placement;
 mod poe1_calc;
 mod poe1_items;
 mod poe1_stash;
+mod poe2_calc;
 mod poe2_exchange;
 mod poe2_price;
 mod secret;
@@ -107,6 +108,7 @@ pub fn run() {
         .manage(poe2_exchange::Poe2Exchange::default())
         .manage(trade_price::TradeBudget::default())
         .manage(poe1_calc::Poe1Calc::default())
+        .manage(poe2_calc::Poe2Calc::default())
         .invoke_handler(tauri::generate_handler![
             commands::parse_clipboard_item,
             commands::get_overlay_state,
@@ -209,9 +211,10 @@ pub fn run() {
             // Avant le Ledger et le suivi de Client.txt, qui dépendent du jeu actif.
             game::set_active(handle.state::<settings::SettingsStore>().get().game);
             app.manage(character::CharacterState::load(handle));
-            // PoB PoE 1 met quelques secondes à démarrer : prêt avant le premier Ctrl+C.
-            if game::active() == game::Game::Poe1 {
-                poe1_calc::prechauffer(handle);
+            // Path of Building met quelques secondes à démarrer : prêt avant le premier Ctrl+C.
+            match game::active() {
+                game::Game::Poe1 => poe1_calc::prechauffer(handle),
+                game::Game::Poe2 => poe2_calc::prechauffer(handle),
             }
             app.manage(ledger::LedgerState::open(handle));
             app.manage(poe1_stash::Poe1Stash::load(handle));

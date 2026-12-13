@@ -196,8 +196,9 @@ pub fn set_game(
     })?;
     crate::game::set_active(game);
     log::info!("jeu actif : {}", game.label());
-    if game == crate::game::Game::Poe1 {
-        crate::poe1_calc::prechauffer(&app);
+    match game {
+        crate::game::Game::Poe1 => crate::poe1_calc::prechauffer(&app),
+        crate::game::Game::Poe2 => crate::poe2_calc::prechauffer(&app),
     }
     let _ = app.emit(crate::game::EVENT_CHANGED, game);
     Ok(settings)
@@ -564,8 +565,9 @@ pub fn import_pob_code(
     code: String,
 ) -> Result<crate::character::CharacterInfo, AppError> {
     let info = crate::character::import(&app, &code).map_err(internal)?;
-    if crate::game::active() == crate::game::Game::Poe1 {
-        crate::poe1_calc::prechauffer(&app);
+    match crate::game::active() {
+        crate::game::Game::Poe1 => crate::poe1_calc::prechauffer(&app),
+        crate::game::Game::Poe2 => crate::poe2_calc::prechauffer(&app),
     }
     Ok(info)
 }
@@ -770,15 +772,29 @@ pub fn set_upgrade_search_target(
         })
 }
 
-/// Gain de DPS de l'objet pour le personnage importé (calcul local).
+/// Gain de DPS de l'objet pour le personnage importé : Path of Building PoE 2
+/// embarqué, sinon le moteur d'Augur.
 #[tauri::command]
-pub fn evaluate_item(
-    character: State<'_, crate::character::CharacterState>,
+pub async fn evaluate_item(
+    app: AppHandle,
     item: ParsedItem,
 ) -> Result<crate::contracts::ItemDelta, AppError> {
+    tauri::async_runtime::spawn_blocking(move || evaluer_objet(&app, &item))
+        .await
+        .map_err(|e| app_error(crate::contracts::ErrorCode::Internal, e.to_string()))?
+}
+
+fn evaluer_objet(
+    app: &AppHandle,
+    item: &ParsedItem,
+) -> Result<crate::contracts::ItemDelta, AppError> {
+    if let Some(d) = crate::poe2_calc::evaluer(app, item) {
+        return Ok(d);
+    }
+    let character = app.state::<crate::character::CharacterState>();
     character
-        .with_build(|b| crate::evaluation::evaluate(Some(b), &item))
-        .unwrap_or_else(|| crate::evaluation::evaluate(None, &item))
+        .with_build(|b| crate::evaluation::evaluate(Some(b), item))
+        .unwrap_or_else(|| crate::evaluation::evaluate(None, item))
 }
 
 /// Prix estimé de l'objet copié (cote poe.ninja des objets empilables).
