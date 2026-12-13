@@ -258,6 +258,9 @@ pub(crate) fn lignes_objet(o: &ObjetPob) -> Vec<&str> {
 struct Accumulateur {
     mods: Vec<Modificateur>,
     niveaux: Niveaux,
+    /// Temps de recharge imposé par un support (le plus long).
+    recharge: Option<f64>,
+    recharge_non_arrondie: bool,
 }
 
 impl Accumulateur {
@@ -266,6 +269,9 @@ impl Accumulateur {
         match traduire(ligne, source) {
             Traduction::Mods(v) => self.mods.extend(v),
             Traduction::Niveaux(n) => self.niveaux.ajouter(&n),
+            Traduction::Recharge(t) => {
+                self.recharge = Some(self.recharge.map_or(t, |r| r.max(t)));
+            }
             Traduction::NonTraduite => return true,
             Traduction::SansEffet => {}
         }
@@ -379,8 +385,22 @@ fn modeliser(
         }
     }
 
+    let mut nb_supports = 0;
     if let Some(gr) = build.groupes.get(groupe) {
-        for s in gr.supports() {
+        let liste: Vec<_> = gr.supports().collect();
+        let ids: Vec<&str> = liste.iter().map(|s| s.skill_id.as_str()).collect();
+        let compatibles = donnees.supports_compatibles(active, &ids);
+        nb_supports = compatibles.iter().filter(|ok| **ok).count();
+        // Un support incompatible avec la compétence ne fait rien en jeu.
+        for (s, _) in liste.into_iter().zip(compatibles).filter(|(_, ok)| *ok) {
+            if let Some(c) = donnees.compatibilite.get(&s.skill_id) {
+                if let Some(t) = c.recharge {
+                    if acc.recharge.is_none_or(|r| t > r) {
+                        acc.recharge = Some(t);
+                        acc.recharge_non_arrondie = c.recharge_non_arrondie;
+                    }
+                }
+            }
             let source = format!("Support : {}", s.nom);
             match donnees.supports.get(&s.skill_id) {
                 Some(lignes) => {
@@ -397,7 +417,13 @@ fn modeliser(
         }
     }
 
-    rapport.formule_generique = !active.verifiee;
+    // Formule générique : signalée sauf si le banc de simulation la trouve
+    // conforme à Path of Building PoE 2.
+    let id = donnees
+        .alias
+        .get(&gemme.skill_id)
+        .unwrap_or(&gemme.skill_id);
+    rapport.formule_generique = !active.verifiee && !donnees::concordantes().contains(id);
     rapport.cadence_supposee = active.declenche.then_some(active.temps_incantation);
     rapport.minion_relatif = active.est_minion();
     let bonus = if active.est_minion() {
@@ -407,6 +433,7 @@ fn modeliser(
     } else {
         acc.niveaux.pour_sort(&active.elements())
     };
+    let bonus = bonus + acc.niveaux.des_supports(&active.elements(), nb_supports);
     let niveau_voulu = gemme.niveau as i32 + bonus;
     let (niveau, data) = active
         .niveau(niveau_voulu)
@@ -414,6 +441,8 @@ fn modeliser(
     let nom = format!("{} (niveau {niveau})", active.nom);
     let dot = data.dot();
     rapport.dot_suppose = !dot.is_empty();
+    let mut deux_coups = false;
+    let mut bonus_deux_armes: Vec<Modificateur> = Vec::new();
     let competence = if active.est_minion() {
         Competence {
             nom: format!("{} (minions, niveau {})", active.nom, (2 * niveau).min(100)),
@@ -433,6 +462,10 @@ fn modeliser(
             chaines_par_qualite: 0.0,
             infusion: None,
             cadence_fixe: false,
+            temps_recharge: None,
+            recharge_non_arrondie: false,
+            munitions: None,
+            coups_par_attaque: 1.0,
             dot: Default::default(),
             dot_sort: false,
         }
@@ -440,7 +473,30 @@ fn modeliser(
         // La main droite d'abord ; avec deux armes, les attaques alternent.
         let a = match armes {
             [Some(a), Some(b)] => {
-                rapport.double_arme = true;
+                // Règles du jeu par compétence : les deux armes frappent ensemble ou
+                // les attaques alternent, avec leurs dégâts et vitesse « more ». Seule
+                // la moyenne des critiques de deux armes différentes reste approchée.
+                rapport.double_arme = (a.critique - b.critique).abs() > 1e-9;
+                if let Some(r) = &active.deux_armes {
+                    deux_coups = r.deux_coups;
+                    let source = format!("Deux armes : {}", active.nom);
+                    if let Some(v) = r.degats_more {
+                        bonus_deux_armes.push(Modificateur::new(
+                            crate::calc::stats::DAMAGE,
+                            crate::calc::modifier::TypeModificateur::More,
+                            v,
+                            source.clone(),
+                        ));
+                    }
+                    if let Some(v) = r.vitesse_more {
+                        bonus_deux_armes.push(Modificateur::new(
+                            crate::calc::stats::ATTACK_SPEED,
+                            crate::calc::modifier::TypeModificateur::More,
+                            v,
+                            source,
+                        ));
+                    }
+                }
                 arme::double(&a, &b)
             }
             [Some(a), None] => a,
@@ -470,6 +526,17 @@ fn modeliser(
             chaines_par_qualite: 0.0,
             infusion: None,
             cadence_fixe: false,
+            temps_recharge: active.temps_recharge,
+            recharge_non_arrondie: active.utilisations_stockees.is_some_and(|u| u > 1),
+            munitions: match (active.carreaux, a.rechargement) {
+                (Some(carreaux), Some(rechargement)) => Some(calc::Munitions {
+                    carreaux,
+                    rechargement,
+                    rechargement_more: active.rechargement_more.unwrap_or(0.0),
+                }),
+                _ => None,
+            },
+            coups_par_attaque: if deux_coups { 2.0 } else { 1.0 },
             dot,
             dot_sort: active.dot_sort,
         }
@@ -494,11 +561,23 @@ fn modeliser(
             // Cadence des dégâts secondaires (cri, aura, effet au sol) : celle
             // de la compétence, sans les mods de vitesse d'incantation.
             cadence_fixe: active.declenche || active.est_secondaire(),
+            temps_recharge: active.temps_recharge,
+            recharge_non_arrondie: active.utilisations_stockees.is_some_and(|u| u > 1),
+            munitions: None,
+            coups_par_attaque: 1.0,
             dot,
             dot_sort: active.dot_sort,
         }
     };
+    let mut competence = competence;
+    if let (Some(t), false) = (acc.recharge, active.est_minion()) {
+        if competence.temps_recharge.is_none_or(|r| t > r) {
+            competence.temps_recharge = Some(t);
+            competence.recharge_non_arrondie = acc.recharge_non_arrondie;
+        }
+    }
     let mut modificateurs = acc.mods;
+    modificateurs.extend(bonus_deux_armes);
     if !active.est_minion() {
         modificateurs.extend(data.ailments.iter().map(|(stat, kind, v)| {
             Modificateur::new(stat.clone(), *kind, *v, format!("Gemme : {}", active.nom))
@@ -607,6 +686,28 @@ pub fn chiffres(build: &BuildPob) -> Chiffres {
         approximatif: !rapport.complet() || !defense.etalonnee,
         defenses: defense.avant,
     }
+}
+
+/// Toutes les sorties du moteur pour la compétence comparée du build, avec le
+/// rapport de ce qui n'est pas compté. Sert au banc de simulation
+/// (`tools/simulation`), qui confronte le moteur à Path of Building PoE 2.
+pub fn simuler(build: &BuildPob) -> Result<(String, calc::Resultats, Rapport), ErreurComparaison> {
+    let mut rapport = Rapport::default();
+    let (groupe, gemme, supportee) = competence_comparee(build)
+        .ok_or_else(|| ErreurComparaison::Calcul("aucune compétence".into()))?;
+    if !supportee {
+        return Err(non_supportee(gemme));
+    }
+    let (perso, _) = modeliser(build, groupe, gemme, &[], None, &mut rapport)?;
+    let r = calc::calculer(&perso, &Conditions::default()).map_err(|e| {
+        ErreurComparaison::Calcul(
+            e.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(" ; "),
+        )
+    })?;
+    Ok((gemme.nom.clone(), r, rapport))
 }
 
 /// Compare un objet (classe du jeu, nom, lignes de mods telles qu'affichées)
@@ -977,6 +1078,75 @@ Implicits: 0
         .unwrap()
     }
 
+    /// Fireball liée aux supports donnés (identifiant, nom).
+    fn fireball_avec(supports: &[(&str, &str)]) -> (calc::Resultats, Rapport) {
+        let gemmes: String = supports
+            .iter()
+            .map(|(id, nom)| {
+                format!(r#"<Gem nameSpec="{nom}" skillId="{id}" level="20" quality="0"/>"#)
+            })
+            .collect();
+        let b = pob::lire_xml(&format!(
+            r#"<PathOfBuilding2><Build level="90" className="Sorceress" mainSocketGroup="1"/>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1">
+<Gem nameSpec="Fireball" skillId="FireballPlayer" level="20" quality="0"/>{gemmes}
+</Skill></SkillSet></Skills><Items activeItemSet="1"></Items></PathOfBuilding2>"#
+        ))
+        .unwrap();
+        let (_, r, rapport) = simuler(&b).unwrap();
+        (r, rapport)
+    }
+
+    #[test]
+    fn support_incompatible_sans_effet() {
+        // Fireball n'est pas « Cascadable » : Spell Cascade ne la supporte pas en jeu.
+        let (seule, _) = fireball_avec(&[]);
+        let (r, rapport) = fireball_avec(&[("SupportSpellCascadePlayer", "Spell Cascade")]);
+        assert_eq!(r.valeur("dps").unwrap(), seule.valeur("dps").unwrap());
+        assert!(rapport.supports_non_modelises.is_empty());
+        let g = donnees::gemmes();
+        let fb = &g.actives["FireballPlayer"];
+        assert_eq!(
+            g.supports_compatibles(
+                fb,
+                &["SupportSpellCascadePlayer", "SupportFireMasteryPlayer"]
+            ),
+            vec![false, true]
+        );
+    }
+
+    #[test]
+    fn supports_recharge_vitesse_et_niveaux() {
+        let (seule, _) = fireball_avec(&[]);
+        // Hourglass : 30 % more et une recharge de 10 s, arrondie au tick serveur.
+        let (r, rapport) = fireball_avec(&[("SupportHourglassPlayer", "Hourglass")]);
+        let attendu = 1.0
+            / ((10.0 / crate::calc::offense::TICK_SERVEUR).ceil()
+                * crate::calc::offense::TICK_SERVEUR);
+        assert!(
+            (r.valeur("incantations_par_seconde").unwrap() - attendu).abs() < 1e-9,
+            "{r:?}"
+        );
+        assert!(
+            (r.valeur("coup_moyen").unwrap() / seule.valeur("coup_moyen").unwrap() - 1.3).abs()
+                < 1e-6
+        );
+        assert!(rapport.supports_non_modelises.is_empty(), "{rapport:?}");
+        // Multishot : 20 % less Skill Speed, valable pour les sorts.
+        let (r, _) = fireball_avec(&[("SupportMultishotPlayer", "Multishot I")]);
+        let ratio = r.valeur("incantations_par_seconde").unwrap()
+            / seule.valeur("incantations_par_seconde").unwrap();
+        assert!((ratio - 0.8).abs() < 1e-9, "{ratio}");
+        // Fire Mastery : +1 niveau aux compétences de feu supportées.
+        let (r, _) = fireball_avec(&[("SupportFireMasteryPlayer", "Fire Mastery")]);
+        assert!(r.valeur("coup_moyen").unwrap() > seule.valeur("coup_moyen").unwrap());
+        let (r2, _) = fireball_avec(&[("SupportUhtredExodusPlayer", "Uhtred's Exodus")]);
+        assert!(
+            r2.valeur("coup_moyen").unwrap() > r.valeur("coup_moyen").unwrap(),
+            "+3 niveaux s'il est le seul support"
+        );
+    }
+
     #[test]
     fn calcule_un_sort_quelconque_par_la_formule_generique() {
         let b = build_sort("Fireball", "FireballPlayer", BAGUETTE);
@@ -994,8 +1164,8 @@ Implicits: 0
         assert_eq!((c.niveau_avant, c.niveau_apres), (21, 22));
         assert!(c.dps_avant > 0.0);
         assert!(c.dps_apres > c.dps_avant * 1.9, "{c:?}");
-        assert!(c.rapport.formule_generique);
-        assert!(!c.rapport.complet());
+        // Fireball concorde avec PoB sur le banc : plus signalée comme générique.
+        assert!(!c.rapport.formule_generique);
         // Les dégâts de base viennent des données du jeu, au niveau effectif.
         let fb = &donnees::gemmes().actives["FireballPlayer"];
         let [min, max] = fb.niveau(21).unwrap().1.degats["feu"];
@@ -1110,7 +1280,8 @@ Adds 10 to 20 Physical Damage
         let c = comparer(&b, "Rings", "X", &lignes(&["50% increased Fire Damage"])).unwrap();
         assert!(c.dps_avant > 0.0);
         assert!(c.dps_apres > c.dps_avant, "{c:?}");
-        assert!(c.rapport.formule_generique);
+        // Concordance cherchée sous l'effet qui porte les dégâts (le tir).
+        assert!(!c.rapport.formule_generique);
     }
 
     #[test]
@@ -1338,7 +1509,8 @@ Bloodletting Dagger
         // L'arme neuve rapporte plus à la place de la plus faible, à gauche.
         assert_eq!(c.emplacement, "Weapon 2");
         assert!(c.dps_apres > c.dps_avant, "{c:?}");
-        assert!(c.rapport.double_arme);
+        // Même critique de base des deux côtés : l'alternance est calculée exactement.
+        assert!(!c.rapport.double_arme);
         // Une seule arme : la main gauche n'est pas proposée.
         let seule = build_sort("Lightning Arrow", "LightningArrowPlayer", ARC_BOW);
         let c = comparer_objet(

@@ -110,6 +110,8 @@ pub struct Arme {
     pub temps_attaque: f64,
     /// Chance de critique, en %.
     pub critique: f64,
+    /// Temps de rechargement de base (arbalètes), en secondes.
+    pub rechargement: Option<f64>,
 }
 
 pub fn construire<'a>(
@@ -147,6 +149,15 @@ pub fn construire<'a>(
     if phys[1] > 0.0 {
         degats.insert(TypeDegats::Physique, phys);
     }
+    // Dégâts de base des implicites cachés : ni la qualité ni l'increased local
+    // physique ne les touchent.
+    for (t, [min, max]) in &base.elements {
+        if let Some(t) = TypeDegats::depuis_nom(t) {
+            let e = ajoutes.entry(t).or_insert([0.0; 2]);
+            e[0] += min;
+            e[1] += max;
+        }
+    }
     degats.extend(ajoutes);
     Arme {
         base: nom_base.to_string(),
@@ -154,6 +165,7 @@ pub fn construire<'a>(
         temps_attaque: base.temps_attaque / (1.0 + vitesse / 100.0).max(0.01),
         // « increased » local : s'applique au critique de l'arme, « +% » compris.
         critique: critique * (1.0 + inc_critique / 100.0).max(0.0),
+        rechargement: base.rechargement,
     }
 }
 
@@ -173,6 +185,7 @@ pub fn double(a: &Arme, b: &Arme) -> Arme {
         degats,
         temps_attaque: (a.temps_attaque + b.temps_attaque) / 2.0,
         critique: (a.critique + b.critique) / 2.0,
+        rechargement: a.rechargement.or(b.rechargement),
     }
 }
 
@@ -186,6 +199,8 @@ mod tests {
             physique: [39.0, 72.0],
             temps_attaque: 0.87,
             critique: 5.0,
+            elements: BTreeMap::new(),
+            rechargement: None,
         }
     }
 
