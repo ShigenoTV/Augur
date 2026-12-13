@@ -135,9 +135,6 @@ export const EN: Record<string, string> = {
   "{prix} l'unité": "{prix} each",
   "{n} annonces": "{n} listings",
   "{n} annonce": "{n} listing",
-  Vérifié: "Verified",
-  "Archétype couvert par des cas de test validés en jeu.":
-    "Archetype covered by test cases validated in game.",
   Approximatif: "Approximate",
   "Certaines mécaniques de ce build ne sont pas encore modélisées.":
     "Some mechanics of this build are not modelled yet.",

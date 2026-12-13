@@ -18,6 +18,7 @@ augur-contracts = { path = "../../../crates/augur-contracts" }
 augur-ratelimit = { path = "../../../crates/augur-ratelimit" }
 poe2-core = { path = "../../../crates/poe2-core" }
 pob-poe1 = { path = "../../../crates/pob-poe1" }
+pob-poe2 = { path = "../../../crates/pob-poe2" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"

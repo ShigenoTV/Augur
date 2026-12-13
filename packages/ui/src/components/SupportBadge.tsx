@@ -3,13 +3,8 @@ import { cx } from "../lib/cx";
 import { nt, t } from "../lib/i18n";
 import { Icon, type IconName } from "./Icon";
 
-const config: Record<SupportLevel, { label: string; icon: IconName; className: string; title: string }> = {
-  verified: {
-    label: nt("Vérifié"),
-    icon: "check",
-    className: "text-signal-gain border-signal-gain/40 bg-signal-gain/10",
-    title: nt("Archétype couvert par des cas de test validés en jeu."),
-  },
+// Un calcul complet n'a pas de badge : seules les limites sont signalées.
+const config: Record<Exclude<SupportLevel, "verified">, { label: string; icon: IconName; className: string; title: string }> = {
   approximate: {
     label: nt("Approximatif"),
     icon: "approx",
@@ -25,6 +20,7 @@ const config: Record<SupportLevel, { label: string; icon: IconName; className: s
 };
 
 export function SupportBadge({ level }: { level: SupportLevel }) {
+  if (level === "verified") return null;
   const c = config[level];
   return (
     <span

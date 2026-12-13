@@ -81,20 +81,18 @@ pub struct CharacterInfo {
 struct Charge {
     build: BuildPob,
     info: CharacterInfo,
-    /// XML du code PoB, pour le moteur PoE 1 (Path of Building embarqué).
+    /// XML du code PoB, pour Path of Building embarqué.
     xml: Option<String>,
 }
 
-/// XML d'un code PoE 1 (le moteur PoE 2 n'en a pas besoin).
-fn xml_pour(game: Game, code: &str) -> Option<String> {
-    match game {
-        Game::Poe1 => pob::decoder(code).ok(),
-        Game::Poe2 => None,
-    }
+/// XML du code PoB, pour Path of Building embarqué (PoE 1 et PoE 2).
+fn xml_pour(_game: Game, code: &str) -> Option<String> {
+    pob::decoder(code).ok()
 }
 
-/// Personnage importé de chaque jeu. PoE 2 passe par le moteur d'Augur, PoE 1
-/// par Path of Building embarqué (`poe1_calc`). La cible de chaque jeu ne
+/// Personnage importé de chaque jeu. PoE 2 passe par Path of Building PoE 2
+/// embarqué (`poe2_calc`), le moteur d'Augur en secours, PoE 1 par Path of
+/// Building embarqué (`poe1_calc`). La cible de chaque jeu ne
 /// sert qu'à l'écart.
 #[derive(Default)]
 struct Slots {
@@ -282,6 +280,11 @@ impl CharacterState {
     /// Personnage PoE 2 (overlay et moteur de calcul).
     pub fn summary(&self) -> Option<CharacterSummary> {
         self.lock().poe2.as_ref().map(|c| c.info.summary.clone())
+    }
+
+    /// XML du build PoE 2 importé (pour Path of Building PoE 2 embarqué).
+    pub fn poe2_xml(&self) -> Option<String> {
+        self.lock().poe2.as_ref().and_then(|c| c.xml.clone())
     }
 
     /// XML du build PoE 1 importé (pour Path of Building embarqué).
