@@ -446,7 +446,18 @@ def actives(skills: dict, accordees: dict | None = None) -> dict:
         name = secondaire(skill_id, s, accordees)
         if name:
             out[skill_id] = active(skills, skill_id, name, verifiee=False, prefixe="secondary")
+    for skill_id, g in out.items():
+        _ajouter_types(skills[skill_id], g)
     return dict(sorted(out.items()))
+
+
+def _ajouter_types(s: dict, out: dict) -> None:
+    """Types de la compétence (et de ses minions) : décident des supports compatibles."""
+    a = s.get("active_skill") or {}
+    if a.get("types"):
+        out["types"] = list(a["types"])
+    if a.get("minion_types"):
+        out["types_minion"] = list(a["minion_types"])
 
 
 def alias(par_gemme: list, calculees: dict) -> dict:
@@ -739,6 +750,37 @@ def supports(skills: dict) -> dict:
     return dict(sorted(out.items()))
 
 
+def compatibilite(skills: dict) -> dict:
+    """Types requis, exclus et ajoutés de chaque support, en notation polonaise
+    inverse comme dans le jeu (« Spell, Hit, AND »)."""
+    out = {}
+    for skill_id, s in skills.items():
+        g = s.get("support_gem") if isinstance(s, dict) and s.get("is_support") else None
+        if not g:
+            continue
+        c = {
+            cle: list(g[champ])
+            for cle, champ in (
+                ("requis", "allowed_types"),
+                ("exclus", "excluded_types"),
+                ("ajoutes", "added_types"),
+            )
+            if g.get(champ)
+        }
+        if g.get("supports_gems_only"):
+            c["gemmes_seulement"] = True
+        # Temps de recharge imposé aux compétences supportées (Hourglass, Burst
+        # Nova…). Les méta-gemmes de déclenchement portent le leur, pas celui-là.
+        cd = (s.get("static") or {}).get("cooldown")
+        if cd and not skill_id.startswith("SupportMeta"):
+            c["recharge"] = cd / 1000
+            if ((s.get("static") or {}).get("stored_uses") or 1) > 1:
+                c["recharge_non_arrondie"] = True
+        if c:
+            out[skill_id] = c
+    return dict(sorted(out.items()))
+
+
 def tree(data: dict) -> dict:
     nodes = data.get("nodes")
     if not isinstance(nodes, dict):
@@ -781,6 +823,7 @@ def main(argv: list[str] | None = None) -> int:
         gemmes = {
             "actives": calculees,
             "supports": supports(skills),
+            "compatibilite": compatibilite(skills),
         }
         if gems is not None:
             liens = alias(par_gemme, calculees)

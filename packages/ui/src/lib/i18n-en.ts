@@ -94,8 +94,8 @@ export const EN: Record<string, string> = {
     "Minions: relative DPS (the % is still right)",
   "Dégâts dans le temps : un seul effet actif supposé":
     "Damage over time: one active effect assumed",
-  "Deux armes : attaques en alternance supposées":
-    "Dual wielding: alternating attacks assumed",
+  "Deux armes : critique moyen des deux mains":
+    "Dual wielding: critical chance averaged over both hands",
   "Ailments (ignite, poison, saignement) : calcul moyen supposé":
     "Ailments (ignite, poison, bleeding): average calculation assumed",
   "Build fait sur une autre version de l'arbre":

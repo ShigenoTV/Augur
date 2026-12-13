@@ -160,6 +160,8 @@ def telecharger(dossier: Path, arbre: str, coe: bool, lire=lire_url) -> dict:
         arbre = derniere_version_arbre(lire(POB + "GameVersions.lua").decode("utf-8"))
     versions["arbre"] = arbre
     (dossier / "tree.json").write_bytes(lire_arbre(arbre, lire))
+    # Temps de rechargement des arbalètes : absent de RePoE, pris dans PoB PoE 2.
+    (dossier / "crossbow.lua").write_bytes(lire(POB + "Data/Bases/crossbow.lua"))
     (dossier / "stats.ndjson").write_bytes(lire(EE2_STATS))
     if coe:
         v = version_coe(lire(COE + "?game=poe2").decode("utf-8", "replace"))
@@ -225,6 +227,8 @@ def regenerer(
                 "--skills", str(sources / "skills.json"),
                 "--bases", str(sources / "base_items.json"),
                 "--mods", str(sources / "mods.min.json"),
+                *(["--pob-arbaletes", str(sources / "crossbow.lua")]
+                  if (sources / "crossbow.lua").exists() else []),
                 # Effets de chaque gemme (munitions, pièges, totems…) ; absent des
                 # anciens dossiers de sources.
                 *(["--gems", str(sources / "skill_gems.json")]

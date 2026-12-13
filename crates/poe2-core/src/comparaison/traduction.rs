@@ -29,6 +29,13 @@ pub struct Niveaux {
     pub par_type: [i32; 5],
     /// « +N to Level of all Minion Skills ».
     pub minions: i32,
+    /// « +N to Level of Supported Skill Gems » (support) : toute compétence.
+    pub supportes: i32,
+    /// « +N to Level of Supported Fire Skills » (support), par type.
+    pub supportes_type: [i32; 5],
+    /// « +N to level of Supported Skills if no other Supports are modifying
+    /// them » (Uhtred's Exodus) : seulement si c'est le seul support.
+    pub seul_support: i32,
 }
 
 impl Niveaux {
@@ -56,7 +63,23 @@ impl Niveaux {
         self.toutes + self.minions
     }
 
+    /// Niveaux donnés par les supports, pour une compétence de ces éléments
+    /// liée à `supports` supports compatibles.
+    pub fn des_supports(&self, elements: &[TypeDegats], supports: usize) -> i32 {
+        let propre = elements
+            .iter()
+            .map(|t| self.supportes_type[t.index()])
+            .max()
+            .unwrap_or(0);
+        self.supportes + propre + if supports == 1 { self.seul_support } else { 0 }
+    }
+
     pub fn ajouter(&mut self, autre: &Niveaux) {
+        self.supportes += autre.supportes;
+        self.seul_support += autre.seul_support;
+        for (a, b) in self.supportes_type.iter_mut().zip(autre.supportes_type) {
+            *a += b;
+        }
         self.toutes += autre.toutes;
         self.minions += autre.minions;
         self.sorts += autre.sorts;
@@ -71,6 +94,9 @@ impl Niveaux {
 pub enum Traduction {
     Mods(Vec<Modificateur>),
     Niveaux(Niveaux),
+    /// « Supported Skills have a Cooldown of N seconds » : temps de recharge
+    /// imposé par un support, en secondes.
+    Recharge(f64),
     /// Ligne pertinente pour le DPS, mais pas comprise.
     NonTraduite,
     /// Ligne sans effet sur le DPS d'un sort de foudre.
@@ -143,6 +169,14 @@ struct Motifs {
     penetration: Regex,
     support_degats: Regex,
     support_stat: Regex,
+    support_critique: Regex,
+    support_sans_critique: Regex,
+    support_sans_type: Regex,
+    support_deux_types: Regex,
+    support_recharge: Regex,
+    support_niveaux: Regex,
+    support_niveaux_seul: Regex,
+    hors_sujet_support: Regex,
     dot: Regex,
     support_dot: Regex,
     minion_degats: Regex,
@@ -189,11 +223,39 @@ fn motifs() -> &'static Motifs {
                 r"^Damage Penetrates {n}% (Fire|Cold|Lightning|Chaos) Resistance$"
             )),
             support_degats: r(format!(
-                r"^Supported (?:Spells|Skills) deal {n}% (more|less|increased|reduced) (?:(Spell|Elemental|Physical|Fire|Cold|Lightning|Chaos) )?[Dd]amage( with Hits)?( while you are above (\d+)% of your Maximum Mana)?$"
+                r"^Supported (?:Spells|Skills) deal {n}% (more|less|increased|reduced) (?:(Spell|Elemental Attack|Elemental|Melee Physical|Physical|Fire|Cold|Lightning|Chaos|Attack|Melee|Hit) )?[Dd]amage( with Hits)?( while you are above (\d+)% of your Maximum Mana)?$"
             )),
             support_stat: r(format!(
-                r"^Supported (?:Spells|Skills) have {n}% (more|less|increased|reduced) (Cast Speed|Attack Speed|Critical Hit Chance|Critical Damage Bonus)$"
+                r"^Supported (?:Spells|Skills|Spell Skills|Attacks) have {n}% (more|less|increased|reduced) (Cast Speed|Attack Speed|Skill Speed|Critical Hit [Cc]hance|Critical Damage Bonus)$"
             )),
+            support_critique: r(format!(
+                r"^Supported Skills have {n}% (more|less) chance to Critically Hit$"
+            )),
+            support_sans_critique: r(r"^Supported Skills cannot deal Critical Hits$".to_string()),
+            support_sans_type: r(
+                r"^Supported Skills deal no (Elemental|Physical|Fire|Cold|Lightning|Chaos) Damage$"
+                    .to_string(),
+            ),
+            support_deux_types: r(format!(
+                r"^Supported Skills deal {n}% (more|less) (Physical|Fire|Cold|Lightning|Chaos) and (Physical|Fire|Cold|Lightning|Chaos) Damage$"
+            )),
+            support_recharge: r(format!(
+                r"^Supported Skills have a Cooldown of {n} seconds?$"
+            )),
+            support_niveaux: r(
+                r"^\+(\d+) to Level of Supported (?:Skill Gems|Skills|(Physical|Fire|Cold|Lightning|Chaos) Skills)$"
+                    .to_string(),
+            ),
+            support_niveaux_seul: r(
+                r"^\+(\d+) to level of Supported Skills if no other Supports are modifying them$"
+                    .to_string(),
+            ),
+            // Un support ne s'applique qu'aux compétences compatibles : ses lignes
+            // d'attaque, de mêlée ou de projectiles comptent toutes.
+            hors_sujet_support: r(
+                r"(?i)minion|damage taken|taken as|recoup|reflect|leech|block|stun|thorns|\bmana cost"
+                    .to_string(),
+            ),
             dot: r(format!(
                 r"^{n}% (increased|reduced) (?:(Physical|Fire|Cold|Lightning|Chaos) )?Damage over Time$"
             )),
@@ -210,7 +272,8 @@ fn motifs() -> &'static Motifs {
                 r"^Minions have {n}% (increased|reduced) Critical (Hit Chance|Damage Bonus)$"
             )),
             pertinent: r(
-                r"(?i)damage|critical|cast speed|level of all|spell".to_string(),
+                r"(?i)damage|critical|cast speed|level of all|spell|attack speed|skill speed|ancestrally boosted|cooldown"
+                    .to_string(),
             ),
             hors_sujet: r(
                 r"(?i)minion|attack|damage taken|taken as|recoup|reflect|ailment|bleed|poison|ignite|leech|block|stun|accuracy|companion|\btraps?\b|\bmines?\b|projectile speed|with (?:bows|crossbows|maces|swords|axes|daggers|claws|spears|quarterstaves|flails)|melee|thorns|charm|flask"
@@ -518,7 +581,13 @@ pub fn traduire(ligne: &str, source: &str) -> Traduction {
             (None, true) => stats::HIT_DAMAGE.to_string(),
             (None, false) => stats::DAMAGE.to_string(),
             (Some("Spell"), _) => stats::SPELL_DAMAGE.to_string(),
-            (Some("Elemental"), _) => stats::ELEMENTAL_DAMAGE.to_string(),
+            // « Elemental Attack », « Melee Physical », « Melee » : le support ne
+            // s'applique qu'aux compétences de ce genre (attaques, mêlée).
+            (Some("Elemental" | "Elemental Attack"), _) => stats::ELEMENTAL_DAMAGE.to_string(),
+            (Some("Melee Physical"), _) => TypeDegats::Physique.stat_degats(),
+            (Some("Attack"), _) => stats::ATTACK_DAMAGE.to_string(),
+            (Some("Melee"), _) => stats::DAMAGE.to_string(),
+            (Some("Hit"), _) => stats::HIT_DAMAGE.to_string(),
             (Some(t), _) => type_degats(t)
                 .map(TypeDegats::stat_degats)
                 .unwrap_or_default(),
@@ -530,18 +599,83 @@ pub fn traduire(ligne: &str, source: &str) -> Traduction {
         return mods(vec![md]);
     }
     if let Some(c) = m.support_stat.captures(&l) {
-        let stat = match &c[3] {
-            "Cast Speed" => stats::CAST_SPEED,
-            "Attack Speed" => stats::ATTACK_SPEED,
-            "Critical Hit Chance" => stats::CRITICAL_HIT_CHANCE,
-            _ => stats::CRITICAL_DAMAGE_BONUS,
+        let v = nombre(&c[1]) * signe(&c[2]);
+        let stats_v: &[&str] = match &c[3] {
+            "Cast Speed" => &[stats::CAST_SPEED],
+            "Attack Speed" => &[stats::ATTACK_SPEED],
+            // La vitesse de compétence vaut pour les sorts comme pour les attaques.
+            "Skill Speed" => &[stats::CAST_SPEED, stats::ATTACK_SPEED],
+            "Critical Damage Bonus" => &[stats::CRITICAL_DAMAGE_BONUS],
+            _ => &[stats::CRITICAL_HIT_CHANCE],
         };
+        return mods(
+            stats_v
+                .iter()
+                .map(|s| Modificateur::new(*s, genre(&c[2]), v, source))
+                .collect(),
+        );
+    }
+    if let Some(c) = m.support_critique.captures(&l) {
         return mods(vec![Modificateur::new(
-            stat,
-            genre(&c[2]),
+            stats::CRITICAL_HIT_CHANCE,
+            TypeModificateur::More,
             nombre(&c[1]) * signe(&c[2]),
             source,
         )]);
+    }
+    if m.support_sans_critique.is_match(&l) {
+        return mods(vec![Modificateur::new(
+            stats::CRITICAL_HIT_CHANCE,
+            TypeModificateur::More,
+            -100.0,
+            source,
+        )]);
+    }
+    if let Some(c) = m.support_sans_type.captures(&l) {
+        let stats_v: Vec<String> = match &c[1] {
+            "Elemental" => [TypeDegats::Feu, TypeDegats::Froid, TypeDegats::Foudre]
+                .into_iter()
+                .map(TypeDegats::stat_degats)
+                .collect(),
+            t => type_degats(t)
+                .map(TypeDegats::stat_degats)
+                .into_iter()
+                .collect(),
+        };
+        return mods(
+            stats_v
+                .into_iter()
+                .map(|s| Modificateur::new(s, TypeModificateur::More, -100.0, source))
+                .collect(),
+        );
+    }
+    if let Some(c) = m.support_deux_types.captures(&l) {
+        let v = nombre(&c[1]) * signe(&c[2]);
+        return mods(
+            [&c[3], &c[4]]
+                .into_iter()
+                .filter_map(type_degats)
+                .map(|t| Modificateur::new(t.stat_degats(), TypeModificateur::More, v, source))
+                .collect(),
+        );
+    }
+    if let Some(c) = m.support_recharge.captures(&l) {
+        return Traduction::Recharge(nombre(&c[1]));
+    }
+    if let Some(c) = m.support_niveaux.captures(&l) {
+        let n: i32 = c[1].parse().unwrap_or(0);
+        let mut niv = Niveaux::default();
+        match c.get(2).and_then(|t| type_degats(t.as_str())) {
+            Some(t) => niv.supportes_type[t.index()] = n,
+            None => niv.supportes = n,
+        }
+        return Traduction::Niveaux(niv);
+    }
+    if let Some(c) = m.support_niveaux_seul.captures(&l) {
+        return Traduction::Niveaux(Niveaux {
+            seul_support: c[1].parse().unwrap_or(0),
+            ..Default::default()
+        });
     }
     if let Some(c) = m.dot.captures(&l) {
         let stat = match c.get(3).and_then(|t| type_degats(t.as_str())) {
@@ -601,16 +735,21 @@ pub fn traduire(ligne: &str, source: &str) -> Traduction {
         )]);
     }
 
+    let hors_sujet = if source.starts_with("Support") {
+        &m.hors_sujet_support
+    } else {
+        &m.hors_sujet
+    };
     if !l.chars().any(|c| c.is_ascii_digit()) && !l.starts_with("Supported") {
         // Mots-clés sans valeur : effets d'uniques (« Reflects opposite Ring »),
         // en-têtes. Ceux qui parlent de dégâts restent signalés.
-        return if m.pertinent.is_match(&l) && !m.hors_sujet.is_match(&l) {
+        return if m.pertinent.is_match(&l) && !hors_sujet.is_match(&l) {
             Traduction::NonTraduite
         } else {
             Traduction::SansEffet
         };
     }
-    if m.pertinent.is_match(&l) && !m.hors_sujet.is_match(&l) {
+    if m.pertinent.is_match(&l) && !hors_sujet.is_match(&l) {
         Traduction::NonTraduite
     } else {
         Traduction::SansEffet
@@ -626,6 +765,49 @@ mod tests {
             Traduction::Mods(v) if v.len() == 1 => v.into_iter().next().unwrap(),
             autre => panic!("{ligne} : {autre:?}"),
         }
+    }
+
+    #[test]
+    fn lignes_de_supports_et_bonus_critique_plat() {
+        let m = un("+20% to Critical Damage Bonus");
+        assert_eq!(m.stat, stats::CRITICAL_DAMAGE_BONUS);
+        assert_eq!(m.kind, TypeModificateur::Added);
+        let s = "Support : test";
+        match traduire("Supported Skills deal no Elemental Damage", s) {
+            Traduction::Mods(v) => {
+                assert_eq!(v.len(), 3);
+                assert!(
+                    v.iter()
+                        .all(|m| m.kind == TypeModificateur::More && m.valeur == -100.0)
+                );
+            }
+            autre => panic!("{autre:?}"),
+        }
+        match traduire("Supported Skills have 40% more Skill Speed", s) {
+            Traduction::Mods(v) => assert_eq!(v.len(), 2),
+            autre => panic!("{autre:?}"),
+        }
+        assert_eq!(
+            traduire("Supported Skills have a Cooldown of 8 seconds", s),
+            Traduction::Recharge(8.0)
+        );
+        match traduire("+1 to Level of Supported Lightning Skills", s) {
+            Traduction::Niveaux(n) => {
+                assert_eq!(n.des_supports(&[TypeDegats::Foudre], 2), 1);
+                assert_eq!(n.des_supports(&[TypeDegats::Feu], 2), 0);
+            }
+            autre => panic!("{autre:?}"),
+        }
+        // Ligne d'attaque d'un support : signalée, plus ignorée en silence.
+        assert_eq!(
+            traduire(
+                "Supported Skills deal 20% more Attack Damage to enemies within 1 metre",
+                s
+            ),
+            Traduction::NonTraduite
+        );
+        let e = un("Supported Skills deal 20% more Elemental Attack damage");
+        assert_eq!(e.stat, stats::ELEMENTAL_DAMAGE);
     }
 
     #[test]

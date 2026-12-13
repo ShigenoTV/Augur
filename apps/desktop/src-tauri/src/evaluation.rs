@@ -193,7 +193,7 @@ pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
         mechanics.push(note_avec(
             "double-arme",
             vec![
-                "Deux armes : les attaques sont supposées alterner entre les mains (moyenne des dégâts, du temps d'attaque et du critique)"
+                "Deux armes de critique de base différent : la chance de critique est la moyenne des deux mains"
                     .to_string(),
             ],
         ));
@@ -413,7 +413,11 @@ Implicits: 0
             vec!["Triggered Spells deal 16% increased Spell Damage"]
         );
         assert_eq!(details("supports-non-modelises"), vec!["Mystery"]);
-        assert!(!d.mechanics.iter().any(|n| n.mechanic == "formules-supposees"));
+        assert!(
+            !d.mechanics
+                .iter()
+                .any(|n| n.mechanic == "formules-supposees")
+        );
     }
 
     #[test]

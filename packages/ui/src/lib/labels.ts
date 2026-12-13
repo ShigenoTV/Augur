@@ -53,7 +53,7 @@ const mechanics: Record<string, string> = {
   "cadence-declenchement": nt("Sort déclenché : cadence supposée"),
   "minion-relatif": nt("Minions : DPS relatif (le % reste juste)"),
   "degats-dans-le-temps": nt("Dégâts dans le temps : un seul effet actif supposé"),
-  "double-arme": nt("Deux armes : attaques en alternance supposées"),
+  "double-arme": nt("Deux armes : critique moyen des deux mains"),
   ailments: nt("Ailments (ignite, poison, saignement) : calcul moyen supposé"),
   "arbre-autre-version": nt("Build fait sur une autre version de l'arbre"),
   defense: nt("EHP et résistances : vie, bouclier, armure (détail)"),

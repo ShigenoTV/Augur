@@ -1,0 +1,49 @@
+# Banc de simulation : toutes les gemmes calculées par Augur rejouées dans
+# Path of Building PoE 2 et dans le moteur d'Augur (tools/simulation).
+# Échoue si une compétence de crates/poe2-core/data/simulation.json ne
+# concorde plus avec PoB ; le rapport détaillé est joint au run.
+name: Simulation PoB PoE 2
+
+on:
+  pull_request:
+    paths:
+      - crates/poe2-core/src/calc/**
+      - crates/poe2-core/src/comparaison/**
+      - crates/poe2-core/data/gemmes.json
+      - crates/poe2-core/data/simulation.json
+      - crates/poe2-core/examples/simulation.rs
+      - tools/simulation/**
+      - .github/workflows/simulation-pob2.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  banc:
+    name: Banc PoB PoE 2 / Augur
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OUTILS: ${{ github.workspace }}/.augur-sim
+      SIM: ${{ github.workspace }}/.augur-sim/travail
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Outils (LuaJIT, lua-utf8, PoB PoE 2)
+        run: tools/simulation/preparer.sh "$OUTILS"
+      - name: Banc
+        run: tools/simulation/lancer.sh --verifier crates/poe2-core/data/simulation.json
+      - name: Rapport
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: simulation-pob2
+          path: ${{ github.workspace }}/.augur-sim/travail/rapport.json
+          if-no-files-found: ignore

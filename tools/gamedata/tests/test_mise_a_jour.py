@@ -184,6 +184,7 @@ def _faux_reseau(skills: dict, tree: dict, arbres: str = GAME_VERSIONS, repoe: s
         maj.REPOE + "mods.min.json": (REPOE_TEST / "mods.min.json").read_bytes(),
         maj.REPOE + maj.TRADUCTIONS: (REPOE_TEST / "stat_descriptions.min.json").read_bytes(),
         maj.POB + "GameVersions.lua": arbres.encode(),
+        maj.POB + "Data/Bases/crossbow.lua": b'itemBases["Test Crossbow"] = {\n\tname = "Test Crossbow",\n\tweapon = { ReloadTimeBase = 0.8, },\n}\n',
         maj.EE2_STATS: STATS_NDJSON.encode(),
     }
     demandes = []

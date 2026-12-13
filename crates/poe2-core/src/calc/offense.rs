@@ -318,11 +318,11 @@ fn mitigation_cible(db: &ModDb, cible: &Cible, t: TypeDegats, moyenne: f64) -> T
     .avec_enfant(t_pen)
 }
 
-/// Cadence utilisée par le DPS du panneau : arrondie à 2 décimales (I-16).
-/// Le petit décalage absorbe les erreurs de représentation (1 / 0,8 s).
 /// Durée d'un tick serveur, en secondes (recharges arrondies au tick supérieur).
 pub const TICK_SERVEUR: f64 = 0.033;
 
+/// Cadence utilisée par le DPS du panneau : arrondie à 2 décimales (I-16).
+/// Le petit décalage absorbe les erreurs de représentation (1 / 0,8 s).
 pub fn arrondi_cadence(cadence: f64) -> f64 {
     (cadence * 100.0 + 1e-9).round() / 100.0
 }

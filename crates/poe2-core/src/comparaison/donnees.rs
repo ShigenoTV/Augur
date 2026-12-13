@@ -64,6 +64,12 @@ pub struct GemmeActive {
     /// Tags d'élément du sort, pour les bonus de niveaux (« Fire Spell Skills »).
     #[serde(default)]
     pub elements: Vec<String>,
+    /// Types de la compétence (« Spell », « Melee »…) et de ses minions : ils
+    /// décident des supports qui s'y appliquent.
+    #[serde(default)]
+    pub types: Vec<String>,
+    #[serde(default)]
+    pub types_minion: Vec<String>,
     /// Archétype vérifié en jeu ; sinon, formule générique.
     #[serde(default)]
     pub verifiee: bool,
@@ -203,6 +209,107 @@ pub struct Gemmes {
     /// Gemmes actives sans DPS calculé, avec la raison affichée.
     #[serde(default)]
     pub sans_dps: BTreeMap<String, String>,
+    /// Types requis, exclus et ajoutés de chaque support.
+    #[serde(default)]
+    pub compatibilite: BTreeMap<String, Compatibilite>,
+}
+
+/// Règle de compatibilité d'un support, en notation polonaise inverse comme
+/// dans les données du jeu (« Spell, Hit, AND »).
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Compatibilite {
+    #[serde(default)]
+    pub requis: Vec<String>,
+    #[serde(default)]
+    pub exclus: Vec<String>,
+    #[serde(default)]
+    pub ajoutes: Vec<String>,
+    /// Temps de recharge imposé à la compétence supportée, en secondes.
+    #[serde(default)]
+    pub recharge: Option<f64>,
+    /// Plusieurs utilisations stockées : recharge non arrondie au tick.
+    #[serde(default)]
+    pub recharge_non_arrondie: bool,
+}
+
+/// Évalue une expression de types (notation polonaise inverse, opérateurs
+/// AND, OR, NOT) : vraie si une valeur restée sur la pile est vraie.
+fn expression_vraie(
+    expr: &[String],
+    types: &std::collections::BTreeSet<&str>,
+    minion: &[String],
+) -> bool {
+    let mut pile: Vec<bool> = Vec::new();
+    for t in expr {
+        match t.as_str() {
+            "AND" | "OR" => {
+                let b = pile.pop().unwrap_or(false);
+                if let Some(a) = pile.last_mut() {
+                    *a = if t == "AND" { *a && b } else { *a || b };
+                }
+            }
+            "NOT" => {
+                if let Some(a) = pile.last_mut() {
+                    *a = !*a;
+                }
+            }
+            nom => pile.push(types.contains(nom) || minion.iter().any(|m| m == nom)),
+        }
+    }
+    pile.into_iter().any(|v| v)
+}
+
+impl Gemmes {
+    /// Supports de la liste qui s'appliquent à la compétence, dans l'ordre :
+    /// d'abord les types ajoutés par les supports compatibles (jusqu'à ce que
+    /// plus rien ne change), puis la règle de chaque support. Un support sans
+    /// règle connue est supposé compatible.
+    pub fn supports_compatibles(&self, active: &GemmeActive, supports: &[&str]) -> Vec<bool> {
+        let mut types: std::collections::BTreeSet<&str> =
+            active.types.iter().map(String::as_str).collect();
+        if types.is_empty() {
+            return vec![true; supports.len()];
+        }
+        let compatible = |id: &str, types: &std::collections::BTreeSet<&str>| {
+            let Some(c) = self.compatibilite.get(id) else {
+                return true;
+            };
+            if !c.exclus.is_empty() && expression_vraie(&c.exclus, types, &[]) {
+                return false;
+            }
+            c.requis.is_empty() || expression_vraie(&c.requis, types, &active.types_minion)
+        };
+        loop {
+            let avant = types.len();
+            for id in supports {
+                if compatible(id, &types) {
+                    if let Some(c) = self.compatibilite.get(*id) {
+                        types.extend(c.ajoutes.iter().map(String::as_str));
+                    }
+                }
+            }
+            if types.len() == avant {
+                break;
+            }
+        }
+        // Un support qui s'exclut lui-même par le type qu'il ajoute (Blade
+        // Eruption) reste compatible : l'exclusion ne vise que les autres.
+        supports
+            .iter()
+            .map(|id| {
+                let propres = self.compatibilite.get(*id).map(|c| &c.ajoutes);
+                let sans_les_siens: std::collections::BTreeSet<&str> = types
+                    .iter()
+                    .copied()
+                    .filter(|t| {
+                        active.types.iter().any(|a| a == t)
+                            || !propres.is_some_and(|p| p.iter().any(|x| x == t))
+                    })
+                    .collect();
+                compatible(id, &sans_les_siens)
+            })
+            .collect()
+    }
 }
 
 impl Gemmes {
@@ -229,6 +336,21 @@ impl Gemmes {
 pub struct Arbre {
     pub version: String,
     pub passifs: BTreeMap<String, Vec<String>>,
+}
+
+/// Compétences dont le calcul concorde avec Path of Building PoE 2 sur le banc
+/// de simulation (`tools/simulation`) : seules, avec objets et en deux armes.
+pub fn concordantes() -> &'static std::collections::BTreeSet<String> {
+    #[derive(Deserialize)]
+    struct Simulation {
+        concordantes: std::collections::BTreeSet<String>,
+    }
+    static C: OnceLock<std::collections::BTreeSet<String>> = OnceLock::new();
+    C.get_or_init(|| {
+        serde_json::from_str::<Simulation>(include_str!("../../data/simulation.json"))
+            .expect("data/simulation.json invalide")
+            .concordantes
+    })
 }
 
 pub fn gemmes() -> &'static Gemmes {
