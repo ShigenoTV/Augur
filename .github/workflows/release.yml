@@ -123,15 +123,27 @@ jobs:
           set -euo pipefail
           relance=false
           for i in $(seq 1 110); do
-            etat=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="Prêt à fusionner" -f per_page=20 \
-              --jq '[.check_runs[] | {status, conclusion}] | sort_by(.status != "completed") | .[0] // empty | "\(.status) \(.conclusion)"' 2>/dev/null) || etat="erreur de lecture"
+            # Toutes les exécutions du contrôle sur ce commit (push, relance…) :
+            # une réussite suffit ; une en cours, on attend ; échec seulement si
+            # toutes sont finies sans réussite. Une CI annulée puis relancée ne
+            # fait donc plus échouer la release (v0.1.59).
+            etat=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="Prêt à fusionner" -f per_page=50 \
+              --jq 'if (.check_runs | length) == 0 then ""
+                    elif any(.check_runs[]; .conclusion == "success") then "succes"
+                    elif any(.check_runs[]; .status != "completed") then "en cours"
+                    else "echec " + ([.check_runs[].conclusion] | join(",")) end' 2>/dev/null) || etat="erreur de lecture"
             case "$etat" in
-              "completed success") echo "CI verte sur $SHA."; exit 0 ;;
-              "completed "*) echo "::error::La CI de main a échoué sur $SHA ($etat) : release arrêtée avant publication."; exit 1 ;;
-              "") # Aucun contrôle : GitHub n'a peut-être pas lancé la CI du push.
+              succes) echo "CI verte sur $SHA."; exit 0 ;;
+              echec*) echo "::error::La CI de main a échoué sur $SHA (${etat#echec }) : release arrêtée avant publication."; exit 1 ;;
+              "") # Aucun contrôle : relance seulement si aucune CI ne tourne déjà pour ce commit.
                   if [ "$i" -ge 6 ] && [ "$relance" = false ] && [ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)" = "$SHA" ]; then
-                    echo "Pas de CI sur $SHA : relance de ci.yml sur main."
-                    gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref=main
+                    runs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f head_sha="$SHA" -f per_page=5 --jq '.total_count' 2>/dev/null || echo 0)
+                    if [ "$runs" = 0 ]; then
+                      echo "Pas de CI sur $SHA : relance de ci.yml sur main."
+                      gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref=main
+                    else
+                      echo "CI déjà lancée sur $SHA ($runs exécution(s)) : on attend son résultat."
+                    fi
                     relance=true
                   fi ;;
               *) echo "CI en cours ($etat)…" ;;
