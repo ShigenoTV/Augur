@@ -19,7 +19,7 @@ export type * from "@augur/contracts";
 // ── Propre à l'interface ───────────────────────────────────────────────────
 
 /**
- * `unpriced` : pas de cote automatique pour cet objet (uniques, rares et objets normaux : cote trade sur raccourci).
+ * `unpriced` : pas de cote automatique pour cet objet (équipement : cote trade sur raccourci).
  * `unavailable` : la cote n'a pas pu être obtenue (réseau, limite du site de trade…).
  */
 export type PricingState = "pending" | "done" | "unavailable" | "disabled" | "unpriced";
