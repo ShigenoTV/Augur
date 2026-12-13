@@ -81,7 +81,27 @@ function augur_version()
 	return launch.versionNumber
 end
 
-function augur_load(xml)
+-- Compétence choisie dans Augur : groupe (1 = premier groupe du set actif) et
+-- identifiants d'effet acceptés, dans l'ordre (l'effet qui frappe d'abord).
+function choisir(choix)
+	if not choix or not choix.groupe then return end
+	local grp = build.skillsTab.socketGroupList[choix.groupe]
+	if not grp then return end
+	build.mainSocketGroup = choix.groupe
+	local trouve = nil
+	for _, id in ipairs(choix.ids or {}) do
+		for idx, s in ipairs(grp.displaySkillList or {}) do
+			if s.activeEffect and s.activeEffect.grantedEffect.id == id then trouve = idx break end
+		end
+		if trouve then break end
+	end
+	grp.mainActiveSkill = trouve or 1
+	build.buildFlag = true
+	runCallback("OnFrame")
+end
+
+function augur_load(args)
+	local xml, choix = args.xml, args.choix
 	-- Un build sur un arbre absent du paquet est recalé sur le dernier arbre, comme
 	-- le fait la conversion de PoB.
 	xml = xml:gsub('treeVersion="([^"]+)"', function(v)
@@ -97,6 +117,7 @@ function augur_load(xml)
 	if not build or not build.calcsTab or not build.calcsTab.mainOutput then
 		error("Path of Building n'a pas pu calculer ce build.", 0)
 	end
+	choisir(choix)
 	local out = build.calcsTab.mainOutput
 	local skill = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
 	return {

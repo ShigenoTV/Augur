@@ -41,7 +41,7 @@ fn moteur() -> &'static Moteur {
     let (_, m) = MOTEUR.get_or_init(|| {
         let dir = tempfile::tempdir().unwrap();
         let m = Moteur::demarrer(dir.path().to_path_buf());
-        m.charger(BUILD).expect("build chargé");
+        m.charger(BUILD, None).expect("build chargé");
         (dir, m)
     });
     m
@@ -56,12 +56,16 @@ fn version_du_paquet() {
 fn comprend_le_build() {
     let dir = tempfile::tempdir().unwrap();
     let m = Moteur::demarrer(dir.path().to_path_buf());
-    let info = m.charger(BUILD).unwrap();
+    let info = m.charger(BUILD, None).unwrap();
     assert_eq!(info.main_skill.as_deref(), Some("Lightning Arrow"));
     assert_eq!(info.level, Some(90));
     assert!(info.combined_dps > 0.0, "{info:?}");
-    assert!(m.est_charge(BUILD));
-    assert!(!m.est_charge("<autre/>"));
+    assert!(m.est_charge(BUILD, None));
+    assert!(!m.est_charge("<autre/>", None));
+    assert_eq!(
+        m.info().unwrap().main_skill.as_deref(),
+        Some("Lightning Arrow")
+    );
 }
 
 #[test]
@@ -100,4 +104,28 @@ fn sans_build() {
     let dir = tempfile::tempdir().unwrap();
     let m = Moteur::demarrer(dir.path().to_path_buf());
     assert_eq!(m.comparer(ANNEAU).unwrap_err(), ErreurPob::SansBuild);
+}
+
+#[test]
+fn compte_la_competence_choisie() {
+    // Second groupe : Fireball. Le build garde Lightning Arrow comme principale.
+    let xml = BUILD.replacen(
+        "</Skill>",
+        r#"</Skill>
+<Skill enabled="true" mainActiveSkill="1" set1="true" set2="true" set3="true"><Gem enabled="true" level="20" nameSpec="Fireball" quality="0" skillId="FireballPlayer"/></Skill>"#,
+        1,
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let m = Moteur::demarrer(dir.path().to_path_buf());
+    let fleche = m.charger(&xml, None).unwrap();
+    assert_eq!(fleche.main_skill.as_deref(), Some("Lightning Arrow"));
+    let choix = Choix {
+        groupe: 1,
+        ids: vec!["FireballPlayer".into()],
+    };
+    let boule = m.charger(&xml, Some(choix.clone())).unwrap();
+    assert_eq!(boule.main_skill.as_deref(), Some("Fireball"));
+    assert_ne!(boule.combined_dps, fleche.combined_dps);
+    assert!(m.est_charge(&xml, Some(&choix)));
+    assert!(!m.est_charge(&xml, None));
 }

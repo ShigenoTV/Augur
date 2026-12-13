@@ -334,6 +334,8 @@ export type LedgerSession = {
 
 /** Personnage importé d'un code Path of Building (apps/desktop/src-tauri/src/character.rs). */
 export type GemInfo = { name: string; level: number; quality: number };
+/** Compétence du build proposée pour le calcul du DPS (PoE 2). */
+export type SkillChoice = { group: number; index: number; name: string; level: number; selected: boolean };
 export type CharacterInfo = {
   summary: CharacterSummary;
   importedAt: string;
@@ -343,6 +345,10 @@ export type CharacterInfo = {
   equippedSlots: string[];
   passives: number;
   treeVersion: string | null;
+  /** Compétences que le joueur peut choisir pour le DPS (PoE 2, sinon vide). */
+  skills?: SkillChoice[];
+  /** La compétence comparée a été choisie par le joueur (sinon automatique). */
+  skillChosen?: boolean;
 };
 
 /** Écart actuel → cible (apps/desktop/src-tauri/src/gap.rs). */
@@ -1001,6 +1007,9 @@ export const commands = {
   importPobCode: (code: string) =>
     invoke<CharacterInfo>("import_pob_code", { code }),
   clearCharacter: () => invoke<void>("clear_character"),
+  /** Compétence du DPS (PoE 2) ; `null` : retour au choix automatique. */
+  setMainSkill: (choice: { group: number; index: number } | null) =>
+    invoke<CharacterInfo>("set_main_skill", { group: choice?.group ?? null, index: choice?.index ?? null }),
   getTarget: () => invoke<CharacterInfo | null>("get_target"),
   importTargetCode: (code: string) =>
     invoke<CharacterInfo>("import_target_code", { code }),

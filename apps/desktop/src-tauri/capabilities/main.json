@@ -49,6 +49,7 @@
     "allow-delete-ledger-session",
     "allow-get-character",
     "allow-import-pob-code",
+    "allow-set-main-skill",
     "allow-clear-character",
     "allow-get-target",
     "allow-import-target-code",

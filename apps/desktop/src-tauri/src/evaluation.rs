@@ -58,6 +58,7 @@ fn unsupported(slot: &str, ms: u32) -> ItemDelta {
         equipped_name: None,
         weapon_set: None,
         support: SupportLevel::Unsupported,
+        skill: None,
         dps: zero(),
         ehp: zero(),
         resistances: Vec::new(),
@@ -247,6 +248,7 @@ pub fn to_delta(c: &Comparaison, ms: u32) -> ItemDelta {
         equipped_name: c.remplace.clone(),
         weapon_set,
         support: SupportLevel::Approximate,
+        skill: Some(c.competence.clone()),
         dps: StatDelta {
             before: c.dps_avant,
             after: c.dps_apres,

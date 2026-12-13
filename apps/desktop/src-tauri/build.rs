@@ -54,6 +54,7 @@ fn main() {
             "trade_price_check",
             "open_trade_listings",
             "import_pob_code",
+            "set_main_skill",
             "clear_character",
             "get_target",
             "import_target_code",

@@ -45,6 +45,16 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
     }
   }
 
+  async function chooseSkill(value: string) {
+    setError(null);
+    const [group = 0, index = 0] = value.split(":").map(Number);
+    try {
+      setInfo(await commands.setMainSkill(value === "auto" ? null : { group, index }));
+    } catch (err) {
+      setError(isAppError(err) ? err.message : String(err));
+    }
+  }
+
   async function clear() {
     setError(null);
     try {
@@ -66,6 +76,35 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
             {t("{classe} niveau {niveau}", { classe: info.summary.class, niveau: info.summary.level })}
           </p>
           <p className="text-text-muted">{target ? describeTargetSkill(info) : describeSkill(info)}</p>
+          {!poe1 && !target && (info.skills?.length ?? 0) > 1 && (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-text-subtle">
+              {t("DPS calculé sur")}
+              <select
+                value={
+                  info.skillChosen
+                    ? (() => {
+                        const s = info.skills?.find((k) => k.selected);
+                        return s ? `${s.group}:${s.index}` : "auto";
+                      })()
+                    : "auto"
+                }
+                onChange={(e) => void chooseSkill(e.target.value)}
+                className="rounded-chip border border-ink-700 bg-ink-950 px-2 py-1 text-xs text-text-primary"
+              >
+                <option value="auto">{t("Automatique (compétence principale du build)")}</option>
+                {info.skills?.map((s) => {
+                  const twice = (info.skills ?? []).filter((k) => k.name === s.name).length > 1;
+                  return (
+                    <option key={`${s.group}:${s.index}`} value={`${s.group}:${s.index}`}>
+                      {twice
+                        ? t("{nom} niveau {niveau} (groupe {groupe})", { nom: s.name, niveau: s.level, groupe: s.group + 1 })
+                        : t("{nom} niveau {niveau}", { nom: s.name, niveau: s.level })}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          )}
           {info.supports.length > 0 && (
             <p className="text-xs text-text-subtle">{t("Supports : {liste}", { liste: info.supports.join(", ") })}</p>
           )}

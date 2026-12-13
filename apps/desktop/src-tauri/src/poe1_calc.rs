@@ -144,6 +144,7 @@ fn delta(c: &Comparaison, e: &Emplacement) -> ItemDelta {
         weapon_set: None,
         // Calcul de Path of Building lui-même : pas d'approximation d'Augur.
         support: SupportLevel::Verified,
+        skill: None,
         dps: StatDelta {
             before: c.before.dps(),
             after: e.after.dps(),

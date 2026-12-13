@@ -572,6 +572,20 @@ pub fn import_pob_code(
     Ok(info)
 }
 
+/// Choisit la compétence dont l'overlay compare le DPS (PoE 2). Sans groupe :
+/// retour au choix automatique (compétence principale du build).
+#[tauri::command]
+pub fn set_main_skill(
+    app: AppHandle,
+    group: Option<usize>,
+    index: Option<usize>,
+) -> Result<crate::character::CharacterInfo, AppError> {
+    let choix = group.map(|g| (g, index.unwrap_or(0)));
+    let info = crate::character::set_main_skill(&app, choix).map_err(internal)?;
+    crate::poe2_calc::prechauffer(&app);
+    Ok(info)
+}
+
 #[tauri::command]
 pub fn clear_character(app: AppHandle) -> Result<(), AppError> {
     crate::character::clear(&app).map_err(internal)

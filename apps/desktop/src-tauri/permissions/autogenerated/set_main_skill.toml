@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-main-skill"
+description = "Enables the set_main_skill command without any pre-configured scope."
+commands.allow = ["set_main_skill"]
+
+[[permission]]
+identifier = "deny-set-main-skill"
+description = "Denies the set_main_skill command without any pre-configured scope."
+commands.deny = ["set_main_skill"]

@@ -146,12 +146,15 @@ pub struct Comparaison {
     pub rapport: Rapport,
 }
 
-/// Groupe et gemme comparés : la compétence principale du build si c'est un
-/// archétype vérifié, sinon le premier groupe actif qui en contient un,
+/// Groupe et gemme comparés : la compétence choisie dans Augur, sinon la
+/// compétence principale du build si le moteur la calcule, sinon le premier groupe actif qui en contient un,
 /// sinon la compétence principale telle quelle (`false` : non supportée).
 pub fn competence_comparee(build: &BuildPob) -> Option<(usize, &GemmePob, bool)> {
     let supportee = |g: &GemmePob| competence_supportee(&g.skill_id);
     let principale = build.groupe_principal.zip(build.competence_principale());
+    if build.principale_imposee {
+        return principale.map(|(i, g)| (i, g, supportee(g)));
+    }
     if let Some((i, g)) = principale
         && supportee(g)
     {
