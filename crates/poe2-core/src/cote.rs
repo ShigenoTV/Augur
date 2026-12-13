@@ -249,9 +249,13 @@ pub fn arrondi(v: f64) -> f64 {
 pub const ANNONCES_MAX: usize = 10;
 
 /// Recherche de trade d'objets comparables : l'unique par son nom, le rare par sa base et ses mods
-/// explicites à au moins 80 % de leur valeur. `None` : objet que le trade ne sait pas comparer
-/// (magique, normal, unique non identifié, rare sans mod reconnu).
+/// explicites à au moins 80 % de leur valeur, l'objet normal par sa base (même niveau d'objet ou
+/// plus, même état de corruption). `None` : objet que le trade ne sait pas comparer (magique,
+/// unique non identifié, rare sans mod reconnu).
 pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
+    if objet.rarete == Rarete::Normal {
+        return recherche_normal(objet);
+    }
     let o = match objet.rarete {
         Rarete::Unique => ObjetCible {
             emplacement: String::new(),
@@ -279,6 +283,41 @@ pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
     };
     let r = achat::recherche_objet_cible(&o, false);
     (o.unique.is_some() || !r.filtres.is_empty()).then_some(r)
+}
+
+/// Objet normal (blanc) : seule sa base compte. Les implicites sont ceux de la base, inutile de
+/// les chercher ; le niveau d'objet (paliers de mods accessibles au craft) sert de plancher, comme
+/// la qualité quand l'objet en a.
+fn recherche_normal(objet: &Objet) -> Option<RechercheAchat> {
+    let base = objet.base.trim();
+    if base.is_empty() || empilable(objet) {
+        return None;
+    }
+    let mut types = serde_json::Map::new();
+    types.insert("rarity".into(), serde_json::json!({ "option": "normal" }));
+    if let Some(ilvl) = objet.niveau_objet.filter(|n| *n > 0) {
+        types.insert("ilvl".into(), serde_json::json!({ "min": ilvl }));
+    }
+    if let Some(q) = objet.qualite.filter(|q| *q > 0) {
+        types.insert("quality".into(), serde_json::json!({ "min": q }));
+    }
+    let corrompu = if objet.corrompu { "true" } else { "false" };
+    Some(RechercheAchat {
+        base_nom: base.to_string(),
+        requete: serde_json::json!({
+            "query": {
+                "status": { "option": "online" },
+                "type": base,
+                "filters": {
+                    "type_filters": { "filters": types },
+                    "misc_filters": { "filters": { "corrupted": { "option": corrompu } } },
+                },
+            },
+            "sort": { "price": "asc" },
+        }),
+        filtres: Vec::new(),
+        ignorees: Vec::new(),
+    })
 }
 
 /// Valeur en Exalted de chaque devise de la page `Currency` de poe.ninja (identifiants communs au
@@ -404,6 +443,8 @@ mod tests {
         assert!((g.unite - 0.08158 * 500.25).abs() < 0.1, "{}", g.unite);
     }
 
+    const CEINTURE_NORMALE: &str = "Item Class: Belts\nRarity: Normal\nUtility Belt\n--------\nItem Level: 55\n--------\n20% of Flask Recovery applied Instantly (implicit)\nHas 1 Charm Slot (implicit)\n";
+
     #[test]
     fn prepare_la_recherche_trade() {
         let u = recherche_trade(&corpus("unique-gants.txt")).unwrap();
@@ -416,6 +457,27 @@ mod tests {
         assert!(!r.filtres.is_empty());
         assert_eq!(r.requete["sort"]["price"], "asc");
         assert!(recherche_trade(&corpus("magique-amulette.txt")).is_none());
+        // Objet normal : sa base, son niveau d'objet en plancher, pas de mods.
+        let n = recherche_trade(&parser(CEINTURE_NORMALE).unwrap()).unwrap();
+        let q = &n.requete["query"];
+        assert_eq!(q["type"], "Utility Belt");
+        assert_eq!(
+            q["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "normal"
+        );
+        assert_eq!(q["filters"]["type_filters"]["filters"]["ilvl"]["min"], 55);
+        assert!(q["filters"]["type_filters"]["filters"]["quality"].is_null());
+        assert_eq!(
+            q["filters"]["misc_filters"]["filters"]["corrupted"]["option"],
+            "false"
+        );
+        assert!(q["stats"].is_null());
+        assert_eq!(n.requete["sort"]["price"], "asc");
+        let bouclier = recherche_trade(&corpus("normal-bouclier.txt")).unwrap();
+        assert_eq!(
+            bouclier.requete["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "normal"
+        );
         assert!(recherche_trade(&corpus("rare-non-identifie.txt")).is_none());
         assert!(recherche_trade(&corpus("devise.txt")).is_none());
     }
@@ -424,6 +486,8 @@ mod tests {
     fn lit_les_annonces_et_leur_fourchette() {
         let taux = taux_devises(&donnees("ninja-currency.json"));
         assert_eq!(taux["exalted"], 1.0);
+        // Les bases normales s'affichent souvent en Orb of Alchemy.
+        assert!(taux.get("alch").is_some_and(|v| *v > 0.0));
         let fetch: Value = serde_json::json!({ "result": [
             { "listing": { "price": { "amount": 1, "currency": "divine" } } },
             { "listing": { "price": { "amount": 20, "currency": "exalted" } } },

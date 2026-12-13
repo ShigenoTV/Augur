@@ -1,4 +1,4 @@
-//! Cote des uniques et des rares de PoE 2 par le site de trade, sur le
+//! Cote des uniques, des rares et des objets normaux de PoE 2 par le site de trade, sur le
 //! raccourci du joueur (Alt+P par défaut).
 //!
 //! Décision de Max du 18/11/2026 : comme Awakened PoE Trade et Exiled
@@ -153,7 +153,7 @@ pub async fn coter(app: &AppHandle, item: &ParsedItem) -> Result<TradePriceCheck
     let recherche = cote::recherche_trade(&objet).ok_or_else(|| {
         erreur(
             ErrorCode::Unsupported,
-            "Le site de trade ne sait pas comparer cet objet (unique ou rare identifié seulement).",
+            "Le site de trade ne sait pas comparer cet objet (unique, rare identifié ou objet normal seulement).",
         )
     })?;
     let ligue = app

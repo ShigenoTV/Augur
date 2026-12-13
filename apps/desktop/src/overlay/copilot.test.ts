@@ -1,6 +1,6 @@
 import { fixtures, type CopilotView, type OverlayState } from "@augur/ui";
 import { describe, expect, it } from "vitest";
-import { runCopilot, type CopilotDeps } from "./copilot";
+import { runCopilot, tradable, type CopilotDeps } from "./copilot";
 
 const withCharacter: OverlayState = {
   contractVersion: 1,
@@ -63,6 +63,19 @@ describe("runCopilot", () => {
   it("unique sans cote automatique : cote trade proposée", async () => {
     const final = await runCopilot(
       fixtures.uniqueGloves,
+      deps({ price: async () => Promise.reject({ code: "unsupported", message: "Pas de cote", retryAfterMs: null }) }),
+      () => undefined,
+    );
+    expect(final.status === "ready" && final.pricing).toBe("unpriced");
+    expect(final.status === "ready" && final.priceNote).toBeUndefined();
+  });
+
+  it("objet normal sans cote automatique : cote trade proposée", async () => {
+    const ceinture = { ...fixtures.rareBow, rarity: "normal" as const, name: null, baseType: "Utility Belt" };
+    expect(tradable(ceinture)).toBe(true);
+    expect(tradable({ ...ceinture, rarity: "magic" })).toBe(false);
+    const final = await runCopilot(
+      ceinture,
       deps({ price: async () => Promise.reject({ code: "unsupported", message: "Pas de cote", retryAfterMs: null }) }),
       () => undefined,
     );

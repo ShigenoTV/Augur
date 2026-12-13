@@ -15,10 +15,13 @@ export function priceOnly(item: ParsedItem): boolean {
   return item.rarity === "currency" || item.rarity === "gem" || item.rarity === "other";
 }
 
-/** Uniques et rares : cote trade à la demande (raccourci du joueur). */
+/** Uniques, rares et objets normaux : cote trade à la demande (raccourci du joueur). */
 export function tradable(item: ParsedItem): boolean {
-  return item.rarity === "unique" || item.rarity === "rare";
+  return item.rarity === "unique" || item.rarity === "rare" || item.rarity === "normal";
 }
+
+/** Objet normal : seule la base est cotée, beaucoup d'annonces au prix plancher. */
+export const NOTE_BASE_NORMALE = "Objet normal : cote de la base seule, à prendre comme un ordre d'idée.";
 
 type Pricing = { price?: PriceEstimate; pricing: PricingState; priceNote?: string };
 
@@ -29,7 +32,7 @@ async function estimate(item: ParsedItem, deps: CopilotDeps): Promise<Pricing> {
   } catch (err) {
     if (!isAppError(err)) return { pricing: "unavailable" };
     if (err.code === "featureDisabled") return { pricing: "disabled" };
-    // Pas de cote automatique : les uniques et rares se cotent sur le trade (message du raccourci).
+    // Pas de cote automatique : les uniques, rares et objets normaux se cotent sur le trade (message du raccourci).
     if (err.code === "unsupported") return { pricing: "unpriced", priceNote: tradable(item) ? undefined : err.message };
     return { pricing: "unavailable", priceNote: err.message };
   }

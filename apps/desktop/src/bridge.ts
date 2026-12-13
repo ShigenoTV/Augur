@@ -1066,7 +1066,7 @@ export const commands = {
     invoke<UpgradeSearch>("open_poe1_upgrade_search"),
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
-  /** Cote trade (uniques et rares), une fois par appui sur le raccourci du joueur. */
+  /** Cote trade (uniques, rares et objets normaux), une fois par appui sur le raccourci du joueur. */
   tradePriceCheck: (item: ParsedItem) =>
     invoke<TradePriceCheck>("trade_price_check", { item }),
   openTradeListings: (url: string) =>

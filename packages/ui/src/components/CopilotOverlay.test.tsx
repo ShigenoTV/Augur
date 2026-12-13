@@ -104,6 +104,20 @@ describe("CopilotOverlay", () => {
     expect(coté).toBe(1);
   });
 
+  it("propose la cote trade d'un objet normal", () => {
+    const s = overlayStates.find((o) => o.id === "unpriced")!.state;
+    if (s.status !== "ready") throw new Error("fixture");
+    render(
+      <CopilotOverlay
+        state={{ ...s, item: { ...s.item, rarity: "normal", name: null } }}
+        now={NOW}
+        hotkeys={{ close: "Échap", upgradeSearch: "Alt+U", priceCheck: "Alt+D" }}
+        onPriceCheck={() => undefined}
+      />,
+    );
+    expect(screen.getByText(/Alt\+D pour coter sur le trade/)).toBeTruthy();
+  });
+
   it("garde le prix sans personnage importé", () => {
     const s = overlayStates.find((o) => o.id === "no-character")!.state;
     if (s.status !== "noCharacter") throw new Error("fixture");
