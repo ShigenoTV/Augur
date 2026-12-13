@@ -881,6 +881,11 @@ export const EN: Record<string, string> = {
   "Cote en cours…": "Price check running…",
   "Relancer la cote avec ces mods ({raccourci})": "Price check again with these mods ({raccourci})",
   "Aucun mod coché : seule la base sera cotée.": "No mod checked: only the base will be priced.",
+  "Aucune annonce comparable en ligne : décoche des mods, baisse leur valeur ou cherche toutes les bases.":
+    "No comparable listing online: uncheck mods, lower their values or search every base.",
+  "Chercher toutes les bases de la catégorie, pas seulement celle de l'objet":
+    "Search every base of the category, not only this item's",
+  "Toutes les bases (pas seulement {base})": "Every base (not only {base})",
   "Objet normal : cote de la base seule, à prendre comme un ordre d'idée.":
     "Normal item: base-only price, a rough idea at best.",
   "recherche élargie : au moins {min} mods sur {total}": "wider search: at least {min} of {total} mods",

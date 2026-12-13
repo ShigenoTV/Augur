@@ -70,6 +70,10 @@ export type TradePriceCheck = {
   mods: TradeMod[];
   /** Cote faite avec les mods choisis par le joueur. */
   custom: boolean;
+  /** Recherche sur toutes les bases de la catégorie. */
+  anyBase: boolean;
+  /** Base de l'objet quand « toutes les bases » est possible (sinon null). */
+  base: string | null;
 };
 
 /** Un mod de l'objet proposé à la cote trade. */
@@ -1034,8 +1038,8 @@ export const commands = {
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
-  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[]) =>
-    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null }),
+  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean) =>
+    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),
 };

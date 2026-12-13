@@ -58,6 +58,10 @@ pub struct TradePriceCheck {
     pub mods: Vec<cote::ModTrade>,
     /// Cote faite avec les mods choisis par le joueur.
     pub custom: bool,
+    /// Recherche sur toutes les bases de la catégorie (choix du joueur).
+    pub any_base: bool,
+    /// Base de l'objet, si le joueur peut choisir « toutes les bases » à la place.
+    pub base: Option<String>,
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -164,11 +168,12 @@ pub async fn coter(
     app: &AppHandle,
     item: &ParsedItem,
     choix: Option<Vec<cote::ChoixMod>>,
+    toutes_bases: bool,
 ) -> Result<TradePriceCheck, AppError> {
     let objet = parser::parser(&item.raw_text)
         .map_err(|e| erreur(ErrorCode::ParseFailed, e.to_string()))?;
     let recherche = match &choix {
-        Some(c) => cote::recherche_choisie(&objet, c),
+        Some(c) => cote::recherche_choisie(&objet, c, toutes_bases),
         None => cote::recherche_trade(&objet),
     };
     let recherche = recherche.ok_or_else(|| {
@@ -227,7 +232,7 @@ pub async fn coter(
         price: None,
         total,
         url,
-        ignored: recherche.ignorees,
+        ignored: recherche.ignorees.clone(),
         widened: etape.elargissement,
         min_mods: etape.mods_min as u32,
         total_mods: etape.mods_total as u32,
@@ -236,6 +241,10 @@ pub async fn coter(
             None => cote::mods_trade(&objet),
         },
         custom: choix.is_some(),
+        any_base: choix.is_some() && toutes_bases && cote::categorie_trade(&objet).is_some(),
+        base: cote::categorie_trade(&objet)
+            .filter(|_| !recherche.base_nom.is_empty())
+            .map(|_| recherche.base_nom.clone()),
     };
     if annonces.is_empty() {
         return Ok(check);

@@ -286,8 +286,12 @@ pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
         },
         _ => return None,
     };
-    let r = achat::recherche_objet_cible(&o, false);
-    (o.unique.is_some() || !r.filtres.is_empty()).then_some(r)
+    let mut r = achat::recherche_objet_cible(&o, false);
+    if o.unique.is_none() {
+        appliquer_mods(&mut r, objet, &mods_trade(objet));
+    }
+    let defense = !r.requete["query"]["filters"]["equipment_filters"].is_null();
+    (o.unique.is_some() || !r.filtres.is_empty() || defense).then_some(r)
 }
 
 /// Objet normal (blanc) ou non identifié : seule sa base compte. Les implicites sont ceux de la
@@ -376,6 +380,7 @@ fn recherche_magique(objet: &Objet) -> Option<RechercheAchat> {
             .collect(),
     };
     let mut r = achat::recherche_objet_cible(&o, false);
+    appliquer_mods(&mut r, objet, &mods_trade(objet));
     let q = &mut r.requete["query"];
     if r.filtres.is_empty()
         && let Some(q) = q.as_object_mut()
@@ -452,6 +457,165 @@ fn lignes_trade(objet: &Objet) -> Vec<String> {
         .collect()
 }
 
+/// Totaux du site de trade (« pseudo ») cherchés à la place d'un mod, comme Exiled Exchange 2 :
+/// une annonce compte alors ce stat d'où qu'il vienne (implicite, rune, « toutes les
+/// résistances »…). Texte normalisé → (identifiant, libellé, multiplicateur de la valeur).
+fn pseudo(normalise: &str) -> Option<(&'static str, &'static str, f64)> {
+    const ELEM: (&str, &str) = (
+        "pseudo.pseudo_total_elemental_resistance",
+        "+{v}% total Elemental Resistance",
+    );
+    Some(match normalise {
+        "#% to fire resistance" | "#% to cold resistance" | "#% to lightning resistance" => {
+            (ELEM.0, ELEM.1, 1.0)
+        }
+        "#% to all elemental resistances" => (ELEM.0, ELEM.1, 3.0),
+        "#% to chaos resistance" => (
+            "pseudo.pseudo_total_chaos_resistance",
+            "+{v}% total to Chaos Resistance",
+            1.0,
+        ),
+        "# to strength" => (
+            "pseudo.pseudo_total_strength",
+            "+{v} total to Strength",
+            1.0,
+        ),
+        "# to dexterity" => (
+            "pseudo.pseudo_total_dexterity",
+            "+{v} total to Dexterity",
+            1.0,
+        ),
+        "# to intelligence" => (
+            "pseudo.pseudo_total_intelligence",
+            "+{v} total to Intelligence",
+            1.0,
+        ),
+        "# to maximum life" => ("pseudo.pseudo_total_life", "+{v} total maximum Life", 1.0),
+        "# to maximum mana" => ("pseudo.pseudo_total_mana", "+{v} total maximum Mana", 1.0),
+        "#% increased movement speed" => (
+            "pseudo.pseudo_increased_movement_speed",
+            "{v}% increased Movement Speed",
+            1.0,
+        ),
+        _ => return None,
+    })
+}
+
+/// Une ligne proposée à la cote : son texte et son filtre (`None` : pas cherchable), ou une
+/// défense de l'objet cherchée sur sa valeur totale (clé du filtre d'équipement, valeur minimale).
+struct LigneCote {
+    texte: String,
+    filtre: Option<achat::FiltreAchat>,
+    defense: Option<(&'static str, f64)>,
+}
+
+/// Défenses d'une pièce d'armure, avec la clé du filtre d'équipement du site de trade.
+const DEFENSES: [(&str, &str); 3] = [
+    ("Armour", "ar"),
+    ("Evasion Rating", "ev"),
+    ("Energy Shield", "es"),
+];
+
+/// Mods locaux qui font la défense d'une pièce d'armure : déjà comptés dans sa valeur totale, ils
+/// sont cherchés par elle (comme Exiled Exchange 2) et non un par un.
+fn defense_locale(normalise: &str) -> bool {
+    matches!(
+        normalise,
+        "# to armour"
+            | "# to evasion rating"
+            | "# to maximum energy shield"
+            | "#% increased armour"
+            | "#% increased evasion rating"
+            | "#% increased energy shield"
+            | "#% increased armour and evasion"
+            | "#% increased armour and energy shield"
+            | "#% increased evasion and energy shield"
+            | "#% increased armour, evasion and energy shield"
+    )
+}
+
+/// Défenses affichées de l'objet (« Armour: 458 »), dans l'ordre de [`DEFENSES`].
+fn defenses(objet: &Objet) -> Vec<(&'static str, &'static str, f64)> {
+    DEFENSES
+        .iter()
+        .filter_map(|(nom, cle)| {
+            let p = objet.proprietes.iter().find(|p| {
+                p.nom.trim() == *nom || (*nom == "Evasion Rating" && p.nom.trim() == "Evasion")
+            })?;
+            let v: f64 = p.valeur.replace("(augmented)", "").trim().parse().ok()?;
+            (v > 0.0).then_some((*nom, *cle, v))
+        })
+        .collect()
+}
+
+fn afficher(v: f64) -> String {
+    let v = (v * 100.0).round() / 100.0;
+    if v.fract() == 0.0 {
+        format!("{v:.0}")
+    } else {
+        format!("{v}")
+    }
+}
+
+/// Lignes de la cote trade : les mods de [`lignes_trade`], les résistances élémentaires réunies en
+/// un total, les attributs, la vie, le mana, la vitesse et la résistance au chaos cherchés en total.
+fn lignes_cote(objet: &Objet) -> Vec<LigneCote> {
+    let mut lignes: Vec<LigneCote> = Vec::new();
+    // Total en cours par identifiant pseudo : (indice de sa ligne, valeur cumulée, libellé).
+    let mut totaux: Vec<(&'static str, usize, f64, &'static str)> = Vec::new();
+    let defs = defenses(objet);
+    let mut defense_vue = false;
+    for texte in lignes_trade(objet) {
+        let norm = achat::normaliser(&texte);
+        if let (Some((id, libelle, k)), Some(v)) = (pseudo(&norm), achat::valeur_ligne(&texte)) {
+            if let Some(t) = totaux.iter_mut().find(|t| t.0 == id) {
+                t.2 += v * k;
+            } else {
+                totaux.push((id, lignes.len(), v * k, libelle));
+                lignes.push(LigneCote {
+                    texte: String::new(),
+                    filtre: None,
+                    defense: None,
+                });
+            }
+            continue;
+        }
+        if !defs.is_empty() && defense_locale(&norm) {
+            // Une seule fois : la défense totale de l'objet, à la place du premier de ces mods.
+            if !defense_vue {
+                defense_vue = true;
+                for (nom, cle, v) in &defs {
+                    lignes.push(LigneCote {
+                        texte: format!("{nom}: {}", afficher(*v)),
+                        filtre: None,
+                        defense: Some((cle, arrondi_valeur(v * achat::PART_CIBLE))),
+                    });
+                }
+            }
+            continue;
+        }
+        let filtre = achat::filtre_objet(&texte, false);
+        lignes.push(LigneCote {
+            texte,
+            filtre,
+            defense: None,
+        });
+    }
+    for (id, i, total, libelle) in totaux {
+        lignes[i] = LigneCote {
+            texte: libelle.replace("{v}", &afficher(total)),
+            filtre: Some(achat::FiltreAchat {
+                libelle: libelle.replace("{v}", &afficher(total)),
+                ids: vec![id.to_string()],
+                min: Some(arrondi_valeur(total * achat::PART_CIBLE)),
+                max: None,
+            }),
+            defense: None,
+        };
+    }
+    lignes
+}
+
 /// Valeur d'un filtre dans le sens du texte : la borne basse, ou l'opposé de la borne haute d'une
 /// stat rangée sous sa forme inverse.
 fn valeur_filtre(f: &achat::FiltreAchat) -> Option<f64> {
@@ -463,15 +627,18 @@ fn valeur_filtre(f: &achat::FiltreAchat) -> Option<f64> {
 /// cherché par son nom).
 pub fn mods_trade(objet: &Objet) -> Vec<ModTrade> {
     let defaut = objet.rarete != Rarete::Unique;
-    lignes_trade(objet)
+    lignes_cote(objet)
         .into_iter()
-        .map(|ligne| {
-            let f = achat::filtre_objet(&ligne, false);
+        .map(|l| {
+            let searchable = l.filtre.is_some() || l.defense.is_some();
             ModTrade {
-                searchable: f.is_some(),
-                enabled: defaut && f.is_some(),
-                value: f.as_ref().and_then(valeur_filtre),
-                text: ligne,
+                searchable,
+                enabled: defaut && searchable,
+                value: l
+                    .defense
+                    .map(|d| d.1)
+                    .or(l.filtre.as_ref().and_then(valeur_filtre)),
+                text: l.texte,
             }
         })
         .collect()
@@ -498,19 +665,21 @@ fn arrondi_valeur(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-/// Recherche de trade avec les mods choisis par le joueur : la même que [`recherche_trade`] (base,
-/// rareté, corruption, nom d'un unique), mais seuls les mods cochés, à la valeur choisie.
-pub fn recherche_choisie(objet: &Objet, choix: &[ChoixMod]) -> Option<RechercheAchat> {
-    let mut r = recherche_trade(objet)?;
-    let mods = mods_choisis(objet, choix);
-    if mods.is_empty() {
-        return Some(r);
+/// Remplace les stats de la recherche par celles des mods cochés, à leur valeur.
+fn appliquer_mods(r: &mut RechercheAchat, objet: &Objet, mods: &[ModTrade]) {
+    let lignes = lignes_cote(objet);
+    let mut equipement = serde_json::Map::new();
+    for (l, m) in lignes.iter().zip(mods) {
+        if let (Some((cle, _)), true, Some(v)) = (l.defense, m.enabled, m.value) {
+            equipement.insert(cle.into(), serde_json::json!({ "min": v }));
+        }
     }
-    let filtres: Vec<achat::FiltreAchat> = mods
-        .iter()
-        .filter(|m| m.enabled)
-        .filter_map(|m| {
-            let mut f = achat::filtre_objet(&m.text, false)?;
+    let filtres: Vec<achat::FiltreAchat> = lignes
+        .into_iter()
+        .zip(mods)
+        .filter(|(_, m)| m.enabled)
+        .filter_map(|(l, m)| {
+            let mut f = l.filtre?;
             let inverse = f.min.is_none() && f.max.is_some();
             if valeur_filtre(&f).is_some() {
                 (f.min, f.max) = match m.value {
@@ -529,12 +698,53 @@ pub fn recherche_choisie(objet: &Objet, choix: &[ChoixMod]) -> Option<RechercheA
             q.insert("stats".into(), achat::groupes_stats(&filtres));
         }
     }
+    let filtres_objet = &mut r.requete["query"]["filters"];
+    if equipement.is_empty() {
+        if let Some(f) = filtres_objet.as_object_mut() {
+            f.remove("equipment_filters");
+        }
+    } else {
+        filtres_objet["equipment_filters"] = serde_json::json!({ "filters": equipement });
+    }
     r.ignorees = mods
         .iter()
         .filter(|m| !m.searchable)
         .map(|m| m.text.clone())
         .collect();
     r.filtres = filtres;
+}
+
+/// Catégorie du site de trade de l'objet (« armour.boots »), pour chercher toutes ses bases.
+pub fn categorie_trade(objet: &Objet) -> Option<&'static str> {
+    if objet.rarete == Rarete::Unique {
+        return None;
+    }
+    objet
+        .classe
+        .as_deref()
+        .and_then(crate::comparaison::recherche::categorie)
+}
+
+/// Recherche de trade avec les mods choisis par le joueur : la même que [`recherche_trade`] (base,
+/// rareté, corruption, nom d'un unique), mais seuls les mods cochés, à la valeur choisie.
+/// `toutes_bases` : la catégorie de l'objet (« toutes les bottes ») au lieu de sa base.
+pub fn recherche_choisie(
+    objet: &Objet,
+    choix: &[ChoixMod],
+    toutes_bases: bool,
+) -> Option<RechercheAchat> {
+    let mut r = recherche_trade(objet)?;
+    let mods = mods_choisis(objet, choix);
+    if !mods.is_empty() {
+        appliquer_mods(&mut r, objet, &mods);
+    }
+    if toutes_bases && let Some(cat) = categorie_trade(objet) {
+        if let Some(q) = r.requete["query"].as_object_mut() {
+            q.remove("type");
+        }
+        r.requete["query"]["filters"]["type_filters"]["filters"]["category"] =
+            serde_json::json!({ "option": cat });
+    }
     Some(r)
 }
 
@@ -843,7 +1053,7 @@ mod tests {
                 value: m.value,
             })
             .collect();
-        let pareil = recherche_choisie(&rare, &choix).unwrap();
+        let pareil = recherche_choisie(&rare, &choix, false).unwrap();
         assert_eq!(pareil.requete, recherche_trade(&rare).unwrap().requete);
         // Seule la Force, à 11 au moins.
         let choix: Vec<ChoixMod> = mods
@@ -856,7 +1066,7 @@ mod tests {
                 }
             })
             .collect();
-        let r = recherche_choisie(&rare, &choix).unwrap();
+        let r = recherche_choisie(&rare, &choix, false).unwrap();
         assert_eq!(r.filtres.len(), 1);
         assert_eq!(r.filtres[0].min, Some(11.0));
         let stats = &r.requete["query"]["stats"];
@@ -877,7 +1087,7 @@ mod tests {
                 value: None,
             })
             .collect();
-        let r = recherche_choisie(&rare, &choix).unwrap();
+        let r = recherche_choisie(&rare, &choix, false).unwrap();
         assert_eq!(r.filtres[0].min, None);
         // Aucun mod coché : la base seule, sans groupe de stats vide.
         let aucun: Vec<ChoixMod> = mods
@@ -887,7 +1097,7 @@ mod tests {
                 value: m.value,
             })
             .collect();
-        let r = recherche_choisie(&rare, &aucun).unwrap();
+        let r = recherche_choisie(&rare, &aucun, false).unwrap();
         assert!(r.requete["query"]["stats"].is_null());
         assert_eq!(r.requete["query"]["type"], "Ruby Ring");
         // Unique : son nom, plus les mods cochés.
@@ -899,7 +1109,7 @@ mod tests {
                 value: m.value,
             })
             .collect();
-        let u = recherche_choisie(&gants, &choix).unwrap();
+        let u = recherche_choisie(&gants, &choix, false).unwrap();
         assert!(u.requete["query"]["name"].is_string());
         assert!(!u.filtres.is_empty());
         assert!(u.requete["query"]["stats"].is_array());
@@ -912,6 +1122,60 @@ mod tests {
             }; 4],
         );
         assert!(m.iter().all(|m| m.enabled == m.searchable));
+    }
+
+    const BOTTES: &str = "Item Class: Boots\nRarity: Rare\nInvasion Tread\nBulwark Greaves\n--------\nArmour: 458 (augmented)\n--------\nItem Level: 69\n--------\n+138 to Armour\n25% increased Movement Speed\n+72 to maximum Mana\n+23% of Armour also applies to Elemental Damage\n+18% to Cold Resistance\n+12% to Fire Resistance\n+20 to Strength\n";
+
+    #[test]
+    fn cherche_les_totaux_comme_exiled_exchange() {
+        let bottes = parser(BOTTES).unwrap();
+        let mods = mods_trade(&bottes);
+        let textes: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
+        // Les deux résistances élémentaires réunies en un total, à leur place.
+        assert_eq!(
+            textes,
+            vec![
+                "Armour: 458",
+                "25% increased Movement Speed",
+                "+72 total maximum Mana",
+                "+23% of Armour also applies to Elemental Damage",
+                "+30% total Elemental Resistance",
+                "+20 total to Strength",
+            ]
+        );
+        assert_eq!(mods[4].value, Some(24.0));
+        let r = recherche_trade(&bottes).unwrap();
+        // L'armure locale est cherchée sur l'armure totale de l'objet, pas mod par mod.
+        assert_eq!(
+            r.requete["query"]["filters"]["equipment_filters"]["filters"]["ar"]["min"],
+            366.4
+        );
+        assert!(!r.requete.to_string().contains("3484657501"));
+        let ids: Vec<String> = r.filtres.iter().flat_map(|f| f.ids.clone()).collect();
+        for id in [
+            "pseudo.pseudo_total_elemental_resistance",
+            "pseudo.pseudo_total_strength",
+            "pseudo.pseudo_total_mana",
+            "pseudo.pseudo_increased_movement_speed",
+        ] {
+            assert!(ids.iter().any(|i| i == id), "{id} absent de {ids:?}");
+        }
+        // Toutes les bases : la catégorie au lieu du type.
+        let choix: Vec<ChoixMod> = mods
+            .iter()
+            .map(|m| ChoixMod {
+                enabled: m.enabled,
+                value: m.value,
+            })
+            .collect();
+        let toutes = recherche_choisie(&bottes, &choix, true).unwrap();
+        assert!(toutes.requete["query"]["type"].is_null());
+        assert_eq!(
+            toutes.requete["query"]["filters"]["type_filters"]["filters"]["category"]["option"],
+            "armour.boots"
+        );
+        let meme = recherche_choisie(&bottes, &choix, false).unwrap();
+        assert_eq!(meme.requete["query"]["type"], "Bulwark Greaves");
     }
 
     #[test]

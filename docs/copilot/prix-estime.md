@@ -75,15 +75,23 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   catégorie) et ses mods explicites à au moins 80 %, rareté magique. Un rare ou un unique non
   identifié : sa base, rareté et niveau d'objet (sauf unique), filtre « non identifié ».
 - Mods choisis par le joueur (demande de Max du 13/12/2026, comme Exiled Exchange 2) : après une
-  cote, « Mods cherchés : N sur M » sous l'overlay déplie la liste des mods explicites de l'objet
-  (fracturés et désacralisés compris). Chaque mod se coche ou se décoche, et sa valeur demandée
-  (80 % de celle de l'objet par défaut) s'ajuste avec − / + ou la molette : tout à la souris, car
-  l'overlay ne prend jamais le focus clavier au jeu. Par défaut, la liste est cochée comme la cote
-  automatique (tous les mods cherchables d'un rare ou d'un magique ; aucun pour un unique, cherché
-  par son nom). « Relancer la cote avec ces mods », ou Alt+D une fois la liste modifiée, fait une
-  seule recherche avec ces mods, sans élargissement automatique, sous le même budget
-  `X-Rate-Limit-*`. Un mod que le trade ne sait pas chercher reste grisé. Code :
-  `cote::mods_trade`, `cote::recherche_choisie`, `overlay/TradeModsPanel.tsx`.
+  cote, un panneau à droite de l'overlay liste les mods explicites de l'objet (fracturés et
+  désacralisés compris). Chaque mod se coche ou se décoche, et sa valeur demandée (80 % de celle de
+  l'objet par défaut) s'ajuste avec − / + ou la molette : tout à la souris, car l'overlay ne prend
+  jamais le focus clavier au jeu. Une case « Toutes les bases » cherche la catégorie (« toutes les
+  bottes ») au lieu de la base. Par défaut, la liste est cochée comme la cote automatique (tous
+  les mods cherchables d'un rare ou d'un magique ; aucun pour un unique, cherché par son nom).
+  « Relancer la cote avec ces mods », ou Alt+D une fois la liste modifiée, fait une seule recherche
+  avec ces mods, sans élargissement automatique, sous le même budget `X-Rate-Limit-*`. Un mod que le
+  trade ne sait pas chercher reste grisé. Code : `cote::mods_trade`, `cote::recherche_choisie`,
+  `overlay/TradeModsPanel.tsx`.
+- Totaux, comme Exiled Exchange 2 (13/12/2026 : chercher chaque mod tel quel ne trouvait presque
+  jamais d'annonce) : les résistances élémentaires sont réunies en « total Elemental
+  Resistance », la résistance au chaos, les attributs, la vie, le mana et la vitesse de déplacement
+  sont cherchés en totaux du site (`pseudo.pseudo_total_…`), d'où qu'ils viennent sur l'annonce.
+  Sur une pièce d'armure, les mods locaux de défense (« +# to Armour », « #% increased Armour »…)
+  sont remplacés par la défense totale de l'objet (« Armour: 458 », filtre `equipment_filters` à
+  80 %). Vaut aussi pour la cote automatique d'un rare ou d'un magique.
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.
