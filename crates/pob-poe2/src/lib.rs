@@ -168,7 +168,11 @@ enum Demande {
 
 /// Poignée vers le thread qui possède Path of Building.
 pub struct Moteur {
-    tx: Mutex<mpsc::Sender<Demande>>,
+    /// `None` seulement pendant l'arrêt (voir `Drop`).
+    tx: Mutex<Option<mpsc::Sender<Demande>>>,
+    /// Thread de PoB, attendu à l'arrêt : un programme qui se termine pendant
+    /// que ce thread ferme encore Lua plante (SIGSEGV dans LuaJIT).
+    thread: Option<std::thread::JoinHandle<()>>,
     /// Build chargé (XML et compétence choisie), pour ne pas le recharger à
     /// chaque objet, et ce que PoB en a compris.
     charge: Arc<Mutex<Option<Charge>>>,
@@ -179,12 +183,13 @@ impl Moteur {
     pub fn demarrer(cache: PathBuf) -> Moteur {
         let (tx, rx) = mpsc::channel::<Demande>();
         let charge = Arc::new(Mutex::new(None));
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("pob-poe2".into())
             .spawn(move || boucle(&cache, rx))
             .expect("thread pob-poe2");
         Moteur {
-            tx: Mutex::new(tx),
+            tx: Mutex::new(Some(tx)),
+            thread: Some(thread),
             charge,
         }
     }
@@ -194,6 +199,8 @@ impl Moteur {
         self.tx
             .lock()
             .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .ok_or(ErreurPob::Arrete)?
             .send(fabrique(rtx))
             .map_err(|_| ErreurPob::Arrete)?;
         rrx.recv().map_err(|_| ErreurPob::Arrete)?
@@ -237,6 +244,16 @@ impl Moteur {
             return Err(ErreurPob::SansBuild);
         }
         self.envoyer(|r| Demande::Comparer(texte_objet.to_string(), r))
+    }
+}
+
+impl Drop for Moteur {
+    /// Ferme la file des demandes puis attend que le thread ait libéré Lua.
+    fn drop(&mut self) {
+        self.tx.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
     }
 }
 

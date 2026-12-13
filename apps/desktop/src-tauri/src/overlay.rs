@@ -213,13 +213,38 @@ pub fn hide(app: &AppHandle) {
 }
 
 /// Ajuste la taille de la fenêtre au panneau rendu (hors zone transparente,
-/// qui capterait sinon les clics destinés au jeu).
-pub fn fit(app: &AppHandle, width: f64, height: f64) {
-    if let Some(win) = window(app) {
-        let w = width.clamp(200.0, 720.0);
-        let h = height.clamp(80.0, 1200.0);
-        let _ = win.set_size(tauri::LogicalSize::new(w, h));
+/// qui capterait sinon les clics destinés au jeu). `width` et `height` sont
+/// en pixels CSS, non arrondis.
+///
+/// L'arrondi se fait vers le haut en pixels physiques : arrondir en pixels
+/// logiques puis laisser Tauri convertir (125 %, 150 %…) pouvait donner une
+/// fenêtre plus petite que le panneau d'une fraction de pixel, d'où des
+/// barres de défilement qui ne partaient plus. Si le panneau grandit (cote
+/// Alt+D, liste des mods…) et déborde de l'écran, la fenêtre remonte ou se
+/// décale pour rester visible.
+///
+/// Renvoie vrai si la hauteur a dû être limitée à celle de l'écran.
+pub fn fit(app: &AppHandle, width: f64, height: f64) -> bool {
+    let Some(win) = window(app) else { return false };
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let pos = on_screen_position(&win);
+    let screen = pos
+        .and_then(|(x, y)| win.monitor_from_point(x as f64, y as f64).ok().flatten())
+        .or_else(|| win.current_monitor().ok().flatten())
+        .map(|m| monitor_rect(&m));
+    let fitted = placement::fit_size((width, height), scale, screen.map(|s| s.height));
+    let _ = win.set_size(tauri::PhysicalSize::new(fitted.width, fitted.height));
+    if let (Some((x, y)), Some(screen)) = (pos, screen) {
+        let size = (fitted.width as f64, fitted.height as f64);
+        let (nx, ny) = placement::keep_inside((x as f64, y as f64), size, screen);
+        let moved = (nx.round() as i32, ny.round() as i32);
+        if moved != (x, y) {
+            let _ = win.set_position(tauri::PhysicalPosition::new(moved.0, moved.1));
+            let ctl = app.state::<OverlayCtl>();
+            *ctl.last_pos.lock().unwrap_or_else(|e| e.into_inner()) = Some(moved);
+        }
     }
+    fitted.clamped
 }
 
 fn spawn_dismiss_guard(app: AppHandle) {

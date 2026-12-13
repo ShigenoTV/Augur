@@ -42,8 +42,8 @@ pub fn hide_overlay(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn fit_overlay(app: AppHandle, width: f64, height: f64) {
-    overlay::fit(&app, width, height);
+pub fn fit_overlay(app: AppHandle, width: f64, height: f64) -> bool {
+    overlay::fit(&app, width, height)
 }
 
 /// Version compacte et taille de l'overlay (Réglages).

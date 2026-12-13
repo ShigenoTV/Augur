@@ -343,12 +343,24 @@ function Overlay() {
   }, []);
 
   // La fenêtre épouse le panneau : aucune zone transparente ne vole les clics au jeu.
+  // Elle suit chaque changement de contenu (cote Alt+D, liste des mods…). Pas de
+  // barres de défilement : un débord d'une fraction de pixel les faisait
+  // apparaître, et leur largeur faisait déborder le panneau à son tour. Le
+  // défilement vertical ne revient que si le panneau dépasse la hauteur de l'écran.
   useLayoutEffect(() => {
     if (!isTauri() || !panel.current) return;
     const el = panel.current;
+    const root = document.documentElement;
+    root.style.overflow = "hidden";
     const observer = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) void commands.fitOverlay(Math.ceil(r.width), Math.ceil(r.height));
+      if (r.width <= 0 || r.height <= 0) return;
+      void commands
+        .fitOverlay(r.width, r.height)
+        .then((clamped) => {
+          root.style.overflowY = clamped ? "auto" : "hidden";
+        })
+        .catch(() => undefined);
     });
     observer.observe(el);
     return () => observer.disconnect();
