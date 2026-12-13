@@ -63,11 +63,23 @@ export interface PriceTagProps {
   note?: string;
   /** Raccourci de la cote trade, proposé quand l'objet n'a pas de cote automatique. */
   priceCheckKey?: string;
+  /** Mise en avant (haut de l'overlay) : encadré doré et prix en gros. */
+  prominent?: boolean;
   now?: Date;
 }
 
+/** Encadré doré du prix mis en avant en haut de l'overlay. */
+export const prixEnAvant = "rounded-chip border border-accent/40 bg-accent/5 px-2.5 py-2";
+
 /** Prix médian, fourchette, âge et source. Un prix vieux est montré comme tel. */
-export function PriceTag({ pricing, price, rateLimit, note, priceCheckKey, now }: PriceTagProps) {
+export function PriceTag(props: PriceTagProps) {
+  const contenu = <PriceTagContent {...props} />;
+  // Encadré seulement quand il y a un prix (ou qu'il arrive) : un simple « pas de cote » reste discret.
+  if (!props.prominent || (!props.price && props.pricing !== "pending")) return contenu;
+  return <div className={prixEnAvant}>{contenu}</div>;
+}
+
+function PriceTagContent({ pricing, price, rateLimit, note, priceCheckKey, prominent, now }: PriceTagProps) {
   if (pricing === "disabled") {
     return <p className="text-xs text-text-subtle">{t("Prix désactivé temporairement.")}</p>;
   }
@@ -96,7 +108,7 @@ export function PriceTag({ pricing, price, rateLimit, note, priceCheckKey, now }
       <div className="space-y-1.5" aria-busy="true" aria-label={t("Recherche du prix en cours")}>
         <div className="flex items-baseline justify-between">
           <span className="text-xs text-text-subtle">{t("Prix")}</span>
-          <Shimmer className="h-5 w-20" />
+          <Shimmer className={prominent ? "h-7 w-24" : "h-5 w-20"} />
         </div>
         {rateLimit && <RateLimitNotice status={rateLimit} />}
       </div>
@@ -110,7 +122,13 @@ export function PriceTag({ pricing, price, rateLimit, note, priceCheckKey, now }
     <div className="space-y-1">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-xs text-text-subtle">{pile ? t("Prix de la pile ({n})", { n: price.quantity ?? 0 }) : t("Prix")}</span>
-        <span className={cx("text-lg font-semibold tabular-nums", price.stale ? "text-text-muted" : "text-text-primary")}>
+        <span
+          className={cx(
+            "font-semibold tabular-nums",
+            prominent ? "text-2xl leading-none" : "text-lg",
+            price.stale ? "text-text-muted" : prominent ? "text-accent-strong" : "text-text-primary",
+          )}
+        >
           {formatPrice(price.median, price.currency)}
         </span>
       </div>
