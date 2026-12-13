@@ -244,8 +244,8 @@ format des montants et la description des cases (avec le metamod), passés en op
 ## Coûts affichés en Chaos ou Divine
 
 En PoE 1, la barre latérale propose Chaos ou Divine (`devisePoe1.ts`, gardé à part du choix PoE 2). Les
-calculs restent en Chaos ; le cours de la Divine vient des prix de la Forge (saisie, sinon poe.ninja) ou du
-dernier relevé des coffres. Les prix unitaires saisis restent en Chaos.
+calculs restent en Chaos ; le cours de la Divine vient des prix de la Forge (saisie, sinon poe.ninja).
+Les prix unitaires saisis restent en Chaos.
 
 ## Jusqu'à 6 mods voulus
 

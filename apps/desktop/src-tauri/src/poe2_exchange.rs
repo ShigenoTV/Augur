@@ -239,8 +239,9 @@ fn fin_des_heures(digests: &[Digest], plus_recente: u64) -> u64 {
 pub fn client(version: &str) -> Result<reqwest::Client, AppError> {
     let _ = crate::forge_prices::client(version)?;
     reqwest::Client::builder()
-        .user_agent(format!(
-            "Augur/{version} (outil personnel PoE 2 ; une requête par heure au plus)"
+        .user_agent(crate::forge_prices::user_agent(
+            version,
+            "outil personnel PoE 2 ; une requête par heure au plus",
         ))
         .timeout(Duration::from_secs(30))
         .build()

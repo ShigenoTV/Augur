@@ -160,7 +160,7 @@ export function CopilotOverlay({
           )}
           {divider}
           <StatePanel icon="user" title={t("Aucun personnage importé")} variant="info">
-            {t("Importe ton personnage depuis la fenêtre Augur (connexion officielle GGG ou code Path of Building) pour voir le gain de DPS et d'EHP.")}
+            {t("Importe ton personnage depuis la fenêtre Augur (code Path of Building) pour voir le gain de DPS et d'EHP.")}
           </StatePanel>
           {footer}
         </>,

@@ -11,7 +11,6 @@ const base: LedgerStatus = {
   storageError: null,
 };
 const t = (iso: string) => new Date(iso).getTime();
-const chaos = (v: number) => `${v} c`;
 
 describe("bandeau Ledger", () => {
   it("compte la durée depuis le début de la session", () => {
@@ -23,29 +22,15 @@ describe("bandeau Ledger", () => {
   });
 
   it("vide hors session", () => {
-    expect(segments(null, 0, chaos)).toEqual([]);
-    expect(segments({ ...base, active: false }, 0, chaos)).toEqual([]);
+    expect(segments(null, 0)).toEqual([]);
+    expect(segments({ ...base, active: false }, 0)).toEqual([]);
   });
 
-  it("durée, maps et rythme sans relevé de coffres", () => {
+  it("durée, maps et rythme", () => {
     const s = segments(
       { ...base, summary: { maps: [{}, {}, {}], mapsParHeure: 6.4 } as unknown as LedgerStatus["summary"] },
       t("2026-11-19T20:30:05Z"),
-      chaos,
     );
     expect(s.map((x) => x.value)).toEqual(["30 min 05", "3", "6,4 maps/h"]);
-  });
-
-  it("gain et gain par heure avec deux relevés", () => {
-    const s = segments({ ...base, gain: { chaos: 600, chaosPerHour: 1200 } }, t("2026-11-19T20:30:00Z"), chaos);
-    expect(s.slice(2)).toEqual([
-      { label: "Gain", value: "+600 c", tone: "gain" },
-      { label: "Par heure", value: "+1200 c/h", tone: "gain" },
-    ]);
-    const perte = segments({ ...base, gain: { chaos: -40, chaosPerHour: null } }, 0, chaos);
-    expect(perte.slice(2)).toEqual([
-      { label: "Gain", value: "−40 c", tone: "loss" },
-      { label: "Par heure", value: "–", tone: undefined },
-    ]);
   });
 });

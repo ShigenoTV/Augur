@@ -36,7 +36,6 @@ export const EVENTS = {
   clientLogStatus: "augur://client-log-status",
   measureSession: "augur://measure-session",
   ledgerSession: "augur://ledger-session",
-  poe1Stash: "augur://poe1-stash",
   characterChanged: "augur://character-changed",
   /** Personnage cible importé ou oublié (charge : CharacterInfo | null). */
   targetChanged: "augur://target-changed",
@@ -115,60 +114,10 @@ export type Poe1Evaluation = {
   pobVersion: string;
 };
 
-/** Onglet de coffre de PoE 1 (poe2_core::poe1::coffre::Onglet). */
-export type StashTab = { index: number; nom: string; genre: string };
-
-/** Relevé des coffres de PoE 1 (poe2_core::poe1::coffre::Releve). */
-export type StashSnapshot = {
-  at: string;
-  ligue: string;
-  chaos: number;
-  coursDivine: number | null;
-  onglets: { index: number; nom: string; chaos: number; objets: number }[];
-  /** `onglets` : où se trouve l'objet (absent des relevés d'avant la v0.1.47). */
-  lignes: {
-    nom: string;
-    quantite: number;
-    chaos: number;
-    onglets?: string[];
-  }[];
-  nonCotes: number;
-};
-
-/** Point de l'historique des relevés (poe2_core::poe1::coffre::PointHistorique). */
-export type StashHistoryPoint = {
-  at: string;
-  ligue: string;
-  chaos: number;
-  coursDivine: number | null;
-  onglets: { index: number; nom: string; chaos: number; objets: number }[];
-};
-
-/** Carte « Coffres PoE 1 » (src-tauri/src/poe1_stash.rs). */
-export type StashStatus = {
-  account: string | null;
-  hasSession: boolean;
-  league: string;
-  tabs: number[];
-  busy: boolean;
-  last: StashSnapshot | null;
-  previous: StashSnapshot | null;
-  gain: number | null;
-  changes: { nom: string; quantite: number; chaos: number }[];
-  /** Relevé automatique toutes les N minutes pendant une session Ledger (0 : coupé) ; absent des anciens cœurs. */
-  autoMinutes?: number;
-  /** Relevé automatique arrêté pour la session en cours (refus du site, session expirée…). */
-  autoError?: string | null;
-  /** Valeur des relevés de la ligue des coffres, du plus ancien au plus récent ; absent des anciens cœurs. */
-  history?: StashHistoryPoint[];
-};
-
 /** Réglages propres à PoE 1 (ceux de PoE 2 sont à la racine de Settings). */
 export type GameSettings = {
   clientLogPath: string | null;
   league: string | null;
-  account?: string | null;
-  stashTabs?: number[];
   /** Budget de la recherche d'upgrades PoE 1 ; null : sans limite. */
   upgradeBudget?: number | null;
   /** Devise du budget PoE 1 : « chaos » (défaut) ou « divine ». */
@@ -310,8 +259,6 @@ export type LedgerStatus = {
   summary: LedgerSummary | null;
   lastSavedId: number | null;
   storageError: string | null;
-  /** Gain d'après les relevés de coffres faits pendant la session (PoE 1), en Chaos ; absent des anciens cœurs. */
-  gain?: { chaos: number; chaosPerHour: number | null } | null;
 };
 export type LedgerSessionRow = {
   id: number;
@@ -952,17 +899,6 @@ export const commands = {
   getPoe1ItemInfo: () => invoke<Poe1ItemInfo>("get_poe1_item_info"),
   evaluatePoe1Item: () => invoke<Poe1Evaluation>("evaluate_poe1_item"),
   openPoe1TradeSearch: () => invoke<string>("open_poe1_trade_search"),
-  getPoe1Stash: () => invoke<StashStatus>("get_poe1_stash"),
-  connectPoe1Stash: (account: string, session: string | null) =>
-    invoke<StashTab[]>("connect_poe1_stash", { account, session }),
-  forgetPoe1StashSession: () =>
-    invoke<StashStatus>("forget_poe1_stash_session"),
-  listPoe1StashTabs: () => invoke<StashTab[]>("list_poe1_stash_tabs"),
-  setPoe1StashTabs: (tabs: number[]) =>
-    invoke<StashStatus>("set_poe1_stash_tabs", { tabs }),
-  takePoe1StashSnapshot: () => invoke<StashStatus>("take_poe1_stash_snapshot"),
-  setPoe1StashAuto: (minutes: number) =>
-    invoke<StashStatus>("set_poe1_stash_auto", { minutes }),
   setUpdateChannel: (beta: boolean) =>
     invoke<Settings>("set_update_channel", { beta }),
   getClientLogStatus: () => invoke<ClientLogStatus>("get_client_log_status"),
@@ -1117,8 +1053,6 @@ export const on = {
     listen<MeasureStatus>(EVENTS.measureSession, (e) => cb(e.payload)),
   ledgerSession: (cb: (p: LedgerStatus) => void): Promise<UnlistenFn> =>
     listen<LedgerStatus>(EVENTS.ledgerSession, (e) => cb(e.payload)),
-  poe1Stash: (cb: (p: StashStatus) => void): Promise<UnlistenFn> =>
-    listen<StashStatus>(EVENTS.poe1Stash, (e) => cb(e.payload)),
   characterChanged: (
     cb: (p: CharacterInfo | null) => void,
   ): Promise<UnlistenFn> =>
