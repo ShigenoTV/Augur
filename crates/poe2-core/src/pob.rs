@@ -469,11 +469,23 @@ fn lire_competences(racine: roxmltree::Node) -> (Vec<GroupePob>, Vec<usize>, Vec
                 let skill_id = g.attribute("skillId").unwrap_or("").to_string();
                 let gem_id = g.attribute("gemId").unwrap_or("");
                 GemmePob {
-                    nom: g
-                        .attribute("nameSpec")
-                        .filter(|n| !n.is_empty())
-                        .unwrap_or(&skill_id)
-                        .to_string(),
+                    // Compétence sans gemme (Thorns, accordée par un objet ou
+                    // un passif) : nom vide, on prend le libellé du groupe.
+                    nom: [
+                        g.attribute("nameSpec"),
+                        skill.attribute("label"),
+                        skill.attribute("source"),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .find(|n| !n.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        skill_id
+                            .strip_suffix("Player")
+                            .unwrap_or(&skill_id)
+                            .to_string()
+                    }),
                     support: skill_id.starts_with("Support") || gem_id.contains("/SupportGem"),
                     skill_id,
                     niveau: attr_u32(g, "level").unwrap_or(1),
@@ -763,6 +775,23 @@ Implicits: 0
         assert_eq!(b.competence_principale(), None);
         assert!(b.objets.is_empty() && b.passifs.is_empty());
         assert_eq!(b.classe_affichee(), "Monk");
+    }
+
+    #[test]
+    fn competence_sans_gemme_nommee_par_son_groupe() {
+        let b = lire_xml(
+            r#"<PathOfBuilding2><Build level="56" className="Duelist"/><Skills activeSkillSet="1"><SkillSet id="1">
+<Skill enabled="true" label="Thorns" source="Thorns"><Gem nameSpec="" skillId="ThornsPlayer" level="1"/></Skill>
+<Skill enabled="true"><Gem nameSpec="" skillId="FooPlayer" level="1"/></Skill>
+</SkillSet></Skills></PathOfBuilding2>"#,
+        )
+        .unwrap();
+        let noms: Vec<_> = b
+            .competences()
+            .iter()
+            .map(|(_, _, g)| g.nom.clone())
+            .collect();
+        assert_eq!(noms, vec!["Thorns", "Foo"]);
     }
 
     /// Build à deux groupes (`set1`… sur chacun) et des armes rangées par jeu.
