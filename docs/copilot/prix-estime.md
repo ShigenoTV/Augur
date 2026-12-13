@@ -91,7 +91,7 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   sont cherchés en totaux du site (`pseudo.pseudo_total_…`), d'où qu'ils viennent sur l'annonce.
   Sur une pièce d'armure, les mods locaux de défense (« +# to Armour », « #% increased Armour »…)
   sont remplacés par la défense totale de l'objet (« Armour: 458 », filtre `equipment_filters` à
-  80 %). Vale aussi pour la cote automatique d'un rare ou d'un magique.
+  80 %). Vaut aussi pour la cote automatique d'un rare ou d'un magique.
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.
