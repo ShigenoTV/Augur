@@ -875,6 +875,12 @@ export const EN: Record<string, string> = {
   "Recherche ouverte dans ton navigateur (défense seule) : {stats}":
     "Search opened in your browser (defence only): {stats}",
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
+  "Mods cherchés : {n} sur {total}": "Searched mods: {n} of {total}",
+  "Le site de trade ne sait pas chercher ce mod": "The trade site cannot search this mod",
+  "Valeur demandée au trade (molette ou − / +)": "Value asked on trade (wheel or − / +)",
+  "Cote en cours…": "Price check running…",
+  "Relancer la cote avec ces mods ({raccourci})": "Price check again with these mods ({raccourci})",
+  "Aucun mod coché : seule la base sera cotée.": "No mod checked: only the base will be priced.",
   "Objet normal : cote de la base seule, à prendre comme un ordre d'idée.":
     "Normal item: base-only price, a rough idea at best.",
   "recherche élargie : au moins {min} mods sur {total}": "wider search: at least {min} of {total} mods",

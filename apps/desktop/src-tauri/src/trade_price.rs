@@ -53,6 +53,11 @@ pub struct TradePriceCheck {
     /// Mods exigés au moins sur le total cherché (recherche élargie).
     pub min_mods: u32,
     pub total_mods: u32,
+    /// Mods de l'objet, cochés comme dans cette recherche : le joueur peut changer la sélection
+    /// et relancer la cote.
+    pub mods: Vec<cote::ModTrade>,
+    /// Cote faite avec les mods choisis par le joueur.
+    pub custom: bool,
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -153,11 +158,20 @@ async fn envoyer(
         .map_err(|_| erreur(ErrorCode::Network, "Réponse inattendue du site de trade."))
 }
 
-/// Cote trade de l'objet (ligue PoE 2 des Réglages).
-pub async fn coter(app: &AppHandle, item: &ParsedItem) -> Result<TradePriceCheck, AppError> {
+/// Cote trade de l'objet (ligue PoE 2 des Réglages). `choix` : mods choisis par le joueur dans
+/// l'overlay (une seule recherche, sans élargissement) ; `None` : la cote automatique.
+pub async fn coter(
+    app: &AppHandle,
+    item: &ParsedItem,
+    choix: Option<Vec<cote::ChoixMod>>,
+) -> Result<TradePriceCheck, AppError> {
     let objet = parser::parser(&item.raw_text)
         .map_err(|e| erreur(ErrorCode::ParseFailed, e.to_string()))?;
-    let recherche = cote::recherche_trade(&objet).ok_or_else(|| {
+    let recherche = match &choix {
+        Some(c) => cote::recherche_choisie(&objet, c),
+        None => cote::recherche_trade(&objet),
+    };
+    let recherche = recherche.ok_or_else(|| {
         erreur(
             ErrorCode::Unsupported,
             "Le site de trade ne sait pas comparer cet objet (équipement seulement).",
@@ -174,8 +188,12 @@ pub async fn coter(app: &AppHandle, item: &ParsedItem) -> Result<TradePriceCheck
     let enc = crate::forge_prices::encode;
 
     // Recherche stricte, puis élargie tant qu'aucune annonce ne correspond
-    // (1 à 2 recherches de plus, sous le même budget).
-    let etapes = cote::etapes_trade(&objet, &recherche);
+    // (1 à 2 recherches de plus, sous le même budget). Mods choisis par le
+    // joueur : sa recherche seule.
+    let mut etapes = cote::etapes_trade(&objet, &recherche);
+    if choix.is_some() {
+        etapes.truncate(1);
+    }
     let mut i = 0;
     let (recu, etape) = loop {
         let e = &etapes[i];
@@ -213,6 +231,11 @@ pub async fn coter(app: &AppHandle, item: &ParsedItem) -> Result<TradePriceCheck
         widened: etape.elargissement,
         min_mods: etape.mods_min as u32,
         total_mods: etape.mods_total as u32,
+        mods: match &choix {
+            Some(c) => cote::mods_choisis(&objet, c),
+            None => cote::mods_trade(&objet),
+        },
+        custom: choix.is_some(),
     };
     if annonces.is_empty() {
         return Ok(check);

@@ -9,7 +9,9 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
-import type { TargetProgress, TradePriceCheck } from "../bridge";
+import type { TargetProgress, TradeMod, TradePriceCheck } from "../bridge";
+import { TradeModsPanel } from "./TradeModsPanel";
+import { choices } from "./tradeMods";
 import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, runCopilot, tradable } from "./copilot";
 
 /** Épingle l'overlay : il reste ouvert et à sa place jusqu'à Échap. */
@@ -130,16 +132,32 @@ function Overlay() {
     totalMods: number;
   } | null>(null);
   const tradeBusy = useRef(false);
-  const priceCheck = () => {
+  const [tradeRunning, setTradeRunning] = useState(false);
+  // Mods de l'objet à cocher pour la cote (comme Exiled Exchange 2) : la liste
+  // arrive avec la première cote ; une fois modifiée, Alt+D cote avec elle.
+  const [tradeMods, setTradeMods] = useState<TradeMod[] | null>(null);
+  const tradeModsShown = useRef<TradeMod[] | null>(null);
+  tradeModsShown.current = tradeMods;
+  const tradeModsTouched = useRef(false);
+  // Liste dépliée ou non : retenu d'un objet à l'autre.
+  const [tradeModsOpen, setTradeModsOpen] = useState(false);
+  const changeTradeMods = (mods: TradeMod[]) => {
+    tradeModsTouched.current = true;
+    setTradeMods(mods);
+  };
+  const priceCheck = (avecChoix = false) => {
     const v = shown.current;
     if ((v.status !== "ready" && v.status !== "noCharacter") || !tradable(v.item) || tradeBusy.current) return;
     if (poe1Shown.current) return;
     const id = run.current;
+    const selection = tradeModsShown.current;
+    const mods = selection && (avecChoix || tradeModsTouched.current) ? choices(selection) : undefined;
     tradeBusy.current = true;
-    setTrade(null);
+    setTradeRunning(true);
+    if (!mods) setTrade(null);
     setView({ ...v, price: undefined, pricing: "pending", priceNote: undefined });
     void commands
-      .tradePriceCheck(v.item)
+      .tradePriceCheck(v.item, mods)
       .then((r) => {
         if (run.current !== id) return;
         setTrade({
@@ -150,6 +168,8 @@ function Overlay() {
           minMods: r.minMods ?? 0,
           totalMods: r.totalMods ?? 0,
         });
+        setTradeMods(r.mods ?? []);
+        tradeModsTouched.current = r.custom ?? false;
         setView({
           ...v,
           price: r.price ?? undefined,
@@ -167,6 +187,7 @@ function Overlay() {
       })
       .finally(() => {
         tradeBusy.current = false;
+        setTradeRunning(false);
       });
   };
   const hotkeys = {
@@ -217,6 +238,8 @@ function Overlay() {
         const id = ++run.current;
         setSearch(null);
         setTrade(null);
+        setTradeMods(null);
+        tradeModsTouched.current = false;
         setPoe1(null);
         // Les panneaux Forge restent affichés pendant le calcul : un nouvel essai met à jour le
         // même panneau au lieu d'en rouvrir un.
@@ -418,7 +441,7 @@ function Overlay() {
           onUpgradeSearch={openSearch}
           compact={affichage.compact}
           footerExtra={pin}
-          onPriceCheck={priceCheck}
+          onPriceCheck={() => priceCheck()}
         />
       )}
       {target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden") && (
@@ -437,6 +460,17 @@ function Overlay() {
           {trade.widened === "categorie" &&
             ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
+      )}
+      {trade && tradeMods && tradeMods.length > 0 && !forge && !forgePoe1 && !poe1 && view.status !== "hidden" && (
+        <TradeModsPanel
+          mods={tradeMods}
+          open={tradeModsOpen}
+          busy={tradeRunning}
+          hotkey={hotkeys.priceCheck}
+          onToggleOpen={() => setTradeModsOpen((o) => !o)}
+          onChange={changeTradeMods}
+          onRun={() => priceCheck(true)}
+        />
       )}
       {search && !forge && !forgePoe1 && (
         <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>
