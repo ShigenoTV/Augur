@@ -762,13 +762,15 @@ pub async fn estimate_price(
     crate::poe2_price::estimer(&app, &item).await
 }
 
-/// Cote trade d'un unique ou d'un rare, sur le raccourci du joueur.
+/// Cote trade de l'équipement, sur le raccourci du joueur. `mods` : les mods
+/// choisis dans l'overlay (absent : la cote automatique).
 #[tauri::command]
 pub async fn trade_price_check(
     app: AppHandle,
     item: ParsedItem,
+    mods: Option<Vec<poe2_core::cote::ChoixMod>>,
 ) -> Result<crate::trade_price::TradePriceCheck, AppError> {
-    crate::trade_price::coter(&app, &item).await
+    crate::trade_price::coter(&app, &item, mods).await
 }
 
 /// Ouvre les annonces d'une cote trade dans le navigateur.

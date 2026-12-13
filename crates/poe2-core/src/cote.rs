@@ -11,7 +11,7 @@
 //! Ce module ne fait aucune entrée-sortie : l'appli télécharge les pages et les
 //! lui passe. Les prix sont approximatifs : la cote dit « environ », jamais plus.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::cible::ObjetCible;
@@ -398,6 +398,146 @@ fn recherche_magique(objet: &Objet) -> Option<RechercheAchat> {
     Some(r)
 }
 
+// ── Mods choisis par le joueur (demande de Max du 13/12/2026) ───────────────
+//
+// Comme Exiled Exchange 2 et Awakened PoE Trade : après une première cote, l'overlay liste les mods
+// de l'objet, le joueur coche ceux qu'il veut chercher, ajuste leur valeur et relance la cote (une
+// recherche par appui, sans élargissement automatique).
+
+/// Un mod de l'objet proposé à la recherche de trade.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModTrade {
+    /// Ligne du mod, telle que copiée en jeu.
+    pub text: String,
+    /// `false` : le site de trade ne sait pas chercher cette ligne.
+    pub searchable: bool,
+    /// Cherché dans la recherche (par défaut : comme la cote automatique).
+    pub enabled: bool,
+    /// Valeur demandée au trade, dans le sens du texte (« au moins », ou « au plus » pour une
+    /// réduction). `None` : ligne sans valeur, ou valeur laissée libre.
+    pub value: Option<f64>,
+}
+
+/// Choix du joueur pour un mod de [`mods_trade`], dans le même ordre.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChoixMod {
+    pub enabled: bool,
+    /// Valeur demandée ; absente : aucune borne.
+    #[serde(default)]
+    pub value: Option<f64>,
+}
+
+/// Lignes de l'objet que la cote trade peut chercher : ses mods explicites (fracturés et
+/// désacralisés compris) pour un rare, un magique ou un unique identifiés.
+fn lignes_trade(objet: &Objet) -> Vec<String> {
+    if objet.non_identifie
+        || !matches!(
+            objet.rarete,
+            Rarete::Rare | Rarete::Magique | Rarete::Unique
+        )
+    {
+        return Vec::new();
+    }
+    objet
+        .mods
+        .iter()
+        .filter(|m| match m.genre {
+            GenreMod::Explicite | GenreMod::Fracture => true,
+            GenreMod::Desacralise => objet.rarete != Rarete::Magique,
+            _ => false,
+        })
+        .map(|m| m.texte.clone())
+        .collect()
+}
+
+/// Valeur d'un filtre dans le sens du texte : la borne basse, ou l'opposé de la borne haute d'une
+/// stat rangée sous sa forme inverse.
+fn valeur_filtre(f: &achat::FiltreAchat) -> Option<f64> {
+    f.min.or(f.max.map(|m| -m))
+}
+
+/// Mods de l'objet proposés au joueur pour la cote trade. Cochés par défaut : ceux que la cote
+/// automatique cherche (tous les mods cherchables d'un rare ou d'un magique ; aucun pour un unique,
+/// cherché par son nom).
+pub fn mods_trade(objet: &Objet) -> Vec<ModTrade> {
+    let defaut = objet.rarete != Rarete::Unique;
+    lignes_trade(objet)
+        .into_iter()
+        .map(|ligne| {
+            let f = achat::filtre_objet(&ligne, false);
+            ModTrade {
+                searchable: f.is_some(),
+                enabled: defaut && f.is_some(),
+                value: f.as_ref().and_then(valeur_filtre),
+                text: ligne,
+            }
+        })
+        .collect()
+}
+
+/// [`mods_trade`] avec les choix du joueur appliqués (un choix manquant garde le défaut).
+pub fn mods_choisis(objet: &Objet, choix: &[ChoixMod]) -> Vec<ModTrade> {
+    mods_trade(objet)
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut m)| {
+            if let Some(c) = choix.get(i) {
+                m.enabled = c.enabled && m.searchable;
+                if m.value.is_some() {
+                    m.value = c.value.map(arrondi_valeur);
+                }
+            }
+            m
+        })
+        .collect()
+}
+
+fn arrondi_valeur(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+/// Recherche de trade avec les mods choisis par le joueur : la même que [`recherche_trade`] (base,
+/// rareté, corruption, nom d'un unique), mais seuls les mods cochés, à la valeur choisie.
+pub fn recherche_choisie(objet: &Objet, choix: &[ChoixMod]) -> Option<RechercheAchat> {
+    let mut r = recherche_trade(objet)?;
+    let mods = mods_choisis(objet, choix);
+    if mods.is_empty() {
+        return Some(r);
+    }
+    let filtres: Vec<achat::FiltreAchat> = mods
+        .iter()
+        .filter(|m| m.enabled)
+        .filter_map(|m| {
+            let mut f = achat::filtre_objet(&m.text, false)?;
+            let inverse = f.min.is_none() && f.max.is_some();
+            if valeur_filtre(&f).is_some() {
+                (f.min, f.max) = match m.value {
+                    Some(v) if inverse => (None, Some(-v)),
+                    Some(v) => (Some(v), None),
+                    None => (None, None),
+                };
+            }
+            Some(f)
+        })
+        .collect();
+    if let Some(q) = r.requete["query"].as_object_mut() {
+        if filtres.is_empty() {
+            q.remove("stats");
+        } else {
+            q.insert("stats".into(), achat::groupes_stats(&filtres));
+        }
+    }
+    r.ignorees = mods
+        .iter()
+        .filter(|m| !m.searchable)
+        .map(|m| m.text.clone())
+        .collect();
+    r.filtres = filtres;
+    Some(r)
+}
+
 /// Élargissement d'une recherche de trade de rare, quand la précédente n'a
 /// trouvé aucune annonce.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -662,6 +802,116 @@ mod tests {
             "normal"
         );
         assert!(recherche_trade(&corpus("devise.txt")).is_none());
+    }
+
+    #[test]
+    fn propose_les_mods_de_l_objet() {
+        // Rare : ses mods explicites, cochés comme la cote automatique, à 80 % de leur valeur.
+        let rare = corpus("rare-bague-avance.txt");
+        let mods = mods_trade(&rare);
+        let textes: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
+        assert_eq!(mods.len(), 3, "{textes:?}");
+        assert!(textes.iter().all(|t| !t.contains("implicit")));
+        let auto = recherche_trade(&rare).unwrap();
+        assert_eq!(
+            mods.iter().filter(|m| m.enabled).count(),
+            auto.filtres.len()
+        );
+        let force = mods.iter().find(|m| m.text.contains("Strength")).unwrap();
+        assert!(force.searchable && force.enabled);
+        assert_eq!(force.value, Some(9.6));
+        // Unique : cherché par son nom, ses mods proposés décochés.
+        let unique = mods_trade(&corpus("unique-gants.txt"));
+        assert_eq!(unique.len(), 4);
+        assert!(unique.iter().all(|m| !m.enabled));
+        assert!(unique.iter().any(|m| m.searchable));
+        // Objet normal, non identifié, monnaie : rien à choisir.
+        assert!(mods_trade(&corpus("normal-bouclier.txt")).is_empty());
+        assert!(mods_trade(&corpus("rare-non-identifie.txt")).is_empty());
+        assert!(mods_trade(&corpus("devise.txt")).is_empty());
+    }
+
+    #[test]
+    fn cherche_les_mods_choisis() {
+        let rare = corpus("rare-bague-avance.txt");
+        let mods = mods_trade(&rare);
+        // Sans changement, la même recherche que la cote automatique.
+        let choix: Vec<ChoixMod> = mods
+            .iter()
+            .map(|m| ChoixMod {
+                enabled: m.enabled,
+                value: m.value,
+            })
+            .collect();
+        let pareil = recherche_choisie(&rare, &choix).unwrap();
+        assert_eq!(pareil.requete, recherche_trade(&rare).unwrap().requete);
+        // Seule la Force, à 11 au moins.
+        let choix: Vec<ChoixMod> = mods
+            .iter()
+            .map(|m| {
+                let force = m.text.contains("Strength");
+                ChoixMod {
+                    enabled: force,
+                    value: force.then_some(11.0).or(m.value),
+                }
+            })
+            .collect();
+        let r = recherche_choisie(&rare, &choix).unwrap();
+        assert_eq!(r.filtres.len(), 1);
+        assert_eq!(r.filtres[0].min, Some(11.0));
+        let stats = &r.requete["query"]["stats"];
+        let ids: Vec<&Value> = stats
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|g| g["filters"].as_array().unwrap())
+            .collect();
+        assert_eq!(ids.len(), r.filtres[0].ids.len());
+        assert_eq!(ids[0]["value"]["min"], 11.0);
+        assert_eq!(r.requete["query"]["type"], "Ruby Ring");
+        // Valeur effacée : le mod est cherché sans borne.
+        let choix: Vec<ChoixMod> = mods
+            .iter()
+            .map(|m| ChoixMod {
+                enabled: m.text.contains("Strength"),
+                value: None,
+            })
+            .collect();
+        let r = recherche_choisie(&rare, &choix).unwrap();
+        assert_eq!(r.filtres[0].min, None);
+        // Aucun mod coché : la base seule, sans groupe de stats vide.
+        let aucun: Vec<ChoixMod> = mods
+            .iter()
+            .map(|m| ChoixMod {
+                enabled: false,
+                value: m.value,
+            })
+            .collect();
+        let r = recherche_choisie(&rare, &aucun).unwrap();
+        assert!(r.requete["query"]["stats"].is_null());
+        assert_eq!(r.requete["query"]["type"], "Ruby Ring");
+        // Unique : son nom, plus les mods cochés.
+        let gants = corpus("unique-gants.txt");
+        let choix: Vec<ChoixMod> = mods_trade(&gants)
+            .iter()
+            .map(|m| ChoixMod {
+                enabled: m.searchable,
+                value: m.value,
+            })
+            .collect();
+        let u = recherche_choisie(&gants, &choix).unwrap();
+        assert!(u.requete["query"]["name"].is_string());
+        assert!(!u.filtres.is_empty());
+        assert!(u.requete["query"]["stats"].is_array());
+        // Un mod que le trade ne sait pas chercher ne peut pas être coché.
+        let m = mods_choisis(
+            &gants,
+            &[ChoixMod {
+                enabled: true,
+                value: None,
+            }; 4],
+        );
+        assert!(m.iter().all(|m| m.enabled == m.searchable));
     }
 
     #[test]

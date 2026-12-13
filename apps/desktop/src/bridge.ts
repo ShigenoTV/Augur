@@ -66,7 +66,24 @@ export type TradePriceCheck = {
   /** Mods exigés au moins, sur le total cherché (recherche élargie). */
   minMods: number;
   totalMods: number;
+  /** Mods de l'objet, cochés comme dans cette recherche (poe2_core::cote::ModTrade). */
+  mods: TradeMod[];
+  /** Cote faite avec les mods choisis par le joueur. */
+  custom: boolean;
 };
+
+/** Un mod de l'objet proposé à la cote trade. */
+export type TradeMod = {
+  text: string;
+  /** false : le site de trade ne sait pas chercher cette ligne. */
+  searchable: boolean;
+  enabled: boolean;
+  /** Valeur demandée (« au moins », ou « au plus » pour une réduction) ; null : sans borne. */
+  value: number | null;
+};
+
+/** Choix du joueur pour un mod, dans l'ordre de `TradePriceCheck.mods`. */
+export type TradeModChoice = { enabled: boolean; value: number | null };
 
 /** Jeu actif du sélecteur « POE 1 / POE 2 » (src-tauri/src/game.rs). */
 export type Game = "poe1" | "poe2";
@@ -1017,8 +1034,8 @@ export const commands = {
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
-  tradePriceCheck: (item: ParsedItem) =>
-    invoke<TradePriceCheck>("trade_price_check", { item }),
+  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[]) =>
+    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),
 };

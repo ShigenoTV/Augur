@@ -161,6 +161,23 @@ pub(crate) fn filtre_ligne_dans(
 /// plus cher. Un filtre à un identifiant va dans le groupe « and » ; un filtre à deux (globale ou
 /// locale) a son propre groupe « count » (au moins un).
 pub fn requete(base_nom: &str, filtres: &[FiltreAchat]) -> Value {
+    json!({
+        "query": {
+            "status": { "option": "online" },
+            "type": base_nom,
+            "stats": groupes_stats(filtres),
+            "filters": {
+                "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
+                "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+            },
+        },
+        "sort": { "price": "asc" },
+    })
+}
+
+/// Groupes de stats (`query.stats`) d'une recherche : les filtres à un identifiant dans le groupe
+/// « and », chaque filtre à deux identifiants dans son propre groupe « count » (au moins un).
+pub fn groupes_stats(filtres: &[FiltreAchat]) -> Value {
     let valeur = |f: &FiltreAchat| {
         let mut v = serde_json::Map::new();
         if let Some(m) = f.min {
@@ -192,18 +209,7 @@ pub fn requete(base_nom: &str, filtres: &[FiltreAchat]) -> Value {
             "filters": f.ids.iter().map(|id| filtre(id, f)).collect::<Vec<_>>(),
         }));
     }
-    json!({
-        "query": {
-            "status": { "option": "online" },
-            "type": base_nom,
-            "stats": groupes,
-            "filters": {
-                "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
-                "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
-            },
-        },
-        "sort": { "price": "asc" },
-    })
+    Value::Array(groupes)
 }
 
 /// Part de la valeur de l'objet cible demandée au site de trade : un jet un peu
@@ -239,21 +245,10 @@ pub fn recherche_objet_cible(o: &crate::cible::ObjetCible, poe1: bool) -> Recher
     let mut filtres = Vec::new();
     let mut ignorees = Vec::new();
     for ligne in &o.lignes {
-        let Some(e) = table.stats.get(&normaliser(ligne)) else {
-            ignorees.push(ligne.clone());
-            continue;
-        };
-        let v = valeur_trade(&bornes_basses(ligne)).map(|v| arrondi(v * PART_CIBLE));
-        let (min, max) = match v {
-            Some(v) if e.negate => (None, Some(-v)),
-            v => (v, None),
-        };
-        filtres.push(FiltreAchat {
-            libelle: ligne.clone(),
-            ids: e.ids.clone(),
-            min,
-            max,
-        });
+        match filtre_objet_dans(table, ligne) {
+            Some(f) => filtres.push(f),
+            None => ignorees.push(ligne.clone()),
+        }
     }
     RechercheAchat {
         requete: requete(&base_nom, &filtres),
@@ -261,6 +256,32 @@ pub fn recherche_objet_cible(o: &crate::cible::ObjetCible, poe1: bool) -> Recher
         filtres,
         ignorees,
     }
+}
+
+/// Filtre d'une ligne de mod d'un objet réel : sa valeur à au moins [`PART_CIBLE`] (au plus, pour
+/// une stat rangée sous sa forme inverse). `None` : ligne que le site de trade ne sait pas chercher.
+pub fn filtre_objet(ligne: &str, poe1: bool) -> Option<FiltreAchat> {
+    let table = if poe1 {
+        crate::poe1::forge::achat::table_stats()
+    } else {
+        table()
+    };
+    filtre_objet_dans(table, ligne)
+}
+
+fn filtre_objet_dans(table: &TableStats, ligne: &str) -> Option<FiltreAchat> {
+    let e = table.stats.get(&normaliser(ligne))?;
+    let v = valeur_trade(&bornes_basses(ligne)).map(|v| arrondi(v * PART_CIBLE));
+    let (min, max) = match v {
+        Some(v) if e.negate => (None, Some(-v)),
+        v => (v, None),
+    };
+    Some(FiltreAchat {
+        libelle: ligne.to_string(),
+        ids: e.ids.clone(),
+        min,
+        max,
+    })
 }
 
 /// Recherche de l'objet que le plan vise.
