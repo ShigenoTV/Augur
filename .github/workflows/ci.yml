@@ -1,8 +1,16 @@
 # Intégration continue d'Augur.
 #
-# Chaque job ne s'exécute que si la partie du dépôt qu'il couvre existe déjà :
-# le dépôt se remplit progressivement pendant le sprint 1 et la CI suit sans
-# modification. Les chemins sont centralisés dans `env` ci-dessous.
+# Deux étages :
+# - « Prêt à fusionner » (~10 min) : Rust (fmt, clippy, tous les tests en
+#   profil `ci` optimisé), front (typage + Vitest), outillage Python/Node/PowerShell.
+#   C'est le seul contrôle à attendre avant de fusionner.
+# - « Build Windows » (~8 min, en parallèle) : installeur non signé + test de
+#   démarrage. Indicatif sur une PR ; le même test est BLOQUANT dans le
+#   workflow « Release » avant toute publication.
+# La simulation PoB PoE 2 est un workflow à part (simulation-pob2.yml), lancé
+# seulement quand le moteur de calcul change.
+# Secours si GitHub n'envoie pas l'événement pull_request : Actions > CI >
+# Run workflow sur la branche (workflow_dispatch).
 name: CI
 
 on:
@@ -16,7 +24,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
   APP_DIR: apps/desktop            # application Tauri (src-tauri dedans)
@@ -25,24 +33,6 @@ env:
   RUST_BACKTRACE: short
 
 jobs:
-  detect:
-    name: Détection des composants
-    runs-on: ubuntu-latest
-    outputs:
-      rust: ${{ steps.d.outputs.rust }}
-      desktop: ${{ steps.d.outputs.desktop }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: d
-        shell: bash
-        run: |
-          has() { [ -e "$1" ] && echo true || echo false; }
-          {
-            echo "rust=$(has Cargo.toml)"
-            echo "desktop=$(has "$APP_DIR/src-tauri/tauri.conf.json")"
-          } >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
-
   outillage:
     name: Outillage de release et de données
     runs-on: ubuntu-latest
@@ -64,7 +54,7 @@ jobs:
         run: python tools/gamedata/cas_mesures.py --github
       - name: Tests du calculateur de craft et des poids poe2db
         run: python -m pytest -q tools/theorycraft/tests
-      - name: Tests du manifeste de mise à jour
+      - name: Tests des scripts de release (manifeste, numéro de version)
         run: node --test scripts/release/*.test.mjs
       - name: Analyse du script de signature (PSScriptAnalyzer)
         shell: pwsh
@@ -78,13 +68,10 @@ jobs:
 
   rust:
     name: Rust (fmt, clippy, tests)
-    needs: detect
-    if: needs.detect.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - name: Dépendances système de Tauri (WebKitGTK)
-        if: needs.detect.outputs.desktop == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -94,7 +81,6 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Front factice pour la compilation de src-tauri
-        if: needs.detect.outputs.desktop == 'true'
         shell: bash
         run: |
           # generate_context!() exige que frontendDist existe ; on évite un build JS ici.
@@ -104,12 +90,44 @@ jobs:
           fi
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      # Profil `ci` (Cargo.toml) : code optimisé, assertions de debug gardées.
+      # Les tests Monte Carlo de la Forge passent de ~55 min à ~2 min.
+      - run: cargo test --workspace --locked --profile ci
+
+  front:
+    name: Front (typage, Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  pret:
+    # Contrôle unique à attendre avant de fusionner (et que le workflow
+    # « Release » exige sur le commit publié). Ne dépend pas du build Windows.
+    name: Prêt à fusionner
+    needs: [outillage, rust, front]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bilan
+        shell: bash
+        env:
+          RESULTATS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Résultats : $RESULTATS"
+          if [ "$(echo "$RESULTATS" | jq -r 'map(select(. != "success")) | length')" != "0" ]; then
+            echo "::error::Un contrôle rapide a échoué : ne pas fusionner."; exit 1
+          fi
 
   desktop-windows:
     name: Build Windows (non signé)
-    needs: detect
-    if: needs.detect.outputs.desktop == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5

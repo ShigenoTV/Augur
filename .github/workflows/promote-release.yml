@@ -1,5 +1,8 @@
 # Promotion d'une version déjà construite vers un canal de mise à jour.
 #
+# Appelé par le workflow « Release » (un bouton, release.yml) ; reste
+# lançable seul en secours (Actions > Promouvoir une release).
+#
 # C'est la seule étape qui rend une version visible des joueurs.
 # Hébergement GitHub Releases : les applications interrogent
 # releases/latest/download/latest.json ; promouvoir revient à publier la
@@ -19,17 +22,25 @@ on:
         type: choice
         options: [beta, stable]
         required: true
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      channel:
+        type: string
+        required: true
 
 permissions:
   contents: write   # passage de la release GitHub de brouillon à publiée
 
 concurrency:
-  group: promote-${{ github.event.inputs.channel }}
+  group: promote-${{ inputs.channel }}
   cancel-in-progress: false
 
 env:
-  VERSION: ${{ github.event.inputs.version }}
-  CHANNEL: ${{ github.event.inputs.channel }}
+  VERSION: ${{ inputs.version }}
+  CHANNEL: ${{ inputs.channel }}
 
 jobs:
   promote:

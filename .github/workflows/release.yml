@@ -1,0 +1,185 @@
+# Release d'Augur en un bouton : Actions > Release > Run workflow (sur main).
+#
+# Étapes, toutes obligatoires avant qu'un joueur reçoive la version :
+#  1. Numéro de version : dernière version publiée + 1 (ou la version déjà
+#     montée par une PR, ou celle saisie). Les quatre fichiers qui la portent
+#     sont mis à jour dans un commit « Version X.Y.Z » posé sur main et tagué
+#     vX.Y.Z (plus de PR de version à attendre).
+#  2. En parallèle :
+#     - contrôle « Prêt à fusionner » de la CI vert sur ce commit de main ;
+#     - build Windows signé (clés updater, environnement `release`), test de
+#       démarrage BLOQUANT, release GitHub en brouillon (release-windows.yml).
+#  3. Publication en stable (environnement `production`, promote-release.yml) et
+#     vérification que latest.json annonce la nouvelle version. Notes de version
+#     générées automatiquement par GitHub.
+#  4. Après coup, sans bloquer : la version est reportée sur main par une PR
+#     fusionnée automatiquement (si GitHub le permet ; sinon la release suivante
+#     repart quand même du dernier tag publié).
+#
+# Secours : release-windows.yml et promote-release.yml restent lançables seuls.
+# Voir docs/devops/release-windows.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (X.Y.Z). Vide = dernière publiée + 1."
+        required: false
+        default: ""
+
+permissions:
+  contents: write        # commit de version, tag, release
+  checks: read           # lecture du contrôle « Prêt à fusionner »
+  actions: write         # relance de la CI sur main si GitHub ne l'a pas lancée
+  pull-requests: write   # report de la version sur main
+
+# Une seule release à la fois, sans annuler celle en cours.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  preparer:
+    name: Numéro de version et tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      base: ${{ steps.v.outputs.base }}
+      commit_version: ${{ steps.v.outputs.commit_version }}
+    steps:
+      - name: Lancé depuis main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Lancer « Release » depuis main (lancé depuis ${GITHUB_REF})."; exit 1
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Calculer, appliquer et taguer
+        id: v
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEMANDEE: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse HEAD)
+          publiee=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)
+          publiee="${publiee#v}"
+          echo "Dernière version publiée : ${publiee:-aucune} ; application sur main : $(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
+          version=$(node scripts/release/version.mjs calculer --publiee "$publiee" --demandee "$DEMANDEE")
+          tag="v$version"
+          echo "Version à publier : $version"
+          commit_version=false
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            # Relance après un échec : on reprend le tag existant, s'il n'a pas déjà été publié.
+            if [ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null || echo absent)" = "false" ]; then
+              echo "::error::$tag est déjà publiée."; exit 1
+            fi
+            git fetch -q origin "refs/tags/$tag:refs/tags/$tag"
+            cible=$(git rev-list -n1 "$tag")
+            # Le contrôle CI porte sur le commit de main dont part le tag.
+            if [ "$(git log -1 --format=%s "$cible")" = "Version $version" ]; then base=$(git rev-parse "$cible^"); commit_version=true; else base=$cible; fi
+            echo "Tag $tag déjà présent (sur $cible), réutilisé."
+          else
+            node scripts/release/version.mjs appliquer "$version"
+            if git diff --quiet; then
+              echo "La version $version est déjà dans les fichiers : tag posé sur main."
+            else
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -qam "Version $version"
+              commit_version=true
+            fi
+            git tag "$tag"
+            git push -q origin "refs/tags/$tag"
+            echo "Tag $tag poussé sur $(git rev-parse HEAD) (main : $base)."
+          fi
+          {
+            echo "version=$version"; echo "tag=$tag"; echo "base=$base"; echo "commit_version=$commit_version"
+          } >> "$GITHUB_OUTPUT"
+          echo "### Release $tag" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit de main contrôlé : \`$base\`" >> "$GITHUB_STEP_SUMMARY"
+
+  controle:
+    name: CI verte sur main
+    needs: preparer
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Attendre « Prêt à fusionner » sur le commit publié
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.preparer.outputs.base }}
+        run: |
+          set -euo pipefail
+          relance=false
+          for i in $(seq 1 110); do
+            etat=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="Prêt à fusionner" -f per_page=20 \
+              --jq '[.check_runs[] | {status, conclusion}] | sort_by(.status != "completed") | .[0] // empty | "\(.status) \(.conclusion)"' 2>/dev/null) || etat="erreur de lecture"
+            case "$etat" in
+              "completed success") echo "CI verte sur $SHA."; exit 0 ;;
+              "completed "*) echo "::error::La CI de main a échoué sur $SHA ($etat) : release arrêtée avant publication."; exit 1 ;;
+              "") # Aucun contrôle : GitHub n'a peut-être pas lancé la CI du push.
+                  if [ "$i" -ge 6 ] && [ "$relance" = false ] && [ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)" = "$SHA" ]; then
+                    echo "Pas de CI sur $SHA : relance de ci.yml sur main."
+                    gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref=main
+                    relance=true
+                  fi ;;
+              *) echo "CI en cours ($etat)…" ;;
+            esac
+            sleep 30
+          done
+          echo "::error::Pas de résultat « Prêt à fusionner » sur $SHA après 55 min."; exit 1
+
+  build:
+    name: Build Windows signé et test de démarrage
+    needs: preparer
+    uses: ./.github/workflows/release-windows.yml
+    with:
+      tag: ${{ needs.preparer.outputs.tag }}
+    secrets: inherit
+
+  publier:
+    name: Publication en stable
+    needs: [preparer, controle, build]
+    uses: ./.github/workflows/promote-release.yml
+    with:
+      version: ${{ needs.preparer.outputs.version }}
+      channel: stable
+    secrets: inherit
+
+  reporter:
+    name: Reporter la version sur main
+    needs: [preparer, publier]
+    if: needs.preparer.outputs.commit_version == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR « Version X.Y.Z » fusionnée automatiquement
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preparer.outputs.version }}
+          TAG: ${{ needs.preparer.outputs.tag }}
+        run: |
+          set -uo pipefail
+          R="repos/$GITHUB_REPOSITORY"
+          avertir() { echo "::warning::$1 La release est publiée ; la prochaine repartira du tag $TAG. Report manuel possible : PR depuis la branche $branche."; exit 0; }
+          branche="version/$TAG"
+          sha=$(gh api "$R/git/ref/tags/$TAG" --jq .object.sha) || avertir "Tag introuvable."
+          gh api "$R/git/refs" -f ref="refs/heads/$branche" -f sha="$sha" >/dev/null 2>&1 \
+            || gh api -X PATCH "$R/git/refs/heads/$branche" -f sha="$sha" -F force=true >/dev/null || avertir "Branche $branche impossible à créer."
+          pr=$(gh api "$R/pulls" -f title="Version $VERSION" -f head="$branche" -f base=main \
+                -f body="Report automatique sur main du numéro de version publié dans $TAG par le workflow Release." --jq .number) \
+            || avertir "GitHub refuse que le workflow ouvre une PR (Settings > Actions > General > « Allow GitHub Actions to create and approve pull requests »)."
+          gh api -X PUT "$R/pulls/$pr/merge" -f merge_method=squash >/dev/null || avertir "PR #$pr ouverte mais non fusionnable automatiquement."
+          gh api -X DELETE "$R/git/refs/heads/$branche" >/dev/null 2>&1 || true
+          echo "Version $VERSION reportée sur main (PR #$pr)."

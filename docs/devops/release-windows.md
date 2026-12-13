@@ -7,40 +7,71 @@ des secrets, listés plus bas.
 ## Vue d'ensemble
 
 ```
-PR / main ──► CI ─────────────► build Windows non signé (artefact 14 j, testeurs internes)
+PR ──► CI ─┬─ « Prêt à fusionner » (~10 min) : Rust (fmt, clippy, tests), front, outillage
+           └─ « Build Windows » (~8 min, en parallèle, indicatif) : installeur + test de démarrage
+       └─► fusion sur main dès que « Prêt à fusionner » est vert
 
-tag vX.Y.Z[-beta.N] ──► Release Windows
-                         ├─ vérifie tag = version de l'application
-                         ├─ tauri build (NSIS + MSI)
-                         │    ├─ signature Authenticode optionnelle (désactivée, voir plus bas)
-                         │    └─ chaque installeur signé pour l'updater (.sig minisign)
-                         ├─ latest.json, SHA256SUMS
-                         ├─ dépôt IMMUABLE sur updates.<domaine>/releases/X.Y.Z/
-                         └─ release GitHub en brouillon
-
-« Promouvoir une release » (approbation de Max) ──► channels/{beta|stable}/latest.json
-                                                     └─ les applications installées se mettent à jour
+Actions > Release > Run workflow (sur main)              ← un seul bouton
+  1. numéro de version (dernière publiée + 1), commit « Version X.Y.Z » + tag vX.Y.Z
+  2. en parallèle : CI « Prêt à fusionner » verte sur main
+                    build Windows signé (clés updater) + test de démarrage BLOQUANT
+                    → release GitHub en brouillon (installeurs, .sig, latest.json, SHA256SUMS)
+  3. publication en stable (environnement production) + vérification de latest.json
+     └─ les applications installées se mettent à jour
+  4. après coup : version reportée sur main par une PR fusionnée automatiquement
 ```
 
-Deux principes : **rien n'atteint les joueurs sans une promotion approuvée**, et **une
-version publiée ne se réécrit jamais** (on incrémente).
+Deux principes : **rien n'atteint les joueurs sans CI verte, build signé et test de
+démarrage réussi**, et **une version publiée ne se réécrit jamais** (on incrémente).
+
+## CI : ce qu'on attend avant de fusionner
+
+| Job | Durée | Bloque la fusion ? |
+|---|---|---|
+| Rust (fmt, clippy, tests) | ~8 min | oui, via « Prêt à fusionner » |
+| Front (typage, Vitest) | ~1 min | oui, via « Prêt à fusionner » |
+| Outillage de release et de données | ~1 min | oui, via « Prêt à fusionner » |
+| **Prêt à fusionner** | — | **le contrôle à attendre** |
+| Build Windows (non signé) + test de démarrage | ~8 min | non (indicatif) : le même test est bloquant dans « Release » |
+| Simulation PoB PoE 2 (`simulation-pob2.yml`) | ~15-30 min | non ; ne tourne que si le moteur de calcul change |
+
+Les tests Rust tournent dans le profil Cargo `ci` (`Cargo.toml`) : code optimisé, mais
+assertions de debug et contrôles de dépassement gardés. Les tests Monte Carlo de la Forge
+passaient ~55 min compilés sans optimisation ; ~2 min dans ce profil, sans retirer un seul test.
+
+Si GitHub n'envoie pas l'événement `pull_request` (c'est arrivé), lancer la CI à la main :
+Actions > CI > Run workflow, branche de la PR
+(`gh api -X POST repos/ShigenoTV/Augur/actions/workflows/ci.yml/dispatches -f ref=<branche>`).
 
 ## Workflows
 
 | Fichier | Déclencheur | Rôle |
 |---|---|---|
-| `.github/workflows/ci.yml` | PR, push sur `main` | Rust (fmt, clippy, tests), build Windows non signé, outillage Python (`tools/`) et scripts de release. |
-| `.github/workflows/release-windows.yml` | tag `v*.*.*` ou manuel | Build, artefacts de mise à jour signés, release GitHub en brouillon. |
-| `.github/workflows/promote-release.yml` | manuel | Bascule d'un canal vers une version déposée, avec garde-fous (pas de bêta en stable, pas de retour en arrière). |
+| `.github/workflows/ci.yml` | PR, push sur `main`, manuel | Contrôle rapide « Prêt à fusionner » + build Windows indicatif. |
+| `.github/workflows/release.yml` | manuel (**le bouton**) | Version, tag, build signé, test de démarrage, publication stable, latest.json, report sur main. |
+| `.github/workflows/release-windows.yml` | appelé par `release.yml` ; secours : tag ou manuel | Build, artefacts de mise à jour signés, test de démarrage, release GitHub en brouillon. |
+| `.github/workflows/promote-release.yml` | appelé par `release.yml` ; secours : manuel | Publication d'une release brouillon, avec garde-fous (pas de retour en arrière, latest.json vérifié). |
+| `.github/workflows/simulation-pob2.yml` | PR touchant le moteur, manuel | Banc PoB PoE 2 contre le moteur d'Augur. |
 | `.github/workflows/mise-a-jour-donnees.yml` | manuel | Régénère les données de jeu (RePoE, arbre PoB, Forge) et rend un rapport des différences. |
 
 L'audit des dépendances (CVE) est dans `audit-securite.yml` (PR sécurité), pas ici.
 
-## Canaux et versions
+## Numéro de version
 
-- `vX.Y.Z` → canal **stable** ; `vX.Y.Z-beta.N` → canal **bêta**. Tout autre tag est refusé.
-- La version du tag doit être égale à celle de `apps/desktop/src-tauri/tauri.conf.json`
-  (ou du `package.json` / `Cargo.toml` qu'il référence).
+- Calculé par `scripts/release/version.mjs` (testé dans la CI) : version saisie au
+  lancement si elle est donnée (elle doit dépasser la dernière publiée) ; sinon la version
+  déjà montée par une PR si elle dépasse la dernière publiée ; sinon dernière publiée + 1
+  sur le dernier chiffre (0.1.58 → 0.1.59). Pour un saut (ex. 0.2.0), saisir la version.
+- Elle est écrite dans les quatre fichiers qui la portent : `apps/desktop/src-tauri/tauri.conf.json`,
+  `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml` et l'entrée
+  `augur-desktop` de `Cargo.lock`. Plus de PR de version à fusionner avant la release.
+- Le commit « Version X.Y.Z » est posé sur le dernier commit de main et porte le tag ;
+  la release construit ce tag. La protection de main interdit au workflow d'y pousser
+  directement : la version y est reportée **après** la publication par une PR que le
+  workflow ouvre et fusionne lui-même. Si GitHub refuse (réglage « Allow GitHub Actions to
+  create and approve pull requests » désactivé dans Settings > Actions > General), le run
+  l'indique en avertissement ; rien n'est cassé, la release suivante repart du dernier tag publié.
+- Seules les versions `X.Y.Z` passent : pas de canal bêta (décision de Max du 19/11/2026).
 - L'updater Tauri n'installe qu'une version **supérieure** à celle en place.
 
 ## Configuration attendue dans l'application (thread front/desktop)
@@ -60,8 +91,7 @@ Dans `apps/desktop/src-tauri/tauri.conf.json` :
 }
 ```
 
-Le canal bêta s'obtient en remplaçant l'endpoint au runtime (option « Rejoindre la bêta »)
-via le builder du plugin `tauri-plugin-updater`. La CI force `createUpdaterArtifacts` et
+La CI force `createUpdaterArtifacts` et
 injecte la commande de signature, l'application n'a donc rien d'autre à prévoir.
 
 ## Test de démarrage (bloquant)
@@ -71,7 +101,8 @@ silencieux, lance Augur et vérifie pendant 20 s que le processus reste vivant, 
 ligne `ERREUR` (dont les pannes) n'apparaît dans `augur.log` et que la ligne
 « démarrage d'Augur vX.Y.Z » y est écrite. En cas d'échec, la release s'arrête avant la
 création de la release GitHub : aucun installeur n'est publié. Le même test tourne dans la
-CI (job « Build Windows ») sur chaque PR. Né du crash au lancement de la v0.1.36.
+CI (job « Build Windows ») sur chaque PR, à titre indicatif : il ne bloque pas la fusion,
+mais il bloque toujours la publication. Né du crash au lancement de la v0.1.36.
 
 ## Hébergement des mises à jour (GitHub Releases)
 
@@ -150,17 +181,19 @@ l'application à la main.**
 
 ## Publier une version
 
-0. Une seule fois : remplacer dans `tauri.conf.json` la clé publique provisoire de l'updater
-   et le domaine `updates.augur.invalid` (constante `STABLE_ENDPOINT` de `src/updates.rs`).
-   La release refuse de construire tant que ce n'est pas fait, car une version publiée
-   avec une clé factice ne pourrait plus jamais se mettre à jour.
-1. Monter la version dans l'application, fusionner sur `main`.
-2. `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`.
-3. Vérifier le run « Release Windows » et tester l'installeur de la release brouillon sur
-   un Windows 11 vierge (SmartScreen, antivirus, mise à jour depuis la version précédente).
-4. Lancer « Promouvoir une release » (version, canal) et approuver.
-5. Chaque version (installeurs non signés) : soumettre les installeurs à Microsoft Defender
-   (https://www.microsoft.com/wdsi/filesubmission) avant la promotion en stable.
+1. Actions > **Release** > Run workflow, branche `main` (champ « Version » vide en temps
+   normal). En ligne de commande :
+   `gh api -X POST repos/ShigenoTV/Augur/actions/workflows/release.yml/dispatches -f ref=main`
+   (ou `-f inputs[version]=0.2.0`).
+2. C'est tout : le run s'arrête avant toute publication si la CI de main est rouge, si
+   le build ou la signature échoue, ou si le test de démarrage échoue. ~15 min au total.
+3. Un échec d'infrastructure (HTTP 500 de GitHub à l'envoi des fichiers…) se règle par
+   « Re-run failed jobs » ; un nouveau lancement reprend aussi le tag non publié.
+4. Installeurs non signés Authenticode : soumettre si besoin les installeurs à Microsoft
+   Defender (https://www.microsoft.com/wdsi/filesubmission).
+
+Deux lancements simultanés ne publient pas deux fois : le second attend la fin du premier
+(groupe de concurrence `release`), puis calcule la version suivante.
 
 ## Retour arrière
 

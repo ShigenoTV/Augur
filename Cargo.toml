@@ -25,3 +25,12 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Profil des tests de la CI : code optimisé (les tests Monte Carlo de la
+# Forge passent de ~55 min en debug à quelques minutes), mais avec les
+# assertions de debug et les contrôles de dépassement gardés.
+[profile.ci]
+inherits = "dev"
+opt-level = 3
+debug = "line-tables-only"
+incremental = false

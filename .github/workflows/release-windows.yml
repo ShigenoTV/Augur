@@ -1,8 +1,9 @@
 # Release Windows d'Augur : build, signature Authenticode, artefacts de mise à jour.
 #
-# Déclenchement : pousser un tag `vX.Y.Z` (canal stable) ou `vX.Y.Z-beta.N` (canal bêta),
-# ou lancer le workflow à la main (Actions > Release Windows > Run workflow) : le tag
-# est alors créé sur le commit de la branche choisie s'il n'existe pas.
+# Appelé par le workflow « Release » (un bouton, release.yml) : c'est la voie
+# normale. Reste lançable seul en secours : pousser un tag `vX.Y.Z`, ou
+# Actions > Release Windows > Run workflow (le tag est alors créé sur le
+# commit de la branche choisie s'il n'existe pas).
 # Signature Authenticode optionnelle (AUGUR_SIGNING_MODE, défaut « none » :
 # décision de Max du 2026-10-31). Les mises à jour sont toujours signées.
 # Ce workflow NE PUBLIE PAS la mise à jour auprès des joueurs : il crée une
@@ -21,17 +22,23 @@ on:
       tag:
         description: "Tag à construire (ex. v0.1.0-beta.1). Créé sur le commit choisi s'il n'existe pas."
         required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag déjà poussé à construire (vX.Y.Z)"
+        type: string
+        required: true
 
 permissions:
   contents: write   # création de la release GitHub en brouillon
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-windows-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   APP_DIR: apps/desktop
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  TAG: ${{ inputs.tag || github.ref_name }}
   AUGUR_SIGNING_MODE: ${{ vars.AUGUR_SIGNING_MODE || 'none' }}
   CARGO_TERM_COLOR: always
 
@@ -261,6 +268,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Relance après un échec : le brouillon existe déjà, on remplace ses fichiers.
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || true)" = "true" ]; then
+            gh release upload "$TAG" dist-release/* --clobber
+            exit 0
+          fi
           flags=(--draft --title "Augur ${{ steps.meta.outputs.version }}" --generate-notes --verify-tag)
           [ "${{ steps.meta.outputs.channel }}" = "beta" ] && flags+=(--prerelease)
           gh release create "$TAG" "${flags[@]}" dist-release/*
