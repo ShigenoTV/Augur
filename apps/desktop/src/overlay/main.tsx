@@ -14,6 +14,9 @@ import { TradeModsPanel } from "./TradeModsPanel";
 import { choices } from "./tradeMods";
 import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, runCopilot, tradable } from "./copilot";
 
+/** Taille de base de l'overlay, multipliée par le réglage « taille » (demande de Max du 13/12/2026). */
+const OVERLAY_BASE_SCALE = 1.1;
+
 /** Épingle l'overlay : il reste ouvert et à sa place jusqu'à Échap. */
 function PinButton({ pinned, compact, onToggle }: { pinned: boolean; compact: boolean; onToggle: () => void }) {
   return (
@@ -139,11 +142,17 @@ function Overlay() {
   const tradeModsShown = useRef<TradeMod[] | null>(null);
   tradeModsShown.current = tradeMods;
   const tradeModsTouched = useRef(false);
-  // Liste dépliée ou non : retenu d'un objet à l'autre.
-  const [tradeModsOpen, setTradeModsOpen] = useState(false);
+  // Toutes les bases de la catégorie au lieu de celle de l'objet, et base de l'objet.
+  const [tradeBase, setTradeBase] = useState<{ base: string; anyBase: boolean } | null>(null);
+  const tradeBaseShown = useRef(tradeBase);
+  tradeBaseShown.current = tradeBase;
   const changeTradeMods = (mods: TradeMod[]) => {
     tradeModsTouched.current = true;
     setTradeMods(mods);
+  };
+  const changeTradeAnyBase = (anyBase: boolean) => {
+    tradeModsTouched.current = true;
+    setTradeBase((b) => (b ? { ...b, anyBase } : b));
   };
   const priceCheck = (avecChoix = false) => {
     const v = shown.current;
@@ -152,12 +161,13 @@ function Overlay() {
     const id = run.current;
     const selection = tradeModsShown.current;
     const mods = selection && (avecChoix || tradeModsTouched.current) ? choices(selection) : undefined;
+    const anyBase = mods ? (tradeBaseShown.current?.anyBase ?? false) : false;
     tradeBusy.current = true;
     setTradeRunning(true);
     if (!mods) setTrade(null);
     setView({ ...v, price: undefined, pricing: "pending", priceNote: undefined });
     void commands
-      .tradePriceCheck(v.item, mods)
+      .tradePriceCheck(v.item, mods, anyBase)
       .then((r) => {
         if (run.current !== id) return;
         setTrade({
@@ -169,6 +179,7 @@ function Overlay() {
           totalMods: r.totalMods ?? 0,
         });
         setTradeMods(r.mods ?? []);
+        setTradeBase(r.base ? { base: r.base, anyBase: r.anyBase ?? false } : null);
         tradeModsTouched.current = r.custom ?? false;
         setView({
           ...v,
@@ -178,7 +189,9 @@ function Overlay() {
             ? v.item.rarity === "normal"
               ? t(NOTE_BASE_NORMALE)
               : undefined
-            : t("Aucune annonce comparable en ligne."),
+            : r.custom
+              ? t("Aucune annonce comparable en ligne : décoche des mods, baisse leur valeur ou cherche toutes les bases.")
+              : t("Aucune annonce comparable en ligne."),
         });
       })
       .catch((error: unknown) => {
@@ -199,7 +212,8 @@ function Overlay() {
   // Taille de l'overlay : variable CSS lue par chaque panneau (zoom).
   useEffect(() => {
     const pct = Math.min(OVERLAY_SCALE_MAX, Math.max(OVERLAY_SCALE_MIN, affichage.scale || 100));
-    document.documentElement.style.setProperty("--augur-scale", String(pct / 100));
+    // Base agrandie de 10 % (demande de Max du 13/12/2026) : 100 % dans Réglages = ×1,1.
+    document.documentElement.style.setProperty("--augur-scale", String((pct / 100) * OVERLAY_BASE_SCALE));
   }, [affichage.scale]);
 
   useEffect(() => {
@@ -239,6 +253,7 @@ function Overlay() {
         setSearch(null);
         setTrade(null);
         setTradeMods(null);
+        setTradeBase(null);
         tradeModsTouched.current = false;
         setPoe1(null);
         // Les panneaux Forge restent affichés pendant le calcul : un nouvel essai met à jour le
@@ -407,6 +422,8 @@ function Overlay() {
           <span className="mt-1 h-0.5 w-8 rounded-full bg-ink-600 group-hover:bg-accent" aria-hidden />
         </div>
       )}
+      <div className="flex items-start gap-1.5">
+      <div>
       {measuring && !poe1 && (view.status !== "hidden" || forge) && (
         <p className="mb-1 flex items-center gap-1.5 text-[11px] text-text-subtle">
           <span className="inline-block size-1.5 rounded-full bg-signal-loss" aria-hidden />
@@ -444,6 +461,7 @@ function Overlay() {
           onPriceCheck={() => priceCheck()}
         />
       )}
+      <div style={{ zoom: "var(--augur-scale)" }}>
       {target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden") && (
         <TargetLine target={target} onSearch={() => openTargetSearch(target.slot)} />
       )}
@@ -461,20 +479,25 @@ function Overlay() {
             ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
       )}
-      {trade && tradeMods && tradeMods.length > 0 && !forge && !forgePoe1 && !poe1 && view.status !== "hidden" && (
-        <TradeModsPanel
-          mods={tradeMods}
-          open={tradeModsOpen}
-          busy={tradeRunning}
-          hotkey={hotkeys.priceCheck}
-          onToggleOpen={() => setTradeModsOpen((o) => !o)}
-          onChange={changeTradeMods}
-          onRun={() => priceCheck(true)}
-        />
-      )}
       {search && !forge && !forgePoe1 && (
         <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>
       )}
+      </div>
+      </div>
+      {trade && tradeMods && tradeMods.length > 0 && !forge && !forgePoe1 && !poe1 && view.status !== "hidden" && (
+        <div style={{ zoom: "var(--augur-scale)" }}>
+          <TradeModsPanel
+            mods={tradeMods}
+            base={tradeBase}
+            busy={tradeRunning}
+            hotkey={hotkeys.priceCheck}
+            onChange={changeTradeMods}
+            onAnyBase={changeTradeAnyBase}
+            onRun={() => priceCheck(true)}
+          />
+        </div>
+      )}
+      </div>
     </div>
   );
 }

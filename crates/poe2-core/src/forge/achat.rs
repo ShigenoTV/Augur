@@ -258,6 +258,11 @@ pub fn recherche_objet_cible(o: &crate::cible::ObjetCible, poe1: bool) -> Recher
     }
 }
 
+/// Valeur que le site de trade donne à une ligne de mod (moyenne de « Adds # to # »).
+pub fn valeur_ligne(ligne: &str) -> Option<f64> {
+    valeur_trade(&bornes_basses(ligne))
+}
+
 /// Filtre d'une ligne de mod d'un objet réel : sa valeur à au moins [`PART_CIBLE`] (au plus, pour
 /// une stat rangée sous sa forme inverse). `None` : ligne que le site de trade ne sait pas chercher.
 pub fn filtre_objet(ligne: &str, poe1: bool) -> Option<FiltreAchat> {
