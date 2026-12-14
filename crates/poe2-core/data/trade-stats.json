@@ -1,46 +1,18 @@
 {
  "sans_stat": [
-  "# to level of all trap skills",
-  "# to maximum darkness",
-  "# to shade limit",
-  "# to trap limit",
   "#% chance when collecting an elemental infusion to gain an",
-  "#% chance when you gain a frenzy charge to gain an additional frenzy charge",
-  "#% chance when you gain an endurance charge to gain an additional endurance charge",
-  "#% increased bonuses gained from shapeshifting forms",
-  "#% increased cooldown recovery rate for throwing traps",
-  "#% increased damage with ambushing skills",
-  "#% increased damage with daggers",
-  "#% increased damage with swords",
-  "#% increased decay inflicted",
   "#% increased fishing line strength",
   "#% increased fishing range",
-  "#% increased impale magnitude",
   "#% increased quantity of fish caught",
   "#% increased rarity of fish caught",
-  "#% increased sand disk travel distance",
-  "#% increased shade duration",
-  "#% increased trap damage",
-  "#% more spell damage",
-  "#% more spell damage while wielding a melee weapon",
-  "#% more spell damage with spells that cost life",
   "#% reduced fishing pool consumption",
-  "#% surpassing chance to create an additional fissure",
-  "#% surpassing chance to extract an additional impale",
   "#% to chaos damage over time multiplier",
   "#% to cold damage over time multiplier",
   "#% to fire damage over time multiplier",
   "#% to physical damage over time multiplier",
   "additional elemental infusion of the same type",
   "eternal iron hook",
-  "fragment skills deal #% increased damage",
-  "generate # glory when you kill an enemy",
-  "hazards have #% surpassing chance to rearm",
-  "invocated spells deal #% more damage",
-  "sand disks have #% increased area of effect",
-  "shades have #% increased maximum life",
-  "totemic wood lure",
-  "you can apply # maximum impales on targets"
+  "totemic wood lure"
  ],
  "schema": 1,
  "source": "Exiled Exchange 2, renderer/public/data/en/stats.ndjson (https://github.com/Kvan7/Exiled-Exchange-2), licence MIT",
@@ -179,9 +151,19 @@
     "explicit.stat_124131830"
    ]
   },
+  "# to level of all trap skills": {
+   "ids": [
+    "explicit.stat_239953100"
+   ]
+  },
   "# to limit for elemental skills": {
    "ids": [
     "explicit.stat_1713927892"
+   ]
+  },
+  "# to maximum darkness": {
+   "ids": [
+    "explicit.stat_1953405407"
    ]
   },
   "# to maximum energy shield": {
@@ -226,6 +208,11 @@
     "explicit.stat_774059442"
    ]
   },
+  "# to shade limit": {
+   "ids": [
+    "explicit.stat_4085211790"
+   ]
+  },
   "# to spirit": {
    "ids": [
     "explicit.stat_2704225257",
@@ -250,6 +237,11 @@
   "# to stun threshold": {
    "ids": [
     "explicit.stat_915769802"
+   ]
+  },
+  "# to trap limit": {
+   "ids": [
+    "explicit.stat_1010044143"
    ]
   },
   "# to weapon range": {
@@ -317,9 +309,19 @@
     "explicit.stat_1881230714"
    ]
   },
+  "#% chance when you gain a frenzy charge to gain an additional frenzy charge": {
+   "ids": [
+    "explicit.stat_2916861134"
+   ]
+  },
   "#% chance when you gain a power charge to gain an additional power charge": {
    "ids": [
     "explicit.stat_3537994888"
+   ]
+  },
+  "#% chance when you gain an endurance charge to gain an additional endurance charge": {
+   "ids": [
+    "explicit.stat_1228682002"
    ]
   },
   "#% chance when you reload a crossbow to be immediate": {
@@ -465,6 +467,11 @@
     "explicit.stat_1200678966"
    ]
   },
+  "#% increased bonuses gained from shapeshifting forms": {
+   "ids": [
+    "explicit.stat_1745542449"
+   ]
+  },
   "#% increased cast speed": {
    "ids": [
     "explicit.stat_2891184298"
@@ -550,6 +557,11 @@
     "explicit.stat_1544773869"
    ]
   },
+  "#% increased cooldown recovery rate for throwing traps": {
+   "ids": [
+    "explicit.stat_3417757416"
+   ]
+  },
   "#% increased cost efficiency": {
    "ids": [
     "explicit.stat_263495202"
@@ -572,6 +584,7 @@
   },
   "#% increased critical hit chance": {
    "ids": [
+    "explicit.stat_2375316951",
     "explicit.stat_587431675"
    ]
   },
@@ -645,6 +658,11 @@
     "explicit.stat_693180608"
    ]
   },
+  "#% increased damage with ambushing skills": {
+   "ids": [
+    "explicit.stat_4245807640"
+   ]
+  },
   "#% increased damage with bow skills": {
    "ids": [
     "explicit.stat_1241625305"
@@ -658,6 +676,11 @@
   "#% increased damage with crossbows": {
    "ids": [
     "explicit.stat_427684353"
+   ]
+  },
+  "#% increased damage with daggers": {
+   "ids": [
+    "explicit.stat_3586984690"
    ]
   },
   "#% increased damage with hits against rare and unique enemies": {
@@ -685,9 +708,19 @@
     "explicit.stat_2696027455"
    ]
   },
+  "#% increased damage with swords": {
+   "ids": [
+    "explicit.stat_83050999"
+   ]
+  },
   "#% increased damage with warcries": {
    "ids": [
     "explicit.stat_1594812856"
+   ]
+  },
+  "#% increased decay inflicted": {
+   "ids": [
+    "explicit.stat_3659499601"
    ]
   },
   "#% increased deflection rating": {
@@ -945,6 +978,11 @@
   "#% increased immobilisation buildup": {
    "ids": [
     "explicit.stat_330530785"
+   ]
+  },
+  "#% increased impale magnitude": {
+   "ids": [
+    "explicit.stat_859094198"
    ]
   },
   "#% increased intelligence": {
@@ -1258,6 +1296,16 @@
     "explicit.stat_2392260628"
    ]
   },
+  "#% increased sand disk travel distance": {
+   "ids": [
+    "explicit.stat_2745872050"
+   ]
+  },
+  "#% increased shade duration": {
+   "ids": [
+    "explicit.stat_2401517567"
+   ]
+  },
   "#% increased shock duration": {
    "ids": [
     "explicit.stat_3668351662"
@@ -1374,6 +1422,11 @@
     "explicit.stat_3374165039"
    ]
   },
+  "#% increased trap damage": {
+   "ids": [
+    "explicit.stat_2941585404"
+   ]
+  },
   "#% increased warcry buff effect": {
    "ids": [
     "explicit.stat_3037553757"
@@ -1402,6 +1455,23 @@
   "#% more recovery if used while on low mana": {
    "ids": [
     "explicit.stat_3276224428"
+   ]
+  },
+  "#% more spell damage": {
+   "ids": [
+    "explicit.stat_2886964002",
+    "explicit.stat_3217704906",
+    "explicit.stat_586295982"
+   ]
+  },
+  "#% more spell damage while wielding a melee weapon": {
+   "ids": [
+    "explicit.stat_1471804875"
+   ]
+  },
+  "#% more spell damage with spells that cost life": {
+   "ids": [
+    "explicit.stat_2473828449"
    ]
   },
   "#% of armour also applies to chaos damage": {
@@ -1592,6 +1662,16 @@
   "#% surpassing chance for slam skills you use yourself to cause an aftershock": {
    "ids": [
     "explicit.stat_2045949233"
+   ]
+  },
+  "#% surpassing chance to create an additional fissure": {
+   "ids": [
+    "explicit.stat_202130147"
+   ]
+  },
+  "#% surpassing chance to extract an additional impale": {
+   "ids": [
+    "explicit.stat_2158964500"
    ]
   },
   "#% surpassing chance to fire an additional projectile": {
@@ -1975,6 +2055,11 @@
     "explicit.stat_731781020"
    ]
   },
+  "fragment skills deal #% increased damage": {
+   "ids": [
+    "explicit.stat_3127297696"
+   ]
+  },
   "gain # life per enemy hit with attacks": {
    "ids": [
     "explicit.stat_2797971005"
@@ -2070,6 +2155,11 @@
     "explicit.stat_1873752457"
    ]
   },
+  "generate # glory when you kill an enemy": {
+   "ids": [
+    "explicit.stat_1702986429"
+   ]
+  },
   "grants # life per enemy hit": {
    "ids": [
     "explicit.stat_821021828"
@@ -2103,6 +2193,11 @@
   "grenades have #% chance to activate a second time": {
    "ids": [
     "explicit.stat_538981065"
+   ]
+  },
+  "hazards have #% surpassing chance to rearm": {
+   "ids": [
+    "explicit.stat_3459470913"
    ]
   },
   "herald skills deal #% increased damage": {
@@ -2159,6 +2254,11 @@
   "invocated skills have #% increased maximum energy": {
    "ids": [
     "explicit.stat_1615901249"
+   ]
+  },
+  "invocated spells deal #% more damage": {
+   "ids": [
+    "explicit.stat_3710790978"
    ]
   },
   "invocated spells have #% chance to consume half as much energy": {
@@ -2463,6 +2563,11 @@
     "explicit.stat_959641748"
    ]
   },
+  "sand disks have #% increased area of effect": {
+   "ids": [
+    "explicit.stat_1876670776"
+   ]
+  },
   "sealed skills have # to maximum seals": {
    "ids": [
     "explicit.stat_4147510958"
@@ -2471,6 +2576,11 @@
   "sealed skills have #% increased seal gain frequency": {
    "ids": [
     "explicit.stat_3384867265"
+   ]
+  },
+  "shades have #% increased maximum life": {
+   "ids": [
+    "explicit.stat_3725547027"
    ]
   },
   "shield skills fully break armour when they heavy stun targets": {
@@ -2546,6 +2656,11 @@
   "warcry skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_2567751411"
+   ]
+  },
+  "you can apply # maximum impales on targets": {
+   "ids": [
+    "explicit.stat_3379340589"
    ]
   },
   "you take #% of damage from blocked hits while blocking": {
