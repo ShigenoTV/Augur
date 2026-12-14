@@ -61,6 +61,13 @@ end
 
 local build = nil
 
+-- DPS combiné comme le tri des gemmes de PoB (Modules/Data.lua) : celui du
+-- personnage plus celui de ses minions. Pour une compétence de minions, PoB met
+-- leur DPS dans `out.Minion` et laisse celui du personnage à 0.
+local function dps_combine(out)
+	return (out.CombinedDPS or 0) + (out.Minion and out.Minion.CombinedDPS or 0)
+end
+
 -- EHP comme pour PoE 2 : moyenne des plus gros coups encaissables des cinq types.
 -- Le TotalEHP de PoB dépend de l'ennemi configuré (boss par défaut) : quand ce
 -- dernier tue en un coup, il ne bouge plus quoi qu'on change.
@@ -127,7 +134,7 @@ function augur_load(args)
 		mainSkill = skill and skill.activeEffect and skill.activeEffect.grantedEffect.name or nil,
 		treeVersion = build.spec and build.spec.treeVersion or nil,
 		fullDps = out.FullDPS,
-		combinedDps = out.CombinedDPS,
+		combinedDps = dps_combine(out),
 		life = out.Life,
 		ehp = ehp(out),
 	}
@@ -138,7 +145,7 @@ local RESISTANCES = { "Fire", "Cold", "Lightning", "Chaos" }
 local function resume(out)
 	local r = {
 		fullDps = out.FullDPS or 0,
-		combinedDps = out.CombinedDPS or 0,
+		combinedDps = dps_combine(out),
 		life = out.Life or 0,
 		energyShield = out.EnergyShield or 0,
 		mana = out.Mana or 0,

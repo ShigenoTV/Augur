@@ -237,3 +237,32 @@ fn retire_chaque_mod_des_rares_portes() {
         .expect("un mod de vie");
     assert!(vie.after.life < r.before.life, "{vie:?}");
 }
+
+const MINIONS: &str = include_str!("../tests/donnees/minions-pob.xml");
+
+const CASQUE_MINIONS: &str = "Item Class: Helmets
+Rarity: Rare
+Entropy Visage
+Hubris Circlet
+--------
+Energy Shield: 150
+--------
+Item Level: 84
+--------
++1 to Level of all Minion Gems
++70 to maximum Life
+";
+
+/// Compétence de minions : le DPS est celui des minions (sortie `Minion` de
+/// PoB), et +1 aux gemmes de minions le fait monter.
+#[test]
+fn dps_des_minions_et_niveaux_de_gemmes() {
+    let dir = tempfile::tempdir().unwrap();
+    let m = Moteur::demarrer(dir.path().to_path_buf());
+    let info = m.charger(MINIONS).unwrap();
+    assert_eq!(info.main_skill.as_deref(), Some("Raise Zombie"), "{info:?}");
+    let c = m.comparer(CASQUE_MINIONS).unwrap();
+    let e = c.meilleur().unwrap();
+    assert!(c.before.dps() > 0.0, "{c:?}");
+    assert!(e.after.dps() > c.before.dps() * 1.03, "{c:?}");
+}
