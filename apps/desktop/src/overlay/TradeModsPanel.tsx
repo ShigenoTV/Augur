@@ -57,10 +57,12 @@ export function TradeModsPanel({
           aria-checked={base.anyBase}
           disabled={busy}
           onClick={() => onAnyBase(!base.anyBase)}
-          className="mb-1 flex w-full items-center gap-1.5 text-left"
+          className="mb-1 flex w-full items-start gap-1.5 text-left"
           title={t("Chercher toutes les bases de la catégorie, pas seulement celle de l'objet")}
         >
-          <Case checked={base.anyBase} />
+          <span className="mt-px">
+            <Case checked={base.anyBase} />
+          </span>
           <span className={base.anyBase ? "text-text-primary" : "text-text-subtle"}>
             {t("Toutes les bases (pas seulement {base})", { base: base.base })}
           </span>
@@ -68,7 +70,7 @@ export function TradeModsPanel({
       )}
       <ul className="space-y-0.5 border-t border-ink-700 pt-1">
         {mods.map((m, i) => (
-          <li key={i} className={cx("flex items-center gap-1.5", !m.searchable && "opacity-50")}>
+          <li key={i} className={cx("flex items-start gap-1.5", !m.searchable && "opacity-50")}>
             <button
               type="button"
               role="checkbox"
@@ -76,10 +78,12 @@ export function TradeModsPanel({
               disabled={!m.searchable || busy}
               onClick={() => set(i, { enabled: !m.enabled })}
               title={m.searchable ? m.text : t("Le site de trade ne sait pas chercher ce mod")}
-              className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              className="flex min-w-0 flex-1 items-start gap-1.5 text-left"
             >
-              <Case checked={m.searchable && m.enabled} />
-              <span className={cx("truncate", m.searchable && m.enabled ? "text-text-primary" : "text-text-subtle")}>{m.text}</span>
+              <span className="mt-px">
+                <Case checked={m.searchable && m.enabled} />
+              </span>
+              <span className={cx("min-w-0 break-words leading-snug", m.searchable && m.enabled ? "text-text-primary" : "text-text-subtle")}>{m.text}</span>
             </button>
             {m.searchable && m.value != null && (
               <span
@@ -99,7 +103,7 @@ export function TradeModsPanel({
           </li>
         ))}
       </ul>
-      <button type="button" disabled={busy} onClick={onRun} className="mt-1.5 text-accent hover:underline disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={onRun} className="mt-1.5 text-left text-accent hover:underline disabled:opacity-50">
         {busy ? t("Cote en cours…") : t("Relancer la cote avec ces mods ({raccourci})", { raccourci: hotkey })}
       </button>
       {enabled === 0 && <p className="text-text-subtle">{t("Aucun mod coché : seule la base sera cotée.")}</p>}
