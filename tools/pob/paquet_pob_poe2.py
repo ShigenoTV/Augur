@@ -15,8 +15,7 @@ présentes dans le LuaJIT de mlua (luajit-src 210.7.4, septembre 2026).
 
 Usage : python tools/pob/paquet_pob_poe2.py [--ref <tag ou commit>]
 
-La version par défaut est le commit de la branche dev du 12/12/2026 (v0.25.0,
-données 1.0, arbre 1.0).
+La version par défaut est la v0.26.0 du 14/12/2026 (données et arbre 1.0).
 Sortie : crates/pob-poe2/paquet/pob-poe2.tar.gz et crates/pob-poe2/paquet/VERSION
 """
 
@@ -33,8 +32,8 @@ import tempfile
 from pathlib import Path
 
 DEPOT = "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git"
-# Branche dev du 12/12/2026 : v0.25.0, données et arbre 1.0.
-REF_PAR_DEFAUT = "7567f615ecad84b2826537bbe2435cc93b764fa3"
+# v0.26.0 du 14/12/2026 : données et arbre 1.0.
+REF_PAR_DEFAUT = "3d6df1a6600976d50131baa5698e606f31e51db5"
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "crates" / "pob-poe2" / "paquet"
 
