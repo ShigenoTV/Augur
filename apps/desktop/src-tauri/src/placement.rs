@@ -36,9 +36,11 @@ pub fn keep_inside(pos: (f64, f64), panel: (f64, f64), screen: Rect) -> (f64, f6
     (pos.0.clamp(screen.x, max_x), pos.1.clamp(screen.y, max_y))
 }
 
-/// Bornes de la fenêtre de l'overlay, en pixels CSS.
+/// Bornes de la fenêtre de l'overlay, en pixels CSS. La largeur couvre le
+/// panneau principal plus la liste « Mods cherchés » à sa droite (environ
+/// 860 px à 100 %, 1 300 px à 150 %) : 720 coupait cette liste.
 const FIT_MIN: (f64, f64) = (200.0, 80.0);
-const FIT_MAX: (f64, f64) = (720.0, 1200.0);
+const FIT_MAX: (f64, f64) = (1600.0, 1200.0);
 
 /// Taille de l'overlay en pixels physiques, pour un panneau de `css` pixels CSS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +112,13 @@ mod tests {
         assert_eq!((f.width, f.height, f.clamped), (450, 977, false));
         assert_eq!(fit_size((360.0, 400.0), 1.0, None).height, 400);
         assert_eq!(fit_size((360.0, 400.2), 1.0, None).height, 401);
+    }
+
+    #[test]
+    fn fit_garde_la_liste_des_mods_cherches() {
+        // Panneau (430 px) + écart + liste des mods (385 px) à 110 % : 821 px CSS.
+        assert_eq!(fit_size((821.0, 600.0), 1.0, None).width, 821);
+        assert_eq!(fit_size((1250.0, 600.0), 1.5, None).width, 1875);
     }
 
     #[test]
