@@ -709,6 +709,22 @@ def rechargements_pob(chemin: Path | None) -> dict:
     return out
 
 
+def temps_attaque_pob(chemins: list[Path] | None) -> dict:
+    """Temps ajouté au temps d'attaque de l'arme par compétence, en secondes
+    (`additionalAttackTime` de Path of Building, Data/Skills/*.lua) : la colonne
+    `AdditionalAttackTime` du jeu n'est pas dans RePoE. Constant par niveau."""
+    out = {}
+    for chemin in chemins or []:
+        if not chemin.exists():
+            continue
+        texte = chemin.read_text(encoding="utf-8")
+        for bloc in re.split(r'^skills\["', texte, flags=re.M)[1:]:
+            v = re.search(r"additionalAttackTime = ([0-9.]+)", bloc)
+            if v:
+                out[bloc.split('"', 1)[0]] = float(v.group(1))
+    return out
+
+
 def armes(bases: dict, mods: dict | None = None, rechargements: dict | None = None) -> dict:
     """Bases d'armes : dégâts de base par type, temps d'attaque, critique."""
     out = {}
@@ -808,6 +824,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--pob-arbaletes", type=Path, help="Data/Bases/crossbow.lua de PoB PoE 2 (rechargement)"
     )
+    p.add_argument(
+        "--pob-competences", type=Path, nargs="*",
+        help="Data/Skills/*.lua de PoB PoE 2 (temps d'attaque ajouté par compétence)",
+    )
     p.add_argument("--gems", type=Path, help="skill_gems.json de RePoE (effets de chaque gemme)")
     p.add_argument("--tree", type=Path, required=True)
     p.add_argument("--tree-version", required=True)
@@ -820,6 +840,9 @@ def main(argv: list[str] | None = None) -> int:
         gems = json.loads(a.gems.read_text(encoding="utf-8")) if a.gems else None
         accordees, par_gemme = gemmes_accordees(gems)
         calculees = actives(skills, accordees)
+        for sid, t in temps_attaque_pob(a.pob_competences).items():
+            if sid in calculees and calculees[sid].get("genre") == "attaque":
+                calculees[sid]["temps_attaque_additionnel"] = t
         gemmes = {
             "actives": calculees,
             "supports": supports(skills),

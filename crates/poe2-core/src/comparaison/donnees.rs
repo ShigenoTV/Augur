@@ -104,6 +104,10 @@ pub struct GemmeActive {
     /// Attaque : vitesse de la gemme en % de celle de l'arme (« Attack Speed: 90% of base »).
     #[serde(default = "cent")]
     pub vitesse_attaque: f64,
+    /// Attaque : temps ajouté au temps d'attaque de l'arme, en secondes, avant la
+    /// vitesse de la gemme (`AdditionalAttackTime` du jeu, 1.0 : Boneshatter +0,45 s).
+    #[serde(default)]
+    pub temps_attaque_additionnel: f64,
     /// Conversion propre à la compétence, en % : `{ physique: { foudre: 80 } }`.
     #[serde(default)]
     pub conversion: BTreeMap<String, BTreeMap<String, f64>>,

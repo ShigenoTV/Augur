@@ -74,6 +74,8 @@ FICHIERS_REPOE = (
     "mods.min.json",
     "base_items.min.json",
 )
+# Compétences de Path of Building PoE 2 lues pour `additionalAttackTime`.
+FICHIERS_POB_COMPETENCES = ("act_str.lua", "act_dex.lua", "act_int.lua", "other.lua")
 # Traductions de stats du jeu : texte des mods quand RePoE ne le donne plus (0.5.5.10 et suivants).
 TRADUCTIONS = "stat_translations/stat_descriptions.min.json"
 
@@ -162,6 +164,9 @@ def telecharger(dossier: Path, arbre: str, coe: bool, lire=lire_url) -> dict:
     (dossier / "tree.json").write_bytes(lire_arbre(arbre, lire))
     # Temps de rechargement des arbalètes : absent de RePoE, pris dans PoB PoE 2.
     (dossier / "crossbow.lua").write_bytes(lire(POB + "Data/Bases/crossbow.lua"))
+    # Temps d'attaque ajouté par certaines compétences (1.0) : absent de RePoE.
+    for nom in FICHIERS_POB_COMPETENCES:
+        (dossier / ("pob-" + nom)).write_bytes(lire(POB + "Data/Skills/" + nom))
     (dossier / "stats.ndjson").write_bytes(lire(EE2_STATS))
     if coe:
         v = version_coe(lire(COE + "?game=poe2").decode("utf-8", "replace"))
@@ -229,6 +234,10 @@ def regenerer(
                 "--mods", str(sources / "mods.min.json"),
                 *(["--pob-arbaletes", str(sources / "crossbow.lua")]
                   if (sources / "crossbow.lua").exists() else []),
+                *(["--pob-competences",
+                   *(str(sources / ("pob-" + n)) for n in FICHIERS_POB_COMPETENCES
+                     if (sources / ("pob-" + n)).exists())]
+                  if (sources / "pob-act_str.lua").exists() else []),
                 # Effets de chaque gemme (munitions, pièges, totems…) ; absent des
                 # anciens dossiers de sources.
                 *(["--gems", str(sources / "skill_gems.json")]
