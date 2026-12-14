@@ -87,11 +87,12 @@ PoB PoE 2 utilise des extensions récentes de LuaJIT (`+=`, `?.`, `continue`) : 
 upstream au commit 2460b3ff (20/07/2026) ou plus récent. La CI (`simulation-pob2.yml`) relance le
 banc sur toute PR qui touche le moteur ou ses données.
 
-Résultats (12/12/2026, PoB PoE 2 v0.25.0, données 1.0) : 230 gemmes seules à moins de 3 %, 215
+Résultats (12/12/2026, PoB PoE 2 v0.25.0, données 1.0 ; refait le 14/12 avec PoB 0.25.0+5fcafad et
+RePoE 1.0.0.2.8, toujours 215 concordantes) : 230 gemmes seules à moins de 3 %, 215
 compétences concordantes dans tous leurs cas ; supports : 1 920 cas sur 1 974. Corrections tirées
 du banc : dégâts cachés des bases d'armes, temps de recharge (tick serveur de 33 ms), arbalètes
 (carreaux et rechargement), deux armes (alternance ou double coup, more de la compétence), bonus
-critique plat, compatibilité des supports (types requis, exclus, ajoutés), niveaux, recharge,
+critique plat, temps d'attaque ajouté par la compétence (1.0, `additionalAttackTime` de PoB), compatibilité des supports (types requis, exclus, ajoutés), niveaux, recharge,
 vitesse de compétence et dégâts de mêlée des supports.
 
 Écarts gardés, Augur suit le texte du jeu là où PoB ne l'applique pas : infusion du panneau d'Arc

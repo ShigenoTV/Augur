@@ -6,7 +6,7 @@ set -euo pipefail
 OUTILS="${1:-$HOME/.cache/augur-sim}"
 LUAJIT_COMMIT=2460b3ff93a1c955de3d62cfc825de7d68dc272e
 LUAUTF8_COMMIT=a845c5b7f89995b7e1f10e34608fd2fa37ea9d87
-POB2_COMMIT="${POB2_COMMIT:-7567f615ecad84b2826537bbe2435cc93b764fa3}"
+POB2_COMMIT="${POB2_COMMIT:-5fcafad955c15e759c4a7ac57b60841a0ecafb3d}"
 mkdir -p "$OUTILS/lib"
 recuperer() { # dépôt commit dossier
   if [ ! -d "$3/.git" ]; then git init -q "$3"; git -C "$3" remote add origin "$1"; fi

@@ -393,3 +393,18 @@ def test_compatibilite_des_supports() -> None:
     assert "recharge" not in c["SupportMetaCastOnMeleeKillPlayer"]
     assert c["SupportAmalgamPlayer"]["recharge_non_arrondie"] is True
     assert "FireballPlayer" not in c
+
+
+def test_temps_attaque_pob(tmp_path):
+    lua = tmp_path / "act_str.lua"
+    lua.write_text(
+        'skills["BoneshatterPlayer"] = {\n\tlevels = {\n'
+        "\t\t[1] = { additionalAttackTime = 0.45, baseMultiplier = 1, },\n"
+        "\t\t[2] = { additionalAttackTime = 0.45, baseMultiplier = 1.1, },\n\t},\n}\n"
+        'skills["CleavePlayer"] = {\n\tlevels = {\n\t\t[1] = { baseMultiplier = 1, },\n\t},\n}\n',
+        encoding="utf-8",
+    )
+    assert eb.temps_attaque_pob([lua, tmp_path / "absent.lua"]) == {
+        "BoneshatterPlayer": 0.45
+    }
+    assert eb.temps_attaque_pob(None) == {}

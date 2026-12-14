@@ -514,7 +514,8 @@ fn modeliser(
         Competence {
             nom,
             genre: GenreCompetence::Attaque,
-            temps_incantation: a.temps_attaque / (active.vitesse_attaque / 100.0),
+            temps_incantation: (a.temps_attaque + active.temps_attaque_additionnel)
+                / (active.vitesse_attaque / 100.0),
             critique_base: a.critique,
             efficacite_degats_ajoutes: mult,
             degats: a
