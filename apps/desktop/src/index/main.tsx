@@ -22,7 +22,7 @@ import { CharacterCard } from "./CharacterCard";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
-import { LangueCard, LeagueCard, OverlayCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
+import { LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
 import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
@@ -474,6 +474,11 @@ function App() {
             <Card title={t("Ligue souhaitée")}>
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
+            {game !== "poe1" && (
+              <Card title={t("Cote trade (Alt+D)")}>
+                <PriceCheckCard settings={settings} onSettings={setSettings} />
+              </Card>
+            )}
             <Card title={t("Recherche d'upgrades (Alt+U)")}>
               <UpgradeBudgetCard key={game} settings={settings} onSettings={setSettings} />
             </Card>

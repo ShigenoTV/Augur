@@ -40,6 +40,64 @@ pub struct Settings {
     pub overlay: OverlaySettings,
     /// Langue de l'interface (les noms de mods et d'objets restent en anglais).
     pub language: Language,
+    /// Cote trade Alt+D de PoE 2 (comme Exiled Exchange 2).
+    pub price_check: PriceCheckSettings,
+}
+
+/// Marge par défaut des mods cherchés par la cote Alt+D : −20 %, soit 80 % de leur valeur.
+pub const PRICE_CHECK_MARGIN_DEFAULT: u8 = 20;
+/// Marge maximale (au-delà, la recherche ne compare plus grand-chose).
+pub const PRICE_CHECK_MARGIN_MAX: u8 = 50;
+
+/// Devise des prix de la cote Alt+D, jusqu'à une divine (au-delà : en divines).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PriceCurrency {
+    #[default]
+    Exalted,
+    Chaos,
+}
+
+/// Réglages de la cote trade Alt+D (PoE 2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PriceCheckSettings {
+    /// Ligue privée (« My League (PL12345) ») : remplace la ligue souhaitée pour la cote seulement
+    /// (les cours poe.ninja restent ceux de la ligue souhaitée).
+    pub private_league: Option<String>,
+    /// Nom de compte du joueur (« Nom#1234 » ou « Nom ») : ses annonces sont écartées du prix.
+    pub account_name: Option<String>,
+    /// Les mods sont cherchés à (100 − marge) % de leur valeur ; 0 = valeur exacte.
+    pub stat_margin: u8,
+    pub currency: PriceCurrency,
+}
+
+impl Default for PriceCheckSettings {
+    fn default() -> Self {
+        Self {
+            private_league: None,
+            account_name: None,
+            stat_margin: PRICE_CHECK_MARGIN_DEFAULT,
+            currency: PriceCurrency::Exalted,
+        }
+    }
+}
+
+impl PriceCheckSettings {
+    /// Part de la valeur des mods demandée au site de trade (0,8 par défaut, 1 = valeur exacte).
+    pub fn part(&self) -> f64 {
+        1.0 - f64::from(self.stat_margin.min(PRICE_CHECK_MARGIN_MAX)) / 100.0
+    }
+
+    /// Ligue de la cote : la ligue privée si le joueur en a donné une, sinon `league`.
+    pub fn league<'a>(&'a self, league: &'a str) -> &'a str {
+        non_vide(&self.private_league).unwrap_or(league)
+    }
+
+    /// Nom de compte, s'il est renseigné.
+    pub fn account(&self) -> Option<&str> {
+        non_vide(&self.account_name)
+    }
 }
 
 /// Langue de l'interface d'Augur. Le français reste la langue par défaut :
@@ -215,6 +273,28 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cote_alt_d_par_defaut_et_reglee() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.price_check.part(), 0.8);
+        assert_eq!(s.price_check.league("Rise"), "Rise");
+        assert_eq!(s.price_check.account(), None);
+        let s: Settings = serde_json::from_str(
+            r#"{"priceCheck":{"privateLeague":"My League (PL1)","accountName":" Moi#1 ","statMargin":0,"currency":"chaos"}}"#,
+        )
+        .unwrap();
+        assert_eq!(s.price_check.part(), 1.0);
+        assert_eq!(s.price_check.league("Rise"), "My League (PL1)");
+        assert_eq!(s.price_check.account(), Some("Moi#1"));
+        assert_eq!(s.price_check.currency, PriceCurrency::Chaos);
+        // Marge hors bornes : ramenée à 50 %.
+        let p = PriceCheckSettings {
+            stat_margin: 90,
+            ..Default::default()
+        };
+        assert_eq!(p.part(), 0.5);
+    }
 
     #[test]
     fn langue_francaise_par_defaut() {

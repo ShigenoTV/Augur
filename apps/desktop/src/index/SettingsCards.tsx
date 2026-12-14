@@ -2,6 +2,8 @@ import { getLangue, Kbd, LANGUES, nt, setLangue, StatePanel, t, type Langue } fr
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   commands,
+  COTE_MARGE_MAX,
+  COTE_PAR_DEFAUT,
   DEFAULT_LEAGUE,
   isAppError,
   isTauri,
@@ -10,6 +12,7 @@ import {
   OVERLAY_SCALE_MAX,
   OVERLAY_SCALE_MIN,
   type OverlaySettings,
+  type PriceCheckSettings,
   type Settings,
   type ShortcutSettings,
 } from "../bridge";
@@ -473,6 +476,136 @@ export function OverlayCard({ settings, onSettings }: { settings: Settings | nul
           </button>
         )}
       </div>
+      {error && (
+        <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">
+          {t(error)}
+        </StatePanel>
+      )}
+    </div>
+  );
+}
+
+/** Réglages de la cote trade Alt+D (PoE 2), repris d'Exiled Exchange 2. */
+export function PriceCheckCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
+  const actuel: PriceCheckSettings = settings?.priceCheck ?? COTE_PAR_DEFAUT;
+  const [ligue, setLigue] = useState<string | null>(null);
+  const [compte, setCompte] = useState<string | null>(null);
+  const [marge, setMarge] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const exacte = actuel.statMargin === 0;
+
+  async function enregistrer(change: Partial<PriceCheckSettings>) {
+    setError(null);
+    setInfo(null);
+    const suivant = { ...actuel, ...change };
+    if (JSON.stringify(suivant) === JSON.stringify(actuel)) return;
+    try {
+      onSettings(await commands.setPriceCheck(suivant));
+      setInfo(t("Réglage de la cote enregistré."));
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+  const texte = (v: string | null) => (v && v.trim() !== "" ? v.trim() : null);
+  function enregistrerMarge(saisie: string) {
+    const n = Number(saisie.trim());
+    if (!Number.isInteger(n) || n < 1 || n > COTE_MARGE_MAX) {
+      setError(t("Indique une marge entière de 1 à {max} %.", { max: COTE_MARGE_MAX }));
+      return;
+    }
+    setMarge(null);
+    void enregistrer({ statMargin: n });
+  }
+
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="space-y-1">
+        <p className="text-text-muted">{t("Ligue privée")}</p>
+        <input
+          type="text"
+          value={ligue ?? actuel.privateLeague ?? ""}
+          disabled={!settings}
+          onChange={(e) => setLigue(e.target.value)}
+          onBlur={() => ligue !== null && void enregistrer({ privateLeague: texte(ligue) }).then(() => setLigue(null))}
+          placeholder="My League (PL12345)"
+          aria-label={t("Ligue privée")}
+          className={`${champ} w-72 disabled:opacity-50`}
+        />
+        <p className="text-xs text-text-subtle">
+          {t("Laisse vide pour coter dans la ligue souhaitée. Sinon, son nom exact tel que sur le site de trade.")}
+        </p>
+      </div>
+      <div className="space-y-1">
+        <p className="text-text-muted">{t("Nom de compte")}</p>
+        <input
+          type="text"
+          value={compte ?? actuel.accountName ?? ""}
+          disabled={!settings}
+          onChange={(e) => setCompte(e.target.value)}
+          onBlur={() => compte !== null && void enregistrer({ accountName: texte(compte) }).then(() => setCompte(null))}
+          placeholder="Nom#1234"
+          aria-label={t("Nom de compte")}
+          className={`${champ} w-72 disabled:opacity-50`}
+        />
+        <p className="text-xs text-text-subtle">{t("Tes propres annonces sont écartées du prix estimé.")}</p>
+      </div>
+      <div className="space-y-1">
+        <p className="text-text-muted">{t("Valeur des mods cherchés")}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className={`flex items-center gap-1.5 ${exacte ? "opacity-50" : ""}`}>
+            <span>−</span>
+            <input
+              type="number"
+              min={1}
+              max={COTE_MARGE_MAX}
+              value={marge ?? (exacte ? String(COTE_PAR_DEFAUT.statMargin) : String(actuel.statMargin))}
+              disabled={!settings || exacte}
+              onChange={(e) => setMarge(e.target.value)}
+              onBlur={() => marge !== null && enregistrerMarge(marge)}
+              aria-label={t("Marge des mods cherchés, en pour cent")}
+              className={`${champ} w-16 text-right disabled:opacity-50`}
+            />
+            <span>%</span>
+          </label>
+          <label className="flex items-center gap-1.5 text-text-muted">
+            <input
+              type="checkbox"
+              checked={exacte}
+              disabled={!settings}
+              onChange={(e) => void enregistrer({ statMargin: e.target.checked ? 0 : COTE_PAR_DEFAUT.statMargin })}
+              className="accent-[var(--color-accent)]"
+            />
+            {t("Valeur exacte")}
+          </label>
+        </div>
+        <p className="text-xs text-text-subtle">
+          {t("Alt+D cherche chaque mod à au moins cette part de sa valeur (−20 % par défaut). Ajustable ensuite mod par mod dans l'overlay.")}
+        </p>
+      </div>
+      <div className="space-y-1">
+        <p className="text-text-muted">{t("Devise des prix")}</p>
+        <div role="radiogroup" aria-label={t("Devise des prix")} className="flex gap-2">
+          {(["exalted", "chaos"] as const).map((d) => {
+            const actif = actuel.currency === d;
+            return (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={actif}
+                disabled={!settings}
+                onClick={() => !actif && void enregistrer({ currency: d })}
+                className={`rounded-chip border px-3 py-1.5 text-sm disabled:opacity-50 ${actif ? "border-accent bg-accent text-accent-ink" : "border-ink-600 text-text-primary hover:bg-ink-800"}`}
+              >
+                {d === "exalted" ? "Exalted Orb" : "Chaos Orb"}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-text-subtle">{t("Au-delà d'une divine, le prix reste affiché en divines.")}</p>
+      </div>
+      {info && <p className="text-xs text-signal-gain">{info}</p>}
       {error && (
         <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">
           {t(error)}

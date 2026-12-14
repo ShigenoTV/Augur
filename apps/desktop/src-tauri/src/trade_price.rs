@@ -172,9 +172,11 @@ pub async fn coter(
 ) -> Result<TradePriceCheck, AppError> {
     let objet = parser::parser(&item.raw_text)
         .map_err(|e| erreur(ErrorCode::ParseFailed, e.to_string()))?;
+    let reglages = app.state::<crate::settings::SettingsStore>().get();
+    let part = reglages.price_check.part();
     let recherche = match &choix {
         Some(c) => cote::recherche_choisie(&objet, c, toutes_bases),
-        None => cote::recherche_trade(&objet),
+        None => cote::recherche_trade_avec(&objet, part),
     };
     let recherche = recherche.ok_or_else(|| {
         erreur(
@@ -182,10 +184,9 @@ pub async fn coter(
             "Le site de trade ne sait pas comparer cet objet (équipement seulement).",
         )
     })?;
-    let ligue = app
-        .state::<crate::settings::SettingsStore>()
-        .get()
-        .league_for(Game::Poe2)
+    let ligue = reglages
+        .price_check
+        .league(reglages.league_for(Game::Poe2))
         .to_string();
     let version = app.package_info().version.to_string();
     let http = client(&version)?;
@@ -238,7 +239,7 @@ pub async fn coter(
         total_mods: etape.mods_total as u32,
         mods: match &choix {
             Some(c) => cote::mods_choisis(&objet, c),
-            None => cote::mods_trade(&objet),
+            None => cote::mods_trade_avec(&objet, part),
         },
         custom: choix.is_some(),
         any_base: choix.is_some() && toutes_bases && cote::categorie_trade(&objet).is_some(),
@@ -263,11 +264,16 @@ pub async fn coter(
     // Cours des devises : page poe.ninja des monnaies (gardée 30 min).
     let devises = crate::poe2_price::page_devises(app).await?;
     let taux = cote::taux_devises(&devises);
-    let prix = cote::prix_annonces(&lues, &taux);
+    let prix = cote::prix_annonces_sauf(&lues, &taux, reglages.price_check.account());
     let divine = taux.get("divine").copied();
+    let chaos = taux
+        .get("chaos")
+        .copied()
+        .filter(|_| reglages.price_check.currency == crate::settings::PriceCurrency::Chaos);
     check.price = cote::fourchette(&prix).map(|(bas, mediane, haut)| {
-        let (devise, t) = match divine {
-            Some(d) if mediane >= d => ("divine", d),
+        let (devise, t) = match (divine, chaos) {
+            (Some(d), _) if mediane >= d => ("divine", d),
+            (_, Some(c)) => ("chaos", c),
             _ => ("exalted", 1.0),
         };
         PriceEstimate {

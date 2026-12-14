@@ -186,7 +186,24 @@ export type Settings = {
   overlay?: OverlaySettings;
   /** Langue de l'interface (absente des anciennes versions du cœur : français). */
   language?: Langue;
+  /** Cote trade Alt+D de PoE 2 (absente des anciennes versions du cœur : COTE_PAR_DEFAUT). */
+  priceCheck?: PriceCheckSettings;
 };
+
+/** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
+export type PriceCheckSettings = {
+  /** Ligue privée (« My League (PL12345) ») : remplace la ligue souhaitée pour la cote seulement. */
+  privateLeague: string | null;
+  /** Nom de compte (« Nom#1234 » ou « Nom ») : ses annonces sont écartées du prix. */
+  accountName: string | null;
+  /** Mods cherchés à (100 − marge) % de leur valeur ; 0 = valeur exacte. */
+  statMargin: number;
+  /** Devise des prix sous une divine. */
+  currency: "exalted" | "chaos";
+};
+
+export const COTE_PAR_DEFAUT: PriceCheckSettings = { privateLeague: null, accountName: null, statMargin: 20, currency: "exalted" };
+export const COTE_MARGE_MAX = 50;
 
 /** Recherche d'upgrades ouverte dans le navigateur (Alt+U). */
 /** Recherche « crafter ou acheter » de Forge, ouverte dans le navigateur. */
@@ -928,6 +945,8 @@ export const commands = {
   getLeagues: () => invoke<string[]>("get_leagues"),
   setLeague: (league: string | null) =>
     invoke<Settings>("set_league", { league }),
+  setPriceCheck: (priceCheck: PriceCheckSettings) =>
+    invoke<Settings>("set_price_check", { priceCheck }),
   /** Budget du jeu actif (PoE 2 en exalts ; PoE 1 en chaos ou en divines). */
   setUpgradeBudget: (
     budget: number | null,

@@ -26,6 +26,7 @@ fn main() {
             "set_client_log_path",
             "get_leagues",
             "set_league",
+            "set_price_check",
             "set_upgrade_budget",
             "open_upgrade_search",
             "set_shortcuts",
