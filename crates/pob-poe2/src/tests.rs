@@ -129,3 +129,38 @@ fn compte_la_competence_choisie() {
     assert!(m.est_charge(&xml, Some(&choix)));
     assert!(!m.est_charge(&xml, None));
 }
+
+const MINIONS: &str = include_str!("../tests/donnees/skeletal-warrior.xml");
+
+const CASQUE_MINIONS: &str = "Item Class: Helmets
+Rarity: Rare
+Entropy Visage
+Felt Cap
+--------
+Evasion Rating: 58
+--------
+Requirements:
+Level: 10
+--------
+Item Level: 13
+--------
++14 to maximum Mana
++29 to maximum Life
++1 to Level of all Minion Skills
++19 to Accuracy Rating
+5% increased Light Radius
+";
+
+/// Compétence de minions : le DPS est celui des minions (sortie `Minion` de
+/// PoB), et +1 aux compétences de minions le fait monter.
+#[test]
+fn dps_des_minions_et_niveaux_de_competences() {
+    let dir = tempfile::tempdir().unwrap();
+    let m = Moteur::demarrer(dir.path().to_path_buf());
+    let info = m.charger(MINIONS, None).unwrap();
+    assert_eq!(info.main_skill.as_deref(), Some("Skeletal Warrior Minion"));
+    let c = m.comparer(CASQUE_MINIONS).unwrap();
+    let e = c.meilleur().unwrap();
+    assert!(c.before.dps() > 0.0, "{c:?}");
+    assert!(e.after.dps() > c.before.dps() * 1.05, "{c:?}");
+}

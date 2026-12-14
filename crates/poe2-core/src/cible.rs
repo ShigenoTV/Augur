@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::calc::stats::TypeDegats;
-use crate::pob::{BuildPob, ObjetPob};
+use crate::pob::{BuildPob, ObjetPob, PREFIXE_MINION};
 
 /// Part de la valeur de la cible au-dessus de laquelle un mod est atteint
 /// (un jet un peu plus bas compte comme obtenu).
@@ -650,7 +650,8 @@ pub struct ChiffresPob {
 }
 
 /// Lit les chiffres exportés par Path of Building. DPS : « Full DPS » s'il
-/// est calculé, sinon le DPS combiné, sinon le DPS total de la compétence.
+/// est calculé, sinon le DPS combiné (personnage + minions), sinon le DPS total
+/// de la compétence.
 pub fn chiffres_pob(stats: &BTreeMap<String, f64>) -> ChiffresPob {
     let get = |k: &str| stats.get(k).copied().filter(|v| v.is_finite());
     let positif = |k: &str| get(k).filter(|v| *v > 0.0);
@@ -669,8 +670,14 @@ pub fn chiffres_pob(stats: &BTreeMap<String, f64>) -> ChiffresPob {
     .collect();
     ChiffresPob {
         dps: positif("FullDPS")
-            .or_else(|| positif("CombinedDPS"))
-            .or_else(|| positif("TotalDPS")),
+            .or_else(|| {
+                // Comme PoB (tri des gemmes) : personnage + minions.
+                let combine = get("CombinedDPS").unwrap_or(0.0)
+                    + get(&format!("{PREFIXE_MINION}CombinedDPS")).unwrap_or(0.0);
+                (combine > 0.0).then_some(combine)
+            })
+            .or_else(|| positif("TotalDPS"))
+            .or_else(|| positif(&format!("{PREFIXE_MINION}TotalDPS"))),
         vie: get("Life"),
         bouclier_energie: get("EnergyShield"),
         ehp: (coups.len() == 5).then(|| coups.iter().sum::<f64>() / 5.0),
@@ -1001,6 +1008,11 @@ mod tests {
         }
         let c = chiffres_pob(&s);
         assert_eq!(c.dps, Some(12000.0));
+        // Compétence de minions : leur DPS (`<MinionStat>`) compte.
+        let mut m = s.clone();
+        m.insert("CombinedDPS".into(), 0.0);
+        m.insert(format!("{PREFIXE_MINION}CombinedDPS"), 3400.0);
+        assert_eq!(chiffres_pob(&m).dps, Some(3400.0));
         assert_eq!(c.vie, Some(4200.0));
         assert_eq!(c.ehp, None);
         assert_eq!(

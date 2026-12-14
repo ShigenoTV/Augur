@@ -21,6 +21,9 @@ pub const TAILLE_MAX_CODE: usize = 2 * 1024 * 1024;
 /// Taille maximale du XML décompressé.
 pub const TAILLE_MAX_XML: u64 = 16 * 1024 * 1024;
 
+/// Préfixe des stats des minions dans [`BuildPob::stats`] (« Minion:CombinedDPS »).
+pub const PREFIXE_MINION: &str = "Minion:";
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ErreurPob {
     #[error("le code est vide")]
@@ -119,6 +122,7 @@ pub struct BuildPob {
     pub version_arbre: Option<String>,
     /// Stats calculées par Path of Building (`<PlayerStat stat="Life"
     /// value="4210"/>`) : vie, résistances, EHP… Vide si l'export n'en a pas.
+    /// Celles des minions (`<MinionStat>`) sont préfixées de [`PREFIXE_MINION`].
     pub stats: BTreeMap<String, f64>,
     /// Jeu d'armes retenu (1 à 3). Ses armes sont rangées en « Weapon 1 » et
     /// « Weapon 2 », celles des autres jeux en « … Swap » ou « … Set 3 ».
@@ -316,11 +320,15 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         .unwrap_or(0);
 
     let (passifs, version_arbre) = lire_arbre(racine);
+    // Stats des minions (`<MinionStat>`) rangées sous « Minion: » : pour une
+    // compétence de minions, PoB y met le DPS et laisse celui du personnage à 0.
     let stats = enfants(build, "PlayerStat")
-        .filter_map(|n| {
+        .map(|n| (n, ""))
+        .chain(enfants(build, "MinionStat").map(|n| (n, PREFIXE_MINION)))
+        .filter_map(|(n, prefixe)| {
             let v: f64 = n.attribute("value")?.trim().parse().ok()?;
             v.is_finite()
-                .then(|| (n.attribute("stat").unwrap_or("").to_string(), v))
+                .then(|| (format!("{prefixe}{}", n.attribute("stat").unwrap_or("")), v))
         })
         .collect();
 
@@ -623,6 +631,7 @@ mod tests {
 <PathOfBuilding2>
   <Build level="92" className="Witch" ascendClassName="Infernalist" mainSocketGroup="2" targetVersion="0_1">
     <PlayerStat stat="TotalDPS" value="1234"/>
+    <MinionStat stat="CombinedDPS" value="56"/>
   </Build>
   <Tree activeSpec="2">
     <Spec nodes="1,2,3" treeVersion="0_3"/>
@@ -691,6 +700,7 @@ Implicits: 0
         assert_eq!(b.passifs, vec![47359, 18348, 29240]);
         assert_eq!(b.version_arbre.as_deref(), Some("0_4"));
         assert_eq!(b.stats.get("TotalDPS"), Some(&1234.0));
+        assert_eq!(b.stats.get("Minion:CombinedDPS"), Some(&56.0));
         let arc = b.competence_principale().unwrap();
         assert_eq!((arc.nom.as_str(), arc.niveau, arc.qualite), ("Arc", 21, 20));
         let supports: Vec<_> = b
