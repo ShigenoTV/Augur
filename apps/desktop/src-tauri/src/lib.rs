@@ -129,6 +129,7 @@ pub fn run() {
             commands::open_poe1_trade_search,
             commands::get_leagues,
             commands::set_league,
+            commands::set_price_check,
             commands::set_upgrade_budget,
             commands::open_upgrade_search,
             commands::set_shortcuts,

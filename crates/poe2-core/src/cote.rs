@@ -254,11 +254,17 @@ pub const ANNONCES_MAX: usize = 10;
 /// corruption). `None` : objet que le trade ne sait pas comparer (monnaie, gemme, rare sans mod
 /// reconnu, magique dont ni la base ni la catégorie ne sont connues).
 pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
+    recherche_trade_avec(objet, achat::PART_CIBLE)
+}
+
+/// [`recherche_trade`] avec les mods cherchés à `part` de leur valeur (réglage « Valeur des mods » :
+/// 0,8 par défaut, 1 = valeur exacte).
+pub fn recherche_trade_avec(objet: &Objet, part: f64) -> Option<RechercheAchat> {
     match objet.rarete {
         Rarete::Normal => return recherche_base(objet, "normal"),
         Rarete::Rare if objet.non_identifie => return recherche_base(objet, "rare"),
         Rarete::Unique if objet.non_identifie => return recherche_base(objet, "unique"),
-        Rarete::Magique => return recherche_magique(objet),
+        Rarete::Magique => return recherche_magique(objet, part),
         _ => {}
     }
     let o = match objet.rarete {
@@ -288,7 +294,7 @@ pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
     };
     let mut r = achat::recherche_objet_cible(&o, false);
     if o.unique.is_none() {
-        appliquer_mods(&mut r, objet, &mods_trade(objet));
+        appliquer_mods(&mut r, objet, &mods_trade_avec(objet, part));
     }
     let defense = !r.requete["query"]["filters"]["equipment_filters"].is_null();
     (o.unique.is_some() || !r.filtres.is_empty() || defense).then_some(r)
@@ -356,7 +362,7 @@ fn base_magique(objet: &Objet) -> Option<String> {
 
 /// Objet magique : sa base (ou, base inconnue, sa catégorie) et ses mods explicites à au moins
 /// 80 % de leur valeur, même état de corruption. Sans mod reconnu, la base seule.
-fn recherche_magique(objet: &Objet) -> Option<RechercheAchat> {
+fn recherche_magique(objet: &Objet, part: f64) -> Option<RechercheAchat> {
     if objet.non_identifie {
         return None;
     }
@@ -380,7 +386,7 @@ fn recherche_magique(objet: &Objet) -> Option<RechercheAchat> {
             .collect(),
     };
     let mut r = achat::recherche_objet_cible(&o, false);
-    appliquer_mods(&mut r, objet, &mods_trade(objet));
+    appliquer_mods(&mut r, objet, &mods_trade_avec(objet, part));
     let q = &mut r.requete["query"];
     if r.filtres.is_empty()
         && let Some(q) = q.as_object_mut()
@@ -559,7 +565,7 @@ fn afficher(v: f64) -> String {
 
 /// Lignes de la cote trade : les mods de [`lignes_trade`], les résistances élémentaires réunies en
 /// un total, les attributs, la vie, le mana, la vitesse et la résistance au chaos cherchés en total.
-fn lignes_cote(objet: &Objet) -> Vec<LigneCote> {
+fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
     let mut lignes: Vec<LigneCote> = Vec::new();
     // Total en cours par identifiant pseudo : (indice de sa ligne, valeur cumulée, libellé).
     let mut totaux: Vec<(&'static str, usize, f64, &'static str)> = Vec::new();
@@ -588,13 +594,13 @@ fn lignes_cote(objet: &Objet) -> Vec<LigneCote> {
                     lignes.push(LigneCote {
                         texte: format!("{nom}: {}", afficher(*v)),
                         filtre: None,
-                        defense: Some((cle, arrondi_valeur(v * achat::PART_CIBLE))),
+                        defense: Some((cle, arrondi_valeur(v * part))),
                     });
                 }
             }
             continue;
         }
-        let filtre = achat::filtre_objet(&texte, false);
+        let filtre = achat::filtre_objet_part(&texte, false, part);
         lignes.push(LigneCote {
             texte,
             filtre,
@@ -607,7 +613,7 @@ fn lignes_cote(objet: &Objet) -> Vec<LigneCote> {
             filtre: Some(achat::FiltreAchat {
                 libelle: libelle.replace("{v}", &afficher(total)),
                 ids: vec![id.to_string()],
-                min: Some(arrondi_valeur(total * achat::PART_CIBLE)),
+                min: Some(arrondi_valeur(total * part)),
                 max: None,
             }),
             defense: None,
@@ -626,8 +632,13 @@ fn valeur_filtre(f: &achat::FiltreAchat) -> Option<f64> {
 /// automatique cherche (tous les mods cherchables d'un rare ou d'un magique ; aucun pour un unique,
 /// cherché par son nom).
 pub fn mods_trade(objet: &Objet) -> Vec<ModTrade> {
+    mods_trade_avec(objet, achat::PART_CIBLE)
+}
+
+/// [`mods_trade`] avec les valeurs à `part` de celles de l'objet.
+pub fn mods_trade_avec(objet: &Objet, part: f64) -> Vec<ModTrade> {
     let defaut = objet.rarete != Rarete::Unique;
-    lignes_cote(objet)
+    lignes_cote(objet, part)
         .into_iter()
         .map(|l| {
             let searchable = l.filtre.is_some() || l.defense.is_some();
@@ -667,7 +678,8 @@ fn arrondi_valeur(v: f64) -> f64 {
 
 /// Remplace les stats de la recherche par celles des mods cochés, à leur valeur.
 fn appliquer_mods(r: &mut RechercheAchat, objet: &Objet, mods: &[ModTrade]) {
-    let lignes = lignes_cote(objet);
+    // La part ne change que les valeurs par défaut, remplacées ici par celles de `mods`.
+    let lignes = lignes_cote(objet, achat::PART_CIBLE);
     let mut equipement = serde_json::Map::new();
     for (l, m) in lignes.iter().zip(mods) {
         if let (Some((cle, _)), true, Some(v)) = (l.defense, m.enabled, m.value) {
@@ -849,10 +861,35 @@ pub fn taux_devises(page_devises: &Value) -> BTreeMap<String, f64> {
 
 /// Prix en Exalted des annonces d'une réponse `fetch` du site de trade (devise inconnue : ignorée).
 pub fn prix_annonces(fetch: &Value, taux: &BTreeMap<String, f64>) -> Vec<f64> {
+    prix_annonces_sauf(fetch, taux, None)
+}
+
+/// Vrai si l'annonce est du compte `compte` (« Nom#1234 », ou « Nom » seul : tous ses
+/// discriminants), sans tenir compte de la casse.
+fn annonce_du_compte(annonce: &Value, compte: &str) -> bool {
+    let Some(nom) = annonce["listing"]["account"]["name"].as_str() else {
+        return false;
+    };
+    let compte = compte.trim();
+    if compte.is_empty() {
+        return false;
+    }
+    let nom = nom.to_lowercase();
+    let compte = compte.to_lowercase();
+    nom == compte || (!compte.contains('#') && nom.split('#').next() == Some(compte.as_str()))
+}
+
+/// [`prix_annonces`] sans les annonces du compte du joueur (réglage « Nom de compte »).
+pub fn prix_annonces_sauf(
+    fetch: &Value,
+    taux: &BTreeMap<String, f64>,
+    compte: Option<&str>,
+) -> Vec<f64> {
     fetch["result"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|r| !compte.is_some_and(|c| annonce_du_compte(r, c)))
         .filter_map(|r| {
             let p = &r["listing"]["price"];
             let montant = p["amount"].as_f64().filter(|v| v.is_finite() && *v > 0.0)?;
@@ -1176,6 +1213,44 @@ mod tests {
         );
         let meme = recherche_choisie(&bottes, &choix, false).unwrap();
         assert_eq!(meme.requete["query"]["type"], "Bulwark Greaves");
+    }
+
+    #[test]
+    fn regle_la_valeur_des_mods_cherches() {
+        let bottes = parser(BOTTES).unwrap();
+        // Valeur exacte : 30 % de résistances, 458 d'armure.
+        let exacts = mods_trade_avec(&bottes, 1.0);
+        assert_eq!(exacts[4].value, Some(30.0));
+        assert_eq!(exacts[0].value, Some(458.0));
+        let r = recherche_trade_avec(&bottes, 1.0).unwrap();
+        assert_eq!(
+            r.requete["query"]["filters"]["equipment_filters"]["filters"]["ar"]["min"],
+            458.0
+        );
+        // −10 % : 27 % de résistances.
+        assert_eq!(mods_trade_avec(&bottes, 0.9)[4].value, Some(27.0));
+        // Le défaut reste à 80 %.
+        assert_eq!(
+            mods_trade(&bottes),
+            mods_trade_avec(&bottes, achat::PART_CIBLE)
+        );
+    }
+
+    #[test]
+    fn ecarte_les_annonces_du_joueur() {
+        let taux = BTreeMap::from([("exalted".to_string(), 1.0)]);
+        let fetch: Value = serde_json::json!({ "result": [
+            { "listing": { "account": { "name": "Moi#1234" }, "price": { "amount": 1, "currency": "exalted" } } },
+            { "listing": { "account": { "name": "Autre#9" }, "price": { "amount": 5, "currency": "exalted" } } },
+        ]});
+        assert_eq!(prix_annonces_sauf(&fetch, &taux, None).len(), 2);
+        assert_eq!(prix_annonces_sauf(&fetch, &taux, Some("moi")), vec![5.0]);
+        assert_eq!(
+            prix_annonces_sauf(&fetch, &taux, Some("Moi#1234")),
+            vec![5.0]
+        );
+        assert_eq!(prix_annonces_sauf(&fetch, &taux, Some("Moi#1")).len(), 2);
+        assert_eq!(prix_annonces_sauf(&fetch, &taux, Some("  ")).len(), 2);
     }
 
     #[test]

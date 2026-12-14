@@ -245,7 +245,7 @@ pub fn recherche_objet_cible(o: &crate::cible::ObjetCible, poe1: bool) -> Recher
     let mut filtres = Vec::new();
     let mut ignorees = Vec::new();
     for ligne in &o.lignes {
-        match filtre_objet_dans(table, ligne) {
+        match filtre_objet_dans(table, ligne, PART_CIBLE) {
             Some(f) => filtres.push(f),
             None => ignorees.push(ligne.clone()),
         }
@@ -266,17 +266,22 @@ pub fn valeur_ligne(ligne: &str) -> Option<f64> {
 /// Filtre d'une ligne de mod d'un objet réel : sa valeur à au moins [`PART_CIBLE`] (au plus, pour
 /// une stat rangée sous sa forme inverse). `None` : ligne que le site de trade ne sait pas chercher.
 pub fn filtre_objet(ligne: &str, poe1: bool) -> Option<FiltreAchat> {
+    filtre_objet_part(ligne, poe1, PART_CIBLE)
+}
+
+/// [`filtre_objet`] avec une autre part de la valeur (réglage de la cote Alt+D ; 1 = valeur exacte).
+pub fn filtre_objet_part(ligne: &str, poe1: bool, part: f64) -> Option<FiltreAchat> {
     let table = if poe1 {
         crate::poe1::forge::achat::table_stats()
     } else {
         table()
     };
-    filtre_objet_dans(table, ligne)
+    filtre_objet_dans(table, ligne, part)
 }
 
-fn filtre_objet_dans(table: &TableStats, ligne: &str) -> Option<FiltreAchat> {
+fn filtre_objet_dans(table: &TableStats, ligne: &str, part: f64) -> Option<FiltreAchat> {
     let e = table.stats.get(&normaliser(ligne))?;
-    let v = valeur_trade(&bornes_basses(ligne)).map(|v| arrondi(v * PART_CIBLE));
+    let v = valeur_trade(&bornes_basses(ligne)).map(|v| arrondi(v * part));
     let (min, max) = match v {
         Some(v) if e.negate => (None, Some(-v)),
         v => (v, None),

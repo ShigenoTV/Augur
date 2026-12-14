@@ -264,6 +264,35 @@ pub fn set_league(
         })
 }
 
+/// Réglages de la cote trade Alt+D (PoE 2) : ligue privée, nom de compte, marge des mods, devise.
+#[tauri::command]
+pub fn set_price_check(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    price_check: crate::settings::PriceCheckSettings,
+) -> Result<crate::settings::Settings, AppError> {
+    let propre = |v: Option<String>| {
+        v.map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty() && l.chars().count() <= 100)
+    };
+    let price_check = crate::settings::PriceCheckSettings {
+        private_league: propre(price_check.private_league),
+        account_name: propre(price_check.account_name),
+        stat_margin: price_check
+            .stat_margin
+            .min(crate::settings::PRICE_CHECK_MARGIN_MAX),
+        currency: price_check.currency,
+    };
+    store
+        .update(&app, |s| s.price_check = price_check)
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Réglage non enregistré ({e})."),
+            )
+        })
+}
+
 /// Budget de la recherche d'upgrades du jeu actif. `None` ou 0 : sans limite.
 /// PoE 2 : en exalts. PoE 1 : en chaos ou en divines (`currency`).
 #[tauri::command]

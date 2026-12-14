@@ -25,6 +25,7 @@
     "allow-set-client-log-path",
     "allow-get-leagues",
     "allow-set-league",
+    "allow-set-price-check",
     "allow-set-upgrade-budget",
     "allow-set-upgrade-search-target",
     "allow-set-shortcuts",
