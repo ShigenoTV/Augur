@@ -898,6 +898,7 @@ export const EN: Record<string, string> = {
   "Chaos": "Chaos",
   "Résistances totales": "Total resistance",
   "Glisser pour déplacer l'overlay épinglé": "Drag to move the pinned overlay",
+  "Glisser pour déplacer l'overlay (il reste à cette place)": "Drag to move the overlay (it stays there)",
   "Mesures en cours : objet enregistré": "Measuring: item recorded",
   "{n} annonce comparable en ligne : voir sur le trade":
     "{n} comparable listing online: see on trade",

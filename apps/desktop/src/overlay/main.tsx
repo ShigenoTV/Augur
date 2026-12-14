@@ -410,13 +410,19 @@ function Overlay() {
 
   return (
     <div ref={panel} className="relative inline-block">
-      {affichage.pinned && (view.status !== "hidden" || forge || forgePoe1 || poe1) && (
-        // Épinglé : le bord du haut (dans la marge du panneau) sert de poignée.
+      {(view.status !== "hidden" || forge || forgePoe1 || poe1) && (
+        // Le bord du haut (dans la marge du panneau) sert de poignée. Glisser un
+        // overlay non épinglé l'épingle à sa nouvelle place, retenue pour la suite.
         <div
           className="group absolute inset-x-0 top-0 z-10 flex h-2.5 cursor-move justify-center"
-          title={t("Glisser pour déplacer l'overlay épinglé")}
+          title={affichage.pinned ? t("Glisser pour déplacer l'overlay épinglé") : t("Glisser pour déplacer l'overlay (il reste à cette place)")}
           onMouseDown={(e) => {
-            if (e.button === 0 && isTauri()) void getCurrentWindow().startDragging();
+            if (e.button !== 0 || !isTauri()) return;
+            const epingle = affichage.pinned;
+            void getCurrentWindow()
+              .startDragging()
+              .then(() => (epingle ? undefined : commands.setOverlayPinned(true).then((s) => s.overlay && setAffichage(s.overlay))))
+              .catch(() => undefined);
           }}
         >
           <span className="mt-1 h-0.5 w-8 rounded-full bg-ink-600 group-hover:bg-accent" aria-hidden />
