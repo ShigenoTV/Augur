@@ -9,7 +9,7 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
-import type { TargetProgress, TradeListing, TradeMod, TradePriceCheck } from "../bridge";
+import { COTE_PAR_DEFAUT, type PriceSellers, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
 import { QuickPriceDetails } from "./QuickPriceDetails";
 import { TradeModsPanel } from "./TradeModsPanel";
 import { choices } from "./tradeMods";
@@ -148,6 +148,16 @@ function Overlay() {
   const [tradeBase, setTradeBase] = useState<{ base: string; anyBase: boolean } | null>(null);
   const tradeBaseShown = useRef(tradeBase);
   tradeBaseShown.current = tradeBase;
+  // Vendeurs cherchés (Réglages) : changeables dans l'overlay, la cote est relancée une fois.
+  const [vendeurs, setVendeurs] = useState<PriceSellers>("both");
+  const changeVendeurs = (v: PriceSellers) => {
+    setVendeurs(v);
+    void commands
+      .getSettings()
+      .then((s) => commands.setPriceCheck({ ...COTE_PAR_DEFAUT, ...s.priceCheck, sellers: v }))
+      .then(() => priceCheck(true))
+      .catch(() => undefined);
+  };
   const changeTradeMods = (mods: TradeMod[]) => {
     tradeModsTouched.current = true;
     setTradeMods(mods);
@@ -272,6 +282,7 @@ function Overlay() {
           if (!s) return;
           setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
           if (s.overlay) setAffichage(s.overlay);
+          setVendeurs(s.priceCheck?.sellers ?? "both");
           searchTarget.current = s.upgradeSearchTarget ?? false;
         });
         // Où en est cet objet par rapport à celui de la cible (rien sans cible).
@@ -387,6 +398,7 @@ function Overlay() {
           .then((s) => {
             setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
             if (s.overlay) setAffichage(s.overlay);
+            setVendeurs(s.priceCheck?.sellers ?? "both");
           })
           .catch(() => undefined);
         const vue = quickPriceView(item);
@@ -541,6 +553,8 @@ function Overlay() {
             onChange={changeTradeMods}
             onAnyBase={changeTradeAnyBase}
             onRun={() => priceCheck(true)}
+            sellers={vendeurs}
+            onSellers={changeVendeurs}
           />
         </div>
       )}

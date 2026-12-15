@@ -217,9 +217,27 @@ export type PriceCheckSettings = {
   statMargin: number;
   /** Devise des prix sous une divine. */
   currency: "exalted" | "chaos";
+  /** Vendeurs cherchés (absent des anciennes versions du cœur : les deux). */
+  sellers?: PriceSellers;
 };
 
-export const COTE_PAR_DEFAUT: PriceCheckSettings = { privateLeague: null, accountName: null, statMargin: 20, currency: "exalted" };
+/** Vendeurs du site de trade PoE 2 : « Instant Buyout and In Person », « Instant Buyout », en personne. */
+export type PriceSellers = "both" | "instant" | "inPerson";
+export const VENDEURS: readonly PriceSellers[] = ["both", "instant", "inPerson"];
+/** Libellés repris du site de trade (termes du jeu, en anglais des deux côtés). */
+export const VENDEURS_LIBELLES: Record<PriceSellers, string> = {
+  both: "Instant Buyout and In Person",
+  instant: "Instant Buyout",
+  inPerson: "In Person",
+};
+
+export const COTE_PAR_DEFAUT: PriceCheckSettings = {
+  privateLeague: null,
+  accountName: null,
+  statMargin: 20,
+  currency: "exalted",
+  sellers: "both",
+};
 export const COTE_MARGE_MAX = 50;
 
 /** Recherche d'upgrades ouverte dans le navigateur (Alt+U). */

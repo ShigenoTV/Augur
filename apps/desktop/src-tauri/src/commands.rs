@@ -282,6 +282,7 @@ pub fn set_price_check(
             .stat_margin
             .min(crate::settings::PRICE_CHECK_MARGIN_MAX),
         currency: price_check.currency,
+        sellers: price_check.sellers,
     };
     store
         .update(&app, |s| s.price_check = price_check)

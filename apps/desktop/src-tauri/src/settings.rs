@@ -58,6 +58,30 @@ pub enum PriceCurrency {
     Chaos,
 }
 
+/// Vendeurs cherchés par la cote Alt+D, comme le menu du site de trade PoE 2.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PriceSellers {
+    /// « Instant Buyout and In Person ».
+    #[default]
+    Both,
+    /// « Instant Buyout » seul (coffre de marchand, achat immédiat).
+    Instant,
+    /// Vendeurs en ligne, échange en personne seul (le choix d'avant le 15/12/2026).
+    InPerson,
+}
+
+impl PriceSellers {
+    /// Valeur `query.status.option` du site de trade.
+    pub fn status(self) -> &'static str {
+        match self {
+            Self::Both => "available",
+            Self::Instant => "securable",
+            Self::InPerson => "online",
+        }
+    }
+}
+
 /// Réglages de la cote trade Alt+D (PoE 2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -70,6 +94,8 @@ pub struct PriceCheckSettings {
     /// Les mods sont cherchés à (100 − marge) % de leur valeur ; 0 = valeur exacte.
     pub stat_margin: u8,
     pub currency: PriceCurrency,
+    /// Vendeurs cherchés : Instant Buyout, en personne, ou les deux.
+    pub sellers: PriceSellers,
 }
 
 impl Default for PriceCheckSettings {
@@ -79,6 +105,7 @@ impl Default for PriceCheckSettings {
             account_name: None,
             stat_margin: PRICE_CHECK_MARGIN_DEFAULT,
             currency: PriceCurrency::Exalted,
+            sellers: PriceSellers::Both,
         }
     }
 }
@@ -288,6 +315,12 @@ mod tests {
         assert_eq!(s.price_check.league("Rise"), "My League (PL1)");
         assert_eq!(s.price_check.account(), Some("Moi#1"));
         assert_eq!(s.price_check.currency, PriceCurrency::Chaos);
+        // Réglages d'avant le choix des vendeurs : les deux.
+        assert_eq!(s.price_check.sellers, PriceSellers::Both);
+        let s: Settings = serde_json::from_str(r#"{"priceCheck":{"sellers":"instant"}}"#).unwrap();
+        assert_eq!(s.price_check.sellers.status(), "securable");
+        assert_eq!(PriceSellers::InPerson.status(), "online");
+        assert_eq!(PriceSellers::Both.status(), "available");
         // Marge hors bornes : ramenée à 50 %.
         let p = PriceCheckSettings {
             stat_margin: 90,

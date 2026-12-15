@@ -116,6 +116,11 @@ Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'o
   moins chères lues (prix du vendeur et équivalent en Exalted, niveau d'objet, qualité, corruption,
   âge de l'annonce ; jamais le vendeur), puis les mods de l'objet coté. Masqué en overlay compact.
   Code : `cote::annonces_detail`, `overlay/QuickPriceDetails.tsx`.
+- Vendeurs (demande de Max du 15/12) : comme le menu du site de trade PoE 2, « Instant Buyout and
+  In Person » (par défaut, `status: available`), « Instant Buyout » (`securable`) ou « In Person »
+  (`online`, seul statut cherché avant le 15/12, qui laissait de côté les annonces Instant Buyout).
+  Réglages > Cote trade, ou les trois boutons au-dessus des mods cherchés dans l'overlay (relance
+  une cote). Vaut pour Alt+D seulement : Alt+U et Forge ouvrent le site, où le menu reste au choix.
 - PoE 1 : inchangé (pas de cote Alt+D, Ctrl+C toujours nécessaire).
 - Règles GGG (https://www.pathofexile.com/developer/docs) : macro lancée par le joueur, une seule
   fonction, une seule action qui touche le jeu (le Ctrl+C, copie locale sans action serveur), et

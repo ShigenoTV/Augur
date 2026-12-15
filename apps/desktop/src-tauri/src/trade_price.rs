@@ -199,6 +199,11 @@ pub async fn coter(
     // (1 à 2 recherches de plus, sous le même budget). Mods choisis par le
     // joueur : sa recherche seule.
     let mut etapes = cote::etapes_trade(&objet, &recherche);
+    // Vendeurs choisis dans Réglages : Instant Buyout, en personne, ou les deux.
+    let statut = reglages.price_check.sellers.status();
+    for e in &mut etapes {
+        e.requete["query"]["status"]["option"] = statut.into();
+    }
     if choix.is_some() {
         etapes.truncate(1);
     }
