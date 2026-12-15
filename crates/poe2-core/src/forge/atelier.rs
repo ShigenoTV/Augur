@@ -720,7 +720,14 @@ pub fn analyser_objet(texte: &str) -> Result<ObjetDepart, ErreurAtelier> {
     let b = base_de(&objet)?;
     let ilvl = objet.niveau_objet.filter(|n| (1..=100).contains(n));
     let (_, pb) = pool(&b.id, ilvl.unwrap_or(100))?;
-    let lu = lire_objet(&pb.pool, None, ilvl.unwrap_or(100) as u8, &objet).map_err(erreur_suivi)?;
+    let lu = lire_objet(
+        &pb.pool,
+        &pb.sans_poids,
+        None,
+        ilvl.unwrap_or(100) as u8,
+        &objet,
+    )
+    .map_err(erreur_suivi)?;
     Ok(ObjetDepart {
         base_id: b.id,
         base_nom: b.nom,
@@ -737,6 +744,7 @@ fn depart(
     demande: &DemandePlan,
     texte: &str,
     model: &Model,
+    sans_poids: &[SansPoids],
 ) -> Result<(MacroState, Option<ItemState>, Vec<ModLu>), ErreurAtelier> {
     let objet = lire_texte(texte)?;
     let b = base_de(&objet)?;
@@ -754,8 +762,14 @@ fn depart(
             demande.ilvl
         )));
     }
-    let lu =
-        lire_objet(&model.pool, Some(&model.goal), model.ilvl, &objet).map_err(erreur_suivi)?;
+    let lu = lire_objet(
+        &model.pool,
+        sans_poids,
+        Some(&model.goal),
+        model.ilvl,
+        &objet,
+    )
+    .map_err(erreur_suivi)?;
     let etat = suivi::etat(model, &lu).ok_or_else(|| {
         ErreurAtelier::ObjetDepart(
             "un mod fracturé hors objectif : l'objectif est inatteignable sur cet objet".into(),
@@ -878,7 +892,7 @@ pub fn planifier_avec(
     let model = Model::new(pool, goal, ilvl, acts, prix_base, revente);
     let (depart, objet_mc, mods_depart) = match demande.texte_depart() {
         Some(texte) => {
-            let (etat, item, mods) = self::depart(demande, texte, &model)?;
+            let (etat, item, mods) = self::depart(demande, texte, &model, &pb.sans_poids)?;
             (etat, item, Some(mods))
         }
         None => (
@@ -967,6 +981,7 @@ pub fn planifier_avec(
         expected_cost: resultat.plan.expected_cost,
         model,
         sol,
+        sans_poids: pb.sans_poids,
     };
     Ok((resultat, actif))
 }

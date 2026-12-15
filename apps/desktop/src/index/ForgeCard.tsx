@@ -259,7 +259,9 @@ export function StartItemPicker<T extends ForgeStartItem = ForgeStartItem>({
                       )}
                       {!m.reconnu && (
                         <span className="ml-1 text-signal-warn">
-                          {t("non reconnu : compté comme un mauvais mod")}
+                          {m.sansPoids
+                            ? t("sans probabilité connue : compté comme un mauvais mod")
+                            : t("non reconnu : compté comme un mauvais mod")}
                         </span>
                       )}
                     </span>

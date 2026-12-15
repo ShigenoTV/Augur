@@ -612,6 +612,8 @@ export const EN: Record<string, string> = {
   "(fracturé)": "(fractured)",
   "non reconnu : compté comme un mauvais mod":
     "not recognised: counted as a bad mod",
+  "sans probabilité connue : compté comme un mauvais mod":
+    "no known probability: counted as a bad mod",
   "Repartir d'une base neuve": "Start again from a fresh base",
   "Colle ici le texte de l'objet…": "Paste the item text here…",
   "Analyse…": "Analysing…",
@@ -945,6 +947,8 @@ export const EN: Record<string, string> = {
   "Objet non suivi": "Item not tracked",
   "(non reconnu : compté comme mauvais mod)":
     "(not recognised: counted as a bad mod)",
+  "(mod sans probabilité connue : compté comme mauvais mod)":
+    "(mod with no known probability: counted as a bad mod)",
   "Tous les affixes voulus sont sur l'objet. Plus rien à dépenser.":
     "All wanted affixes are on the item. Nothing more to spend.",
   "Prochaine étape": "Next step",

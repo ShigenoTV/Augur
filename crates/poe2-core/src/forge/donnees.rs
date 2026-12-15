@@ -173,6 +173,12 @@ pub struct SansPoids {
     pub id: String,
     pub slot: Slot,
     pub niveau: u32,
+    /// Nom d'affixe (« Taskmaster's ») et texte du mod : un objet copié qui le porte le montre comme
+    /// un mod connu, sans poids (voir [`super::suivi::lire_objet`]).
+    #[serde(skip)]
+    pub nom: String,
+    #[serde(skip)]
+    pub texte: String,
 }
 
 /// Pool d'affixes d'une base à un niveau d'objet, prêt pour le moteur.
@@ -466,6 +472,8 @@ pub fn construire_pool_avec(
                         id: m.id.clone(),
                         slot,
                         niveau: m.niveau,
+                        nom: m.nom.clone(),
+                        texte: m.texte.clone(),
                     });
                     if cible(m) {
                         affixes.push(affixe(m, group, family_id, ti, 0)?);
@@ -758,7 +766,9 @@ mod tests {
             [SansPoids {
                 id: "Mana1".into(),
                 slot: Slot::Prefix,
-                niveau: 1
+                niveau: 1,
+                nom: mods.mods[5].nom.clone(),
+                texte: mods.mods[5].texte.clone(),
             }]
         );
         assert!(!pb.complet());

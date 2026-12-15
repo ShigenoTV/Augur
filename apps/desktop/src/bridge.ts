@@ -842,6 +842,8 @@ export type ForgeReadMod = {
   voulu: number | null;
   tierTropBas: boolean;
   reconnu: boolean;
+  /** Mod connu de la base mais sans poids mesuré (nouveau mod de la 1.0) : compté comme mauvais mod. */
+  sansPoids: boolean;
   fracture: boolean;
 };
 export type ForgeTip = {

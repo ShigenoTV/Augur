@@ -278,3 +278,26 @@ mod objet_de_depart {
         assert!(erreur(simple.into()).contains("Ctrl+Alt+C"));
     }
 }
+
+/// Sceptre copié en jeu en 1.0 : « +1 to Level of all Minion Skills » est passé en préfixe
+/// (« Taskmaster's ») et n'a pas encore de poids mesuré. Il est nommé comme un mod connu sans poids,
+/// et compté comme un mauvais préfixe, pas comme un mod inconnu.
+#[test]
+fn mod_sans_poids_nomme() {
+    let texte = "Item Class: Sceptres\nRarity: Rare\nCorruption Gnarl\nRattling Sceptre\n--------\n\
+Spirit: 100\n--------\nRequires: Level 8\n--------\nItem Level: 12\n--------\n\
+Grants Skill: Level 7 Skeletal Warrior Minion\n--------\n\
+{ Prefix Modifier \"Beryl\" (Tier: 11) — Mana }\n+12(10-14) to maximum Mana\n\
+{ Prefix Modifier \"Taskmaster's\" (Tier: 4) — Minion, Gem }\n+1 to Level of all Minion Skills\n\
+{ Suffix Modifier \"of the Flatworm\" (Tier: 8) — Life, Minion }\n\
+Allies in your Presence Regenerate 3.2(3.1-4) Life per second\n";
+    let o = poe2_core::forge::atelier::analyser_objet(texte).unwrap();
+    assert_eq!(o.base_nom, "Rattling Sceptre");
+    let m: Vec<(bool, bool)> = o.mods.iter().map(|m| (m.reconnu, m.sans_poids)).collect();
+    assert_eq!(
+        m,
+        [(true, false), (false, true), (true, false)],
+        "{:#?}",
+        o.mods
+    );
+}

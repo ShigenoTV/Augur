@@ -95,7 +95,7 @@ fn lire(
     if objet.non_identifie {
         return Err(erreur("objet non identifié"));
     }
-    let mut lu = lire_objet(&pb.pool, goal, pb.ilvl, objet).map_err(erreur_suivi)?;
+    let mut lu = lire_objet(&pb.pool, &[], goal, pb.ilvl, objet).map_err(erreur_suivi)?;
     // Un mod fracturé reste sur l'objet : il doit être connu, et ne pas prendre la place d'un voulu.
     if let Some(m) = lu.mods.iter().find(|m| m.fracture && !m.reconnu) {
         return Err(erreur(format!(
