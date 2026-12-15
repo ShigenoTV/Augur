@@ -855,12 +855,19 @@ function PlanView({
         </StatePanel>
       )}
 
-      {!result.complet && (
+      {(!result.complet || (result.poidsReportes ?? 0) > 0) && (
         <StatePanel icon="alert" title={t("Coût approximatif")} variant="warn">
-          {t(
-            "{n} mod(s) de cette base n'ont pas de poids connu et sont écartés du calcul : le coût réel peut différer.",
-            { n: result.sansPoids },
-          )}
+          {!result.complet &&
+            t(
+              "{n} mod(s) de cette base n'ont pas de poids connu et sont écartés du calcul : le coût réel peut différer.",
+              { n: result.sansPoids },
+            )}
+          {!result.complet && (result.poidsReportes ?? 0) > 0 && " "}
+          {(result.poidsReportes ?? 0) > 0 &&
+            t(
+              "{n} mod(s) déplacés à la 1.0 reprennent leur poids d'avant la 1.0 (estimation).",
+              { n: result.poidsReportes ?? 0 },
+            )}
         </StatePanel>
       )}
 

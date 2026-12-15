@@ -464,6 +464,8 @@ pub struct ResultatPlan {
     pub poids_approximatifs: bool,
     /// Poids venus du complément Craft of Exile.
     pub poids_complement: usize,
+    /// Poids de la 0.5 repris pour des mods déplacés à la 1.0 : coût approximatif.
+    pub poids_reportes: usize,
     pub prix: Vec<PrixUtilise>,
     pub ligue: Option<String>,
     pub attribution: Attribution,
@@ -966,6 +968,7 @@ pub fn planifier_avec(
         poids_approximatifs: pb.poids_approximatifs,
         sans_poids: pb.sans_poids.len(),
         poids_complement: pb.poids_complement,
+        poids_reportes: pb.poids_reportes,
         prix,
         ligue: table.marche.as_ref().map(|m| m.ligue.clone()),
         attribution: attribution(d),

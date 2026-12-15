@@ -127,6 +127,18 @@ pub struct RelevePoids {
     /// Poids de Craft of Exile pour les mods sans poids chez poe2db (`poids-coe.json`).
     #[serde(default)]
     pub complement: Option<ComplementPoids>,
+    /// Poids repris d'un ancien identifiant pour un mod déplacé à la 1.0 (même texte, mêmes niveaux,
+    /// autre côté), décision de Max du 15/12/2026 (`poids-reportes.json`).
+    #[serde(default)]
+    pub reportes: Option<PoidsReportes>,
+}
+
+/// Mods dont le poids est repris d'un ancien identifiant (nouvel id -> ancien id). Le poids est
+/// cherché sous l'ancien identifiant dans la page, puis dans le complément.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct PoidsReportes {
+    pub source: String,
+    pub mods: BTreeMap<String, String>,
 }
 
 /// Relevé de Craft of Exile qui complète poe2db (décision de Max du 08/11/2026) : seulement les
@@ -195,6 +207,8 @@ pub struct PoolBase {
     pub sans_poids: Vec<SansPoids>,
     /// Poids pris dans le complément Craft of Exile, et sa source.
     pub poids_complement: usize,
+    /// Poids repris de la 0.5 pour un mod déplacé à la 1.0 (approximatifs).
+    pub poids_reportes: usize,
     pub source_complement: Option<String>,
     /// Aucun poids mesuré pour cette classe : tous les mods au même poids (estimation grossière).
     pub poids_approximatifs: bool,
@@ -362,6 +376,13 @@ pub fn construire_pool_avec(
         (None, None) => return Err(ErreurPool::PageAbsente(page_nom.clone())),
     };
     let mut poids_complement = 0;
+    let mut poids_reportes = 0;
+    let poids_de = |id: &str| {
+        page.poids
+            .get(id)
+            .or_else(|| complement.and_then(|c| c.poids.get(id)))
+            .copied()
+    };
     // aucune source n'a mesuré cette page : poids uniforme, signalé approximatif
     let approximatif = page.poids.is_empty() && complement.is_none_or(|c| c.poids.is_empty());
     let domaine = domaine_classe(&base.classe);
@@ -463,6 +484,16 @@ pub fn construire_pool_avec(
                         Some(w)
                     }
                     // mod de Breach sans poids relevé : celui de l'émulateur pour tous (1000)
+                    (None, None)
+                        if let Some(w) = releve
+                            .reportes
+                            .as_ref()
+                            .and_then(|r| r.mods.get(&m.id))
+                            .and_then(|ancien| poids_de(ancien)) =>
+                    {
+                        poids_reportes += 1;
+                        Some(w)
+                    }
                     (None, None) if est_breach(m) => Some(POIDS_BREACH),
                     (None, None) if approximatif => Some(POIDS_UNIFORME),
                     (None, None) => None,
@@ -582,6 +613,7 @@ pub fn construire_pool_avec(
         date_releve: releve.date_releve.clone(),
         sans_poids,
         poids_complement,
+        poids_reportes,
         source_complement: (poids_complement > 0)
             .then(|| releve.complement.as_ref().map(|c| c.source.clone()))
             .flatten(),
@@ -643,6 +675,7 @@ mod tests {
             source: "poe2db".into(),
             pages: [("Body_Armours_int".to_string(), page)].into(),
             complement: None,
+            reportes: None,
         }
     }
 
@@ -818,5 +851,39 @@ mod tests {
             construire_pool(&vieux, &robe(), 80, &releve(&[], &[])).unwrap_err(),
             ErreurPool::Schema(2)
         );
+    }
+
+    #[test]
+    fn poids_reporte_d_un_ancien_identifiant() {
+        let mods = TableMods {
+            schema: 1,
+            mods: vec![
+                m("Life1", "Life", "prefix", 1, &[("body_armour", 1)]),
+                m(
+                    "MinionPrefix1",
+                    "Minion",
+                    "prefix",
+                    1,
+                    &[("body_armour", 1)],
+                ),
+                m("Mana1", "Mana", "prefix", 1, &[("default", 1)]),
+            ],
+        };
+        let mut r = releve(&[("Life1", 1000), ("MinionSuffix1", 750)], &[]);
+        r.reportes = Some(PoidsReportes {
+            source: "test".into(),
+            mods: [("MinionPrefix1".to_string(), "MinionSuffix1".to_string())].into(),
+        });
+        let pb = construire_pool(&mods, &robe(), 60, &r).unwrap();
+        let w = |id: &str| {
+            pb.pool
+                .affixes
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| a.weight)
+        };
+        assert_eq!(w("MinionPrefix1"), Some(750));
+        assert_eq!(pb.poids_reportes, 1);
+        assert_eq!(pb.sans_poids.len(), 1, "Mana1 reste sans poids");
     }
 }

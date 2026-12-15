@@ -280,10 +280,9 @@ mod objet_de_depart {
 }
 
 /// Sceptre copié en jeu en 1.0 : « +1 to Level of all Minion Skills » est passé en préfixe
-/// (« Taskmaster's ») et n'a pas encore de poids mesuré. Il est nommé comme un mod connu sans poids,
-/// et compté comme un mauvais préfixe, pas comme un mod inconnu.
+/// (« Taskmaster's ») ; il reprend le poids de la 0.5 et il est reconnu.
 #[test]
-fn mod_sans_poids_nomme() {
+fn mod_deplace_en_1_0_reconnu() {
     let texte = "Item Class: Sceptres\nRarity: Rare\nCorruption Gnarl\nRattling Sceptre\n--------\n\
 Spirit: 100\n--------\nRequires: Level 8\n--------\nItem Level: 12\n--------\n\
 Grants Skill: Level 7 Skeletal Warrior Minion\n--------\n\
@@ -293,11 +292,57 @@ Grants Skill: Level 7 Skeletal Warrior Minion\n--------\n\
 Allies in your Presence Regenerate 3.2(3.1-4) Life per second\n";
     let o = poe2_core::forge::atelier::analyser_objet(texte).unwrap();
     assert_eq!(o.base_nom, "Rattling Sceptre");
-    let m: Vec<(bool, bool)> = o.mods.iter().map(|m| (m.reconnu, m.sans_poids)).collect();
-    assert_eq!(
-        m,
-        [(true, false), (false, true), (true, false)],
+    assert!(
+        o.mods.iter().all(|m| m.reconnu && !m.sans_poids),
         "{:#?}",
         o.mods
     );
+}
+
+/// Baguette copiée en 1.0 : « +1 to Level of all Spell Skills » (« Mage's », préfixe en 1.0) n'a
+/// pas encore de poids. Il est nommé comme un mod connu sans poids, compté comme un mauvais
+/// préfixe, pas comme un mod inconnu.
+#[test]
+fn mod_sans_poids_nomme() {
+    let texte = "Item Class: Wands\nRarity: Rare\nDoom Song\nWithered Wand\n--------\n\
+Item Level: 12\n--------\n\
+{ Prefix Modifier \"Beryl\" (Tier: 11) — Mana }\n+12(10-14) to maximum Mana\n\
+{ Prefix Modifier \"Mage's\" (Tier: 3) — Caster, Gem }\n+1 to Level of all Spell Skills\n";
+    let o = poe2_core::forge::atelier::analyser_objet(texte).unwrap();
+    let m: Vec<(bool, bool)> = o.mods.iter().map(|m| (m.reconnu, m.sans_poids)).collect();
+    assert_eq!(m, [(true, false), (false, true)], "{:#?}", o.mods);
+}
+
+/// Le mod Minion des sceptres (déplacé à la 1.0) peut être un objectif : plan calculé, coût fini,
+/// poids repris signalés.
+#[test]
+fn objectif_minion_sur_sceptre() {
+    let id = bases()
+        .unwrap()
+        .into_iter()
+        .find(|b| b.nom == "Rattling Sceptre")
+        .unwrap()
+        .id;
+    let a = affixes(&id, 80).unwrap();
+    let g = a
+        .affixes
+        .iter()
+        .find(|g| g.libelle.contains("Level of all Minion Skills") && !g.desecre)
+        .unwrap();
+    assert!(g.part > 0.0, "{g:?}");
+    assert_eq!(g.paliers.len(), 4);
+    let demande = DemandePlan {
+        base_id: id,
+        ilvl: 80,
+        voulus: vec![WantedAffix {
+            group: g.group,
+            family: g.family,
+            max_tier: 2,
+        }],
+        exclues: vec![],
+        objet_depart: None,
+    };
+    let (r, _) = planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)).unwrap();
+    assert_eq!(r.poids_reportes, 4);
+    assert!(r.plan.expected_cost.is_finite() && r.plan.expected_cost > 0.0);
 }
