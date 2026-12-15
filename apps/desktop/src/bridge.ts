@@ -76,6 +76,21 @@ export type TradePriceCheck = {
   anyBase: boolean;
   /** Base de l'objet quand « toutes les bases » est possible (sinon null). */
   base: string | null;
+  /** Annonces lues, les moins chères d'abord (absent des anciennes versions du cœur). */
+  listings?: TradeListing[];
+};
+
+/** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade), sans le vendeur. */
+export type TradeListing = {
+  amount: number;
+  currency: string;
+  /** Même prix en Exalted, si la devise est cotée. */
+  exalted: number | null;
+  /** Mise en ligne (RFC 3339). */
+  indexed: string | null;
+  ilvl: number | null;
+  quality: number | null;
+  corrupted: boolean;
 };
 
 /** Un mod de l'objet proposé à la cote trade. */

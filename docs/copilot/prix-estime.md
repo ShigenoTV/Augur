@@ -112,6 +112,10 @@ Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'o
 - Curseur sur l'overlay (choix des mods), ou même objet que celui affiché : Alt+D cote l'objet
   affiché avec les mods choisis, comme avant. Si le jeu n'a rien copié en 500 ms (rien sous le
   curseur), secours : cote de l'objet déjà affiché.
+- Détail (demande de Max du 15/12, « un truc plus détaillé ») : sous le prix, les 8 annonces les
+  moins chères lues (prix du vendeur et équivalent en Exalted, niveau d'objet, qualité, corruption,
+  âge de l'annonce ; jamais le vendeur), puis les mods de l'objet coté. Masqué en overlay compact.
+  Code : `cote::annonces_detail`, `overlay/QuickPriceDetails.tsx`.
 - PoE 1 : inchangé (pas de cote Alt+D, Ctrl+C toujours nécessaire).
 - Règles GGG (https://www.pathofexile.com/developer/docs) : macro lancée par le joueur, une seule
   fonction, une seule action qui touche le jeu (le Ctrl+C, copie locale sans action serveur), et

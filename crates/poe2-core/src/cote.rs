@@ -898,6 +898,61 @@ pub fn prix_annonces_sauf(
         .collect()
 }
 
+/// Une annonce lue sur le site de trade, détaillée dans la cote seule (Alt+D sans Ctrl+C).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnnonceTrade {
+    /// Prix demandé, dans la devise du vendeur.
+    pub amount: f64,
+    pub currency: String,
+    /// Même prix en Exalted (cours du marché), si la devise est cotée.
+    pub exalted: Option<f64>,
+    /// Mise en ligne de l'annonce (RFC 3339), pour son âge.
+    pub indexed: Option<String>,
+    pub ilvl: Option<u32>,
+    pub quality: Option<u32>,
+    pub corrupted: bool,
+}
+
+/// Annonces lues, dans l'ordre du site (les moins chères d'abord), sans celles du compte du
+/// joueur. Le vendeur n'est pas affiché (choix de Max du 14/12/2026).
+pub fn annonces_detail(
+    fetch: &Value,
+    taux: &BTreeMap<String, f64>,
+    compte: Option<&str>,
+) -> Vec<AnnonceTrade> {
+    fetch["result"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| !compte.is_some_and(|c| annonce_du_compte(r, c)))
+        .filter_map(|r| {
+            let p = &r["listing"]["price"];
+            let amount = p["amount"].as_f64().filter(|v| v.is_finite() && *v > 0.0)?;
+            let currency = p["currency"].as_str()?.to_string();
+            let item = &r["item"];
+            let quality = item["properties"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|q| {
+                    q["name"].as_str() == Some("[Quality]") || q["name"].as_str() == Some("Quality")
+                })
+                .and_then(|q| q["values"][0][0].as_str())
+                .and_then(|v| v.trim_matches(|c: char| !c.is_ascii_digit()).parse().ok());
+            Some(AnnonceTrade {
+                exalted: taux.get(&currency).map(|t| arrondi(amount * t)),
+                amount,
+                currency,
+                indexed: r["listing"]["indexed"].as_str().map(String::from),
+                ilvl: item["ilvl"].as_u64().map(|v| v as u32),
+                quality,
+                corrupted: item["corrupted"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect()
+}
+
 /// Fourchette des annonces les moins chères : (bas, médiane, haut). Dès 5 annonces, la moins chère
 /// est écartée (prix d'appel ou erreur de saisie).
 pub fn fourchette(prix: &[f64]) -> Option<(f64, f64, f64)> {
@@ -1234,6 +1289,35 @@ mod tests {
             mods_trade(&bottes),
             mods_trade_avec(&bottes, achat::PART_CIBLE)
         );
+    }
+
+    #[test]
+    fn detaille_les_annonces_lues() {
+        let taux = BTreeMap::from([("exalted".to_string(), 1.0), ("divine".to_string(), 200.0)]);
+        let fetch: Value = serde_json::json!({ "result": [
+            { "listing": { "indexed": "2026-12-15T20:00:00Z", "account": { "name": "Autre#9" },
+                "price": { "amount": 12, "currency": "exalted" } },
+              "item": { "ilvl": 81, "corrupted": true,
+                "properties": [{ "name": "[Quality]", "values": [["+20%", 1]] }] } },
+            { "listing": { "account": { "name": "Moi#1" }, "price": { "amount": 1, "currency": "exalted" } }, "item": {} },
+            { "listing": { "price": { "amount": 1.5, "currency": "divine" } }, "item": { "ilvl": 75 } },
+            { "listing": { "price": { "amount": 3, "currency": "inconnue" } }, "item": {} },
+            { "listing": { "price": null }, "item": {} },
+        ]});
+        let a = annonces_detail(&fetch, &taux, Some("moi#1"));
+        assert_eq!(a.len(), 3);
+        assert_eq!(a[0].amount, 12.0);
+        assert_eq!(a[0].indexed.as_deref(), Some("2026-12-15T20:00:00Z"));
+        assert_eq!(
+            (a[0].ilvl, a[0].quality, a[0].corrupted),
+            (Some(81), Some(20), true)
+        );
+        assert_eq!(a[1].exalted, Some(300.0));
+        assert_eq!(
+            (a[1].ilvl, a[1].quality, a[1].corrupted),
+            (Some(75), None, false)
+        );
+        assert_eq!(a[2].exalted, None);
     }
 
     #[test]

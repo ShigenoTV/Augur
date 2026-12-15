@@ -9,7 +9,8 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
-import type { TargetProgress, TradeMod, TradePriceCheck } from "../bridge";
+import type { TargetProgress, TradeListing, TradeMod, TradePriceCheck } from "../bridge";
+import { QuickPriceDetails } from "./QuickPriceDetails";
 import { TradeModsPanel } from "./TradeModsPanel";
 import { choices } from "./tradeMods";
 import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, quickPriceView, runCopilot, tradable } from "./copilot";
@@ -133,6 +134,7 @@ function Overlay() {
     widened: TradePriceCheck["widened"];
     minMods: number;
     totalMods: number;
+    listings: TradeListing[];
   } | null>(null);
   const tradeBusy = useRef(false);
   const [tradeRunning, setTradeRunning] = useState(false);
@@ -182,6 +184,7 @@ function Overlay() {
           widened: r.widened ?? null,
           minMods: r.minMods ?? 0,
           totalMods: r.totalMods ?? 0,
+          listings: r.listings ?? [],
         });
         setTradeMods(r.mods ?? []);
         setTradeBase(r.base ? { base: r.base, anyBase: r.anyBase ?? false } : null);
@@ -518,6 +521,10 @@ function Overlay() {
           {trade.widened === "categorie" &&
             ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
+      )}
+      {/* Cote seule (Alt+D sans Ctrl+C) : annonces lues et mods de l'objet. */}
+      {view.status === "ready" && view.priceOnly && tradable(view.item) && !forge && !forgePoe1 && !poe1 && !affichage.compact && (
+        <QuickPriceDetails item={view.item} listings={trade?.listings ?? null} />
       )}
       {search && !forge && !forgePoe1 && (
         <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>

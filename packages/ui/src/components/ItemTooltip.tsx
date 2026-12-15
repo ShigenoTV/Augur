@@ -127,7 +127,16 @@ function ModLine({ mod }: { mod: ItemMod }) {
  * Tooltip d'objet fidèle aux conventions du jeu, partagé par l'overlay et le
  * planificateur. Les implicites sont séparés des explicites, comme en jeu.
  */
-export function ItemTooltip({ item, className }: { item: ParsedItem; className?: string }) {
+export function ItemTooltip({
+  item,
+  className,
+  withHeader = true,
+}: {
+  item: ParsedItem;
+  className?: string;
+  /** false : mods seuls, quand le nom de l'objet est déjà affiché au-dessus. */
+  withHeader?: boolean;
+}) {
   const implicits = item.mods.filter((m) => m.kind === "implicit" || m.kind === "enchant" || m.kind === "rune");
   const explicits = item.mods.filter((m) => !implicits.includes(m));
   return (
@@ -135,10 +144,10 @@ export function ItemTooltip({ item, className }: { item: ParsedItem; className?:
       aria-label={t("Objet : {nom}", { nom: item.name ?? item.baseType })}
       className={cx("rounded-panel border bg-ink-900/80 p-3", rarityBorder[item.rarity], className)}
     >
-      <ItemHeader item={item} />
+      {withHeader && <ItemHeader item={item} />}
       {implicits.length > 0 && (
         <>
-          <div className="augur-divider my-2" />
+          {withHeader && <div className="augur-divider my-2" />}
           <ul className="space-y-0.5">
             {implicits.map((m, i) => (
               <ModLine key={`i${i}`} mod={m} />
@@ -148,7 +157,7 @@ export function ItemTooltip({ item, className }: { item: ParsedItem; className?:
       )}
       {explicits.length > 0 && (
         <>
-          <div className="augur-divider my-2" />
+          {(withHeader || implicits.length > 0) && <div className="augur-divider my-2" />}
           <ul className="space-y-0.5">
             {explicits.map((m, i) => (
               <ModLine key={`e${i}`} mod={m} />

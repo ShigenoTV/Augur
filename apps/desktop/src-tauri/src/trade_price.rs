@@ -62,6 +62,8 @@ pub struct TradePriceCheck {
     pub any_base: bool,
     /// Base de l'objet, si le joueur peut choisir « toutes les bases » à la place.
     pub base: Option<String>,
+    /// Annonces lues (les moins chères), détaillées dans la cote seule.
+    pub listings: Vec<cote::AnnonceTrade>,
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -246,6 +248,7 @@ pub async fn coter(
         base: cote::categorie_trade(&objet)
             .filter(|_| !recherche.base_nom.is_empty())
             .map(|_| recherche.base_nom.clone()),
+        listings: Vec::new(),
     };
     if annonces.is_empty() {
         return Ok(check);
@@ -265,6 +268,7 @@ pub async fn coter(
     let devises = crate::poe2_price::page_devises(app).await?;
     let taux = cote::taux_devises(&devises);
     let prix = cote::prix_annonces_sauf(&lues, &taux, reglages.price_check.account());
+    check.listings = cote::annonces_detail(&lues, &taux, reglages.price_check.account());
     let divine = taux.get("divine").copied();
     let chaos = taux
         .get("chaos")

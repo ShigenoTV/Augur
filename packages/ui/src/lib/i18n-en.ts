@@ -878,6 +878,11 @@ export const EN: Record<string, string> = {
   "Recherche ouverte dans ton navigateur (défense seule) : {stats}":
     "Search opened in your browser (defence only): {stats}",
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
+  "Annonces les moins chères": "Cheapest listings",
+  "Niv.": "iLvl",
+  Qualité: "Quality",
+  "En ligne": "Listed",
+  "Objet coté": "Priced item",
   "Une cote est déjà en cours : rappuie dans un instant.": "A price check is already running: press again in a moment.",
   "Mods cherchés : {n} sur {total}": "Searched mods: {n} of {total}",
   "Le site de trade ne sait pas chercher ce mod": "The trade site cannot search this mod",
