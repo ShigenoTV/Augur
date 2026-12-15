@@ -813,6 +813,8 @@ export type ForgePlanResult = {
   complet: boolean;
   sansPoids: number;
   poidsApproximatifs?: boolean;
+  /** Mods déplacés à la 1.0 qui reprennent leur poids de la 0.5 (coût approximatif). */
+  poidsReportes?: number;
   prix: { id: string; prix: number; source: ForgePriceSource }[];
   ligue: string | null;
   attribution: ForgeAttribution;
@@ -842,6 +844,8 @@ export type ForgeReadMod = {
   voulu: number | null;
   tierTropBas: boolean;
   reconnu: boolean;
+  /** Mod connu de la base mais sans poids mesuré (nouveau mod de la 1.0) : compté comme mauvais mod. */
+  sansPoids: boolean;
   fracture: boolean;
 };
 export type ForgeTip = {

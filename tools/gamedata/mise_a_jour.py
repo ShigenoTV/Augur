@@ -92,6 +92,8 @@ POIDS = {
     "tools/theorycraft/donnees/poids-coe.json": "theo/poids-coe.json",
     "tools/theorycraft/donnees/essences-coe.json": "theo/essences-coe.json",
 }
+# Poids repris d'un ancien identifiant (mods déplacés à la 1.0), lu s'il existe, jamais régénéré.
+REPORTES = "tools/theorycraft/donnees/poids-reportes.json"
 
 # Sorts vérifiés en jeu : une modification rend les cas golden à rejouer.
 NIVEAU_REFERENCE = "20"
@@ -209,6 +211,8 @@ def regenerer(
     theo.mkdir(parents=True, exist_ok=True)
     for depot, nom in POIDS.items():
         shutil.copyfile(racine / depot, travail / nom)
+    if (racine / REPORTES).exists():
+        shutil.copyfile(racine / REPORTES, theo / "poids-reportes.json")
     tables = travail / "gamedata"
     traductions = sources / Path(TRADUCTIONS).name
     journal.append(
@@ -305,6 +309,8 @@ def regenerer(
                 "--poids", str(theo / "poids-poe2db.json"),
                 "--complement", str(theo / "poids-coe.json"),
                 "--essences", str(theo / "essences-coe.json"),
+                *(["--reportes", str(theo / "poids-reportes.json")]
+                  if (theo / "poids-reportes.json").exists() else []),
                 "--out", str(travail / "data" / "forge.json.gz"),
             ],
         )

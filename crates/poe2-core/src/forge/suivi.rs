@@ -5,8 +5,10 @@
 //! (`{ Prefix Modifier "Athlete's" (Tier: 1) — Life }`), puis texte du mod sans les nombres en cas
 //! d'homonymes, puis tier. Un mod qu'on ne retrouve pas dans le pool (mod sans poids connu, mod
 //! désacralisé ou artisanal) compte comme un mauvais mod de son côté : il prend une place sans
-//! servir l'objectif.
+//! servir l'objectif. Un mod éligible sur la base mais sans poids mesuré (nouveau mod de la 1.0,
+//! par exemple) est quand même nommé : `sans_poids` le distingue d'un mod inconnu.
 
+use super::donnees::SansPoids;
 use super::enchainement::{Enchainement, Repere};
 use super::moteur::{AffixIdx, AffixPool, ItemState, Mod, Rarity, Slot};
 use super::objectif::{Class, Goal};
@@ -24,6 +26,8 @@ pub struct PlanActif {
     pub expected_cost: f64,
     pub model: Model,
     pub sol: Solution,
+    /// Mods éligibles sur la base mais sans poids mesuré (hors du pool du modèle).
+    pub sans_poids: Vec<SansPoids>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -54,6 +58,8 @@ pub struct ModLu {
     pub tier_trop_bas: bool,
     /// Retrouvé dans le pool (sinon compté comme mauvais mod).
     pub reconnu: bool,
+    /// Mod connu de la base mais sans poids mesuré : hors du pool, compté comme mauvais mod.
+    pub sans_poids: bool,
     pub fracture: bool,
 }
 
@@ -215,10 +221,26 @@ pub struct ObjetLu {
     pub mods: Vec<ModLu>,
 }
 
+/// Mod éligible sans poids qui correspond à un mod de l'objet (même côté, même nom d'affixe, même
+/// texte sans les nombres).
+fn sans_poids_de(sans_poids: &[SansPoids], g: &ModGroupe) -> bool {
+    let Some(nom) = g.nom.map(str::to_lowercase) else {
+        return false;
+    };
+    let lignes: Vec<String> = g.lignes.iter().map(|l| gabarit(&l.texte)).collect();
+    sans_poids.iter().any(|s| {
+        s.slot == g.slot
+            && s.nom.to_lowercase() == nom
+            && s.texte.lines().map(gabarit).collect::<Vec<_>>() == lignes
+    })
+}
+
 /// Rapproche les mods de l'objet du pool (rareté, corruption et copie avancée vérifiées ; la base,
-/// non). Avec un objectif, chaque mod dit s'il en remplit un affixe.
+/// non). Avec un objectif, chaque mod dit s'il en remplit un affixe. `sans_poids` : mods éligibles
+/// hors du pool faute de poids, nommés comme tels.
 pub fn lire_objet(
     pool: &AffixPool,
+    sans_poids: &[SansPoids],
     goal: Option<&Goal>,
     ilvl: u8,
     objet: &Objet,
@@ -263,6 +285,7 @@ pub fn lire_objet(
             voulu: None,
             tier_trop_bas: false,
             reconnu: idx.is_some(),
+            sans_poids: idx.is_none() && !artisanal && sans_poids_de(sans_poids, g),
             fracture,
         };
         match idx {
@@ -315,6 +338,7 @@ pub fn conseiller(actif: &PlanActif, objet: &Objet) -> Result<ConseilForge, Erre
     }
     let lu = lire_objet(
         &actif.model.pool,
+        &actif.sans_poids,
         Some(&actif.model.goal),
         actif.ilvl,
         objet,

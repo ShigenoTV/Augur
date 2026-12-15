@@ -14,6 +14,8 @@ Réunit dans un seul fichier compressé :
   Krakenbul, CC BY-NC-SA 3.0 : l'attribution suit ces données, voir `crates/poe2-core/data/README.md`) ;
 - en complément (`--complement`), les poids Craft of Exile des mods que poe2db n'a pas mesurés
   (`tools/theorycraft/donnees/poids-coe.json`, voir `LICENCE-poids-coe.md`) ;
+- avec `--reportes`, les poids repris d'un ancien identifiant pour des mods déplacés à la 1.0
+  (`tools/theorycraft/donnees/poids-reportes.json`, nouvel id -> ancien id) ;
 - avec `--essences`, les mods possibles de chaque Essence et de chaque Alloy par classe d'objet
   (`tools/theorycraft/donnees/essences-coe.json`, Craft of Exile). Ces mods sont gardés même quand ils
   ne sont pas tirables (mods réservés aux Essences et aux Alloys).
@@ -89,6 +91,7 @@ def construire(
     source: dict,
     complement: dict | None = None,
     essences: dict | None = None,
+    reportes: dict | None = None,
 ) -> dict:
     liste = essences["essences"] if essences else []
     cibles = {m for e in liste for ms in e["cibles"].values() for m in ms}
@@ -123,6 +126,12 @@ def construire(
         },
         "releve": {**releve, "complement": complement} if complement else releve,
     }
+    if reportes:
+        # un mod reporté doit exister dans les tables, et son ancien identifiant dans le relevé
+        absents = sorted(set(reportes["mods"]) - connus)
+        if absents:
+            raise ValueError(f"mods reportés absents des tables : {', '.join(absents)}")
+        sortie["releve"] = {**sortie["releve"], "reportes": reportes}
     if liste:
         sortie["essences"] = liste
     return sortie
@@ -156,6 +165,11 @@ def principal(argv: list[str] | None = None) -> int:
         type=Path,
         help="mod garanti de chaque Essence par classe (tools/theorycraft/donnees/essences-coe.json)",
     )
+    p.add_argument(
+        "--reportes",
+        type=Path,
+        help="poids repris d'un ancien identifiant (tools/theorycraft/donnees/poids-reportes.json)",
+    )
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(argv)
     lire = lambda chemin: json.loads(chemin.read_text(encoding="utf-8"))
@@ -166,6 +180,7 @@ def principal(argv: list[str] | None = None) -> int:
         lire(a.tables / "source.json"),
         lire(a.complement) if a.complement else None,
         lire(a.essences) if a.essences else None,
+        lire(a.reportes) if a.reportes else None,
     )
     ecrire(donnees, a.out)
     print(

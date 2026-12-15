@@ -612,6 +612,8 @@ export const EN: Record<string, string> = {
   "(fracturé)": "(fractured)",
   "non reconnu : compté comme un mauvais mod":
     "not recognised: counted as a bad mod",
+  "sans probabilité connue : compté comme un mauvais mod":
+    "no known probability: counted as a bad mod",
   "Repartir d'une base neuve": "Start again from a fresh base",
   "Colle ici le texte de l'objet…": "Paste the item text here…",
   "Analyse…": "Analysing…",
@@ -694,6 +696,8 @@ export const EN: Record<string, string> = {
     "No measured weights for this item class: every mod has the same weight in the calculation.",
   "Aucun poids mesuré pour cette classe d'objet : tous les mods ont le même poids, les probabilités et les coûts sont très approximatifs.":
     "No measured weights for this item class: every mod has the same weight, so chances and costs are very approximate.",
+  "{n} mod(s) déplacés à la 1.0 reprennent leur poids d'avant la 1.0 (estimation).":
+    "{n} mod(s) moved in 1.0 reuse their pre-1.0 weight (estimate).",
   "{n} mod(s) de cette base n'ont pas de poids connu et sont écartés du calcul : le coût réel peut différer.":
     "{n} mod(s) on this base have no known weight and are left out of the calculation: the real cost may differ.",
   Objet: "Item",
@@ -945,6 +949,8 @@ export const EN: Record<string, string> = {
   "Objet non suivi": "Item not tracked",
   "(non reconnu : compté comme mauvais mod)":
     "(not recognised: counted as a bad mod)",
+  "(mod sans probabilité connue : compté comme mauvais mod)":
+    "(mod with no known probability: counted as a bad mod)",
   "Tous les affixes voulus sont sur l'objet. Plus rien à dépenser.":
     "All wanted affixes are on the item. Nothing more to spend.",
   "Prochaine étape": "Next step",

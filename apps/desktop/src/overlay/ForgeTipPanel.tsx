@@ -84,7 +84,14 @@ export function ForgeTipPanel({
             {m.voulu !== null ? "✓ " : m.tierTropBas ? "▼ " : "· "}
             {m.texte}
             {m.fracture && <span className="text-text-subtle"> {t("(fracturé)")}</span>}
-            {!m.reconnu && <span className="text-text-subtle"> {t("(non reconnu : compté comme mauvais mod)")}</span>}
+            {!m.reconnu && (
+              <span className="text-text-subtle">
+                {" "}
+                {m.sansPoids
+                  ? t("(mod sans probabilité connue : compté comme mauvais mod)")
+                  : t("(non reconnu : compté comme mauvais mod)")}
+              </span>
+            )}
           </li>
         ))}
       </ul>
