@@ -28,6 +28,8 @@ export const EVENTS = {
   upgradeSearchRequested: "augur://upgrade-search-requested",
   /** Raccourci de la cote trade (Alt+D par défaut) pendant l'affichage de l'overlay. */
   priceCheckRequested: "augur://price-check-requested",
+  /** Objet copié par le raccourci de cote (Alt+D sans Ctrl+C) : cote seule, sans Copilot. */
+  itemPriceCheck: "augur://item-price-check",
   rateLimitChanged: "augur://rate-limit-changed",
   featureFlagsChanged: "augur://feature-flags-changed",
   updateAvailable: "augur://update-available",
@@ -74,6 +76,33 @@ export type TradePriceCheck = {
   anyBase: boolean;
   /** Base de l'objet quand « toutes les bases » est possible (sinon null). */
   base: string | null;
+  /** Annonces lues, les moins chères d'abord (absent des anciennes versions du cœur). */
+  listings?: TradeListing[];
+  /** Annonces de plus de 24 h écartées du prix. */
+  staleExcluded?: number;
+  /** Prix conseillé pour vendre vite, dans la devise de `price`. */
+  sellFast?: number | null;
+};
+
+/** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade). */
+export type TradeListing = {
+  amount: number;
+  currency: string;
+  /** Même prix en Exalted, si la devise est cotée. */
+  exalted: number | null;
+  /** Mise en ligne (RFC 3339). */
+  indexed: string | null;
+  ilvl: number | null;
+  quality: number | null;
+  corrupted: boolean;
+  /** Compte du vendeur (« Nom#1234 »), absent des anciennes versions du cœur. */
+  seller?: string | null;
+  /** Vente immédiate (Instant Buyout) plutôt qu'échange en personne. */
+  instant?: boolean;
+  /** Message à envoyer au vendeur (échange en personne). */
+  whisper?: string | null;
+  /** Échange en personne en ligne depuis plus de 24 h (grisé, écarté du prix). */
+  stale?: boolean;
 };
 
 /** Un mod de l'objet proposé à la cote trade. */
@@ -200,9 +229,27 @@ export type PriceCheckSettings = {
   statMargin: number;
   /** Devise des prix sous une divine. */
   currency: "exalted" | "chaos";
+  /** Vendeurs cherchés (absent des anciennes versions du cœur : les deux). */
+  sellers?: PriceSellers;
 };
 
-export const COTE_PAR_DEFAUT: PriceCheckSettings = { privateLeague: null, accountName: null, statMargin: 20, currency: "exalted" };
+/** Vendeurs du site de trade PoE 2 : « Instant Buyout and In Person », « Instant Buyout », en personne. */
+export type PriceSellers = "both" | "instant" | "inPerson";
+export const VENDEURS: readonly PriceSellers[] = ["both", "instant", "inPerson"];
+/** Libellés repris du site de trade (termes du jeu, en anglais des deux côtés). */
+export const VENDEURS_LIBELLES: Record<PriceSellers, string> = {
+  both: "Instant Buyout and In Person",
+  instant: "Instant Buyout",
+  inPerson: "In Person",
+};
+
+export const COTE_PAR_DEFAUT: PriceCheckSettings = {
+  privateLeague: null,
+  accountName: null,
+  statMargin: 20,
+  currency: "exalted",
+  sellers: "both",
+};
 export const COTE_MARGE_MAX = 50;
 
 /** Recherche d'upgrades ouverte dans le navigateur (Alt+U). */
@@ -1063,6 +1110,7 @@ export const commands = {
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
   tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean) =>
     invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false }),
+  copyWhisper: (text: string) => invoke<void>("copy_whisper", { text }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),
 };
@@ -1081,6 +1129,8 @@ export const on = {
     listen(EVENTS.upgradeSearchRequested, () => cb()),
   priceCheckRequested: (cb: () => void): Promise<UnlistenFn> =>
     listen(EVENTS.priceCheckRequested, () => cb()),
+  itemPriceCheck: (cb: (p: ParsedItem) => void): Promise<UnlistenFn> =>
+    listen<ParsedItem>(EVENTS.itemPriceCheck, (e) => cb(e.payload)),
   updateAvailable: (cb: (p: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>(EVENTS.updateAvailable, (e) => cb(e.payload)),
   updateProgress: (cb: (p: UpdateProgress) => void): Promise<UnlistenFn> =>

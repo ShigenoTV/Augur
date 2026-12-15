@@ -1,6 +1,7 @@
 //! Surveillance du presse-papier : quand le joueur fait Ctrl+C sur un objet
 //! dans le jeu, le texte de l'objet arrive dans le presse-papier. Augur le
-//! lit, sans jamais simuler de touche ni écrire dans le presse-papier.
+//! lit, sans jamais écrire dans le presse-papier. Seule exception à « aucune
+//! touche simulée » : le Ctrl+C unique d'Alt+D (cote seule, `quick_price`).
 
 use std::time::Duration;
 
@@ -75,6 +76,8 @@ pub fn spawn_watcher(app: AppHandle) {
                     let result = parsed.clone().map_err(|e| e.message.clone());
                     measures::record_item(&app, &text, &result);
                 }
+                // Copie lancée par Alt+D : cote seule, sans Copilot ni Forge.
+                let quick = app.state::<crate::quick_price::PendingPriceCheck>().take();
                 let item = match parsed {
                     Ok(item) => item,
                     Err(err) => {
@@ -86,7 +89,27 @@ pub fn spawn_watcher(app: AppHandle) {
                         continue;
                     }
                 };
-                app.state::<AppState>().set_last_text(text);
+                let state = app.state::<AppState>();
+                if quick
+                    && state.last_text().as_deref() == Some(text.as_str())
+                    && app.state::<overlay::OverlayCtl>().is_visible()
+                {
+                    // Même objet que celui affiché : cote avec les mods choisis, sans tout recharger.
+                    let _ = app.emit_to(overlay::LABEL, crate::shortcuts::EVENT_PRICE_CHECK, ());
+                    continue;
+                }
+                state.set_last_text(text);
+                if quick {
+                    let _ = app.emit_to("main", events::ITEM_COPIED, item.clone());
+                    let _ = app.emit_to(
+                        overlay::LABEL,
+                        crate::quick_price::EVENT_ITEM_PRICE_CHECK,
+                        item,
+                    );
+                    let handle = app.clone();
+                    let _ = app.run_on_main_thread(move || overlay::show_near_cursor(&handle));
+                    continue;
+                }
                 // La fenêtre principale garde le dernier objet analysé (page Copilot).
                 let _ = app.emit_to("main", events::ITEM_COPIED, item.clone());
                 let _ = app.emit_to(overlay::LABEL, events::ITEM_COPIED, item);

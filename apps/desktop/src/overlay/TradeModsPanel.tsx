@@ -1,5 +1,5 @@
 import { cx, t } from "@augur/ui";
-import type { TradeMod } from "../bridge";
+import { VENDEURS, VENDEURS_LIBELLES, type PriceSellers, type TradeMod } from "../bridge";
 import { countEnabled, formatValue, stepValue } from "./tradeMods";
 
 /** Case à cocher dessinée (bouton) : l'overlay ne prend jamais le focus clavier au jeu. */
@@ -31,6 +31,8 @@ export function TradeModsPanel({
   onChange,
   onAnyBase,
   onRun,
+  sellers,
+  onSellers,
 }: {
   mods: TradeMod[];
   base: { base: string; anyBase: boolean } | null;
@@ -39,6 +41,9 @@ export function TradeModsPanel({
   onChange: (mods: TradeMod[]) => void;
   onAnyBase: (anyBase: boolean) => void;
   onRun: () => void;
+  /** Vendeurs cherchés ; changer relance la cote (une recherche). */
+  sellers?: PriceSellers;
+  onSellers?: (v: PriceSellers) => void;
 }) {
   const { enabled, searchable } = countEnabled(mods);
   const set = (i: number, over: Partial<TradeMod>) => onChange(mods.map((m, j) => (j === i ? { ...m, ...over } : m)));
@@ -67,6 +72,26 @@ export function TradeModsPanel({
             {t("Toutes les bases (pas seulement {base})", { base: base.base })}
           </span>
         </button>
+      )}
+      {sellers && onSellers && (
+        <div role="radiogroup" aria-label={t("Vendeurs")} className="mb-1 flex flex-wrap gap-1">
+          {VENDEURS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={sellers === v}
+              disabled={busy}
+              onClick={() => sellers !== v && onSellers(v)}
+              className={cx(
+                "rounded-chip border px-1.5 py-0.5 text-[11px] disabled:opacity-50",
+                sellers === v ? "border-accent text-accent" : "border-ink-600 text-text-subtle hover:text-text-muted",
+              )}
+            >
+              {VENDEURS_LIBELLES[v]}
+            </button>
+          ))}
+        </div>
       )}
       <ul className="space-y-0.5 border-t border-ink-700 pt-1">
         {mods.map((m, i) => (

@@ -96,6 +96,53 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.
 
+## Cote seule : Alt+D sans Ctrl+C préalable
+
+Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'on ait Copilot avec ».
+
+- Jeu au premier plan, Alt+D sur un objet survolé : Augur envoie **un** Ctrl+C au jeu, lit
+  l'objet copié et ouvre l'overlay en « cote seule » : nom, base et prix, sans comparaison au
+  personnage ni conseil Forge. L'équipement est coté sur le trade (avec le panneau des mods), les
+  monnaies, gemmes, etc. par la cote du marché. Ctrl+C reste l'entrée du Copilot complet.
+- Le raccourci de cote est pris quand le jeu est au premier plan (ou l'overlay affiché), et rendu
+  dès qu'on passe à une autre fenêtre (`shortcuts::sync_price_key`, toutes les 150 ms).
+- Alt (et Maj) tenus pour le raccourci sont relâchés le temps du Ctrl+C, sinon le jeu ferait la
+  copie détaillée (Ctrl+Alt+C) ; une touche neutre (0xE8) évite l'ouverture du menu Windows. Ils
+  sont remis ensuite (`quick_price::copy_sequence`).
+- Curseur sur l'overlay (choix des mods), ou même objet que celui affiché : Alt+D cote l'objet
+  affiché avec les mods choisis, comme avant. Si le jeu n'a rien copié en 500 ms (rien sous le
+  curseur), secours : cote de l'objet déjà affiché.
+- Tous les types d'objet (vérifié le 15/12, test `cote_tous_les_types_d_objet`) : équipement de
+  toute rareté, joyaux, flacons, charmes, pierres de passage, tablettes et reliques par le trade
+  (bases hors Forge retrouvées dans le nom d'un magique, rare sans mod cherchable coté par sa
+  base) ; monnaies, gemmes, essences, etc. par la cote du marché.
+- Détail (demandes de Max du 15/12) : « Pour vendre vite » (5 % sous l'annonce la moins chère,
+  la deuxième dès 5 annonces), puis les 8 annonces les moins chères lues (prix du vendeur et
+  équivalent en Exalted, niveau d'objet, qualité, corruption, âge, type de vente Instant / En
+  personne, compte du vendeur), puis les implicites, enchantements et runes (les explicites sont
+  déjà dans le panneau des mods). Masqué en overlay compact. Code : `cote::annonces_detail`,
+  `cote::prix_retenus`, `cote::prix_vente_rapide`, `overlay/QuickPriceDetails.tsx`.
+- Annonces anciennes : un échange en personne en ligne depuis plus de 24 h est grisé et écarté
+  du prix s'il reste au moins 3 annonces récentes. Une vente Instant Buyout n'est jamais grisée
+  (toujours achetable, remarque de Max).
+- Type de vente : la recherche le dit quand elle ne cherche qu'un type ; avec les deux, une
+  annonce sans message au vendeur (`listing.whisper`) est comptée Instant Buyout. Non vérifié sur
+  le site (il refuse le cloud) : à confirmer sur une vraie cote.
+- Clic sur une annonce en personne : son message au vendeur (`listing.whisper`, tel quel) est
+  copié dans le presse-papier (commande `copy_whisper`, « @… » sur une ligne seulement). Le joueur
+  le colle lui-même dans le chat : rien n'est envoyé au jeu.
+- Vendeurs (demande de Max du 15/12) : comme le menu du site de trade PoE 2, « Instant Buyout and
+  In Person » (par défaut, `status: available`), « Instant Buyout » (`securable`) ou « In Person »
+  (`online`, seul statut cherché avant le 15/12, qui laissait de côté les annonces Instant Buyout).
+  Réglages > Cote trade, ou les trois boutons au-dessus des mods cherchés dans l'overlay (relance
+  une cote). Vaut pour Alt+D seulement : Alt+U et Forge ouvrent le site, où le menu reste au choix.
+- PoE 1 (15/12) : Alt+D copie aussi l'objet et affiche sa cote poe.ninja, sans comparaison au
+  build (pas de cote trade en PoE 1).
+- Règles GGG (https://www.pathofexile.com/developer/docs) : macro lancée par le joueur, une seule
+  fonction, une seule action qui touche le jeu (le Ctrl+C, copie locale sans action serveur), et
+  presse-papier lu une fois par appui. Pas de répétition, de minuterie ni de déclenchement
+  automatique. Même principe qu'Awakened PoE Trade et Exiled Exchange 2.
+
 La règle des 4 requêtes / 30 min visait l'échantillonnage automatique du trade par un backend,
 qui n'a jamais été branché (voir [docs/archive.md](../archive.md)) ; elle ne s'applique pas à ces
 cotes faites à la demande du joueur.

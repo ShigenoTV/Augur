@@ -190,6 +190,24 @@ pub fn show_near_cursor(app: &AppHandle) {
     }
 }
 
+/// Vrai si l'overlay est affiché et que le curseur est dessus (choix des mods de la cote).
+pub fn cursor_over_overlay(app: &AppHandle) -> bool {
+    if !app.state::<OverlayCtl>().is_visible() {
+        return false;
+    }
+    let (Some(win), Ok(cursor)) = (window(app), app.cursor_position()) else {
+        return false;
+    };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else {
+        return false;
+    };
+    let (x, y) = (cursor.x, cursor.y);
+    x >= pos.x as f64
+        && y >= pos.y as f64
+        && x < pos.x as f64 + size.width as f64
+        && y < pos.y as f64 + size.height as f64
+}
+
 pub fn hide(app: &AppHandle) {
     let ctl = app.state::<OverlayCtl>();
     // Épinglé : la place choisie (glissée) sert au prochain affichage.

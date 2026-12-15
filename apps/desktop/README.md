@@ -21,4 +21,4 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 | `item_text.rs` | Lecture du texte d'objet par le parseur de `poe2-core`, convertie vers le contrat `ParsedItem` |
 | `contracts.rs` | Miroir de `crates/augur-contracts`, **temporaire** jusqu'à sa fusion |
 
-Règles GGG appliquées : aucune touche envoyée au jeu, une action par pression, aucune lecture mémoire, aucune modification des fichiers du jeu, jamais de `POESESSID`. Capabilities minimales par fenêtre (`src-tauri/capabilities/`), CSP stricte, aucune permission fichier, shell ou réseau côté WebView.
+Règles GGG appliquées : une action par pression (seule touche envoyée au jeu : le Ctrl+C unique d'Alt+D, `quick_price.rs`), aucune lecture mémoire, aucune modification des fichiers du jeu, jamais de `POESESSID`. Capabilities minimales par fenêtre (`src-tauri/capabilities/`), CSP stricte, aucune permission fichier, shell ou réseau côté WebView.

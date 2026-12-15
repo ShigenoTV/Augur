@@ -28,12 +28,16 @@ pub fn rfc3339_from_unix(secs: i64) -> String {
     )
 }
 
-pub fn rfc3339_now() -> String {
-    let secs = SystemTime::now()
+/// Secondes depuis 1970 (UTC).
+pub fn unix_now() -> i64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
-        .unwrap_or_default();
-    rfc3339_from_unix(secs)
+        .unwrap_or_default()
+}
+
+pub fn rfc3339_now() -> String {
+    rfc3339_from_unix(unix_now())
 }
 
 #[cfg(test)]

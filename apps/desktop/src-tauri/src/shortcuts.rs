@@ -1,10 +1,15 @@
 //! Raccourcis globaux. Règle GGG : une pression de touche ne déclenche
-//! jamais plus d'une action, et Augur n'envoie aucune touche au jeu.
+//! jamais plus d'une action. La seule touche envoyée au jeu est le Ctrl+C de la
+//! cote seule (un par appui d'Alt+D, voir `quick_price`).
 //!
-//! Les raccourcis de l'overlay (Échap, Alt+U, Alt+D par défaut, modifiables dans
-//! Réglages) ne sont enregistrés que pendant son affichage, pour ne pas
-//! confisquer ces touches au jeu. Ctrl+C et Ctrl+Alt+C passent par le
-//! presse-papier du jeu et ne sont pas modifiables.
+//! Échap et Alt+U ne sont enregistrés que pendant l'affichage de l'overlay, pour
+//! ne pas confisquer ces touches au jeu. Le raccourci de cote (Alt+D) l'est aussi
+//! quand le jeu est au premier plan : il copie et cote l'objet survolé sans
+//! Ctrl+C préalable. Ctrl+C et Ctrl+Alt+C passent par le presse-papier du jeu et
+//! ne sont pas modifiables.
+
+use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -121,24 +126,82 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
                 // recherche. La requête de trade part ensuite du client, une fois.
                 let _ = app.emit_to(overlay::LABEL, EVENT_UPGRADE_SEARCH, ());
             } else if shortcut.id == price.id {
-                // Une seule action : la cote trade de l'objet affiché, une fois par appui.
-                let _ = app.emit_to(overlay::LABEL, EVENT_PRICE_CHECK, ());
+                // Une seule action : un Ctrl+C puis la cote de l'objet copié, ou la cote de
+                // l'objet déjà affiché, une fois par appui.
+                crate::quick_price::requested(app);
             }
         })
         .build()
 }
 
 pub fn register_overlay(app: &AppHandle) {
-    for s in current(app) {
+    let [close, upgrade, _] = current(app);
+    for s in [close, upgrade] {
         if let Err(err) = app.global_shortcut().register(s) {
             log::warn!("raccourci {s:?} indisponible : {err}");
         }
     }
+    sync_price_key(app);
 }
 
 pub fn unregister_overlay(app: &AppHandle) {
-    for s in current(app) {
+    let [close, upgrade, _] = current(app);
+    for s in [close, upgrade] {
         let _ = app.global_shortcut().unregister(s);
+    }
+    sync_price_key(app);
+}
+
+/// Raccourci de cote actuellement pris (au jeu ou pendant l'overlay).
+#[derive(Default)]
+pub struct PriceKey(Mutex<Option<Shortcut>>, std::sync::atomic::AtomicBool);
+
+const PRICE_KEY_POLL: Duration = Duration::from_millis(150);
+
+/// Prend le raccourci de cote quand le jeu est au premier plan ou l'overlay affiché,
+/// et le rend dès que ni l'un ni l'autre (Alt+D reste libre dans les autres applis).
+pub fn sync_price_key(app: &AppHandle) {
+    let wanted =
+        crate::game_window::game_is_foreground() || app.state::<overlay::OverlayCtl>().is_visible();
+    let price = current(app)[2];
+    let state = app.state::<PriceKey>();
+    let mut held = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    // Raccourci changé dans Réglages ou plus voulu : l'ancien est rendu.
+    if let Some(s) = *held
+        && (!wanted || s.id != price.id)
+    {
+        let _ = app.global_shortcut().unregister(s);
+        *held = None;
+    }
+    if wanted && held.is_none() {
+        match app.global_shortcut().register(price) {
+            Ok(()) => {
+                *held = Some(price);
+                state.1.store(false, std::sync::atomic::Ordering::Relaxed);
+            }
+            // Pris par une autre appli : signalé une fois, pas à chaque passage.
+            Err(err) => {
+                if !state.1.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    log::warn!("raccourci {price:?} indisponible : {err}");
+                }
+            }
+        }
+    }
+}
+
+/// Suit la fenêtre au premier plan pour prendre ou rendre le raccourci de cote.
+pub fn spawn_price_key_guard(app: AppHandle) {
+    let spawned = std::thread::Builder::new()
+        .name("augur-price-key".into())
+        .spawn(move || {
+            loop {
+                std::thread::sleep(PRICE_KEY_POLL);
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || sync_price_key(&handle));
+            }
+        });
+    if let Err(err) = spawned {
+        log::error!("raccourci de cote non suivi : {err}");
     }
 }
 

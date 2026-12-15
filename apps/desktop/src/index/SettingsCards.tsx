@@ -4,6 +4,8 @@ import {
   commands,
   COTE_MARGE_MAX,
   COTE_PAR_DEFAUT,
+  VENDEURS,
+  VENDEURS_LIBELLES,
   DEFAULT_LEAGUE,
   isAppError,
   isTauri,
@@ -293,7 +295,7 @@ type Champ = keyof ShortcutSettings;
 const LIGNES: { id: Champ; action: string }[] = [
   { id: "closeOverlay", action: nt("Fermer l'overlay") },
   { id: "upgradeSearch", action: nt("Chercher un meilleur objet (recherche de trade pondérée)") },
-  { id: "priceCheck", action: nt("Coter un unique ou un rare sur le site de trade") },
+  { id: "priceCheck", action: nt("Coter l'objet survolé, sans Ctrl+C (cote seule)") },
 ];
 
 /** Raccourcis de l'overlay : Échap, Alt+U et Alt+D modifiables, Ctrl+C et Ctrl+Alt+C fixés par le jeu. */
@@ -604,6 +606,30 @@ export function PriceCheckCard({ settings, onSettings }: { settings: Settings | 
           })}
         </div>
         <p className="text-xs text-text-subtle">{t("Au-delà d'une divine, le prix reste affiché en divines.")}</p>
+      </div>
+      <div className="space-y-1">
+        <p className="text-text-muted">{t("Vendeurs")}</p>
+        <div role="radiogroup" aria-label={t("Vendeurs")} className="flex flex-wrap gap-2">
+          {VENDEURS.map((v) => {
+            const actif = (actuel.sellers ?? "both") === v;
+            return (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={actif}
+                disabled={!settings}
+                onClick={() => !actif && void enregistrer({ sellers: v })}
+                className={`rounded-chip border px-3 py-1.5 text-sm disabled:opacity-50 ${actif ? "border-accent bg-accent text-accent-ink" : "border-ink-600 text-text-primary hover:bg-ink-800"}`}
+              >
+                {VENDEURS_LIBELLES[v]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-text-subtle">
+          {t("Comme le menu du site de trade. Changeable aussi dans l'overlay, à côté des mods cherchés.")}
+        </p>
       </div>
       {info && <p className="text-xs text-signal-gain">{info}</p>}
       {error && (
