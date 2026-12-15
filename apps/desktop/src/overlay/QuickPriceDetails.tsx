@@ -13,8 +13,8 @@ export function prixAnnonce(a: TradeListing): { prix: string; equivalent: string
 
 /**
  * Détail de la cote seule (Alt+D sans Ctrl+C, demande de Max du 15/12/2026) : les annonces les
- * moins chères lues sur le trade (prix, niveau d'objet, qualité, corruption, âge) et les mods de
- * l'objet coté. Le vendeur n'est pas affiché.
+ * moins chères lues sur le trade (prix, vendeur, niveau d'objet, qualité, corruption, âge) et les
+ * mods de l'objet coté.
  */
 export function QuickPriceDetails({
   item,
@@ -27,7 +27,7 @@ export function QuickPriceDetails({
 }) {
   const lignes = (listings ?? []).slice(0, ANNONCES_AFFICHEES);
   return (
-    <div className="augur-panel mt-1 w-[360px] p-3 text-xs">
+    <div className="augur-panel mt-1 w-[440px] p-3 text-xs">
       {lignes.length > 0 && (
         <section aria-label={t("Annonces les moins chères")}>
           <h3 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-text-subtle">{t("Annonces les moins chères")}</h3>
@@ -35,6 +35,7 @@ export function QuickPriceDetails({
             <thead>
               <tr className="text-left text-2xs text-text-subtle">
                 <th className="py-0.5 font-normal">{t("Prix")}</th>
+                <th className="py-0.5 pl-2 font-normal">{t("Vendeur")}</th>
                 <th className="py-0.5 text-right font-normal">{t("Niv.")}</th>
                 <th className="py-0.5 text-right font-normal">{t("Qualité")}</th>
                 <th className="py-0.5 text-right font-normal">{t("En ligne")}</th>
@@ -49,6 +50,9 @@ export function QuickPriceDetails({
                       <span className="font-semibold text-accent">{prix}</span>
                       {equivalent && <span className="ml-1 text-2xs text-text-subtle">{equivalent}</span>}
                       {a.corrupted && <span className="ml-1 text-2xs text-mod-corrupted">{t("corrompu")}</span>}
+                    </td>
+                    <td className="max-w-[120px] truncate py-0.5 pl-2 text-text-muted" title={a.seller ?? undefined}>
+                      {a.seller ?? "–"}
                     </td>
                     <td className="py-0.5 text-right text-text-muted">{a.ilvl ?? "–"}</td>
                     <td className="py-0.5 text-right text-text-muted">{a.quality !== null ? `${a.quality} %` : "–"}</td>

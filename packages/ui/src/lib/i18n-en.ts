@@ -880,6 +880,7 @@ export const EN: Record<string, string> = {
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
   "Annonces les moins chères": "Cheapest listings",
   Vendeurs: "Sellers",
+  Vendeur: "Seller",
   "Comme le menu du site de trade. Changeable aussi dans l'overlay, à côté des mods cherchés.":
     "Same as the trade site menu. Can also be changed in the overlay, next to the searched mods.",
   "Niv.": "iLvl",

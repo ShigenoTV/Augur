@@ -80,7 +80,7 @@ export type TradePriceCheck = {
   listings?: TradeListing[];
 };
 
-/** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade), sans le vendeur. */
+/** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade). */
 export type TradeListing = {
   amount: number;
   currency: string;
@@ -91,6 +91,8 @@ export type TradeListing = {
   ilvl: number | null;
   quality: number | null;
   corrupted: boolean;
+  /** Compte du vendeur (« Nom#1234 »), absent des anciennes versions du cœur. */
+  seller?: string | null;
 };
 
 /** Un mod de l'objet proposé à la cote trade. */

@@ -114,7 +114,8 @@ Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'o
   curseur), secours : cote de l'objet déjà affiché.
 - Détail (demande de Max du 15/12, « un truc plus détaillé ») : sous le prix, les 8 annonces les
   moins chères lues (prix du vendeur et équivalent en Exalted, niveau d'objet, qualité, corruption,
-  âge de l'annonce ; jamais le vendeur), puis les mods de l'objet coté. Masqué en overlay compact.
+  âge de l'annonce, compte du vendeur depuis le 15/12 à la demande de Max), puis les mods de
+  l'objet coté. Masqué en overlay compact.
   Code : `cote::annonces_detail`, `overlay/QuickPriceDetails.tsx`.
 - Vendeurs (demande de Max du 15/12) : comme le menu du site de trade PoE 2, « Instant Buyout and
   In Person » (par défaut, `status: available`), « Instant Buyout » (`securable`) ou « In Person »

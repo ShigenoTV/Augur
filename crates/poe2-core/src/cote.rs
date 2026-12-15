@@ -912,10 +912,12 @@ pub struct AnnonceTrade {
     pub ilvl: Option<u32>,
     pub quality: Option<u32>,
     pub corrupted: bool,
+    /// Compte du vendeur (« Nom#1234 »), affiché à la demande de Max du 15/12/2026.
+    pub seller: Option<String>,
 }
 
 /// Annonces lues, dans l'ordre du site (les moins chères d'abord), sans celles du compte du
-/// joueur. Le vendeur n'est pas affiché (choix de Max du 14/12/2026).
+/// joueur.
 pub fn annonces_detail(
     fetch: &Value,
     taux: &BTreeMap<String, f64>,
@@ -948,6 +950,7 @@ pub fn annonces_detail(
                 ilvl: item["ilvl"].as_u64().map(|v| v as u32),
                 quality,
                 corrupted: item["corrupted"].as_bool().unwrap_or(false),
+                seller: r["listing"]["account"]["name"].as_str().map(String::from),
             })
         })
         .collect()

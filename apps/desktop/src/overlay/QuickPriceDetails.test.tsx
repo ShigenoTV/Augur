@@ -12,6 +12,7 @@ const annonce = (over: Partial<TradeListing>): TradeListing => ({
   ilvl: 81,
   quality: 20,
   corrupted: false,
+  seller: "Vendeur#42",
   ...over,
 });
 
@@ -24,7 +25,7 @@ describe("détail de la cote seule", () => {
     expect(prixAnnonce(annonce({ currency: "inconnue", exalted: null })).equivalent).toBeNull();
   });
 
-  it("liste les annonces lues (sans vendeur) et les mods de l'objet", () => {
+  it("liste les annonces lues (avec le vendeur) et les mods de l'objet", () => {
     const listings = Array.from({ length: 10 }, (_, i) => annonce({ amount: 10 + i, corrupted: i === 0 }));
     const html = renderToStaticMarkup(
       <QuickPriceDetails item={fixtures.rareBow} listings={listings} now={new Date("2026-12-15T21:00:00Z")} />,
@@ -32,6 +33,7 @@ describe("détail de la cote seule", () => {
     expect(html.match(/<tr/g)).toHaveLength(ANNONCES_AFFICHEES + 1);
     expect(html.match(/il y a 1\s?h/g)).toHaveLength(ANNONCES_AFFICHEES);
     expect(html.match(/>corrompu</g)).toHaveLength(1);
+    expect(html.match(/Vendeur#42/g)?.length).toBeGreaterThanOrEqual(ANNONCES_AFFICHEES);
     expect(html).toContain(fixtures.rareBow.mods[0]!.text);
   });
 
