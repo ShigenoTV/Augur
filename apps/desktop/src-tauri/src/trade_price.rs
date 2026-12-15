@@ -64,6 +64,10 @@ pub struct TradePriceCheck {
     pub base: Option<String>,
     /// Annonces lues (les moins chères), détaillées dans la cote seule.
     pub listings: Vec<cote::AnnonceTrade>,
+    /// Annonces de plus de 24 h écartées du prix.
+    pub stale_excluded: u32,
+    /// Prix conseillé pour vendre vite, dans la devise de `price`.
+    pub sell_fast: Option<f64>,
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -254,6 +258,8 @@ pub async fn coter(
             .filter(|_| !recherche.base_nom.is_empty())
             .map(|_| recherche.base_nom.clone()),
         listings: Vec::new(),
+        stale_excluded: 0,
+        sell_fast: None,
     };
     if annonces.is_empty() {
         return Ok(check);
@@ -272,19 +278,33 @@ pub async fn coter(
     // Cours des devises : page poe.ninja des monnaies (gardée 30 min).
     let devises = crate::poe2_price::page_devises(app).await?;
     let taux = cote::taux_devises(&devises);
-    let prix = cote::prix_annonces_sauf(&lues, &taux, reglages.price_check.account());
-    check.listings = cote::annonces_detail(&lues, &taux, reglages.price_check.account());
+    // Annonces de plus de 24 h écartées du prix s'il en reste au moins 3 récentes.
+    let depuis = crate::time::rfc3339_from_unix(crate::time::unix_now() - 86_400);
+    check.listings = cote::annonces_detail(
+        &lues,
+        &taux,
+        reglages.price_check.account(),
+        statut,
+        Some(&depuis),
+    );
+    let (prix, ecartees) = cote::prix_retenus(&check.listings);
+    check.stale_excluded = ecartees as u32;
     let divine = taux.get("divine").copied();
     let chaos = taux
         .get("chaos")
         .copied()
         .filter(|_| reglages.price_check.currency == crate::settings::PriceCurrency::Chaos);
+    let conversion = |mediane: f64| match (divine, chaos) {
+        (Some(d), _) if mediane >= d => ("divine", d),
+        (_, Some(c)) => ("chaos", c),
+        _ => ("exalted", 1.0),
+    };
+    check.sell_fast = cote::fourchette(&prix).and_then(|(_, mediane, _)| {
+        let (_, t) = conversion(mediane);
+        cote::prix_vente_rapide(&prix).map(|v| cote::arrondi(v / t))
+    });
     check.price = cote::fourchette(&prix).map(|(bas, mediane, haut)| {
-        let (devise, t) = match (divine, chaos) {
-            (Some(d), _) if mediane >= d => ("divine", d),
-            (_, Some(c)) => ("chaos", c),
-            _ => ("exalted", 1.0),
-        };
+        let (devise, t) = conversion(mediane);
         PriceEstimate {
             currency: devise.into(),
             low: cote::arrondi(bas / t),
@@ -302,10 +322,30 @@ pub async fn coter(
     Ok(check)
 }
 
+/// Message au vendeur tel que le site de trade le donne : « @Nom … », une ligne, court.
+pub fn message_vendeur_valide(text: &str) -> bool {
+    text.starts_with('@') && text.chars().count() <= 400 && !text.chars().any(|c| c.is_control())
+}
+
 /// Ouvre les résultats d'une cote dans le navigateur (adresse du site de trade seulement).
 pub fn ouvrir(url: &str) -> Result<(), AppError> {
     if !url.starts_with(SITE) {
         return Err(erreur(ErrorCode::Internal, "Adresse refusée."));
     }
     crate::upgrade_search::ouvrir(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_vendeur_seulement() {
+        assert!(message_vendeur_valide(
+            "@Vendeur#1 Hi, I would like to buy your Storm Thirst listed for 12 exalted"
+        ));
+        assert!(!message_vendeur_valide("/kick Vendeur"));
+        assert!(!message_vendeur_valide("@a\n/exit"));
+        assert!(!message_vendeur_valide(&format!("@{}", "x".repeat(400))));
+    }
 }

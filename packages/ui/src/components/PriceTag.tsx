@@ -140,7 +140,9 @@ function PriceTagContent({ pricing, price, rateLimit, note, priceCheckKey, promi
         </span>
         <span className={cx("flex items-center gap-1", price.stale && "text-signal-warn")}>
           {price.stale && <Icon name="clock" size={11} />}
-          {priceSourceLabel(price.source)} · {formatAge(price.observedAt, now)}
+          {/* Aucune source nommée dans l'appli (règle de Max) : l'âge seul, sauf pour une estimation. */}
+          {price.source === "model" && `${priceSourceLabel(price.source)} · `}
+          {formatAge(price.observedAt, now)}
         </span>
       </p>
       {note && <p className="text-2xs text-text-subtle">{t(note)}</p>}

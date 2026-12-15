@@ -78,6 +78,10 @@ export type TradePriceCheck = {
   base: string | null;
   /** Annonces lues, les moins chères d'abord (absent des anciennes versions du cœur). */
   listings?: TradeListing[];
+  /** Annonces de plus de 24 h écartées du prix. */
+  staleExcluded?: number;
+  /** Prix conseillé pour vendre vite, dans la devise de `price`. */
+  sellFast?: number | null;
 };
 
 /** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade). */
@@ -93,6 +97,12 @@ export type TradeListing = {
   corrupted: boolean;
   /** Compte du vendeur (« Nom#1234 »), absent des anciennes versions du cœur. */
   seller?: string | null;
+  /** Vente immédiate (Instant Buyout) plutôt qu'échange en personne. */
+  instant?: boolean;
+  /** Message à envoyer au vendeur (échange en personne). */
+  whisper?: string | null;
+  /** Échange en personne en ligne depuis plus de 24 h (grisé, écarté du prix). */
+  stale?: boolean;
 };
 
 /** Un mod de l'objet proposé à la cote trade. */
@@ -1100,6 +1110,7 @@ export const commands = {
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
   tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean) =>
     invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false }),
+  copyWhisper: (text: string) => invoke<void>("copy_whisper", { text }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),
 };

@@ -135,6 +135,8 @@ function Overlay() {
     minMods: number;
     totalMods: number;
     listings: TradeListing[];
+    sellFast: number | null;
+    staleExcluded: number;
   } | null>(null);
   const tradeBusy = useRef(false);
   const [tradeRunning, setTradeRunning] = useState(false);
@@ -195,6 +197,8 @@ function Overlay() {
           minMods: r.minMods ?? 0,
           totalMods: r.totalMods ?? 0,
           listings: r.listings ?? [],
+          sellFast: r.sellFast ?? null,
+          staleExcluded: r.staleExcluded ?? 0,
         });
         setTradeMods(r.mods ?? []);
         setTradeBase(r.base ? { base: r.base, anyBase: r.anyBase ?? false } : null);
@@ -393,14 +397,32 @@ function Overlay() {
         setForge(null);
         setForgePoe1(null);
         setTarget(null);
-        void commands
-          .getSettings()
-          .then((s) => {
-            setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
-            if (s.overlay) setAffichage(s.overlay);
-            setVendeurs(s.priceCheck?.sellers ?? "both");
-          })
-          .catch(() => undefined);
+        const reglages = commands.getSettings().catch(() => null);
+        void reglages.then((s) => {
+          if (!s) return;
+          setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
+          if (s.overlay) setAffichage(s.overlay);
+          setVendeurs(s.priceCheck?.sellers ?? "both");
+        });
+        void reglages.then((s) => {
+          if (run.current !== id) return;
+          if (s?.game === "poe1") return startQuickPoe1();
+          startQuickPoe2();
+        });
+        // PoE 1 : la cote poe.ninja de l'objet, sans comparaison au build.
+        const startQuickPoe1 = () => {
+          setView({ status: "hidden" });
+          setPoe1Eval({ status: "none" });
+          setPoe1({ status: "loading" });
+          void commands
+            .getPoe1ItemInfo()
+            .then((info) => run.current === id && setPoe1({ status: "ready", info }))
+            .catch(
+              (error: unknown) =>
+                run.current === id && setPoe1({ status: "error", message: isAppError(error) ? error.message : String(error) }),
+            );
+        };
+        const startQuickPoe2 = () => {
         const vue = quickPriceView(item);
         setView(vue);
         if (tradable(item)) return priceCheck(false, vue);
@@ -410,6 +432,7 @@ function Overlay() {
           { overlayState: commands.getOverlayState, evaluate: commands.evaluateItem, price: commands.estimatePrice },
           (v) => run.current === id && setView(v),
         );
+        };
       }),
       on.itemUnrecognized((error) => {
         run.current++;
@@ -536,7 +559,19 @@ function Overlay() {
       )}
       {/* Cote seule (Alt+D sans Ctrl+C) : annonces lues et mods de l'objet. */}
       {view.status === "ready" && view.priceOnly && tradable(view.item) && !forge && !forgePoe1 && !poe1 && !affichage.compact && (
-        <QuickPriceDetails item={view.item} listings={trade?.listings ?? null} />
+        <QuickPriceDetails
+          item={view.item}
+          listings={trade?.listings ?? null}
+          sellFast={trade?.sellFast}
+          currency={view.price?.currency}
+          staleExcluded={trade?.staleExcluded}
+          onCopyWhisper={(w) =>
+            void commands
+              .copyWhisper(w)
+              .then(() => setSearch({ ok: true, text: t("Message copié : colle-le dans le chat du jeu (Entrée, Ctrl+V).") }))
+              .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }))
+          }
+        />
       )}
       {search && !forge && !forgePoe1 && (
         <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>

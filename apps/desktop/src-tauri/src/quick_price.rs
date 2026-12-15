@@ -1,6 +1,6 @@
 //! Cote seule (Alt+D sans Ctrl+C préalable, demande de Max du 15/12/2026).
 //!
-//! Jeu de PoE 2 au premier plan, un appui sur le raccourci de cote envoie au jeu
+//! Jeu (PoE 2 ou PoE 1) au premier plan, un appui sur le raccourci de cote envoie au jeu
 //! **un seul** Ctrl+C (l'objet sous le curseur est copié par le jeu), puis l'overlay
 //! affiche la cote de cet objet, sans la comparaison Copilot ni la Forge.
 //!
@@ -18,7 +18,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{game, game_window, overlay, shortcuts};
+use crate::{game_window, overlay, shortcuts};
 
 /// Charge : `ParsedItem`. L'objet copié par Alt+D, à coter seul.
 pub const EVENT_ITEM_PRICE_CHECK: &str = "augur://item-price-check";
@@ -58,9 +58,8 @@ impl PendingPriceCheck {
 pub fn requested(app: &AppHandle) {
     let ctl = app.state::<overlay::OverlayCtl>();
     // Curseur sur l'overlay (choix des mods) ou jeu absent : cote de l'objet affiché.
-    let copy = game_window::game_is_foreground()
-        && game::active() == game::Game::Poe2
-        && !overlay::cursor_over_overlay(app);
+    // PoE 1 aussi (demande de Max du 15/12/2026) : la cote poe.ninja de l'objet, sans le build.
+    let copy = game_window::game_is_foreground() && !overlay::cursor_over_overlay(app);
     if !copy {
         if ctl.is_visible() {
             let _ = app.emit_to(overlay::LABEL, shortcuts::EVENT_PRICE_CHECK, ());

@@ -156,6 +156,7 @@ pub fn run() {
             commands::estimate_price,
             commands::trade_price_check,
             commands::open_trade_listings,
+            commands::copy_whisper,
             commands::import_pob_code,
             commands::set_main_skill,
             commands::clear_character,

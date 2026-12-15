@@ -805,6 +805,27 @@ pub async fn trade_price_check(
     crate::trade_price::coter(&app, &item, mods, any_base.unwrap_or(false)).await
 }
 
+/// Copie le message à envoyer au vendeur d'une annonce (clic du joueur dans l'overlay) : le
+/// joueur le colle lui-même dans le chat du jeu. Rien n'est envoyé au jeu.
+#[tauri::command]
+pub fn copy_whisper(text: String) -> Result<(), AppError> {
+    let text = text.trim();
+    if !crate::trade_price::message_vendeur_valide(text) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Internal,
+            "Message refusé.".to_string(),
+        ));
+    }
+    arboard::Clipboard::new()
+        .and_then(|mut c| c.set_text(text.to_string()))
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Presse-papier indisponible ({e})."),
+            )
+        })
+}
+
 /// Ouvre les annonces d'une cote trade dans le navigateur.
 #[tauri::command]
 pub fn open_trade_listings(url: String) -> Result<(), AppError> {

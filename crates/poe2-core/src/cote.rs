@@ -297,7 +297,14 @@ pub fn recherche_trade_avec(objet: &Objet, part: f64) -> Option<RechercheAchat> 
         appliquer_mods(&mut r, objet, &mods_trade_avec(objet, part));
     }
     let defense = !r.requete["query"]["filters"]["equipment_filters"].is_null();
-    (o.unique.is_some() || !r.filtres.is_empty() || defense).then_some(r)
+    if o.unique.is_some() || !r.filtres.is_empty() || defense {
+        return Some(r);
+    }
+    // Rare sans mod que le trade sait chercher (pierre de passage, tablette…) : sa base seule,
+    // comme un objet normal, plutôt qu'aucune cote.
+    (!objet.base.is_empty())
+        .then(|| recherche_base(objet, "rare"))
+        .flatten()
 }
 
 /// Objet normal (blanc) ou non identifié : seule sa base compte. Les implicites sont ceux de la
@@ -353,12 +360,71 @@ fn recherche_base(objet: &Objet, rarete: &str) -> Option<RechercheAchat> {
 /// of the Wind ») : le plus long nom de base connu contenu dans son nom.
 fn base_magique(objet: &Objet) -> Option<String> {
     crate::forge::atelier::bases()
-        .ok()?
+        .ok()
+        .unwrap_or_default()
         .into_iter()
         .map(|b| b.nom)
+        .chain(AUTRES_BASES.iter().map(|b| b.to_string()))
         .filter(|n| objet.base.contains(n.as_str()))
         .max_by_key(String::len)
 }
+
+/// Bases hors Forge (sans poids de craft) retrouvées dans le nom d'un objet magique : joyaux,
+/// tablettes, reliques, flacons, charmes. La plus longue contenue dans le nom gagne.
+const AUTRES_BASES: &[&str] = &[
+    "Ruby",
+    "Emerald",
+    "Sapphire",
+    "Diamond",
+    "Time-Lost Ruby",
+    "Time-Lost Emerald",
+    "Time-Lost Sapphire",
+    "Time-Lost Diamond",
+    "Precursor Tablet",
+    "Breach Precursor Tablet",
+    "Delirium Precursor Tablet",
+    "Ritual Precursor Tablet",
+    "Expedition Precursor Tablet",
+    "Overseer Precursor Tablet",
+    "Abyss Precursor Tablet",
+    "Urn Relic",
+    "Amphora Relic",
+    "Vase Relic",
+    "Seal Relic",
+    "Coffer Relic",
+    "Papyrus Relic",
+    "Tapestry Relic",
+    "Lesser Life Flask",
+    "Medium Life Flask",
+    "Greater Life Flask",
+    "Grand Life Flask",
+    "Giant Life Flask",
+    "Colossal Life Flask",
+    "Gargantuan Life Flask",
+    "Transcendent Life Flask",
+    "Ultimate Life Flask",
+    "Lesser Mana Flask",
+    "Medium Mana Flask",
+    "Greater Mana Flask",
+    "Grand Mana Flask",
+    "Giant Mana Flask",
+    "Colossal Mana Flask",
+    "Gargantuan Mana Flask",
+    "Transcendent Mana Flask",
+    "Ultimate Mana Flask",
+    "Ruby Charm",
+    "Sapphire Charm",
+    "Topaz Charm",
+    "Amethyst Charm",
+    "Stone Charm",
+    "Silver Charm",
+    "Thawing Charm",
+    "Staunching Charm",
+    "Antidote Charm",
+    "Dousing Charm",
+    "Grounding Charm",
+    "Golden Charm",
+];
 
 /// Objet magique : sa base (ou, base inconnue, sa catégorie) et ses mods explicites à au moins
 /// 80 % de leur valeur, même état de corruption. Sans mod reconnu, la base seule.
@@ -914,14 +980,25 @@ pub struct AnnonceTrade {
     pub corrupted: bool,
     /// Compte du vendeur (« Nom#1234 »), affiché à la demande de Max du 15/12/2026.
     pub seller: Option<String>,
+    /// Vente immédiate (Instant Buyout) plutôt qu'échange en personne.
+    pub instant: bool,
+    /// Message à envoyer au vendeur (échange en personne), tel que le site le donne.
+    pub whisper: Option<String>,
+    /// Échange en personne en ligne depuis plus de 24 h : souvent oubliée, écartée de la cote s'il
+    /// en reste assez. Jamais pour une vente immédiate, toujours achetable.
+    pub stale: bool,
 }
 
 /// Annonces lues, dans l'ordre du site (les moins chères d'abord), sans celles du compte du
-/// joueur.
+/// joueur. `statut` : `query.status.option` de la recherche ; avec « available » (les deux), une
+/// annonce sans message à envoyer est une vente immédiate. `recentes_depuis` : horodatage RFC 3339
+/// (UTC, même format que le site) avant lequel une annonce est ancienne.
 pub fn annonces_detail(
     fetch: &Value,
     taux: &BTreeMap<String, f64>,
     compte: Option<&str>,
+    statut: &str,
+    recentes_depuis: Option<&str>,
 ) -> Vec<AnnonceTrade> {
     fetch["result"]
         .as_array()
@@ -929,7 +1006,8 @@ pub fn annonces_detail(
         .flatten()
         .filter(|r| !compte.is_some_and(|c| annonce_du_compte(r, c)))
         .filter_map(|r| {
-            let p = &r["listing"]["price"];
+            let listing = &r["listing"];
+            let p = &listing["price"];
             let amount = p["amount"].as_f64().filter(|v| v.is_finite() && *v > 0.0)?;
             let currency = p["currency"].as_str()?.to_string();
             let item = &r["item"];
@@ -937,23 +1015,71 @@ pub fn annonces_detail(
                 .as_array()
                 .into_iter()
                 .flatten()
-                .find(|q| {
-                    q["name"].as_str() == Some("[Quality]") || q["name"].as_str() == Some("Quality")
-                })
+                .find(|q| matches!(q["name"].as_str(), Some("[Quality]" | "Quality")))
                 .and_then(|q| q["values"][0][0].as_str())
                 .and_then(|v| v.trim_matches(|c: char| !c.is_ascii_digit()).parse().ok());
+            let whisper = listing["whisper"]
+                .as_str()
+                .map(str::trim)
+                .filter(|w| !w.is_empty())
+                .map(String::from);
+            let indexed = listing["indexed"].as_str().map(String::from);
+            let instant = match statut {
+                "securable" => true,
+                "online" => false,
+                _ => whisper.is_none(),
+            };
+            // Une vente immédiate reste achetable quel que soit son âge (remarque de Max du 15/12).
+            let ancienne =
+                matches!((&indexed, recentes_depuis), (Some(i), Some(d)) if i.as_str() < d);
             Some(AnnonceTrade {
                 exalted: taux.get(&currency).map(|t| arrondi(amount * t)),
                 amount,
                 currency,
-                indexed: r["listing"]["indexed"].as_str().map(String::from),
+                stale: ancienne && !instant,
+                indexed,
                 ilvl: item["ilvl"].as_u64().map(|v| v as u32),
                 quality,
                 corrupted: item["corrupted"].as_bool().unwrap_or(false),
-                seller: r["listing"]["account"]["name"].as_str().map(String::from),
+                seller: listing["account"]["name"].as_str().map(String::from),
+                instant,
+                whisper,
             })
         })
         .collect()
+}
+
+/// Annonces récentes nécessaires pour écarter les anciennes de la cote.
+pub const ANNONCES_RECENTES_MIN: usize = 3;
+
+/// Prix en Exalted retenus pour la cote : les annonces récentes s'il y en a assez, sinon toutes.
+/// Renvoie aussi le nombre d'annonces anciennes écartées.
+pub fn prix_retenus(annonces: &[AnnonceTrade]) -> (Vec<f64>, usize) {
+    let recentes: Vec<f64> = annonces
+        .iter()
+        .filter(|a| !a.stale)
+        .filter_map(|a| a.exalted)
+        .collect();
+    let toutes: Vec<f64> = annonces.iter().filter_map(|a| a.exalted).collect();
+    if recentes.len() >= ANNONCES_RECENTES_MIN {
+        let ecartees = toutes.len() - recentes.len();
+        (recentes, ecartees)
+    } else {
+        (toutes, 0)
+    }
+}
+
+/// Prix conseillé pour vendre vite, en Exalted : 5 % sous l'annonce la moins chère (sous la
+/// deuxième dès 5 annonces, la première pouvant être un prix d'appel).
+pub fn prix_vente_rapide(prix: &[f64]) -> Option<f64> {
+    let mut p: Vec<f64> = prix
+        .iter()
+        .copied()
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .collect();
+    p.sort_by(f64::total_cmp);
+    let base = if p.len() >= 5 { p[1] } else { *p.first()? };
+    Some(base * 0.95)
 }
 
 /// Fourchette des annonces les moins chères : (bas, médiane, haut). Dès 5 annonces, la moins chère
@@ -1307,7 +1433,13 @@ mod tests {
             { "listing": { "price": { "amount": 3, "currency": "inconnue" } }, "item": {} },
             { "listing": { "price": null }, "item": {} },
         ]});
-        let a = annonces_detail(&fetch, &taux, Some("moi#1"));
+        let a = annonces_detail(
+            &fetch,
+            &taux,
+            Some("moi#1"),
+            "available",
+            Some("2026-12-14T21:00:00Z"),
+        );
         assert_eq!(a.len(), 3);
         assert_eq!(a[0].amount, 12.0);
         assert_eq!(a[0].indexed.as_deref(), Some("2026-12-15T20:00:00Z"));
@@ -1321,6 +1453,103 @@ mod tests {
             (Some(75), None, false)
         );
         assert_eq!(a[2].exalted, None);
+        // Sans message à envoyer : vente immédiate ; date absente : pas ancienne.
+        assert!(a.iter().all(|x| x.instant && !x.stale));
+    }
+
+    #[test]
+    fn cote_tous_les_types_d_objet() {
+        let types = [
+            (
+                "Item Class: Jewels\nRarity: Rare\nGloom Spark\nRuby\n--------\nItem Level: 80\n--------\n12% increased Fire Damage\n+5% to Fire Resistance\n",
+                Some("Ruby"),
+            ),
+            (
+                "Item Class: Jewels\nRarity: Magic\nPotent Ruby of the Fox\n--------\nItem Level: 80\n--------\n12% increased Fire Damage\n",
+                Some("Ruby"),
+            ),
+            (
+                "Item Class: Waystones\nRarity: Rare\nDread Haven\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\n--------\nItem Level: 79\n--------\nArea has patches of Ignited Ground\n",
+                Some("Waystone (Tier 15)"),
+            ),
+            (
+                "Item Class: Tablet\nRarity: Magic\nBreach Precursor Tablet of the Hunt\n--------\nItem Level: 80\n--------\n+20% increased Quantity of Items found\n",
+                Some("Breach Precursor Tablet"),
+            ),
+            (
+                "Item Class: Relics\nRarity: Magic\nVase Relic of Honour\n--------\nItem Level: 60\n--------\n+10% to Maximum Honour\n",
+                Some("Vase Relic"),
+            ),
+            (
+                "Item Class: Life Flasks\nRarity: Magic\nSurgeon's Ultimate Life Flask of the Distiller\n--------\nItem Level: 80\n",
+                Some("Ultimate Life Flask"),
+            ),
+            (
+                "Item Class: Charms\nRarity: Magic\nThawing Ruby Charm\n--------\nItem Level: 80\n",
+                Some("Ruby Charm"),
+            ),
+            (
+                "Item Class: Charms\nRarity: Unique\nOchre Sunrise\nRuby Charm\n--------\nItem Level: 80\n",
+                Some("Ruby Charm"),
+            ),
+        ];
+        for (texte, base) in types {
+            let objet = parser(texte).unwrap();
+            let r = recherche_trade(&objet).unwrap_or_else(|| panic!("aucune cote : {texte}"));
+            assert_eq!(r.requete["query"]["type"].as_str(), base, "{texte}");
+        }
+    }
+
+    #[test]
+    fn type_de_vente_anciennete_et_prix_conseille() {
+        let taux = BTreeMap::from([("exalted".to_string(), 1.0)]);
+        let annonce = |prix: u32, quand: &str, whisper: Option<&str>| {
+            serde_json::json!({ "listing": { "indexed": quand, "whisper": whisper,
+                "price": { "amount": prix, "currency": "exalted" } }, "item": {} })
+        };
+        let fetch = serde_json::json!({ "result": [
+            annonce(5, "2026-12-10T10:00:00Z", Some("@Vieux Hi, I would like to buy your item")),
+            annonce(10, "2026-12-15T10:00:00Z", None),
+            annonce(11, "2026-12-15T11:00:00Z", Some("@B Hi")),
+            annonce(12, "2026-12-15T12:00:00Z", Some("  ")),
+        ]});
+        let depuis = Some("2026-12-14T21:00:00Z");
+        let a = annonces_detail(&fetch, &taux, None, "available", depuis);
+        assert_eq!(
+            a.iter().map(|x| x.stale).collect::<Vec<_>>(),
+            [true, false, false, false]
+        );
+        assert_eq!(
+            a.iter().map(|x| x.instant).collect::<Vec<_>>(),
+            [false, true, false, true]
+        );
+        assert_eq!(
+            a[0].whisper.as_deref(),
+            Some("@Vieux Hi, I would like to buy your item")
+        );
+        assert_eq!(a[3].whisper, None);
+        // Vente immédiate ancienne : pas grisée.
+        let vieille_instant =
+            serde_json::json!({ "result": [annonce(5, "2026-12-10T10:00:00Z", None)] });
+        assert!(!annonces_detail(&vieille_instant, &taux, None, "available", depuis)[0].stale);
+        // La recherche dit le type quand elle n'en cherche qu'un.
+        assert!(
+            annonces_detail(&fetch, &taux, None, "securable", depuis)
+                .iter()
+                .all(|x| x.instant)
+        );
+        assert!(
+            annonces_detail(&fetch, &taux, None, "online", depuis)
+                .iter()
+                .all(|x| !x.instant)
+        );
+        // 3 récentes : l'ancienne à 5 ex est écartée.
+        assert_eq!(prix_retenus(&a), (vec![10.0, 11.0, 12.0], 1));
+        // Moins de 3 récentes : tout est gardé.
+        assert_eq!(prix_retenus(&a[..3]).1, 0);
+        assert_eq!(prix_vente_rapide(&[12.0, 10.0, 11.0]), Some(9.5));
+        assert_eq!(prix_vente_rapide(&[1.0, 10.0, 11.0, 12.0, 13.0]), Some(9.5));
+        assert_eq!(prix_vente_rapide(&[]), None);
     }
 
     #[test]

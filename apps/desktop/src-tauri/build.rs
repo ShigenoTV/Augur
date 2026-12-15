@@ -47,6 +47,7 @@ fn main() {
             "estimate_price",
             "trade_price_check",
             "open_trade_listings",
+            "copy_whisper",
             "import_pob_code",
             "set_main_skill",
             "clear_character",
