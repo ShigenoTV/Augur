@@ -20,6 +20,15 @@ export function tradable(item: ParsedItem): boolean {
   return item.rarity === "unique" || item.rarity === "rare" || item.rarity === "magic" || item.rarity === "normal";
 }
 
+/**
+ * Vue de départ de la cote seule (raccourci de cote sans Ctrl+C préalable) : l'objet et son
+ * prix, sans comparaison au personnage. L'équipement attend la cote trade, le reste la cote
+ * du marché.
+ */
+export function quickPriceView(item: ParsedItem): CopilotView {
+  return { status: "ready", item, priceOnly: true, pricing: "pending" };
+}
+
 /** Objet normal : seule la base est cotée, beaucoup d'annonces au prix plancher. */
 export const NOTE_BASE_NORMALE = "Objet normal : cote de la base seule, à prendre comme un ordre d'idée.";
 

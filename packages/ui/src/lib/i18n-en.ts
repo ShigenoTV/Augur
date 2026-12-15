@@ -278,8 +278,7 @@ export const EN: Record<string, string> = {
   "Fermer l'overlay": "Close the overlay",
   "Chercher un meilleur objet (recherche de trade pondérée)":
     "Find a better item (weighted trade search)",
-  "Coter un unique ou un rare sur le site de trade":
-    "Price check a unique or rare on the trade site",
+  "Coter l'objet survolé, sans Ctrl+C (cote seule)": "Price check the hovered item, no Ctrl+C needed",
   "Ouvrir l'overlay sur un objet": "Open the overlay on an item",
   "fixé par le jeu": "set by the game",
   "Prochaine étape du plan Forge": "Next step of the Forge plan",
@@ -879,6 +878,7 @@ export const EN: Record<string, string> = {
   "Recherche ouverte dans ton navigateur (défense seule) : {stats}":
     "Search opened in your browser (defence only): {stats}",
   "Aucune annonce comparable en ligne.": "No comparable listing online.",
+  "Une cote est déjà en cours : rappuie dans un instant.": "A price check is already running: press again in a moment.",
   "Mods cherchés : {n} sur {total}": "Searched mods: {n} of {total}",
   "Le site de trade ne sait pas chercher ce mod": "The trade site cannot search this mod",
   "Valeur demandée au trade (molette ou − / +)": "Value asked on trade (wheel or − / +)",

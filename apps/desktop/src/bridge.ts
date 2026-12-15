@@ -28,6 +28,8 @@ export const EVENTS = {
   upgradeSearchRequested: "augur://upgrade-search-requested",
   /** Raccourci de la cote trade (Alt+D par défaut) pendant l'affichage de l'overlay. */
   priceCheckRequested: "augur://price-check-requested",
+  /** Objet copié par le raccourci de cote (Alt+D sans Ctrl+C) : cote seule, sans Copilot. */
+  itemPriceCheck: "augur://item-price-check",
   rateLimitChanged: "augur://rate-limit-changed",
   featureFlagsChanged: "augur://feature-flags-changed",
   updateAvailable: "augur://update-available",
@@ -1081,6 +1083,8 @@ export const on = {
     listen(EVENTS.upgradeSearchRequested, () => cb()),
   priceCheckRequested: (cb: () => void): Promise<UnlistenFn> =>
     listen(EVENTS.priceCheckRequested, () => cb()),
+  itemPriceCheck: (cb: (p: ParsedItem) => void): Promise<UnlistenFn> =>
+    listen<ParsedItem>(EVENTS.itemPriceCheck, (e) => cb(e.payload)),
   updateAvailable: (cb: (p: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>(EVENTS.updateAvailable, (e) => cb(e.payload)),
   updateProgress: (cb: (p: UpdateProgress) => void): Promise<UnlistenFn> =>

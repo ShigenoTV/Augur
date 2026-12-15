@@ -281,6 +281,11 @@ export const overlayStates: Array<{ id: string; title: string; state: CopilotVie
     state: { status: "ready", item: chaosStack, price: stackPrice, pricing: "done", priceOnly: true },
   },
   {
+    id: "quick-price",
+    title: "Cote seule (Alt+D sans Ctrl+C) : rare coté sur le trade",
+    state: { status: "ready", item: rareBow, price: tradePrice, pricing: "done", priceOnly: true },
+  },
+  {
     id: "unpriced",
     title: "Unique sans cote automatique (cote trade sur raccourci)",
     state: { status: "ready", item: uniqueGloves, delta: downgradeDelta, pricing: "unpriced", character },

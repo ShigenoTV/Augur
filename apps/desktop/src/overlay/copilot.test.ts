@@ -1,6 +1,6 @@
 import { fixtures, type CopilotView, type OverlayState } from "@augur/ui";
 import { describe, expect, it } from "vitest";
-import { runCopilot, tradable, type CopilotDeps } from "./copilot";
+import { quickPriceView, runCopilot, tradable, type CopilotDeps } from "./copilot";
 
 const withCharacter: OverlayState = {
   contractVersion: 1,
@@ -99,5 +99,14 @@ describe("runCopilot", () => {
       deps({ price: async () => Promise.reject({ code: "featureDisabled", message: "", retryAfterMs: null }) }),
     );
     expect(disabled.final.status === "ready" && disabled.final.pricing).toBe("disabled");
+  });
+});
+
+describe("cote seule (raccourci de cote sans Ctrl+C)", () => {
+  it("affiche l'objet et son prix en attente, sans comparaison au personnage", () => {
+    const v = quickPriceView(fixtures.rareBow);
+    expect(v).toEqual({ status: "ready", item: fixtures.rareBow, priceOnly: true, pricing: "pending" });
+    expect(v.status === "ready" && v.delta).toBeFalsy();
+    expect(tradable(fixtures.rareBow)).toBe(true);
   });
 });

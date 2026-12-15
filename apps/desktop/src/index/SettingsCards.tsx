@@ -293,7 +293,7 @@ type Champ = keyof ShortcutSettings;
 const LIGNES: { id: Champ; action: string }[] = [
   { id: "closeOverlay", action: nt("Fermer l'overlay") },
   { id: "upgradeSearch", action: nt("Chercher un meilleur objet (recherche de trade pondérée)") },
-  { id: "priceCheck", action: nt("Coter un unique ou un rare sur le site de trade") },
+  { id: "priceCheck", action: nt("Coter l'objet survolé, sans Ctrl+C (cote seule)") },
 ];
 
 /** Raccourcis de l'overlay : Échap, Alt+U et Alt+D modifiables, Ctrl+C et Ctrl+Alt+C fixés par le jeu. */

@@ -96,6 +96,28 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.
 
+## Cote seule : Alt+D sans Ctrl+C préalable
+
+Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'on ait Copilot avec ».
+
+- Jeu PoE 2 au premier plan, Alt+D sur un objet survolé : Augur envoie **un** Ctrl+C au jeu, lit
+  l'objet copié et ouvre l'overlay en « cote seule » : nom, base et prix, sans comparaison au
+  personnage ni conseil Forge. L'équipement est coté sur le trade (avec le panneau des mods), les
+  monnaies, gemmes, etc. par la cote du marché. Ctrl+C reste l'entrée du Copilot complet.
+- Le raccourci de cote est pris quand le jeu est au premier plan (ou l'overlay affiché), et rendu
+  dès qu'on passe à une autre fenêtre (`shortcuts::sync_price_key`, toutes les 150 ms).
+- Alt (et Maj) tenus pour le raccourci sont relâchés le temps du Ctrl+C, sinon le jeu ferait la
+  copie détaillée (Ctrl+Alt+C) ; une touche neutre (0xE8) évite l'ouverture du menu Windows. Ils
+  sont remis ensuite (`quick_price::copy_sequence`).
+- Curseur sur l'overlay (choix des mods), ou même objet que celui affiché : Alt+D cote l'objet
+  affiché avec les mods choisis, comme avant. Si le jeu n'a rien copié en 500 ms (rien sous le
+  curseur), secours : cote de l'objet déjà affiché.
+- PoE 1 : inchangé (pas de cote Alt+D, Ctrl+C toujours nécessaire).
+- Règles GGG (https://www.pathofexile.com/developer/docs) : macro lancée par le joueur, une seule
+  fonction, une seule action qui touche le jeu (le Ctrl+C, copie locale sans action serveur), et
+  presse-papier lu une fois par appui. Pas de répétition, de minuterie ni de déclenchement
+  automatique. Même principe qu'Awakened PoE Trade et Exiled Exchange 2.
+
 La règle des 4 requêtes / 30 min visait l'échantillonnage automatique du trade par un backend,
 qui n'a jamais été branché (voir [docs/archive.md](../archive.md)) ; elle ne s'applique pas à ces
 cotes faites à la demande du joueur.

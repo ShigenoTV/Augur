@@ -40,6 +40,7 @@ mod poe1_items;
 mod poe2_calc;
 mod poe2_exchange;
 mod poe2_price;
+mod quick_price;
 mod secret;
 mod settings;
 mod shortcuts;
@@ -98,6 +99,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(overlay::OverlayCtl::default())
+        .manage(shortcuts::PriceKey::default())
+        .manage(quick_price::PendingPriceCheck::default())
         .manage(ledger_banner::BannerCtl::default())
         .manage(updates::PendingUpdate::default())
         .manage(client_log::ClientLogState::default())
@@ -229,6 +232,7 @@ pub fn run() {
             ledger_banner::prepare(handle)?;
             tray::create(handle)?;
             clipboard::spawn_watcher(handle.clone());
+            shortcuts::spawn_price_key_guard(handle.clone());
             client_log::spawn(handle.clone());
             // Coffres PoE 1 retirés (13/12/2026) : la session POESESSID
             // enregistrée par une version précédente est effacée de Windows.

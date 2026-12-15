@@ -12,7 +12,7 @@ import { TargetLine } from "./TargetLine";
 import type { TargetProgress, TradeMod, TradePriceCheck } from "../bridge";
 import { TradeModsPanel } from "./TradeModsPanel";
 import { choices } from "./tradeMods";
-import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, runCopilot, tradable } from "./copilot";
+import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, quickPriceView, runCopilot, tradable } from "./copilot";
 
 /** Taille de base de l'overlay, multipliée par le réglage « taille » (demande de Max du 13/12/2026). */
 const OVERLAY_BASE_SCALE = 1.1;
@@ -154,9 +154,14 @@ function Overlay() {
     tradeModsTouched.current = true;
     setTradeBase((b) => (b ? { ...b, anyBase } : b));
   };
-  const priceCheck = (avecChoix = false) => {
-    const v = shown.current;
-    if ((v.status !== "ready" && v.status !== "noCharacter") || !tradable(v.item) || tradeBusy.current) return;
+  const priceCheck = (avecChoix = false, vue?: CopilotView) => {
+    const v = vue ?? shown.current;
+    if ((v.status !== "ready" && v.status !== "noCharacter") || !tradable(v.item)) return;
+    if (tradeBusy.current) {
+      // Cote seule pendant une autre cote : une recherche à la fois (limites GGG).
+      if (vue) setView({ ...v, pricing: "unavailable", priceNote: t("Une cote est déjà en cours : rappuie dans un instant.") });
+      return;
+    }
     if (poe1Shown.current) return;
     const id = run.current;
     const selection = tradeModsShown.current;
@@ -361,6 +366,35 @@ function Overlay() {
           if (s?.game === "poe1") return startPoe1();
           startPoe2();
         });
+      }),
+      // Raccourci de cote sans Ctrl+C préalable : l'objet survolé, coté seul (sans Copilot ni Forge).
+      on.itemPriceCheck((item) => {
+        const id = ++run.current;
+        setSearch(null);
+        setTrade(null);
+        setTradeMods(null);
+        setTradeBase(null);
+        tradeModsTouched.current = false;
+        setPoe1(null);
+        setForge(null);
+        setForgePoe1(null);
+        setTarget(null);
+        void commands
+          .getSettings()
+          .then((s) => {
+            setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
+            if (s.overlay) setAffichage(s.overlay);
+          })
+          .catch(() => undefined);
+        const vue = quickPriceView(item);
+        setView(vue);
+        if (tradable(item)) return priceCheck(false, vue);
+        // Monnaies, gemmes… : la cote du marché, comme après un Ctrl+C.
+        void runCopilot(
+          item,
+          { overlayState: commands.getOverlayState, evaluate: commands.evaluateItem, price: commands.estimatePrice },
+          (v) => run.current === id && setView(v),
+        );
       }),
       on.itemUnrecognized((error) => {
         run.current++;
