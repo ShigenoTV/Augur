@@ -62,6 +62,10 @@ jobs:
       - name: Analyse du script de signature (PSScriptAnalyzer)
         shell: pwsh
         run: |
+          # certaines images du runner n'enregistrent plus PSGallery (16/12/2026)
+          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+            Register-PSRepository -Default
+          }
           Set-PSRepository PSGallery -InstallationPolicy Trusted
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
           $issues = Invoke-ScriptAnalyzer -Path scripts/release -Recurse -Severity Error,Warning `
