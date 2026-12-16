@@ -38,6 +38,7 @@ import {
   lirePrix,
   nomClasse,
   peutAjouter,
+  texteFlux,
   versExalts,
 } from "./forge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
@@ -877,6 +878,15 @@ function PlanView({
         </StatePanel>
       )}
 
+      {plan.flux && (
+        <StatePanel icon="info" title={t("Dernière étape : un Flux")} variant="info">
+          {t(
+            "{etape}. Le plan crafte d'abord le mod sous l'autre élément ; le Flux ({montant}) est compris dans les coûts.",
+            { etape: texteFlux(plan.flux), montant: cout(plan.flux.cost) },
+          )}
+        </StatePanel>
+      )}
+
       <div className="flex gap-5 border-b border-ink-700 text-sm">
         {vues.map(([id, nom]) => (
           <button
@@ -931,6 +941,19 @@ function PlanView({
                 </td>
               </tr>
             ))}
+            {plan.flux && (
+              <tr className="border-t border-ink-800 align-top">
+                <td className="py-1 pr-2 text-text-muted">
+                  {t("Objet du plan obtenu")}
+                </td>
+                <td className="py-1 pr-2 text-text-primary">
+                  {texteFlux(plan.flux)}
+                </td>
+                <td className="whitespace-nowrap py-1 text-right font-mono text-text-muted">
+                  {cout(plan.flux.cost)}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       )}
@@ -1192,7 +1215,8 @@ export function ForgeCard({
         c.genre === "monnaie" ||
         c.genre === "omen" ||
         c.genre === "os" ||
-        c.genre === "marque",
+        c.genre === "marque" ||
+        c.genre === "flux",
     ),
     {
       id: ESSENCES,

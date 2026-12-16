@@ -96,6 +96,7 @@ POIDS = {
     "tools/theorycraft/donnees/poids-poe2db.json": "theo/poids-poe2db.json",
     "tools/theorycraft/donnees/poids-coe.json": "theo/poids-coe.json",
     "tools/theorycraft/donnees/essences-coe.json": "theo/essences-coe.json",
+    "tools/theorycraft/donnees/flux-coe.json": "theo/flux-coe.json",
 }
 # Poids repris d'un ancien identifiant (mods déplacés à la 1.0), lu s'il existe, jamais régénéré.
 REPORTES = "tools/theorycraft/donnees/poids-reportes.json"
@@ -283,6 +284,7 @@ def regenerer(
         )  # fmt: skip
     if "coe" in versions:
         import coe_essences
+        import coe_flux
         import coe_poids
 
         commun = [
@@ -305,6 +307,18 @@ def regenerer(
                 commun + ["--out", str(theo / "essences-coe.json")],
             )
         )
+        journal.append(
+            _lancer(
+                "Fluxes Craft of Exile",
+                coe_flux.principal,
+                [
+                    "--data", str(sources / "coe-data.json"),
+                    "--date", date,
+                    "--version", versions["coe"],
+                    "--out", str(theo / "flux-coe.json"),
+                ],
+            )
+        )  # fmt: skip
     journal.append(
         _lancer(
             "Forge",
@@ -316,6 +330,8 @@ def regenerer(
                 "--essences", str(theo / "essences-coe.json"),
                 *(["--reportes", str(theo / "poids-reportes.json")]
                   if (theo / "poids-reportes.json").exists() else []),
+                *(["--flux", str(theo / "flux-coe.json")]
+                  if (theo / "flux-coe.json").exists() else []),
                 "--out", str(travail / "data" / "forge.json.gz"),
             ],
         )

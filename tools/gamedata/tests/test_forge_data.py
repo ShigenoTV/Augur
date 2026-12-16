@@ -157,3 +157,12 @@ def test_mods_conquerors_gardes():
     bases = {"schema": 1, "bases": []}
     d = fd.construire(mods, bases, {"pages": {}}, {"version_repoe": "1.0"})
     assert [m["id"] for m in d["mods"]["mods"]] == ["ConquerorsAmuletFoo1"]
+
+
+def test_flux_cases_inconnues_videes():
+    """Table des Fluxes : un mod absent des tables gardées devient une case vide."""
+    mods = {"schema": 1, "mods": [_mod("FireResist1"), _mod("ColdResist1")]}
+    bases = {"schema": 1, "bases": []}
+    flux = {"lignes": [["FireResist1", "ColdResist1", "LightningResist1", None]]}
+    d = fd.construire(mods, bases, {"pages": {}}, {"version_repoe": "1.0"}, flux=flux)
+    assert d["flux"] == [["FireResist1", "ColdResist1", None, None]]

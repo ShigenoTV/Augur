@@ -52,7 +52,7 @@ DEJA_VUS = ICI / "monnaies-hors-forge.json"
 API = "https://poe.ninja/poe2/api/economy"
 USER_AGENT = "Augur-donnees/0.1 (+https://github.com/ShigenoTV/Augur)"
 # Catégories lues par Forge (`ninja::CATEGORIES`) ; Essences et Alloys sont repris en bloc.
-CATEGORIES = ["Currency", "Ritual", "Essences", "Verisium", "Abyss"]
+CATEGORIES = ["Currency", "Ritual", "Essences", "Verisium", "Abyss", "Expedition"]
 CATEGORIES_EN_BLOC = {"Essences", "Verisium"}
 
 

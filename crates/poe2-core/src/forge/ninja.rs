@@ -27,15 +27,19 @@ pub const DELAI_MIN_SECS: u64 = 300;
 /// Après un échec réseau, nouvel essai au plus tôt 10 minutes plus tard.
 pub const DELAI_APRES_ERREUR_SECS: u64 = 600;
 
-/// Catégories poe.ninja interrogées : monnaies, Omens (`Ritual`), Essences, Alloys (`Verisium`) et os
-/// abyssaux (`Abyss`).
-pub const CATEGORIES: [&str; 5] = [
+/// Catégories poe.ninja interrogées : monnaies, Omens (`Ritual`), Essences, Alloys (`Verisium`), os
+/// abyssaux (`Abyss`) et Fluxes (`Expedition`).
+pub const CATEGORIES: [&str; 6] = [
     "Currency",
     "Ritual",
     CATEGORIE_ESSENCES,
     CATEGORIE_ALLOYS,
     CATEGORIE_OS,
+    CATEGORIE_FLUX,
 ];
+
+/// Catégorie des Fluxes (1.0).
+pub const CATEGORIE_FLUX: &str = "Expedition";
 
 /// Catégorie des os abyssaux (Désécration).
 pub const CATEGORIE_OS: &str = "Abyss";
@@ -53,7 +57,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 69] = [
+pub const SOURCES: [(&str, &str, &str); 73] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -174,6 +178,10 @@ pub const SOURCES: [(&str, &str, &str); 69] = [
     ("ancient_collarbone", CATEGORIE_OS, "ancient-collarbone"),
     ("altered_collarbone", CATEGORIE_OS, "altered-collarbone"),
     ("preserved_cranium", CATEGORIE_OS, "preserved-cranium"),
+    ("blazing_flux", CATEGORIE_FLUX, "blazing-flux"),
+    ("chilling_flux", CATEGORIE_FLUX, "chilling-flux"),
+    ("crackling_flux", CATEGORIE_FLUX, "crackling-flux"),
+    ("void_flux", CATEGORIE_FLUX, "void-flux"),
     ("crimson_iron", CATEGORIE_ECHANGE_SEUL, "crimson-iron"),
     ("sanguine_iron", CATEGORIE_ECHANGE_SEUL, "sanguine-iron"),
     ("sovereign_iron", CATEGORIE_ECHANGE_SEUL, "sovereign-iron"),
@@ -471,10 +479,10 @@ mod tests {
             ("Ritual", fixture("ninja-ritual.json")),
         ];
         let r = releve("Forbidden Rites", 1000, &reponses, None).unwrap();
-        // les os (catégorie Abyss) ne sont pas dans ces réponses
+        // les os (catégorie Abyss) et les Fluxes (Expedition) ne sont pas dans ces réponses
         let hors_os = SOURCES
             .iter()
-            .filter(|s| s.1 != CATEGORIE_OS && s.1 != CATEGORIE_ECHANGE_SEUL)
+            .filter(|s| ![CATEGORIE_OS, CATEGORIE_FLUX, CATEGORIE_ECHANGE_SEUL].contains(&s.1))
             .count();
         // + le Vaal Orb (06/12/2026), absent du relevé enregistré
         assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len() - 1);

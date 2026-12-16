@@ -127,6 +127,7 @@ def construire(
     complement: dict | None = None,
     essences: dict | None = None,
     reportes: dict | None = None,
+    flux: dict | None = None,
 ) -> dict:
     liste = essences["essences"] if essences else []
     cibles = {m for e in liste for ms in e["cibles"].values() for m in ms}
@@ -170,6 +171,10 @@ def construire(
         sortie["releve"] = {**sortie["releve"], "reportes": reportes}
     if liste:
         sortie["essences"] = liste
+    if flux:
+        # mods de résistance équivalents des Fluxes : cases inconnues des tables vidées
+        ids = {m["id"] for m in garde}
+        sortie["flux"] = [[x if x in ids else None for x in ligne] for ligne in flux["lignes"]]
     return sortie
 
 
@@ -206,6 +211,11 @@ def principal(argv: list[str] | None = None) -> int:
         type=Path,
         help="poids repris d'un ancien identifiant (tools/theorycraft/donnees/poids-reportes.json)",
     )
+    p.add_argument(
+        "--flux",
+        type=Path,
+        help="résistances équivalentes des Fluxes (tools/theorycraft/donnees/flux-coe.json)",
+    )
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(argv)
     lire = lambda chemin: json.loads(chemin.read_text(encoding="utf-8"))
@@ -217,6 +227,7 @@ def principal(argv: list[str] | None = None) -> int:
         lire(a.complement) if a.complement else None,
         lire(a.essences) if a.essences else None,
         lire(a.reportes) if a.reportes else None,
+        lire(a.flux) if a.flux else None,
     )
     ecrire(donnees, a.out)
     print(

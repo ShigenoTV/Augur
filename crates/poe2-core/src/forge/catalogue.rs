@@ -593,6 +593,51 @@ pub fn reforges(m: &Marque) -> Vec<Currency> {
         .collect()
 }
 
+/// Éléments des Fluxes, dans l'ordre des lignes de la table d'équivalence (`flux` des données) : feu,
+/// froid, foudre, chaos.
+pub const ELEMENTS: [&str; 4] = ["feu", "froid", "foudre", "chaos"];
+
+/// Un Flux (1.0, Expedition) : convertit un mod de résistance d'un élément de départ, tiré au hasard
+/// parmi ceux de l'objet, vers le mod équivalent de l'élément d'arrivée (Objet Magique ou Rare).
+#[derive(Clone, Copy, Debug)]
+pub struct Flux {
+    pub id: &'static str,
+    pub nom: &'static str,
+    /// Élément d'arrivée (indice dans [`ELEMENTS`]).
+    pub vers: usize,
+    /// Éléments de départ.
+    pub depuis: &'static [usize],
+}
+
+/// Les quatre Fluxes : Blazing (froid ou foudre vers le feu), Chilling, Crackling, Void (feu, froid ou
+/// foudre vers le chaos). Description des tables du jeu ; prix sous la catégorie `Expedition`.
+pub const FLUX: [Flux; 4] = [
+    Flux {
+        id: "blazing_flux",
+        nom: "Blazing Flux",
+        vers: 0,
+        depuis: &[1, 2],
+    },
+    Flux {
+        id: "chilling_flux",
+        nom: "Chilling Flux",
+        vers: 1,
+        depuis: &[0, 2],
+    },
+    Flux {
+        id: "crackling_flux",
+        nom: "Crackling Flux",
+        vers: 2,
+        depuis: &[0, 1],
+    },
+    Flux {
+        id: "void_flux",
+        nom: "Void Flux",
+        vers: 3,
+        depuis: &[0, 1, 2],
+    },
+];
+
 /// Monnaie de base sans aucun effet particulier (champs à compléter).
 fn sans_effet(id: &str) -> Currency {
     Currency {

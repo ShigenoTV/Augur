@@ -208,6 +208,90 @@ mod objet_de_depart {
         assert!(c.conseil.action.is_some());
     }
 
+    /// Flux (1.0) : l'objet porte une résistance au froid, la résistance au feu est voulue. Le plan le
+    /// moins cher convertit le mod avec un Blazing Flux au lieu de crafter la résistance au feu.
+    #[test]
+    fn flux_sur_un_objet_de_depart() {
+        let texte = format!(
+            "{MAGIQUE}{{ Suffix Modifier \"of the Walrus\" (Tier: 4) — Elemental, Cold, Resistance }}\n\
++28(26-30)% to Cold Resistance\n"
+        );
+        let mut table = TablePrix::indicative();
+        let saisie = [("blazing_flux".to_string(), 0.5)].into_iter().collect();
+        table.saisir(&saisie).unwrap();
+        let annuler = AtomicBool::new(false);
+        let voulus = ["maximum Life", "Fire Resistance"];
+        let (r, actif) =
+            planifier(&demande(&voulus, Some(texte.clone())), &table, &annuler).unwrap();
+        let flux = r.plan.flux.as_ref().expect("plan avec Flux");
+        assert_eq!(flux.id, "blazing_flux");
+        assert_eq!(
+            flux.text,
+            "Blazing Flux : la résistance au froid devient résistance au feu"
+        );
+        // l'objet porte déjà tout : le Flux seul
+        assert!(
+            (r.plan.expected_cost - 0.5).abs() < 1e-6,
+            "{}",
+            r.plan.expected_cost
+        );
+        assert!(r.plan.shopping.iter().any(|l| l.id == "blazing_flux"));
+        // l'overlay annonce le Flux une fois l'objectif du solveur atteint
+        let c = conseiller(&actif, &parser(&texte).unwrap()).unwrap();
+        assert!(c.conseil.goal_reached);
+        assert_eq!(
+            c.finition.as_ref().map(|f| f.text.as_str()),
+            Some(flux.text.as_str())
+        );
+        assert_eq!((flux.from.as_str(), flux.to.as_str()), ("froid", "feu"));
+        assert!(!c.flux_au_hasard);
+        // une résistance à la foudre en plus : le Flux tirerait l'une des deux
+        let rare = texte.replace(
+            "Rarity: Magic\nAthlete's Ornate Cuffs",
+            "Rarity: Rare\nDoom Grip\nOrnate Cuffs",
+        );
+        let deux = format!(
+            "{rare}{{ Suffix Modifier \"of the Squall\" (Tier: 6) — Elemental, Lightning, Resistance }}\n\
++14(11-15)% to Lightning Resistance\n"
+        );
+        let c2 = conseiller(&actif, &parser(&deux).unwrap()).unwrap();
+        assert!(c2.conseil.goal_reached);
+        assert!(c2.flux_au_hasard);
+
+        // Flux exclu : plan sans Flux, plus cher
+        let mut sans = demande(&voulus, Some(texte));
+        sans.exclues.push("blazing_flux".into());
+        let (r2, _) = planifier(&sans, &table, &annuler).unwrap();
+        assert!(r2.plan.flux.is_none());
+        assert!(r2.plan.expected_cost > r.plan.expected_cost);
+    }
+
+    /// Le Flux convertit un mod tiré au hasard : jamais de variante si un autre voulu est un mod qu'il
+    /// convertirait (résistances au froid et au feu voulues : le Blazing Flux ne sert pas).
+    #[test]
+    fn pas_de_flux_si_un_autre_voulu_serait_converti() {
+        let mut table = TablePrix::indicative();
+        let saisie = [
+            ("blazing_flux".to_string(), 0.0),
+            ("chilling_flux".to_string(), 0.0),
+            ("crackling_flux".to_string(), 0.0),
+            ("void_flux".to_string(), 0.0),
+        ]
+        .into_iter()
+        .collect();
+        table.saisir(&saisie).unwrap();
+        let (r, _) = planifier(
+            &demande(
+                &["Fire Resistance", "Cold Resistance", "Lightning Resistance"],
+                None,
+            ),
+            &table,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(r.plan.flux.is_none());
+    }
+
     /// Un mod que Forge ne retrouve pas compte comme un mauvais mod de son côté ; le moteur exact le
     /// remplace par un mod hors objectif pour la vérification.
     #[test]

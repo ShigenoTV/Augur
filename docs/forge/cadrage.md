@@ -402,3 +402,47 @@ Non retenus : Crimson Copper / Leather / Silver (Upgrading Forgemark : palier su
 niveau 35 au plus ; le solveur ne suit pas le palier des mods hors objectif), Bloodstone of Sevira (sans
 description ni règle connue), Recombinators (l'émulateur ne les simule pas encore), Preserved Vertebrae
 (Waystones). Décisions notées dans `tools/gamedata/composants-coe-vus.json`.
+
+## Fluxes (16/12/2026, 1.0)
+
+Blazing, Chilling, Crackling et Void Flux (Expedition). Règle des tables du jeu (description RePoE) : « Transforms
+a random Cold or Lightning Resistance modifier on an item to an equivalent Fire Resistance modifier » (Blazing ;
+Chilling vers le froid, Crackling vers la foudre, Void : feu, froid ou foudre vers le chaos). **Seuls les mods
+de résistance** sont convertis. Le mod « équivalent » n'est pas dans les tables : il vient de l'émulateur de
+Craft of Exile (`mods.conversions`, lignes marquées résistance, les seules que son Flux lit),
+`tools/theorycraft/coe_flux.py` → `tools/theorycraft/donnees/flux-coe.json` → `flux` de `forge.json.gz`
+(15 lignes : résistances simples au même palier, chaos 1-2-3-4-4-5-5-6 pour les paliers 1 à 8 ; résistances
+maximales ; mods abyssaux hybrides vers Chaos 6 ; joyaux).
+
+Dans Forge, le Flux n'est pas une action du solveur (l'état abstrait ne dit pas de quel élément est un mauvais
+mod). Pour chaque voulu de résistance et chaque élément de départ d'un Flux qui mène à lui, `planifier` calcule
+aussi une **variante** : le voulu est remplacé par le mod équivalent de l'élément de départ, le Flux est appliqué
+une fois à la fin, son prix ajouté au coût, aux achats et à chaque essai de la vérification. Le plan le moins cher
+est gardé (le panneau et l'overlay annoncent la dernière étape). Une variante n'existe que si :
+
+- aucun autre voulu n'est un mod que ce Flux convertirait (il en tirerait un au hasard), ni le mod d'arrivée ;
+- les autres mods convertibles et le groupe d'arrivée bloquent l'objectif du solveur (l'objet fini doit n'en
+  porter qu'un, le bon ; le Flux refuse un mod dont l'équivalent est déjà là) ;
+- ni fracture, ni marquage, ni corruption en route (un mod fracturé n'est pas changé ; objet corrompu) ; un
+  objet de départ dont le mod à convertir est fracturé n'a pas de variante.
+
+Limite connue : comme pour tout groupe d'un voulu, le solveur ne tire plus les mods bloquants une fois le mod de
+départ obtenu, alors que le jeu peut encore poser, par exemple, une résistance à la foudre à côté de la
+résistance au froid. Le coût est donc un peu optimiste quand l'objectif garde des suffixes à remplir après la
+résistance. L'overlay le signale (« Flux au hasard ») si l'objet suivi porte deux mods convertibles.
+
+Recoupement avec l'émulateur (16/12, `tools/theorycraft/coe_emulateur_flux.js`, 2 000 essais par cas, anneau) :
+
+| Cas | Attendu | Émulateur |
+|---|---|---|
+| Blazing, résistance au froid seule (palier 5) | résistance au feu 5 | 2 000 / 2 000 |
+| Void, résistance à la foudre 8 | chaos 6 | 2 000 / 2 000 |
+| Void, résistance au feu 5 | chaos 4 | 2 000 / 2 000 |
+| Blazing, froid 4 et foudre 6 | feu 4 ou feu 6, moitié-moitié | 1 017 / 983 |
+| Chilling, froid 3 et feu 7 (arrivée déjà là) | rien | 2 000 / 2 000 |
+| Crackling, feu 6 fracturé | rien | 2 000 / 2 000 |
+
+Exemple (`plan_avec_void_flux`, anneau ilvl 82, résistance au chaos + vie, Void Flux à 1) : 81 contre 326 sans
+Flux. Tests : `plan_avec_void_flux`, `flux_sur_un_objet_de_depart`,
+`pas_de_flux_si_un_autre_voulu_serait_converti`. Prix : poe.ninja (catégorie `Expedition`), sinon échange
+officiel, sinon à saisir.

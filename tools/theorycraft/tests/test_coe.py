@@ -142,3 +142,22 @@ def test_essences_et_alloys_par_classe():
         {"id": "runic-alloy", "nom": "Runic Alloy", "type": "alloy", "cibles": {"Ring": ["Life1"]}},
     ]
     assert es.slug("The Runefather's Alloy") == "the-runefathers-alloy"
+
+
+def test_flux_lignes_de_resistance_seulement():
+    import coe_flux
+
+    coe = {
+        "mods": {
+            "entries": [
+                {"id": 1, "key": "FireResist1"},
+                {"id": 2, "key": "ColdResist1"},
+                {"id": 3, "key": "LightningResist1"},
+                {"id": 4, "key": "ChaosResist1"},
+                {"id": 5, "key": "SpellDamageGainedAsFire1"},
+                {"id": 6, "key": "SpellDamageGainedAsCold1"},
+            ],
+            "conversions": [[5, 6, None, None, False], [1, 2, 3, 4, True]],
+        }
+    }
+    assert coe_flux.lignes(coe) == [["FireResist1", "ColdResist1", "LightningResist1", "ChaosResist1"]]

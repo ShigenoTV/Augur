@@ -7,19 +7,19 @@
 //! accompagne chaque réponse, voir [`Attribution`]).
 
 use super::catalogue::{
-    MARQUES, MONNAIES, OMENS, OS, actions, avec_omens, combinaisons, desecration, id_combinee,
-    marques_pour, os_pour, reforges,
+    ELEMENTS, FLUX, Flux, MARQUES, MONNAIES, OMENS, OS, actions, avec_omens, combinaisons,
+    desecration, id_combinee, marques_pour, os_pour, reforges,
 };
 use super::donnees::{
     BaseTable, ErreurPool, PoolBase, RelevePoids, SansPoids, TableBases, TableMods,
     construire_pool, construire_pool_avec,
 };
-use super::moteur::{Affix, Currency, CurrencyKind, GroupId, ItemState, Rarity, Slot};
+use super::moteur::{Affix, AffixPool, Currency, CurrencyKind, GroupId, ItemState, Rarity, Slot};
 use super::objectif::{Class, Goal, WantedAffix};
 use super::prix::{BASE_NEUVE, REVENTE_BASE, SourcePrix, TablePrix};
 use super::solveur::{
-    Action, ActionKind, CraftPlan, GoalItem, MacroState, Model, PlanConfig, PlanInputs,
-    SolveConfig, build_plan, solve, verify_policy,
+    Action, ActionKind, CraftPlan, FluxStep, GoalItem, MacroState, Model, PlanConfig, PlanInputs,
+    ShoppingLine, SolveConfig, build_plan, solve, verify_policy,
 };
 use super::suivi::{self, ErreurSuivi, ModLu, PlanActif, lire_objet};
 use serde::{Deserialize, Serialize};
@@ -67,6 +67,10 @@ pub struct DonneesForge {
     /// `essences-coe.json`).
     #[serde(default)]
     pub essences: Vec<EssenceForge>,
+    /// Mods de résistance équivalents des Fluxes (1.0) : lignes `[feu, froid, foudre, chaos]`
+    /// d'identifiants RePoE, case vide sans mod de cet élément (Craft of Exile, `flux-coe.json`).
+    #[serde(default)]
+    pub flux: Vec<[Option<String>; 4]>,
 }
 
 /// Une Essence ou un Alloy : mods possibles par classe d'objet (identifiants RePoE). Plusieurs mods pour
@@ -396,7 +400,8 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
 pub struct EntreeCatalogue {
     pub id: String,
     pub nom: String,
-    /// `base`, `monnaie`, `omen`, `os` (Désécration), `marque` (Forgemark, Bloodmark) ou `essence`.
+    /// `base`, `monnaie`, `omen`, `os` (Désécration), `marque` (Forgemark, Bloodmark), `flux` ou
+    /// `essence`.
     pub genre: String,
 }
 
@@ -416,6 +421,7 @@ pub fn catalogue() -> Vec<EntreeCatalogue> {
     .chain(OMENS.iter().map(|o| e(o.id, o.nom, "omen")))
     .chain(OS.iter().map(|o| e(o.id, o.nom, "os")))
     .chain(MARQUES.iter().map(|m| e(m.id, m.nom, "marque")))
+    .chain(FLUX.iter().map(|f| e(f.id, f.nom, "flux")))
     .chain(
         donnees()
             .ok()
@@ -876,10 +882,191 @@ pub fn planifier_avec(
     annuler: &AtomicBool,
     essais_max: u64,
 ) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
+    let direct = planifier_variante(demande, table, annuler, essais_max, None);
+    let variantes = match pool(&demande.base_id, demande.ilvl) {
+        Ok((d, pb)) => match Goal::new(&pb.pool, &demande.voulus) {
+            Ok(goal) => variantes_flux(d, &pb.pool, &goal, demande, table),
+            Err(_) => Vec::new(),
+        },
+        Err(_) => Vec::new(),
+    };
+    let mut meilleur = direct;
+    for v in &variantes {
+        if annuler.load(std::sync::atomic::Ordering::Relaxed) {
+            break;
+        }
+        // une variante impossible (objet de départ au mod d'origine fracturé...) est seulement écartée
+        if let Ok(r) = planifier_variante(demande, table, annuler, essais_max, Some(v))
+            && meilleur.as_ref().map_or(true, |(m, _)| {
+                r.0.plan.expected_cost < m.plan.expected_cost - 1e-9
+            })
+        {
+            meilleur = Ok(r);
+        }
+    }
+    meilleur
+}
+
+/// Plan qui crafte un voulu de résistance sous un autre élément, puis le convertit avec un Flux (1.0).
+#[derive(Clone, Debug)]
+struct VarianteFlux {
+    /// Voulu converti.
+    k: usize,
+    flux: &'static Flux,
+    /// Élément de départ (indice dans [`ELEMENTS`]).
+    depuis: usize,
+    /// Objectif du solveur : le voulu `k` remplacé par le mod de départ.
+    voulus: Vec<WantedAffix>,
+    /// Mods de départ acceptés pour `k` (indices dans le pool) : ceux dont l'équivalent est accepté.
+    acceptes: Vec<usize>,
+    /// Groupes qui bloquent `k` : autres mods que le Flux pourrait convertir à sa place, et groupe
+    /// d'arrivée (le Flux refuse un mod dont l'équivalent est déjà sur l'objet).
+    zone: Vec<GroupId>,
+    prix: f64,
+    texte: String,
+}
+
+/// Variantes « crafter sous un autre élément, puis Flux » de la demande : pour chaque voulu de
+/// résistance et chaque élément de départ d'un Flux qui mène à son élément. Le Flux convertit un mod tiré
+/// au hasard parmi ceux qu'il sait convertir : la variante n'est gardée que si aucun autre voulu n'est
+/// un tel mod, et ces mods bloquent l'objectif du solveur (l'objet fini n'en porte qu'un, le bon).
+fn variantes_flux(
+    d: &DonneesForge,
+    pool: &AffixPool,
+    goal: &Goal,
+    demande: &DemandePlan,
+    table: &TablePrix,
+) -> Vec<VarianteFlux> {
+    let indice = |id: &str| pool.affixes.iter().position(|a| a.id == id);
+    let mut out = Vec::new();
+    for (k, w) in demande.voulus.iter().enumerate() {
+        let acceptes: Vec<&str> = pool
+            .affixes
+            .iter()
+            .filter(|a| a.group == w.group && a.family_id == w.family && a.tier <= w.max_tier)
+            .map(|a| a.id.as_str())
+            .collect();
+        for f in &FLUX {
+            if demande.exclues.iter().any(|e| e == f.id) {
+                continue;
+            }
+            let Some(prix) = table
+                .prix
+                .get(f.id)
+                .copied()
+                .filter(|p| p.is_finite() && *p >= 0.0)
+            else {
+                continue;
+            };
+            let lignes: Vec<&[Option<String>; 4]> = d
+                .flux
+                .iter()
+                .filter(|l| {
+                    l[f.vers]
+                        .as_deref()
+                        .is_some_and(|id| acceptes.contains(&id))
+                })
+                .collect();
+            if lignes.is_empty() {
+                continue;
+            }
+            for &src in f.depuis {
+                let mut sources: Vec<usize> = lignes
+                    .iter()
+                    .filter_map(|l| l[src].as_deref().and_then(indice))
+                    .collect();
+                sources.sort_unstable();
+                sources.dedup();
+                // mod nommé dans l'objectif du solveur : un mod ordinaire plutôt qu'un mod Désécré
+                let Some(&premier) = sources.iter().min_by_key(|&&i| {
+                    let a = &pool.affixes[i];
+                    (a.desecrated, a.tier)
+                }) else {
+                    continue;
+                };
+                let groupes_src: BTreeSet<GroupId> =
+                    sources.iter().map(|&i| pool.affixes[i].group).collect();
+                let mut zone = BTreeSet::new();
+                for l in &d.flux {
+                    for &e in f.depuis {
+                        if let Some(i) = l[e].as_deref().and_then(indice) {
+                            zone.insert(pool.affixes[i].group);
+                        }
+                    }
+                }
+                for l in &lignes {
+                    if let Some(i) = l[f.vers].as_deref().and_then(indice) {
+                        zone.insert(pool.affixes[i].group);
+                    }
+                }
+                let zone: Vec<GroupId> = zone.difference(&groupes_src).copied().collect();
+                if zone
+                    .iter()
+                    .chain(&groupes_src)
+                    .any(|g| goal.group_index(*g).is_some_and(|j| j != k))
+                {
+                    continue;
+                }
+                let a = &pool.affixes[premier];
+                let mut voulus = demande.voulus.clone();
+                voulus[k] = WantedAffix {
+                    group: a.group,
+                    family: a.family_id,
+                    max_tier: a.tier,
+                };
+                out.push(VarianteFlux {
+                    k,
+                    flux: f,
+                    depuis: src,
+                    voulus,
+                    acceptes: sources,
+                    zone,
+                    prix,
+                    texte: format!(
+                        "{} : la résistance {} devient résistance {}",
+                        f.nom,
+                        article(ELEMENTS[src]),
+                        article(ELEMENTS[f.vers])
+                    ),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// « au feu », « au froid », « à la foudre », « au chaos ».
+fn article(element: &str) -> String {
+    if element == "foudre" {
+        format!("à la {element}")
+    } else {
+        format!("au {element}")
+    }
+}
+
+/// [`planifier_avec`] pour l'objectif de la demande, ou pour celui d'une variante à Flux.
+fn planifier_variante(
+    demande: &DemandePlan,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+    essais_max: u64,
+    variante: Option<&VarianteFlux>,
+) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
     let (d, pb) = pool(&demande.base_id, demande.ilvl)?;
     let ilvl = u8::try_from(demande.ilvl).map_err(|_| ErreurAtelier::Niveau(demande.ilvl))?;
     let pool = Arc::new(pb.pool.clone());
-    let goal = Arc::new(Goal::new(&pool, &demande.voulus).map_err(ErreurAtelier::Objectif)?);
+    let voulus = variante.map_or(&demande.voulus, |v| &v.voulus);
+    let mut goal = Goal::new(&pool, voulus).map_err(ErreurAtelier::Objectif)?;
+    if let Some(v) = variante {
+        goal.refuser_tout(v.k);
+        for &i in &v.acceptes {
+            goal.accepter(&pool, v.k, i);
+        }
+        for &g in &v.zone {
+            goal.ajouter_zone(v.k, g);
+        }
+    }
+    let goal = Arc::new(goal);
 
     let actives = actives(&demande.exclues, &table.prix);
     let mut acts =
@@ -902,6 +1089,20 @@ pub fn planifier_avec(
         &demande.exclues,
     ));
     acts.extend(abandon);
+    if variante.is_some() {
+        // le Flux vient en dernier : objet ni corrompu, ni au mod de départ fracturé (le jeu ne le
+        // change pas), donc ni fracture, ni marquage, ni pari de corruption en route
+        acts.retain(|a| match &a.kind {
+            ActionKind::Currency(c) => !matches!(
+                c.kind,
+                CurrencyKind::Fracture
+                    | CurrencyKind::Forgemark
+                    | CurrencyKind::Vaal
+                    | CurrencyKind::VaalCorruption
+            ),
+            ActionKind::Abandon => true,
+        });
+    }
     if pool.magique_seulement {
         // flacon ou charme : seules les monnaies d'un objet Magique servent
         acts.retain(|a| match &a.kind {
@@ -913,8 +1114,7 @@ pub fn planifier_avec(
         });
     }
     let (prix_base, revente) = table.base();
-    let goal_items: Vec<GoalItem> = demande
-        .voulus
+    let goal_items: Vec<GoalItem> = voulus
         .iter()
         .map(|w| {
             let meilleur = pool
@@ -937,6 +1137,11 @@ pub fn planifier_avec(
     let (depart, objet_mc, mods_depart) = match demande.texte_depart() {
         Some(texte) => {
             let (etat, item, mods) = self::depart(demande, texte, &model, &pb.sans_poids)?;
+            if variante.is_some_and(|v| etat.frac as usize == v.k + 1) {
+                return Err(ErreurAtelier::ObjetDepart(
+                    "mod de départ fracturé : un Flux ne le change pas".into(),
+                ));
+            }
             (etat, item, Some(mods))
         }
         None => (
@@ -984,6 +1189,9 @@ pub fn planifier_avec(
             |_, _| true,
         )
     });
+    if let Some(v) = variante {
+        ajouter_flux(&mut plan, v);
+    }
 
     // Prix réellement utilisés par le plan (achats moyens), avec leur source.
     let mut utilises: BTreeSet<&str> = BTreeSet::new();
@@ -1027,8 +1235,38 @@ pub fn planifier_avec(
         model,
         sol,
         sans_poids: pb.sans_poids,
+        finition: resultat.plan.flux.clone(),
     };
     Ok((resultat, actif))
+}
+
+/// Le Flux, appliqué une fois sur l'objet réussi : son prix s'ajoute au coût espéré, aux achats et à
+/// chaque essai de la vérification.
+fn ajouter_flux(plan: &mut CraftPlan, v: &VarianteFlux) {
+    plan.expected_cost += v.prix;
+    plan.shopping.push(ShoppingLine {
+        id: v.flux.id.to_string(),
+        label: format!("{}, à la fin", v.flux.nom),
+        expected_count: 1.0,
+        unit_cost: v.prix,
+        expected_cost: v.prix,
+    });
+    if let Some(mc) = plan.mc.as_mut() {
+        mc.mean_cost += v.prix;
+        mc.ci95_mean = (mc.ci95_mean.0 + v.prix, mc.ci95_mean.1 + v.prix);
+        mc.median_cost += v.prix;
+        mc.p90_cost += v.prix;
+        mc.p99_cost += v.prix;
+        mc.cost_quantiles.iter_mut().for_each(|q| *q += v.prix);
+    }
+    plan.flux = Some(FluxStep {
+        id: v.flux.id.to_string(),
+        name: v.flux.nom.to_string(),
+        from: ELEMENTS[v.depuis].to_string(),
+        to: ELEMENTS[v.flux.vers].to_string(),
+        text: v.texte.clone(),
+        cost: v.prix,
+    });
 }
 
 #[cfg(test)]
@@ -1048,8 +1286,12 @@ mod tests {
         assert!(!b.iter().any(|b| ecartee(&b.nom)));
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
         // 35 + Vaal Orb et Omen of Corruption + 8 Omens de Désécration (Putrefaction comprise) et
-        // Omen of Light + 11 os (Altered Collarbone compris) + 14 matières de marquage (1.0)
-        assert_eq!(catalogue().len(), 35 + 2 + 8 + 11 + 14 + d.essences.len());
+        // Omen of Light + 11 os (Altered Collarbone compris) + 14 matières de marquage et 4 Fluxes (1.0)
+        assert_eq!(
+            catalogue().len(),
+            35 + 2 + 8 + 11 + 14 + 4 + d.essences.len()
+        );
+        assert_eq!(d.flux.len(), 15);
         assert!(d.essences.len() > 90);
         assert_eq!(d.essences.iter().filter(|e| e.genre == "alloy").count(), 13);
         // chaque mod garanti est dans les tables embarquées
@@ -1392,6 +1634,45 @@ mod tests {
         );
         let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
         assert!(achats.contains(&"altered_collarbone"), "{achats:?}");
+    }
+
+    /// Anneau : la résistance au chaos est rare ; une résistance élémentaire puis un Void Flux revient
+    /// moins cher. Le prix du Flux est compté une fois, et la vérification sur le moteur exact suit.
+    #[test]
+    fn plan_avec_void_flux() {
+        let direct = plan_ids(
+            "Metadata/Items/Rings/FourRing3",
+            82,
+            &["ChaosResist1", "IncreasedLife1"],
+            &[],
+        );
+        assert!(direct.plan.flux.is_none());
+        let r = plan_ids(
+            "Metadata/Items/Rings/FourRing3",
+            82,
+            &["ChaosResist1", "IncreasedLife1"],
+            &[("void_flux", 1.0)],
+        );
+        let flux = r.plan.flux.as_ref().expect("plan avec Void Flux");
+        assert_eq!(flux.id, "void_flux");
+        eprintln!(
+            "direct {:.2}, {} {:.2}",
+            direct.plan.expected_cost, flux.text, r.plan.expected_cost
+        );
+        assert!(r.plan.expected_cost < direct.plan.expected_cost);
+        let ligne = r
+            .plan
+            .shopping
+            .iter()
+            .find(|l| l.id == "void_flux")
+            .unwrap();
+        assert_eq!(ligne.expected_count, 1.0);
+        // l'objectif du solveur porte la résistance de départ
+        assert!(
+            !r.plan.goal[0].label.contains("Chaos"),
+            "{}",
+            r.plan.goal[0].label
+        );
     }
 
     /// Amulette : un mod « Conquerors » ne sort que d'un Bloodvial (Bloodmark puis Reforge), ici avec la vie.

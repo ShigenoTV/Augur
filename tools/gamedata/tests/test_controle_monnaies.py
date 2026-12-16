@@ -40,7 +40,7 @@ def test_table_sources_lue_dans_ninja_rs() -> None:
     assert ("exalt", "exalted") in sources["Currency"]
     assert ("gnawed_jawbone", "gnawed-jawbone") in sources["Abyss"]
     assert ("crimson_iron", "crimson-iron") in sources[""]  # échange officiel seulement
-    assert sum(len(v) for v in sources.values()) == 69  # taille de `SOURCES`
+    assert sum(len(v) for v in sources.values()) == 73  # taille de `SOURCES`
 
 
 def test_essences_lues_dans_forge() -> None:
@@ -58,8 +58,8 @@ def test_monnaie_sans_cote_et_cote_nulle() -> None:
     res = cm.controler(pages, SOURCES, ESSENCES, {})
     assert res["sans_cote"] == [("Currency", "chaos", "chaos"), ("Ritual", "omen_liege", "omen-of-the-liege")]
     assert res["essences_sans_cote"] == []
-    assert res["pages_vides"] == ["Abyss"]
-    assert cm.nb_points(res) == 3
+    assert res["pages_vides"] == ["Abyss", "Expedition"]
+    assert cm.nb_points(res) == 4
 
 
 def test_sans_cote_connus_ranges_a_part() -> None:

@@ -12,7 +12,7 @@ use super::donnees::SansPoids;
 use super::enchainement::{Enchainement, Repere};
 use super::moteur::{AffixIdx, AffixPool, ItemState, Mod, Rarity, Slot};
 use super::objectif::{Class, Goal};
-use super::solveur::{Advice, MacroState, Model, Solution, advise};
+use super::solveur::{Advice, FluxStep, MacroState, Model, Solution, advise};
 use crate::parser::{Affixe, GenreMod, ModObjet, Objet, Rarete};
 use serde::Serialize;
 
@@ -28,6 +28,8 @@ pub struct PlanActif {
     pub sol: Solution,
     /// Mods éligibles sur la base mais sans poids mesuré (hors du pool du modèle).
     pub sans_poids: Vec<SansPoids>,
+    /// Dernière étape hors du solveur, une fois son objectif atteint (Flux de la 1.0).
+    pub finition: Option<FluxStep>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -79,6 +81,14 @@ pub struct ConseilForge {
     pub conseil: Advice,
     /// Bilan de l'essai depuis la copie précédente (rempli par l'appli, qui garde la série).
     pub enchainement: Option<Enchainement>,
+    /// Dernière étape une fois `conseil.goal_reached` : le Flux qui convertit le mod crafté sous un
+    /// autre élément. Absente : l'objet est fini.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finition: Option<FluxStep>,
+    /// L'objet porte, en plus du mod à convertir, un autre mod que le Flux sait convertir (compté « tier
+    /// trop bas ») : le Flux tirera l'un des deux au hasard.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flux_au_hasard: bool,
 }
 
 impl ConseilForge {
@@ -343,9 +353,23 @@ pub fn conseiller(actif: &PlanActif, objet: &Objet) -> Result<ConseilForge, Erre
         actif.ilvl,
         objet,
     )?;
-    let etat = etat(&actif.model, &lu).ok_or(ErreurSuivi::HorsPlan)?;
+    let mut etat = etat(&actif.model, &lu).ok_or(ErreurSuivi::HorsPlan)?;
+    // Plan à Flux : un autre mod que le Flux convertirait (zone du voulu converti) à côté du bon mod.
+    // Le solveur ne connaît pas cet état : le mod compte comme mauvais mod de son côté.
+    let mut deux_convertibles = false;
+    if actif.finition.is_some() && etat.held & etat.blocked != 0 {
+        etat.blocked &= !etat.held;
+        for m in lu.mods.iter().filter(|m| m.tier_trop_bas) {
+            match m.slot {
+                Slot::Prefix => etat.bad_p += 1,
+                Slot::Suffix => etat.bad_s += 1,
+            }
+        }
+        deux_convertibles = true;
+    }
     let conseil =
         advise(&actif.model, &actif.sol, &etat, &actif.labels).ok_or(ErreurSuivi::HorsPlan)?;
+    let flux_au_hasard = deux_convertibles && conseil.goal_reached;
     Ok(ConseilForge {
         base_nom: actif.base_nom.clone(),
         labels: actif.labels.clone(),
@@ -355,6 +379,8 @@ pub fn conseiller(actif: &PlanActif, objet: &Objet) -> Result<ConseilForge, Erre
         ilvl_plan: actif.ilvl,
         conseil,
         enchainement: None,
+        finition: actif.finition.clone(),
+        flux_au_hasard,
     })
 }
 
