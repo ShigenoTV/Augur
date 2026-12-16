@@ -725,6 +725,20 @@ def temps_attaque_pob(chemins: list[Path] | None) -> dict:
     return out
 
 
+def recharge_sans_limite_pob(chemins: list[Path] | None) -> set[str]:
+    """Compétences dont le temps de recharge ne limite pas la cadence (`flag("CooldownDoesNotLimitSkillSpeed")`
+    de Path of Building, Data/Skills/*.lua ; 1.0 : Flame Breath du Wyvern, canalisé)."""
+    out = set()
+    for chemin in chemins or []:
+        if not chemin.exists():
+            continue
+        texte = chemin.read_text(encoding="utf-8")
+        for bloc in re.split(r'^skills\["', texte, flags=re.M)[1:]:
+            if 'flag("CooldownDoesNotLimitSkillSpeed")' in bloc:
+                out.add(bloc.split('"', 1)[0])
+    return out
+
+
 def armes(bases: dict, mods: dict | None = None, rechargements: dict | None = None) -> dict:
     """Bases d'armes : dégâts de base par type, temps d'attaque, critique."""
     out = {}
@@ -843,6 +857,9 @@ def main(argv: list[str] | None = None) -> int:
         for sid, t in temps_attaque_pob(a.pob_competences).items():
             if sid in calculees and calculees[sid].get("genre") == "attaque":
                 calculees[sid]["temps_attaque_additionnel"] = t
+        for sid in recharge_sans_limite_pob(a.pob_competences):
+            if sid in calculees:
+                calculees[sid].pop("temps_recharge", None)
         gemmes = {
             "actives": calculees,
             "supports": supports(skills),

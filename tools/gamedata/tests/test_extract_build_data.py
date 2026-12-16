@@ -408,3 +408,15 @@ def test_temps_attaque_pob(tmp_path):
         "BoneshatterPlayer": 0.45
     }
     assert eb.temps_attaque_pob(None) == {}
+
+
+def test_recharge_sans_limite_pob(tmp_path):
+    lua = tmp_path / "act_str.lua"
+    lua.write_text(
+        'skills["WyvernFlameBreathPlayer"] = {\n\t\t\tbaseMods = {\n'
+        '\t\t\t\tflag("CooldownDoesNotLimitSkillSpeed"),\n\t\t\t},\n}\n'
+        'skills["CleavePlayer"] = {\n\tlevels = {\n\t\t[1] = { baseMultiplier = 1, },\n\t},\n}\n',
+        encoding="utf-8",
+    )
+    assert eb.recharge_sans_limite_pob([lua, tmp_path / "absent.lua"]) == {"WyvernFlameBreathPlayer"}
+    assert eb.recharge_sans_limite_pob(None) == set()
