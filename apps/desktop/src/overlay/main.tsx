@@ -127,17 +127,7 @@ function Overlay() {
       .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
   };
   // Cote trade (Alt+D) : une recherche à la fois, résultats ouvrables dans le navigateur.
-  const [trade, setTrade] = useState<{
-    url: string;
-    total: number;
-    ignored: number;
-    widened: TradePriceCheck["widened"];
-    minMods: number;
-    totalMods: number;
-    listings: TradeListing[];
-    sellFast: number | null;
-    staleExcluded: number;
-  } | null>(null);
+  const [trade, setTrade] = useState<TradeInfo | null>(null);
   const tradeBusy = useRef(false);
   const [tradeRunning, setTradeRunning] = useState(false);
   // Mods de l'objet à cocher pour la cote (comme Exiled Exchange 2) : la liste
@@ -500,8 +490,6 @@ function Overlay() {
           <span className="mt-1 h-0.5 w-8 rounded-full bg-ink-600 group-hover:bg-accent" aria-hidden />
         </div>
       )}
-      <div className="flex items-start gap-1.5">
-      <div>
       {measuring && !poe1 && (view.status !== "hidden" || forge) && (
         <p className="mb-1 flex items-center gap-1.5 text-[11px] text-text-subtle">
           <span className="inline-block size-1.5 rounded-full bg-signal-loss" aria-hidden />
@@ -529,6 +517,8 @@ function Overlay() {
       ) : forge ? (
         <ForgeTipPanel view={forge} pied={pin} fermer={hotkeys.close} onClose={() => (isTauri() ? void commands.hideOverlay() : undefined)} />
       ) : (
+        // Un seul bloc (demande de Max du 16/12/2026) : objet, prix, lien vers le trade,
+        // annonces et message sous le prix ; mods cherchés en colonne de droite ; pied commun.
         <CopilotOverlay
           state={view}
           hotkeys={hotkeys}
@@ -537,17 +527,91 @@ function Overlay() {
           compact={affichage.compact}
           footerExtra={pin}
           onPriceCheck={() => priceCheck()}
+          details={
+            (trade || search || (view.status === "ready" && view.priceOnly && tradable(view.item) && !affichage.compact)) && (
+              <CoteDetails
+                trade={trade}
+                view={view}
+                compact={affichage.compact}
+                search={search}
+                onCopyWhisper={(w) =>
+                  void commands
+                    .copyWhisper(w)
+                    .then(() => setSearch({ ok: true, text: t("Message copié : colle-le dans le chat du jeu (Entrée, Ctrl+V).") }))
+                    .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }))
+                }
+              />
+            )
+          }
+          aside={
+            trade && tradeMods && tradeMods.length > 0 ? (
+              <TradeModsPanel
+                mods={tradeMods}
+                base={tradeBase}
+                busy={tradeRunning}
+                hotkey={hotkeys.priceCheck}
+                onChange={changeTradeMods}
+                onAnyBase={changeTradeAnyBase}
+                onRun={() => priceCheck(true)}
+                sellers={vendeurs}
+                onSellers={changeVendeurs}
+              />
+            ) : undefined
+          }
         />
       )}
-      <div style={{ zoom: "var(--augur-scale)" }}>
-      {target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden") && (
-        <TargetLine target={target} onSearch={() => openTargetSearch(target.slot)} />
-      )}
-      {trade && !forge && !forgePoe1 && !poe1 && view.status !== "hidden" && (
+      {(target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden")) || (search && poe1 && !forgePoe1) ? (
+        <div style={{ zoom: "var(--augur-scale)" }}>
+          {target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden") && (
+            <TargetLine target={target} onSearch={() => openTargetSearch(target.slot)} />
+          )}
+          {search && poe1 && !forgePoe1 && (
+            <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Dernière cote trade (Alt+D) affichée. */
+type TradeInfo = {
+  url: string;
+  total: number;
+  ignored: number;
+  widened: TradePriceCheck["widened"];
+  minMods: number;
+  totalMods: number;
+  listings: TradeListing[];
+  sellFast: number | null;
+  staleExcluded: number;
+};
+
+/**
+ * Sous le prix, dans le bloc de l'overlay : lien vers les annonces du trade, détail de la
+ * cote seule (annonces les moins chères, vendre vite, implicites) et message du dernier geste.
+ */
+function CoteDetails({
+  trade,
+  view,
+  compact,
+  search,
+  onCopyWhisper,
+}: {
+  trade: TradeInfo | null;
+  view: CopilotView;
+  compact: boolean;
+  search: { ok: boolean; text: string } | null;
+  onCopyWhisper: (whisper: string) => void;
+}) {
+  const detail = view.status === "ready" && view.priceOnly && tradable(view.item) && !compact;
+  return (
+    <div className="mt-2 space-y-2">
+      {trade && (
         <button
           type="button"
           onClick={() => void commands.openTradeListings(trade.url).catch(() => undefined)}
-          className="mt-1 block max-w-[360px] text-left text-[11px] text-text-subtle hover:text-text-muted"
+          className="block text-left text-[11px] text-text-subtle hover:text-text-muted"
         >
           {tn(trade.total, "{n} annonce comparable en ligne : voir sur le trade", "{n} annonces comparables en ligne : voir sur le trade")}
           {trade.ignored > 0 && ` (${tn(trade.ignored, "{n} mod non cherché", "{n} mods non cherchés")})`}
@@ -557,43 +621,17 @@ function Overlay() {
             ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
       )}
-      {/* Cote seule (Alt+D sans Ctrl+C) : annonces lues et mods de l'objet. */}
-      {view.status === "ready" && view.priceOnly && tradable(view.item) && !forge && !forgePoe1 && !poe1 && !affichage.compact && (
+      {detail && view.status === "ready" && (
         <QuickPriceDetails
           item={view.item}
           listings={trade?.listings ?? null}
           sellFast={trade?.sellFast}
           currency={view.price?.currency}
           staleExcluded={trade?.staleExcluded}
-          onCopyWhisper={(w) =>
-            void commands
-              .copyWhisper(w)
-              .then(() => setSearch({ ok: true, text: t("Message copié : colle-le dans le chat du jeu (Entrée, Ctrl+V).") }))
-              .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }))
-          }
+          onCopyWhisper={onCopyWhisper}
         />
       )}
-      {search && !forge && !forgePoe1 && (
-        <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>
-      )}
-      </div>
-      </div>
-      {trade && tradeMods && tradeMods.length > 0 && !forge && !forgePoe1 && !poe1 && view.status !== "hidden" && (
-        <div style={{ zoom: "var(--augur-scale)" }}>
-          <TradeModsPanel
-            mods={tradeMods}
-            base={tradeBase}
-            busy={tradeRunning}
-            hotkey={hotkeys.priceCheck}
-            onChange={changeTradeMods}
-            onAnyBase={changeTradeAnyBase}
-            onRun={() => priceCheck(true)}
-            sellers={vendeurs}
-            onSellers={changeVendeurs}
-          />
-        </div>
-      )}
-      </div>
+      {search && <p className={`text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>}
     </div>
   );
 }
