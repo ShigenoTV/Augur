@@ -44,7 +44,7 @@ export function QuickPriceDetails({
   const lignes = (listings ?? []).slice(0, ANNONCES_AFFICHEES);
   const autres = modsHorsRecherche(item);
   return (
-    <div className="augur-panel mt-1 w-[480px] p-3 text-xs">
+    <div className="text-xs">
       {sellFast != null && currency && (
         <p className="mb-2 text-text-muted">
           {t("Pour vendre vite : {prix}", { prix: formatPrice(sellFast, currency) })}

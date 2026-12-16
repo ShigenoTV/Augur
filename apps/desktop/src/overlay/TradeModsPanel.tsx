@@ -18,7 +18,7 @@ function Case({ checked }: { checked: boolean }) {
 }
 
 /**
- * À droite de l'overlay, après une cote Alt+D : les mods de l'objet à cocher pour la recherche de
+ * Colonne de droite de l'overlay (même bloc que le prix), après une cote Alt+D : les mods de l'objet à cocher pour la recherche de
  * trade (résistances, attributs, vie, mana et vitesse cherchés en totaux, comme Exiled Exchange 2),
  * leur valeur ajustable (− / +, ou molette), la base ou toutes les bases, et la relance de la cote.
  * Tout se fait à la souris.
@@ -53,7 +53,7 @@ export function TradeModsPanel({
     set(i, { value: stepValue(v, sens), enabled: true });
   };
   return (
-    <div className="w-[350px] rounded-panel border border-ink-700 bg-ink-900 px-3 py-2 text-[12px]">
+    <div className="text-[12px]">
       <p className="mb-1 font-semibold text-text-muted">{t("Mods cherchés : {n} sur {total}", { n: enabled, total: searchable })}</p>
       {base && (
         <button

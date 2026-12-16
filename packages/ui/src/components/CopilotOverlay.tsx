@@ -29,6 +29,13 @@ export interface CopilotOverlayProps {
   footerExtra?: React.ReactNode;
   /** Cote trade de l'unique ou du rare affiché (sur raccourci). */
   onPriceCheck?: () => void;
+  /**
+   * Sous le prix, dans le même bloc : le détail de la cote (lien vers le trade,
+   * annonces les moins chères, messages). La colonne principale s'élargit.
+   */
+  details?: React.ReactNode;
+  /** Colonne de droite du même bloc (mods cherchés de la cote Alt+D). */
+  aside?: React.ReactNode;
   className?: string;
 }
 
@@ -41,17 +48,43 @@ function tradable(state: CopilotView): boolean {
   return r === "unique" || r === "rare" || r === "magic" || r === "normal";
 }
 
-function Shell({ children, compact, className }: { children: React.ReactNode; compact?: boolean; className?: string }) {
+function Shell({
+  children,
+  footer,
+  compact,
+  wide,
+  aside,
+  className,
+}: {
+  children: React.ReactNode;
+  footer: React.ReactNode;
+  compact?: boolean;
+  wide?: boolean;
+  aside?: React.ReactNode;
+  className?: string;
+}) {
+  // Un seul bloc : la colonne de l'objet (prix, annonces) et, à droite, les mods
+  // cherchés, avec un pied commun. Se déplace et s'épingle d'un tenant.
+  const largeur = wide ? "w-[480px]" : compact ? "w-[280px]" : "w-[360px]";
   return (
     <div
       className={cx(
         "augur-panel text-text-primary motion-safe:animate-[augur-enter_120ms_var(--ease-out-quick)]",
-        compact ? "w-[280px] p-2.5" : "w-[360px] p-3.5",
+        compact ? "p-2.5" : "p-3.5",
+        !aside && largeur,
         className,
       )}
       style={{ zoom: "var(--augur-scale)" }}
     >
-      {children}
+      {aside ? (
+        <div className="flex items-stretch gap-3">
+          <div className={cx("shrink-0", largeur)}>{children}</div>
+          <div className="w-[340px] shrink-0 border-l border-ink-700 pl-3">{aside}</div>
+        </div>
+      ) : (
+        children
+      )}
+      {footer}
     </div>
   );
 }
@@ -71,6 +104,8 @@ export function CopilotOverlay({
   compact: compactSetting = false,
   footerExtra,
   onPriceCheck,
+  details,
+  aside,
   className,
 }: CopilotOverlayProps) {
   const [showMods, setShowMods] = useState(false);
@@ -81,11 +116,6 @@ export function CopilotOverlay({
 
   if (state.status === "hidden") return null;
   const compact = compactSetting && !expanded;
-  const sh = (children: React.ReactNode) => (
-    <Shell compact={compact} className={className}>
-      {children}
-    </Shell>
-  );
   const coter = onPriceCheck && hotkeys.priceCheck && tradable(state) ? hotkeys.priceCheck : undefined;
 
   const footer = (
@@ -131,6 +161,12 @@ export function CopilotOverlay({
       {footerExtra}
     </footer>
   );
+  const sh = (children: React.ReactNode) => (
+    <Shell compact={compact} wide={!!details && !compact && state.status === "ready" && state.priceOnly === true} aside={aside} footer={footer} className={className}>
+      {children}
+      {details}
+    </Shell>
+  );
   const divider = <div className={cx("augur-divider", compact ? "my-2" : "my-3")} />;
 
   switch (state.status) {
@@ -145,7 +181,6 @@ export function CopilotOverlay({
             <Shimmer className="mt-3 block h-4 w-full" />
             <Shimmer className="mt-1.5 block h-4 w-full" />
           </div>
-          {footer}
         </>,
       );
 
@@ -162,7 +197,6 @@ export function CopilotOverlay({
           <StatePanel icon="user" title={t("Aucun personnage importé")} variant="info">
             {t("Importe ton personnage depuis la fenêtre Augur (code Path of Building) pour voir le gain de DPS et d'EHP.")}
           </StatePanel>
-          {footer}
         </>,
       );
 
@@ -173,7 +207,6 @@ export function CopilotOverlay({
             {t(state.error.message)}
             <p className="mt-1 text-2xs text-text-subtle">{t("Code : {code}", { code: state.error.code })}</p>
           </StatePanel>
-          {footer}
         </>,
       );
 
@@ -183,7 +216,6 @@ export function CopilotOverlay({
           <StatePanel icon="pause" title={t("Copilot en pause")} variant="neutral">
             {t(state.reason)}
           </StatePanel>
-          {footer}
         </>,
       );
 
@@ -196,7 +228,6 @@ export function CopilotOverlay({
             <div className="mt-2">
               <PriceTag pricing={pricing} price={price} rateLimit={rateLimit} note={priceNote} prominent now={now} />
             </div>
-            {footer}
           </>,
         );
       }
@@ -253,7 +284,6 @@ export function CopilotOverlay({
             </div>
           )}
 
-          {footer}
         </>,
       );
     }

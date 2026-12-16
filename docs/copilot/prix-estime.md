@@ -75,7 +75,7 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   catégorie) et ses mods explicites à au moins 80 %, rareté magique. Un rare ou un unique non
   identifié : sa base, rareté et niveau d'objet (sauf unique), filtre « non identifié ».
 - Mods choisis par le joueur (demande de Max du 13/12/2026, comme Exiled Exchange 2) : après une
-  cote, un panneau à droite de l'overlay liste les mods explicites de l'objet (fracturés et
+  cote, la colonne de droite de l'overlay liste les mods explicites de l'objet (fracturés et
   désacralisés compris). Chaque mod se coche ou se décoche, et sa valeur demandée (80 % de celle de
   l'objet par défaut) s'ajuste avec − / + ou la molette : tout à la souris, car l'overlay ne prend
   jamais le focus clavier au jeu. Une case « Toutes les bases » cherche la catégorie (« toutes les
@@ -122,6 +122,10 @@ Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'o
   personne, compte du vendeur), puis les implicites, enchantements et runes (les explicites sont
   déjà dans le panneau des mods). Masqué en overlay compact. Code : `cote::annonces_detail`,
   `cote::prix_retenus`, `cote::prix_vente_rapide`, `overlay/QuickPriceDetails.tsx`.
+- Un seul bloc (demande de Max du 16/12) : objet, prix, lien vers le trade et annonces dans la
+  colonne de gauche, mods cherchés dans la colonne de droite, pied commun (Échap, Alt+D,
+  épinglage). L'overlay se déplace, s'épingle et s'ajuste d'un tenant (`CopilotOverlay`, props
+  `details` et `aside`).
 - Annonces anciennes : un échange en personne en ligne depuis plus de 24 h est grisé et écarté
   du prix s'il reste au moins 3 annonces récentes. Une vente Instant Buyout n'est jamais grisée
   (toujours achetable, remarque de Max).

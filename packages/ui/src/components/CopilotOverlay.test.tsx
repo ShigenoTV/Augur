@@ -124,4 +124,25 @@ describe("CopilotOverlay", () => {
     render(<CopilotOverlay state={{ ...s, pricing: "unpriced" }} now={NOW} />);
     expect(screen.getByText(/Pas de cote automatique/)).toBeTruthy();
   });
+
+  it("réunit prix, annonces et mods cherchés dans un seul bloc (cote seule)", () => {
+    const s = overlayStates.find((o) => o.id === "quick-price")!.state;
+    const { container } = render(
+      <CopilotOverlay
+        state={s}
+        now={NOW}
+        details={<p>annonces</p>}
+        aside={<p>mods cherchés</p>}
+        footerExtra={<span>épinglé</span>}
+      />,
+    );
+    const bloc = container.firstElementChild!;
+    expect(container.children).toHaveLength(1);
+    expect(bloc.className).toContain("augur-panel");
+    expect(bloc.textContent).toContain("annonces");
+    expect(bloc.textContent).toContain("mods cherchés");
+    // Pied commun : après les deux colonnes.
+    expect(bloc.lastElementChild!.tagName).toBe("FOOTER");
+    expect(bloc.lastElementChild!.textContent).toContain("épinglé");
+  });
 });
