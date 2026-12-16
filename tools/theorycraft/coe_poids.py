@@ -52,8 +52,19 @@ def lire_js(chemin: Path):
     return json.loads(texte.rstrip(";"))
 
 
+# 1.0 : Craft of Exile sépare les boucliers en trois classes ; poe2db et Augur gardent les pages
+# `Shields_<attributs>` (Tower Shield = force, Crest Shield = force/intelligence, Targe = force/dextérité).
+BOUCLIERS = {
+    "Tower Shields": "Shields_str",
+    "Crest Shields": "Shields_str_int",
+    "Targes": "Shields_str_dex",
+}
+
+
 def page_de(classe: str) -> str | None:
     """Nom de page poe2db d'une classe Craft of Exile ; `None` si elle n'en a pas."""
+    if classe in BOUCLIERS:
+        return BOUCLIERS[classe]
     if "(" in classe:
         nom, attrs = classe[:-1].split(" (")
         if nom not in ARMURES or attrs == "BASE":

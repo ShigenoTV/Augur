@@ -112,3 +112,33 @@ def test_mods_de_desecration_des_liches():
     assert sorted(gardes) == ["A", "AbyssModRingUlamanFoo"]
     assert gardes["AbyssModRingUlamanFoo"]["tags"] == ["ulaman_mod", "unveiled_mod"]
     assert "tags" not in gardes["A"]
+
+
+def test_liche_des_mods_abyssaux_sans_etiquette():
+    # RePoE 1.0.0.4 : mods abyssaux ajoutés à la 1.0 sans étiquette implicite de liche
+    par_nom = {
+        **_mod("AbyssModDaggerKurgalSuffixShadeLimit", domaine="desecrated"),
+        "nom": "of Kurgal",
+        "tags": [],
+        "spawn": [{"tag": "dagger", "weight": 1}, {"tag": "default", "weight": 0}],
+    }
+    par_tirage = {
+        **_mod("AbyssModTrapFoo", domaine="desecrated"),
+        "nom": "Foo",
+        "tags": [],
+        "spawn": [{"tag": "trap", "weight": 1}, {"tag": "amanamu_mod", "weight": 1}],
+    }
+    implicite = {
+        **_mod("AbyssModMaceBar", domaine="desecrated"),
+        "nom": "Amanamu's",
+        "tags": ["amanamu_mod"],
+        "spawn": [{"tag": "mace", "weight": 1}, {"tag": "ulaman_mod", "weight": 1}],
+    }
+    mods = {"schema": 1, "mods": [par_nom, par_tirage, implicite]}
+    d = fd.construire(mods, {"schema": 1, "bases": []}, {"pages": {}}, {"version_repoe": "x"})
+    gardes = {m["id"]: m["tags"] for m in d["mods"]["mods"]}
+    assert gardes == {
+        "AbyssModDaggerKurgalSuffixShadeLimit": ["kurgal_mod"],
+        "AbyssModTrapFoo": ["amanamu_mod"],
+        "AbyssModMaceBar": ["amanamu_mod"],
+    }

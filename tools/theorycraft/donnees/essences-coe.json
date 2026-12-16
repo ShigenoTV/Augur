@@ -1,5 +1,5 @@
 {
- "date_releve": "2026-12-12",
+ "date_releve": "2026-12-16",
  "essences": [
   {
    "cibles": {
@@ -23,46 +23,49 @@
   {
    "cibles": {
     "Bow": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Crossbow": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Dagger": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Flail": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "One Hand Axe": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "One Hand Mace": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "One Hand Sword": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Spear": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Staff": [
      "AlloySpellLevelManaHybrid1"
     ],
+    "Talisman": [
+     "AlloyAccuracyCritChanceHybrid1"
+    ],
     "Two Hand Axe": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Two Hand Mace": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Two Hand Sword": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ],
     "Wand": [
      "AlloySpellLevelManaHybrid1"
     ],
     "Warstaff": [
-     "AlloyAccuracyAttackSpeedHybrid1"
+     "AlloyAccuracyCritChanceHybrid1"
     ]
    },
    "id": "celestial-alloy",
@@ -113,6 +116,12 @@
     ],
     "Spear": [
      "LocalAddedPhysicalDamage5"
+    ],
+    "Talisman": [
+     "LocalAddedPhysicalDamageTwoHand5"
+    ],
+    "TrapTool": [
+     "LocalAddedPhysicalDamageTwoHand5"
     ],
     "Two Hand Axe": [
      "LocalAddedPhysicalDamageTwoHand5"
@@ -171,6 +180,9 @@
      "LocalIncreasedAccuracy5"
     ],
     "Spear": [
+     "LocalIncreasedAccuracy5"
+    ],
+    "Talisman": [
      "LocalIncreasedAccuracy5"
     ],
     "Two Hand Axe": [
@@ -236,6 +248,12 @@
     "Spear": [
      "LocalAddedLightningDamage5"
     ],
+    "Talisman": [
+     "LocalAddedLightningDamageTwoHand5"
+    ],
+    "TrapTool": [
+     "LocalAddedLightningDamageTwoHand5"
+    ],
     "Two Hand Axe": [
      "LocalAddedLightningDamageTwoHand5"
     ],
@@ -279,6 +297,14 @@
      "LocalIncreasedArmourAndEnergyShield4",
      "LocalIncreasedEvasionAndEnergyShield4"
     ],
+    "CrestShield": [
+     "LocalIncreasedPhysicalDamageReductionRatingPercent4",
+     "LocalIncreasedEvasionRatingPercent4",
+     "LocalIncreasedEnergyShieldPercent4",
+     "LocalIncreasedArmourAndEvasion4",
+     "LocalIncreasedArmourAndEnergyShield4",
+     "LocalIncreasedEvasionAndEnergyShield4"
+    ],
     "Focus": [
      "LocalIncreasedPhysicalDamageReductionRatingPercent4",
      "LocalIncreasedEvasionRatingPercent4",
@@ -303,7 +329,7 @@
      "LocalIncreasedArmourAndEnergyShield4",
      "LocalIncreasedEvasionAndEnergyShield4"
     ],
-    "Shield": [
+    "Targe": [
      "LocalIncreasedPhysicalDamageReductionRatingPercent4",
      "LocalIncreasedEvasionRatingPercent4",
      "LocalIncreasedEnergyShieldPercent4",
@@ -342,6 +368,12 @@
     "Spear": [
      "LocalAddedFireDamage5"
     ],
+    "Talisman": [
+     "LocalAddedFireDamageTwoHand5"
+    ],
+    "TrapTool": [
+     "LocalAddedFireDamageTwoHand5"
+    ],
     "Two Hand Axe": [
      "LocalAddedFireDamageTwoHand5"
     ],
@@ -376,6 +408,9 @@
     "Buckler": [
      "LightningResist4"
     ],
+    "CrestShield": [
+     "LightningResist4"
+    ],
     "Focus": [
      "LightningResist4"
     ],
@@ -388,7 +423,7 @@
     "Ring": [
      "LightningResist4"
     ],
-    "Shield": [
+    "Targe": [
      "LightningResist4"
     ]
    },
@@ -421,6 +456,12 @@
     ],
     "Spear": [
      "LocalIncreasedAttackSpeed5"
+    ],
+    "Talisman": [
+     "LocalIncreasedAttackSpeed5"
+    ],
+    "TrapTool": [
+     "LocalIncreasedAttackSpeed3"
     ],
     "Two Hand Axe": [
      "LocalIncreasedAttackSpeed5"
@@ -469,6 +510,9 @@
     "Buckler": [
      "LocalBlockChance2"
     ],
+    "CrestShield": [
+     "LocalBlockChance2"
+    ],
     "Focus": [
      "EnergyShieldRechargeRate5______"
     ],
@@ -484,7 +528,7 @@
     "Ring": [
      "ManaRegeneration5"
     ],
-    "Shield": [
+    "Targe": [
      "LocalBlockChance2"
     ]
    },
@@ -517,6 +561,12 @@
     ],
     "Spear": [
      "LocalAddedColdDamage5"
+    ],
+    "Talisman": [
+     "LocalAddedColdDamageTwoHand5"
+    ],
+    "TrapTool": [
+     "LocalAddedColdDamageTwoHand5"
     ],
     "Two Hand Axe": [
      "LocalAddedColdDamageTwoHand5"
@@ -562,6 +612,9 @@
     "Buckler": [
      "FireResist4"
     ],
+    "CrestShield": [
+     "FireResist4"
+    ],
     "Focus": [
      "FireResist4"
     ],
@@ -574,7 +627,7 @@
     "Ring": [
      "FireResist4"
     ],
-    "Shield": [
+    "Targe": [
      "FireResist4"
     ]
    },
@@ -621,6 +674,9 @@
     "Buckler": [
      "ChaosResist2"
     ],
+    "CrestShield": [
+     "ChaosResist2"
+    ],
     "Focus": [
      "ChaosResist2"
     ],
@@ -633,7 +689,7 @@
     "Ring": [
      "ChaosResist2"
     ],
-    "Shield": [
+    "Targe": [
      "ChaosResist2"
     ]
    },
@@ -644,49 +700,52 @@
   {
    "cibles": {
     "Bow": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Crossbow": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Dagger": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Flail": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Focus": [
      "SpellCriticalStrikeChance3"
     ],
     "One Hand Axe": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "One Hand Mace": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "One Hand Sword": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Spear": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Staff": [
      "SpellCriticalStrikeChanceTwoHand3"
     ],
+    "Talisman": [
+     "LocalIncreasedCriticalStrikeChance3"
+    ],
     "Two Hand Axe": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Two Hand Mace": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Two Hand Sword": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ],
     "Wand": [
      "SpellCriticalStrikeChance3"
     ],
     "Warstaff": [
-     "LocalCriticalStrikeChance3"
+     "LocalIncreasedCriticalStrikeChance3"
     ]
    },
    "id": "essence-of-seeking",
@@ -696,13 +755,13 @@
   {
    "cibles": {
     "Focus": [
-     "SpellDamageOnWeapon4"
+     "MoreSpellDamageOnFocus3"
     ],
     "Staff": [
-     "SpellDamageOnTwoHandWeapon4"
+     "MoreSpellDamageOnTwoHandWeapon4"
     ],
     "Wand": [
-     "SpellDamageOnWeapon4"
+     "MoreSpellDamageOnWeapon4"
     ]
    },
    "id": "essence-of-sorcery",
@@ -726,6 +785,9 @@
     "Buckler": [
      "ColdResist4"
     ],
+    "CrestShield": [
+     "ColdResist4"
+    ],
     "Focus": [
      "ColdResist4"
     ],
@@ -738,7 +800,7 @@
     "Ring": [
      "ColdResist4"
     ],
-    "Shield": [
+    "Targe": [
      "ColdResist4"
     ]
    },
@@ -769,6 +831,10 @@
      "EssenceAbyssSuffix"
     ],
     "Buckler": [
+     "EssenceAbyssPrefix",
+     "EssenceAbyssSuffix"
+    ],
+    "CrestShield": [
      "EssenceAbyssPrefix",
      "EssenceAbyssSuffix"
     ],
@@ -820,15 +886,19 @@
      "EssenceAbyssPrefix",
      "EssenceAbyssSuffix"
     ],
-    "Shield": [
-     "EssenceAbyssPrefix",
-     "EssenceAbyssSuffix"
-    ],
     "Spear": [
      "EssenceAbyssPrefix",
      "EssenceAbyssSuffix"
     ],
     "Staff": [
+     "EssenceAbyssPrefix",
+     "EssenceAbyssSuffix"
+    ],
+    "Talisman": [
+     "EssenceAbyssPrefix",
+     "EssenceAbyssSuffix"
+    ],
+    "Targe": [
      "EssenceAbyssPrefix",
      "EssenceAbyssSuffix"
     ],
@@ -874,6 +944,9 @@
     "Buckler": [
      "IncreasedLife7"
     ],
+    "CrestShield": [
+     "IncreasedLife7"
+    ],
     "Gloves": [
      "IncreasedLife6"
     ],
@@ -883,7 +956,7 @@
     "Ring": [
      "IncreasedLife6"
     ],
-    "Shield": [
+    "Targe": [
      "IncreasedLife7"
     ]
    },
@@ -936,6 +1009,11 @@
      "Dexterity4",
      "Intelligence4"
     ],
+    "CrestShield": [
+     "Strength4",
+     "Dexterity4",
+     "Intelligence4"
+    ],
     "Crossbow": [
      "Strength4",
      "Dexterity4",
@@ -996,17 +1074,22 @@
      "Dexterity4",
      "Intelligence4"
     ],
-    "Shield": [
-     "Strength4",
-     "Dexterity4",
-     "Intelligence4"
-    ],
     "Spear": [
      "Strength4",
      "Dexterity4",
      "Intelligence4"
     ],
     "Staff": [
+     "Strength4",
+     "Dexterity4",
+     "Intelligence4"
+    ],
+    "Talisman": [
+     "Strength4",
+     "Dexterity4",
+     "Intelligence4"
+    ],
+    "Targe": [
      "Strength4",
      "Dexterity4",
      "Intelligence4"
@@ -1111,6 +1194,12 @@
     "Spear": [
      "LocalAddedPhysicalDamage7"
     ],
+    "Talisman": [
+     "LocalAddedPhysicalDamageTwoHand7"
+    ],
+    "TrapTool": [
+     "LocalAddedPhysicalDamageTwoHand7"
+    ],
     "Two Hand Axe": [
      "LocalAddedPhysicalDamageTwoHand7"
     ],
@@ -1186,6 +1275,10 @@
      "LocalIncreasedAccuracy7",
      "IncreasedAccuracy7"
     ],
+    "Talisman": [
+     "LocalIncreasedAccuracy7",
+     "IncreasedAccuracy7"
+    ],
     "Two Hand Axe": [
      "LocalIncreasedAccuracy7",
      "IncreasedAccuracy7"
@@ -1243,6 +1336,12 @@
     "Spear": [
      "LocalAddedLightningDamage7"
     ],
+    "Talisman": [
+     "LocalAddedLightningDamageTwoHand7"
+    ],
+    "TrapTool": [
+     "LocalAddedLightningDamageTwoHand7"
+    ],
     "Two Hand Axe": [
      "LocalAddedLightningDamageTwoHand7"
     ],
@@ -1286,6 +1385,14 @@
      "LocalIncreasedArmourAndEnergyShield5",
      "LocalIncreasedEvasionAndEnergyShield5_"
     ],
+    "CrestShield": [
+     "LocalIncreasedPhysicalDamageReductionRatingPercent5",
+     "LocalIncreasedEvasionRatingPercent5",
+     "LocalIncreasedEnergyShieldPercent5",
+     "LocalIncreasedArmourAndEvasion5",
+     "LocalIncreasedArmourAndEnergyShield5",
+     "LocalIncreasedEvasionAndEnergyShield5_"
+    ],
     "Focus": [
      "LocalIncreasedPhysicalDamageReductionRatingPercent5",
      "LocalIncreasedEvasionRatingPercent5",
@@ -1310,7 +1417,7 @@
      "LocalIncreasedArmourAndEnergyShield5",
      "LocalIncreasedEvasionAndEnergyShield5_"
     ],
-    "Shield": [
+    "Targe": [
      "LocalIncreasedPhysicalDamageReductionRatingPercent5",
      "LocalIncreasedEvasionRatingPercent5",
      "LocalIncreasedEnergyShieldPercent5",
@@ -1349,6 +1456,12 @@
     "Spear": [
      "LocalAddedFireDamage7"
     ],
+    "Talisman": [
+     "LocalAddedFireDamageTwoHand7"
+    ],
+    "TrapTool": [
+     "LocalAddedFireDamageTwoHand7"
+    ],
     "Two Hand Axe": [
      "LocalAddedFireDamageTwoHand7"
     ],
@@ -1383,6 +1496,9 @@
     "Buckler": [
      "LightningResist6"
     ],
+    "CrestShield": [
+     "LightningResist6"
+    ],
     "Focus": [
      "LightningResist6"
     ],
@@ -1395,7 +1511,7 @@
     "Ring": [
      "LightningResist6"
     ],
-    "Shield": [
+    "Targe": [
      "LightningResist6"
     ]
    },
@@ -1428,6 +1544,12 @@
     ],
     "Spear": [
      "LocalIncreasedAttackSpeed7"
+    ],
+    "Talisman": [
+     "LocalIncreasedAttackSpeed7"
+    ],
+    "TrapTool": [
+     "LocalIncreasedAttackSpeed4"
     ],
     "Two Hand Axe": [
      "LocalIncreasedAttackSpeed7"
@@ -1472,6 +1594,12 @@
     "Spear": [
      "LocalAddedColdDamage7"
     ],
+    "Talisman": [
+     "LocalAddedColdDamageTwoHand7"
+    ],
+    "TrapTool": [
+     "LocalAddedColdDamageTwoHand7"
+    ],
     "Two Hand Axe": [
      "LocalAddedColdDamageTwoHand7"
     ],
@@ -1506,6 +1634,9 @@
     "Buckler": [
      "FireResist6"
     ],
+    "CrestShield": [
+     "FireResist6"
+    ],
     "Focus": [
      "FireResist6"
     ],
@@ -1518,7 +1649,7 @@
     "Ring": [
      "FireResist6"
     ],
-    "Shield": [
+    "Targe": [
      "FireResist6"
     ]
    },
@@ -1565,6 +1696,9 @@
     "Buckler": [
      "ChaosResist4"
     ],
+    "CrestShield": [
+     "ChaosResist4"
+    ],
     "Focus": [
      "ChaosResist4"
     ],
@@ -1577,7 +1711,7 @@
     "Ring": [
      "ChaosResist4"
     ],
-    "Shield": [
+    "Targe": [
      "ChaosResist4"
     ]
    },
@@ -1588,49 +1722,52 @@
   {
    "cibles": {
     "Bow": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Crossbow": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Dagger": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Flail": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Focus": [
      "SpellCriticalStrikeChance4"
     ],
     "One Hand Axe": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "One Hand Mace": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "One Hand Sword": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Spear": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Staff": [
      "SpellCriticalStrikeChanceTwoHand4"
     ],
+    "Talisman": [
+     "LocalIncreasedCriticalStrikeChance4"
+    ],
     "Two Hand Axe": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Two Hand Mace": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Two Hand Sword": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ],
     "Wand": [
      "SpellCriticalStrikeChance4"
     ],
     "Warstaff": [
-     "LocalCriticalStrikeChance4"
+     "LocalIncreasedCriticalStrikeChance4"
     ]
    },
    "id": "greater-essence-of-seeking",
@@ -1640,13 +1777,13 @@
   {
    "cibles": {
     "Focus": [
-     "SpellDamageOnWeapon6"
+     "MoreSpellDamageOnFocus4"
     ],
     "Staff": [
-     "SpellDamageOnTwoHandWeapon6"
+     "MoreSpellDamageOnTwoHandWeapon6"
     ],
     "Wand": [
-     "SpellDamageOnWeapon6"
+     "MoreSpellDamageOnWeapon6"
     ]
    },
    "id": "greater-essence-of-sorcery",
@@ -1670,6 +1807,9 @@
     "Buckler": [
      "ColdResist6"
     ],
+    "CrestShield": [
+     "ColdResist6"
+    ],
     "Focus": [
      "ColdResist6"
     ],
@@ -1682,7 +1822,7 @@
     "Ring": [
      "ColdResist6"
     ],
-    "Shield": [
+    "Targe": [
      "ColdResist6"
     ]
    },
@@ -1707,13 +1847,16 @@
     "Buckler": [
      "IncreasedLife8"
     ],
+    "CrestShield": [
+     "IncreasedLife8"
+    ],
     "Gloves": [
      "IncreasedLife7"
     ],
     "Helmet": [
      "IncreasedLife8"
     ],
-    "Shield": [
+    "Targe": [
      "IncreasedLife8"
     ]
    },
@@ -1749,6 +1892,11 @@
      "Intelligence6"
     ],
     "Buckler": [
+     "Strength6",
+     "Dexterity6",
+     "Intelligence6"
+    ],
+    "CrestShield": [
      "Strength6",
      "Dexterity6",
      "Intelligence6"
@@ -1813,17 +1961,22 @@
      "Dexterity6",
      "Intelligence6"
     ],
-    "Shield": [
-     "Strength6",
-     "Dexterity6",
-     "Intelligence6"
-    ],
     "Spear": [
      "Strength6",
      "Dexterity6",
      "Intelligence6"
     ],
     "Staff": [
+     "Strength6",
+     "Dexterity6",
+     "Intelligence6"
+    ],
+    "Talisman": [
+     "Strength6",
+     "Dexterity6",
+     "Intelligence6"
+    ],
+    "Targe": [
      "Strength6",
      "Dexterity6",
      "Intelligence6"
@@ -1909,6 +2062,12 @@
     "Spear": [
      "LocalAddedPhysicalDamage2"
     ],
+    "Talisman": [
+     "LocalAddedPhysicalDamageTwoHand2"
+    ],
+    "TrapTool": [
+     "LocalAddedPhysicalDamageTwoHand2"
+    ],
     "Two Hand Axe": [
      "LocalAddedPhysicalDamageTwoHand2"
     ],
@@ -1968,6 +2127,9 @@
     "Spear": [
      "LocalIncreasedAccuracy3"
     ],
+    "Talisman": [
+     "LocalIncreasedAccuracy3"
+    ],
     "Two Hand Axe": [
      "LocalIncreasedAccuracy3"
     ],
@@ -2021,6 +2183,12 @@
     "Spear": [
      "LocalAddedLightningDamage2"
     ],
+    "Talisman": [
+     "LocalAddedLightningDamageTwoHand2"
+    ],
+    "TrapTool": [
+     "LocalAddedLightningDamageTwoHand2"
+    ],
     "Two Hand Axe": [
      "LocalAddedLightningDamageTwoHand2"
     ],
@@ -2064,6 +2232,14 @@
      "LocalIncreasedArmourAndEnergyShield2",
      "LocalIncreasedEvasionAndEnergyShield2"
     ],
+    "CrestShield": [
+     "LocalIncreasedPhysicalDamageReductionRatingPercent2",
+     "LocalIncreasedEvasionRatingPercent2",
+     "LocalIncreasedEnergyShieldPercent2",
+     "LocalIncreasedArmourAndEvasion2",
+     "LocalIncreasedArmourAndEnergyShield2",
+     "LocalIncreasedEvasionAndEnergyShield2"
+    ],
     "Focus": [
      "LocalIncreasedPhysicalDamageReductionRatingPercent2",
      "LocalIncreasedEvasionRatingPercent2",
@@ -2088,7 +2264,7 @@
      "LocalIncreasedArmourAndEnergyShield2",
      "LocalIncreasedEvasionAndEnergyShield2"
     ],
-    "Shield": [
+    "Targe": [
      "LocalIncreasedPhysicalDamageReductionRatingPercent2",
      "LocalIncreasedEvasionRatingPercent2",
      "LocalIncreasedEnergyShieldPercent2",
@@ -2127,6 +2303,12 @@
     "Spear": [
      "LocalAddedFireDamage2"
     ],
+    "Talisman": [
+     "LocalAddedFireDamageTwoHand2"
+    ],
+    "TrapTool": [
+     "LocalAddedFireDamageTwoHand2"
+    ],
     "Two Hand Axe": [
      "LocalAddedFireDamageTwoHand2"
     ],
@@ -2161,6 +2343,9 @@
     "Buckler": [
      "LightningResist2"
     ],
+    "CrestShield": [
+     "LightningResist2"
+    ],
     "Focus": [
      "LightningResist2"
     ],
@@ -2173,7 +2358,7 @@
     "Ring": [
      "LightningResist2"
     ],
-    "Shield": [
+    "Targe": [
      "LightningResist2"
     ]
    },
@@ -2206,6 +2391,12 @@
     ],
     "Spear": [
      "LocalIncreasedAttackSpeed3"
+    ],
+    "Talisman": [
+     "LocalIncreasedAttackSpeed3"
+    ],
+    "TrapTool": [
+     "LocalIncreasedAttackSpeed2"
     ],
     "Two Hand Axe": [
      "LocalIncreasedAttackSpeed3"
@@ -2250,6 +2441,12 @@
     "Spear": [
      "LocalAddedColdDamage2"
     ],
+    "Talisman": [
+     "LocalAddedColdDamageTwoHand2"
+    ],
+    "TrapTool": [
+     "LocalAddedColdDamageTwoHand2"
+    ],
     "Two Hand Axe": [
      "LocalAddedColdDamageTwoHand2"
     ],
@@ -2284,6 +2481,9 @@
     "Buckler": [
      "FireResist2"
     ],
+    "CrestShield": [
+     "FireResist2"
+    ],
     "Focus": [
      "FireResist2"
     ],
@@ -2296,7 +2496,7 @@
     "Ring": [
      "FireResist2"
     ],
-    "Shield": [
+    "Targe": [
      "FireResist2"
     ]
    },
@@ -2343,6 +2543,9 @@
     "Buckler": [
      "ChaosResist1"
     ],
+    "CrestShield": [
+     "ChaosResist1"
+    ],
     "Focus": [
      "ChaosResist1"
     ],
@@ -2355,7 +2558,7 @@
     "Ring": [
      "ChaosResist1"
     ],
-    "Shield": [
+    "Targe": [
      "ChaosResist1"
     ]
    },
@@ -2366,49 +2569,52 @@
   {
    "cibles": {
     "Bow": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Crossbow": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Dagger": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Flail": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Focus": [
      "SpellCriticalStrikeChance2"
     ],
     "One Hand Axe": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "One Hand Mace": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "One Hand Sword": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Spear": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Staff": [
      "SpellCriticalStrikeChanceTwoHand2"
     ],
+    "Talisman": [
+     "LocalIncreasedCriticalStrikeChance2"
+    ],
     "Two Hand Axe": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Two Hand Mace": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Two Hand Sword": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ],
     "Wand": [
      "SpellCriticalStrikeChance2"
     ],
     "Warstaff": [
-     "LocalCriticalStrikeChance2"
+     "LocalIncreasedCriticalStrikeChance2"
     ]
    },
    "id": "lesser-essence-of-seeking",
@@ -2418,13 +2624,13 @@
   {
    "cibles": {
     "Focus": [
-     "SpellDamageOnWeapon2"
+     "MoreSpellDamageOnFocus2"
     ],
     "Staff": [
-     "SpellDamageOnTwoHandWeapon2"
+     "MoreSpellDamageOnTwoHandWeapon2"
     ],
     "Wand": [
-     "SpellDamageOnWeapon2"
+     "MoreSpellDamageOnWeapon2"
     ]
    },
    "id": "lesser-essence-of-sorcery",
@@ -2448,6 +2654,9 @@
     "Buckler": [
      "ColdResist2"
     ],
+    "CrestShield": [
+     "ColdResist2"
+    ],
     "Focus": [
      "ColdResist2"
     ],
@@ -2460,7 +2669,7 @@
     "Ring": [
      "ColdResist2"
     ],
-    "Shield": [
+    "Targe": [
      "ColdResist2"
     ]
    },
@@ -2485,6 +2694,9 @@
     "Buckler": [
      "IncreasedLife3"
     ],
+    "CrestShield": [
+     "IncreasedLife3"
+    ],
     "Focus": [
      "IncreasedLife3"
     ],
@@ -2497,7 +2709,7 @@
     "Ring": [
      "IncreasedLife2"
     ],
-    "Shield": [
+    "Targe": [
      "IncreasedLife3"
     ]
    },
@@ -2533,6 +2745,11 @@
      "Intelligence2"
     ],
     "Buckler": [
+     "Strength2",
+     "Dexterity2",
+     "Intelligence2"
+    ],
+    "CrestShield": [
      "Strength2",
      "Dexterity2",
      "Intelligence2"
@@ -2597,17 +2814,22 @@
      "Dexterity2",
      "Intelligence2"
     ],
-    "Shield": [
-     "Strength2",
-     "Dexterity2",
-     "Intelligence2"
-    ],
     "Spear": [
      "Strength2",
      "Dexterity2",
      "Intelligence2"
     ],
     "Staff": [
+     "Strength2",
+     "Dexterity2",
+     "Intelligence2"
+    ],
+    "Talisman": [
+     "Strength2",
+     "Dexterity2",
+     "Intelligence2"
+    ],
+    "Targe": [
      "Strength2",
      "Dexterity2",
      "Intelligence2"
@@ -2721,6 +2943,12 @@
     "Spear": [
      "EssenceDamageasExtraPhysical1"
     ],
+    "Talisman": [
+     "EssenceDamageasExtraPhysical2H"
+    ],
+    "TrapTool": [
+     "EssenceDamageasExtraPhysical2H"
+    ],
     "Two Hand Axe": [
      "EssenceDamageasExtraPhysical2H"
     ],
@@ -2780,6 +3008,12 @@
     "Spear": [
      "EssenceAttackSkillLevel1H1"
     ],
+    "Talisman": [
+     "EssenceAttackSkillLevel2H1"
+    ],
+    "TrapTool": [
+     "EssenceAttackSkillLevel2H1"
+    ],
     "Two Hand Axe": [
      "EssenceAttackSkillLevel2H1"
     ],
@@ -2832,6 +3066,12 @@
     ],
     "Spear": [
      "EssenceDamageasExtraLightning1"
+    ],
+    "Talisman": [
+     "EssenceDamageasExtraLightning2H"
+    ],
+    "TrapTool": [
+     "EssenceDamageasExtraLightning2H"
     ],
     "Two Hand Axe": [
      "EssenceDamageasExtraLightning2H"
@@ -2886,6 +3126,12 @@
     "Spear": [
      "EssenceDamageasExtraFire1"
     ],
+    "Talisman": [
+     "EssenceDamageasExtraFire2H"
+    ],
+    "TrapTool": [
+     "EssenceDamageasExtraFire2H"
+    ],
     "Two Hand Axe": [
      "EssenceDamageasExtraFire2H"
     ],
@@ -2939,6 +3185,9 @@
     "Spear": [
      "EssenceOnslaughtonKill1"
     ],
+    "Talisman": [
+     "EssenceOnslaughtonKill1"
+    ],
     "Two Hand Axe": [
      "EssenceOnslaughtonKill1"
     ],
@@ -2981,6 +3230,12 @@
     ],
     "Spear": [
      "EssenceDamageasExtraCold1"
+    ],
+    "Talisman": [
+     "EssenceDamageasExtraCold2H"
+    ],
+    "TrapTool": [
+     "EssenceDamageasExtraCold2H"
     ],
     "Two Hand Axe": [
      "EssenceDamageasExtraCold2H"
@@ -3042,10 +3297,10 @@
   {
    "cibles": {
     "Staff": [
-     "EssenceSpellSkillLevel2H1"
+     "EssenceSpellSkillLevel2HPrefix1"
     ],
     "Wand": [
-     "EssenceSpellSkillLevel1H1"
+     "EssenceSpellSkillLevel1HPrefix1"
     ]
    },
    "id": "perfect-essence-of-sorcery",
@@ -3132,6 +3387,9 @@
     "Staff": [
      "AlloyExposureEffect1"
     ],
+    "Talisman": [
+     "AlloyAilmentMagnitude1"
+    ],
     "Two Hand Axe": [
      "AlloyAilmentMagnitude1"
     ],
@@ -3163,6 +3421,9 @@
     "Buckler": [
      "AlloyRunicWardOnBlock1"
     ],
+    "CrestShield": [
+     "AlloyRunicWardOnBlock1"
+    ],
     "Crossbow": [
      "AlloyMaximumRunicWardWeapon1"
     ],
@@ -3184,14 +3445,17 @@
     "Sceptre": [
      "AlloyMaximumRunicWardWeapon1"
     ],
-    "Shield": [
-     "AlloyRunicWardOnBlock1"
-    ],
     "Spear": [
      "AlloyMaximumRunicWardWeapon1"
     ],
     "Staff": [
      "AlloyMaximumRunicWardWeapon1"
+    ],
+    "Talisman": [
+     "AlloyMaximumRunicWardWeapon1"
+    ],
+    "Targe": [
+     "AlloyRunicWardOnBlock1"
     ],
     "Two Hand Axe": [
      "AlloyMaximumRunicWardWeapon1"
@@ -3249,6 +3513,9 @@
     "Buckler": [
      "AlloyLocalWardIncreasePercent1"
     ],
+    "CrestShield": [
+     "AlloyLocalWardIncreasePercent1"
+    ],
     "Crossbow": [
      "AlloyEffectOfSocketedAugments1"
     ],
@@ -3282,14 +3549,17 @@
     "Sceptre": [
      "AlloyEffectOfSocketedAugments1"
     ],
-    "Shield": [
-     "AlloyLocalWardIncreasePercent1"
-    ],
     "Spear": [
      "AlloyEffectOfSocketedAugments1"
     ],
     "Staff": [
      "AlloyEffectOfSocketedAugments1"
+    ],
+    "Talisman": [
+     "AlloyEffectOfSocketedAugments1"
+    ],
+    "Targe": [
+     "AlloyLocalWardIncreasePercent1"
     ],
     "Two Hand Axe": [
      "AlloyEffectOfSocketedAugments1"
@@ -3313,10 +3583,10 @@
   },
   {
    "cibles": {
-    "Belt": [
-     "AlloyFlaskChargesPerSecond1"
-    ],
     "Buckler": [
+     "AlloyTotemPlacementSpeed1"
+    ],
+    "CrestShield": [
      "AlloyTotemPlacementSpeed1"
     ],
     "Focus": [
@@ -3328,7 +3598,7 @@
     "Ring": [
      "AlloyAttackSpeedRing1"
     ],
-    "Shield": [
+    "Targe": [
      "AlloyTotemPlacementSpeed1"
     ]
    },
@@ -3365,6 +3635,9 @@
     ],
     "Spear": [
      "AlloyMeleeStrikeRange1"
+    ],
+    "Talisman": [
+     "AlloyLightningDamageIgnites1"
     ],
     "Two Hand Mace": [
      "AlloyRetainGlory1"
@@ -3409,6 +3682,9 @@
     "Staff": [
      "AlloyCastSpeedDamageAsExtraColdHybrid1"
     ],
+    "Talisman": [
+     "AlloyAttributeIncreasedLocalPhysicalDamageHybrid1"
+    ],
     "Two Hand Axe": [
      "AlloyAttributeIncreasedLocalPhysicalDamageHybrid1"
     ],
@@ -3431,5 +3707,5 @@
   }
  ],
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",
- "version_donnees": "0.5.5.5"
+ "version_donnees": "1.0.0.1"
 }

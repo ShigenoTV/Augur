@@ -299,9 +299,9 @@ Allies in your Presence Regenerate 3.2(3.1-4) Life per second\n";
     );
 }
 
-/// Baguette copiée en 1.0 : « +1 to Level of all Spell Skills » (« Mage's », préfixe en 1.0) n'a
-/// pas encore de poids. Il est nommé comme un mod connu sans poids, compté comme un mauvais
-/// préfixe, pas comme un mod inconnu.
+/// Baguette copiée en 1.0 : « +1 to Level of all Spell Skills » (« Mage's », préfixe en 1.0) n'avait
+/// pas de poids avant les données Craft of Exile 1.0 (16/12/2026) ; il est maintenant reconnu avec son
+/// poids. (Un mod sans poids reste nommé comme connu : test `tiers_poids_et_mods_sans_poids`.)
 #[test]
 fn mod_sans_poids_nomme() {
     let texte = "Item Class: Wands\nRarity: Rare\nDoom Song\nWithered Wand\n--------\n\
@@ -310,11 +310,12 @@ Item Level: 12\n--------\n\
 { Prefix Modifier \"Mage's\" (Tier: 3) — Caster, Gem }\n+1 to Level of all Spell Skills\n";
     let o = poe2_core::forge::atelier::analyser_objet(texte).unwrap();
     let m: Vec<(bool, bool)> = o.mods.iter().map(|m| (m.reconnu, m.sans_poids)).collect();
-    assert_eq!(m, [(true, false), (false, true)], "{:#?}", o.mods);
+    assert_eq!(m, [(true, false), (true, false)], "{:#?}", o.mods);
 }
 
-/// Le mod Minion des sceptres (déplacé à la 1.0) peut être un objectif : plan calculé, coût fini,
-/// poids repris signalés.
+/// Le mod Minion des sceptres (déplacé à la 1.0) peut être un objectif : plan calculé, coût fini.
+/// Depuis les données Craft of Exile 1.0 (16/12/2026), ses poids sont ceux du complément, plus des
+/// poids 0.5 reportés.
 #[test]
 fn objectif_minion_sur_sceptre() {
     let id = bases()
@@ -343,6 +344,6 @@ fn objectif_minion_sur_sceptre() {
         objet_depart: None,
     };
     let (r, _) = planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)).unwrap();
-    assert_eq!(r.poids_reportes, 4);
+    assert_eq!(r.poids_reportes, 0);
     assert!(r.plan.expected_cost.is_finite() && r.plan.expected_cost > 0.0);
 }

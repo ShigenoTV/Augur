@@ -49,6 +49,11 @@ def test_page_de():
     assert c.page_de("Body Armours (STR/DEX/INT)") == "Body_Armours_str_dex_int"
     assert c.page_de("Gloves (BASE)") is None
     assert c.page_de("Wands (Sceptre)") is None
+    # 1.0 : trois classes de boucliers chez Craft of Exile, pages Shields_<attributs> chez Augur
+    assert c.page_de("Tower Shields") == "Shields_str"
+    assert c.page_de("Crest Shields") == "Shields_str_int"
+    assert c.page_de("Targes") == "Shields_str_dex"
+    assert c.page_de("Shield (STR/DEX/INT)") is None
 
 
 def test_completer_ne_garde_que_les_poids_absents_de_poe2db():

@@ -37,6 +37,11 @@
     "explicit.stat_258119672"
    ]
   },
+  "# metres to melee strike range with daggers": {
+   "ids": [
+    "explicit.stat_2340699696"
+   ]
+  },
   "# to # fire thorns damage per # maximum life": {
    "ids": [
     "explicit.stat_287294012"
@@ -68,6 +73,11 @@
   "# to ballista totem limit": {
    "ids": [
     "explicit.stat_1823942939"
+   ]
+  },
+  "# to buried blade limit": {
+   "ids": [
+    "explicit.stat_2293903600"
    ]
   },
   "# to dexterity": {
@@ -284,6 +294,11 @@
     "explicit.stat_4258524206"
    ]
   },
+  "#% chance to create an additional remnant": {
+   "ids": [
+    "explicit.stat_2328443419"
+   ]
+  },
   "#% chance to gain a charge when you kill an enemy": {
    "ids": [
     "explicit.stat_828533480"
@@ -428,6 +443,11 @@
   "#% increased attack damage while on low life": {
    "ids": [
     "explicit.stat_4246007234"
+   ]
+  },
+  "#% increased attack damage while surrounded": {
+   "ids": [
+    "explicit.stat_2879725899"
    ]
   },
   "#% increased attack speed": {
@@ -603,6 +623,11 @@
     "explicit.stat_737908626"
    ]
   },
+  "#% increased critical hit chance with ambushing skills": {
+   "ids": [
+    "explicit.stat_2069915863"
+   ]
+  },
   "#% increased critical spell damage bonus": {
    "ids": [
     "explicit.stat_274716455"
@@ -633,9 +658,19 @@
     "explicit.stat_2118708619"
    ]
   },
+  "#% increased damage if you have used a skill from ready stance recently": {
+   "ids": [
+    "explicit.stat_3491867636"
+   ]
+  },
   "#% increased damage over time": {
    "ids": [
     "explicit.stat_967627487"
+   ]
+  },
+  "#% increased damage while at least # buried blades are in your presence": {
+   "ids": [
+    "explicit.stat_2504304878"
    ]
   },
   "#% increased damage while shapeshifted": {
@@ -701,6 +736,11 @@
   "#% increased damage with quarterstaves": {
    "ids": [
     "explicit.stat_4045894391"
+   ]
+  },
+  "#% increased damage with shades": {
+   "ids": [
+    "explicit.stat_218095694"
    ]
   },
   "#% increased damage with spears": {
@@ -965,9 +1005,19 @@
     "explicit.stat_3131442032"
    ]
   },
+  "#% increased hazard area of effect": {
+   "ids": [
+    "explicit.stat_2880337602"
+   ]
+  },
   "#% increased hazard damage": {
    "ids": [
     "explicit.stat_1697951953"
+   ]
+  },
+  "#% increased hazard immobilisation buildup": {
+   "ids": [
+    "explicit.stat_4122972282"
    ]
   },
   "#% increased ignite magnitude": {
@@ -978,6 +1028,11 @@
   "#% increased immobilisation buildup": {
    "ids": [
     "explicit.stat_330530785"
+   ]
+  },
+  "#% increased immobilisation buildup with ambushing skills": {
+   "ids": [
+    "explicit.stat_1365966703"
    ]
   },
   "#% increased impale magnitude": {
@@ -1110,6 +1165,11 @@
     "explicit.stat_3396435291"
    ]
   },
+  "#% increased mana cost efficiency of channelling skills": {
+   "ids": [
+    "explicit.stat_179271999"
+   ]
+  },
   "#% increased mana cost efficiency of spells": {
    "ids": [
     "explicit.stat_2653231923"
@@ -1188,6 +1248,11 @@
   "#% increased movement speed": {
    "ids": [
     "explicit.stat_2250533757"
+   ]
+  },
+  "#% increased movement speed penalty while readied": {
+   "ids": [
+    "explicit.stat_227374493"
    ]
   },
   "#% increased movement speed while sprinting": {
@@ -1395,6 +1460,11 @@
   "#% increased stun threshold while parrying": {
    "ids": [
     "explicit.stat_1911237468"
+   ]
+  },
+  "#% increased surrounded area of effect": {
+   "ids": [
+    "explicit.stat_909236563"
    ]
   },
   "#% increased thorns damage": {
@@ -1729,11 +1799,6 @@
     "explicit.stat_2694482655"
    ]
   },
-  "#% to critical hit chance": {
-   "ids": [
-    "explicit.stat_518292764"
-   ]
-  },
   "#% to fire and chaos resistances": {
    "ids": [
     "explicit.stat_378817135"
@@ -1964,6 +2029,11 @@
     "explicit.stat_791928121"
    ]
   },
+  "channelling skills deal #% increased damage": {
+   "ids": [
+    "explicit.stat_2733285506"
+   ]
+  },
   "charms gain # charges per second": {
    "ids": [
     "explicit.stat_185580205"
@@ -1987,6 +2057,11 @@
   "corrupted blood cannot be inflicted on you": {
    "ids": [
     "explicit.stat_1658498488"
+   ]
+  },
+  "dagger skills have #% chance to double number of projectiles fired": {
+   "ids": [
+    "explicit.stat_1441405520"
    ]
   },
   "damage penetrates #% cold resistance": {
@@ -2302,6 +2377,11 @@
     "explicit.stat_1102738251"
    ]
   },
+  "lightning damage from hits also contributes to flammability and ignite magnitudes": {
+   "ids": [
+    "explicit.stat_3121133045"
+   ]
+  },
   "loads # additional bolts": {
    "ids": [
     "explicit.stat_1967051901"
@@ -2598,9 +2678,19 @@
     "explicit.stat_2150661403"
    ]
   },
+  "skills used while readied have #% increased area of effect": {
+   "ids": [
+    "explicit.stat_530097047"
+   ]
+  },
   "skills which create fissures have a #% chance to create an additional fissure": {
    "ids": [
     "explicit.stat_2544540062"
+   ]
+  },
+  "skills which throw traps have # cooldown use": {
+   "ids": [
+    "explicit.stat_4001105802"
    ]
   },
   "spell skills have #% increased area of effect": {
@@ -2618,6 +2708,11 @@
     "explicit.stat_1493485657"
    ]
   },
+  "sword skills used from ready stance have #% chance to be echoed": {
+   "ids": [
+    "explicit.stat_1669696904"
+   ]
+  },
   "tempest bells are destroyed after an additional # hits": {
    "ids": [
     "explicit.stat_3984146263"
@@ -2626,6 +2721,11 @@
   "temporary minion skills have # to limit of minions summoned": {
    "ids": [
     "explicit.stat_1058934731"
+   ]
+  },
+  "traps have #% surpassing chance to rearm": {
+   "ids": [
+    "explicit.stat_138409382"
    ]
   },
   "triggered spells deal #% increased spell damage": {
