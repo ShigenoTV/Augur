@@ -275,7 +275,11 @@ impl Model {
             let mut other_pos = std::collections::HashMap::new();
             let (mut gp, mut gs): (Vec<f64>, Vec<f64>) = (vec![], vec![]);
             for a in pool.affixes.iter().filter(|a| {
-                a.weight > 0 && a.req_ilvl <= ilvl && a.desecrated == desecrated && !a.breach
+                a.weight > 0
+                    && a.req_ilvl <= ilvl
+                    && a.desecrated == desecrated
+                    && !a.breach
+                    && !a.conqueror
             }) {
                 if a.groups().any(|g| goal.group_index(g).is_some()) {
                     continue;
@@ -431,6 +435,7 @@ impl Model {
                         && a.slot == slot
                         && a.desecrated == desecrated
                         && !a.breach
+                        && !a.conqueror
                         && goal.classify(pool, i as AffixIdx) == Class::Other
                 })
             };
@@ -690,12 +695,46 @@ impl Model {
     }
 
     fn add_weights(&self, c: &Currency) -> AddW {
+        if c.kind == CurrencyKind::Forgemark && c.bloodmark {
+            return self.add_weights_conqueror(c);
+        }
         self.add_weights_with(
             c,
             c.kind == CurrencyKind::Desecrate,
             c.add_slot,
             c.require_tag,
         )
+    }
+
+    /// Poids du Reforge d'un Bloodmark : les mods « Conquerors » du côté de `c`, seuls. Leurs groupes
+    /// sont comptés sans loi de survie (comme les groupes Désécrés propres) : un mauvais mod déjà posé ne
+    /// les écarte pas, approximation de champ moyen.
+    fn add_weights_conqueror(&self, c: &Currency) -> AddW {
+        let mut w = AddW::default();
+        let (mut op, mut os) = (0.0f64, 0.0f64);
+        let sous_min = self.pool.sous_niveau_min(self.ilvl, c.min_mod_level);
+        for (i, a) in self.pool.affixes.iter().enumerate() {
+            if !a.conqueror
+                || a.weight == 0
+                || a.req_ilvl > self.ilvl
+                || sous_min[i]
+                || c.add_slot.is_some_and(|s| s != a.slot)
+            {
+                continue;
+            }
+            let wt = a.weight as f64;
+            match self.goal.classify(&self.pool, i as AffixIdx) {
+                Class::Wanted(k) => w.good[k] += wt,
+                Class::Blocked(k) => w.blocked[k] += wt,
+                Class::Other => match a.slot {
+                    Slot::Prefix => op += wt,
+                    Slot::Suffix => os += wt,
+                },
+            }
+        }
+        w.other_p = [op; 7];
+        w.other_s = [os; 7];
+        w
     }
 
     /// Poids d'un tirage dans le pool de Désécration (`desecrate`) ou le pool normal, restreint à un côté
@@ -729,6 +768,7 @@ impl Model {
                 || add_slot.is_some_and(|s| s != a.slot)
                 || a.desecrated != desecrate
                 || a.breach
+                || a.conqueror
                 || require_tag.is_some_and(|t| a.tags & t == 0)
             {
                 continue;
@@ -1687,6 +1727,61 @@ impl Model {
                             abandon: true,
                         });
                     }
+                }
+            }
+            // Marquage puis Reforge (voir `CurrencyKind::Forgemark`) : le joueur marque, du côté de la matière,
+            // le mod non voulu dont le retrait donne la meilleure chance de tirer un voulu ; le mod tiré est
+            // fracturé : un voulu reste (fracturé), tout autre mod rend l'objet mort (abandon).
+            Forgemark if s.rarity == Rarity::Rare && s.frac == 0 => {
+                let Some(cote) = cur.add_slot else {
+                    return;
+                };
+                let mut rm = Vec::new();
+                if !self.remove_outcomes(s, Some(cote), Removal::Random, &mut rm) {
+                    return;
+                }
+                // (chance de réussite, issues réussies, chance d'échec) du marquage qui mène à `s1`
+                let mut meilleur: Option<(f64, Vec<(MacroState, f64)>, f64)> = None;
+                for (s1, _) in rm {
+                    if s1.held != s.held {
+                        continue; // jamais un mod voulu
+                    }
+                    let mut ad = Vec::new();
+                    if !self.add_outcomes(s1, w, &mut ad) {
+                        continue;
+                    }
+                    let mut ok = Vec::new();
+                    let mut rate = 0.0;
+                    for (t, q) in ad {
+                        let gagne = t.held & !s1.held;
+                        if gagne != 0 {
+                            ok.push((
+                                MacroState {
+                                    frac: gagne.trailing_zeros() as u8 + 1,
+                                    ..t
+                                },
+                                q,
+                            ));
+                        } else {
+                            rate += q;
+                        }
+                    }
+                    let chance: f64 = ok.iter().map(|x| x.1).sum();
+                    if meilleur.as_ref().is_none_or(|m| chance > m.0 + 1e-12) {
+                        meilleur = Some((chance, ok, rate));
+                    }
+                }
+                let Some((_, ok, rate)) = meilleur else {
+                    return;
+                };
+                v.extend(ok);
+                if rate > 0.0 {
+                    out.push(Tr {
+                        to: self.restart,
+                        p: rate,
+                        extra: self.abandon_extra,
+                        abandon: true,
+                    });
                 }
             }
             _ => {}

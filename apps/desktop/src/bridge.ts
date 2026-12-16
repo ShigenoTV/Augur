@@ -551,6 +551,8 @@ export type ForgeAffix = {
   essence: boolean;
   /** Mod de liche : posé seulement par un os abyssal (Désécration). */
   desecre?: boolean;
+  /** Mod « Conquerors » : posé seulement par le Reforge d'un Bloodmark (Bloodvial). */
+  conquerant?: boolean;
   paliers: ForgeTier[];
 };
 export type ForgeAffixes = {
@@ -735,7 +737,7 @@ export type ForgePoe1History = {
 export type ForgeCatalogueEntry = {
   id: string;
   nom: string;
-  genre: "base" | "monnaie" | "omen" | "os" | "essence";
+  genre: "base" | "monnaie" | "omen" | "os" | "marque" | "essence";
 };
 export type ForgePriceSource = "joueur" | "poeNinja" | "indicatif";
 export type ForgeMarket = {

@@ -597,6 +597,8 @@ export const EN: Record<string, string> = {
   "T{n} ou mieux": "T{n} or better",
   "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.":
     "Lich mod: only added by an abyssal bone (Desecration). Weights not measured: approximate cost.",
+  "Mod « Conquerors » : posé seulement par un Bloodvial (Bloodmark puis Reforge, mod fracturé). Poids non mesurés : coût approximatif.":
+    "“Conquerors” mod: only added by a Bloodvial (Bloodmark then Reforge, fractured mod). Weights not measured: approximate cost.",
   "Chance d'être le prochain mod de ce côté":
     "Chance of being the next mod on this side",
   Os: "Bone",

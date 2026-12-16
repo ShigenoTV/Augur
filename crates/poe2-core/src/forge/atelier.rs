@@ -7,13 +7,14 @@
 //! accompagne chaque réponse, voir [`Attribution`]).
 
 use super::catalogue::{
-    MONNAIES, OMENS, OS, actions, avec_omens, combinaisons, desecration, id_combinee, os_pour,
+    MARQUES, MONNAIES, OMENS, OS, actions, avec_omens, combinaisons, desecration, id_combinee,
+    marques_pour, os_pour, reforges,
 };
 use super::donnees::{
     BaseTable, ErreurPool, PoolBase, RelevePoids, SansPoids, TableBases, TableMods,
     construire_pool, construire_pool_avec,
 };
-use super::moteur::{Currency, CurrencyKind, GroupId, ItemState, Rarity, Slot};
+use super::moteur::{Affix, Currency, CurrencyKind, GroupId, ItemState, Rarity, Slot};
 use super::objectif::{Class, Goal, WantedAffix};
 use super::prix::{BASE_NEUVE, REVENTE_BASE, SourcePrix, TablePrix};
 use super::solveur::{
@@ -291,6 +292,8 @@ pub struct GroupeAffixe {
     pub essence: bool,
     /// Mod de liche, posé seulement par un os abyssal (Désécration).
     pub desecre: bool,
+    /// Mod « Conquerors », posé seulement par le Reforge d'un Bloodmark (Bloodvial).
+    pub conquerant: bool,
     /// Paliers accessibles, du meilleur (T1) au plus bas.
     pub paliers: Vec<PalierAffixe>,
 }
@@ -318,16 +321,20 @@ fn rang(s: Slot) -> u8 {
     }
 }
 
+/// Pool de tirage d'un mod, pour sa part : côté, puis Désécration (+2) ou « Conquerors » (+4).
+fn pool_de(a: &Affix) -> u8 {
+    rang(a.slot) + 2 * a.desecrated as u8 + 4 * a.conqueror as u8
+}
+
 /// Affixes que le panneau propose comme objectif.
 pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
     let (d, pb) = pool(base_id, ilvl)?;
     let mut par_cle: BTreeMap<(u8, GroupId, u16), GroupeAffixe> = BTreeMap::new();
     let mut total: BTreeMap<u8, f64> = BTreeMap::new();
     for a in &pb.pool.affixes {
-        // part d'un mod de liche : parmi les mods de liche de ce côté (pool de Désécration à part)
-        *total
-            .entry(rang(a.slot) + 2 * a.desecrated as u8)
-            .or_default() += f64::from(a.weight);
+        // part d'un mod de liche : parmi les mods de liche de ce côté (pool de Désécration à part) ; de même
+        // pour un mod « Conquerors » (pool du Bloodmark)
+        *total.entry(pool_de(a)).or_default() += f64::from(a.weight);
         let g = par_cle
             .entry((rang(a.slot), a.group, a.family_id))
             .or_insert_with(|| GroupeAffixe {
@@ -338,6 +345,7 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 part: 0.0,
                 essence: false,
                 desecre: a.desecrated,
+                conquerant: a.conqueror,
                 paliers: Vec::new(),
             });
         g.part += f64::from(a.weight);
@@ -358,7 +366,7 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 .map(|p| p.texte.clone())
                 .unwrap_or_default();
             let t = total
-                .get(&(rang(g.slot) + 2 * g.desecre as u8))
+                .get(&(rang(g.slot) + 2 * g.desecre as u8 + 4 * g.conquerant as u8))
                 .copied()
                 .unwrap_or(0.0);
             g.part = if t > 0.0 { g.part / t } else { 0.0 };
@@ -388,7 +396,7 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
 pub struct EntreeCatalogue {
     pub id: String,
     pub nom: String,
-    /// `base`, `monnaie`, `omen`, `os` (Désécration) ou `essence`.
+    /// `base`, `monnaie`, `omen`, `os` (Désécration), `marque` (Forgemark, Bloodmark) ou `essence`.
     pub genre: String,
 }
 
@@ -407,6 +415,7 @@ pub fn catalogue() -> Vec<EntreeCatalogue> {
     .chain(MONNAIES.iter().map(|m| e(m.id, m.nom, "monnaie")))
     .chain(OMENS.iter().map(|o| e(o.id, o.nom, "omen")))
     .chain(OS.iter().map(|o| e(o.id, o.nom, "os")))
+    .chain(MARQUES.iter().map(|m| e(m.id, m.nom, "marque")))
     .chain(
         donnees()
             .ok()
@@ -565,6 +574,7 @@ fn actions_essences(
                 double: false,
                 breach: false,
                 putrefaction: false,
+                bloodmark: false,
                 unit_cost: prix,
             };
             let vers_action = |c: Currency| Action {
@@ -651,6 +661,32 @@ fn actions_os(classe: &str, ilvl: u32, table: &TablePrix, exclues: &[String]) ->
                     ..avec_omens(&c, &omens)
                 }));
             }
+        }
+    }
+    out
+}
+
+/// Matières de marquage (Forgemark, Bloodmark) utilisables sur la classe à ce niveau d'objet, chacune suivie du
+/// Reforge, si elles ont un prix (échange de devises officiel ou saisie ; jamais de prix inventé) et ne sont
+/// pas exclues.
+fn actions_marques(classe: &str, ilvl: u32, table: &TablePrix, exclues: &[String]) -> Vec<Action> {
+    let mut out = Vec::new();
+    for m in marques_pour(classe, ilvl) {
+        let Some(p) = table
+            .prix
+            .get(m.id)
+            .copied()
+            .filter(|p| p.is_finite() && *p >= 0.0 && !exclues.iter().any(|e| e == m.id))
+        else {
+            continue;
+        };
+        for c in reforges(m) {
+            out.push(Action {
+                id: c.id.clone(),
+                label: c.label.clone(),
+                cost: p,
+                kind: ActionKind::Currency(Currency { unit_cost: p, ..c }),
+            });
         }
     }
     out
@@ -859,6 +895,12 @@ pub fn planifier_avec(
         &demande.exclues,
     ));
     acts.extend(actions_os(classe, demande.ilvl, table, &demande.exclues));
+    acts.extend(actions_marques(
+        classe,
+        demande.ilvl,
+        table,
+        &demande.exclues,
+    ));
     acts.extend(abandon);
     if pool.magique_seulement {
         // flacon ou charme : seules les monnaies d'un objet Magique servent
@@ -1006,8 +1048,8 @@ mod tests {
         assert!(!b.iter().any(|b| ecartee(&b.nom)));
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
         // 35 + Vaal Orb et Omen of Corruption + 8 Omens de Désécration (Putrefaction comprise) et
-        // Omen of Light + 11 os (Altered Collarbone compris)
-        assert_eq!(catalogue().len(), 35 + 2 + 8 + 11 + d.essences.len());
+        // Omen of Light + 11 os (Altered Collarbone compris) + 14 matières de marquage (1.0)
+        assert_eq!(catalogue().len(), 35 + 2 + 8 + 11 + 14 + d.essences.len());
         assert!(d.essences.len() > 90);
         assert_eq!(d.essences.iter().filter(|e| e.genre == "alloy").count(), 13);
         // chaque mod garanti est dans les tables embarquées
@@ -1352,6 +1394,60 @@ mod tests {
         assert!(achats.contains(&"altered_collarbone"), "{achats:?}");
     }
 
+    /// Amulette : un mod « Conquerors » ne sort que d'un Bloodvial (Bloodmark puis Reforge), ici avec la vie.
+    #[test]
+    fn plan_avec_bloodvial() {
+        let r = plan_ids(
+            "Metadata/Items/Amulets/FourAmuletB1a",
+            82,
+            &["ConquerorsAmuletWarcrySkillLevels1", "IncreasedLife1"],
+            &[("bloodvial_rithva", 5.0), ("bloodvial_sevira", 50.0)],
+        );
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(achats.contains(&"bloodvial_rithva:suffixe"), "{achats:?}");
+        assert!(
+            !achats.iter().any(|a| a.starts_with("bloodvial_sevira")),
+            "{achats:?}"
+        );
+    }
+
+    /// Les matières de marquage dépendent de la classe et du niveau d'objet.
+    #[test]
+    fn matieres_de_marquage_par_classe() {
+        use crate::forge::catalogue::marques_pour;
+        let ids = |classe: &str, ilvl: u32| -> Vec<&str> {
+            marques_pour(classe, ilvl).map(|m| m.id).collect()
+        };
+        assert_eq!(
+            ids("Bow", 60),
+            ["crimson_iron", "sanguine_iron", "sovereign_iron"]
+        );
+        assert_eq!(
+            ids("Bow", 82),
+            ["sanguine_iron", "sovereign_iron", "bloodvial_komaki"]
+        );
+        assert_eq!(ids("Quiver", 82), ["sanguine_iron", "sovereign_iron"]);
+        assert_eq!(
+            ids("Belt", 82),
+            ["incurable_hide", "undying_hide", "bloodvial_sevira"]
+        );
+        assert_eq!(
+            ids("Amulet", 82),
+            [
+                "auric_gold",
+                "eternal_gold",
+                "bloodvial_rithva",
+                "bloodvial_sevira"
+            ]
+        );
+        assert_eq!(
+            ids("Body Armour", 82),
+            ["incurable_hide", "undying_hide", "bloodvial_eldra"]
+        );
+        assert_eq!(ids("Jewel", 82), ["raw_bloodstone"]);
+        assert!(ids("LifeFlask", 82).is_empty());
+    }
+
     /// Charme (Magique seulement) : un préfixe et un suffixe, par Transmutation, Augmentation, Annulment
     /// et bases neuves, jamais une monnaie de Rare.
     #[test]
@@ -1499,6 +1595,7 @@ mod tests {
                 double: false,
                 breach: false,
                 putrefaction: false,
+                bloodmark: false,
                 unit_cost: 1.0,
             };
             let mut rng = rand::rngs::SmallRng::seed_from_u64(8);
@@ -1675,6 +1772,7 @@ mod tests {
                 double: false,
                 breach: false,
                 putrefaction: false,
+                bloodmark: false,
                 unit_cost: 1.0,
             };
             let mut rng = rand::rngs::SmallRng::seed_from_u64(9);
@@ -2442,5 +2540,147 @@ mod recoupement {
         assert_eq!(o.base_nom, "Maraketh Cuirass");
         assert_eq!(o.ilvl, Some(34));
         assert!(o.mods.is_empty());
+    }
+}
+
+/// Export des cas de marquage (Forgemark, Bloodmark) puis Reforge pour le recoupement avec l'émulateur de
+/// Craft of Exile (`tools/theorycraft/coe_emulateur_marquage.js`) : pour chaque cas, loi exacte du mod
+/// tiré par le Reforge sur le moteur d'Augur.
+///
+///     CAS=cas.json cargo test -p poe2-core --release --lib exporter_cas_marquage -- --ignored
+#[cfg(test)]
+mod recoupement_marquage {
+    use super::*;
+    use crate::forge::catalogue::{MARQUES, reforges};
+    use crate::forge::moteur::{DrawFilter, Mod};
+
+    /// (nom, base, ilvl, matière, côté marqué)
+    const CAS: [(&str, &str, u32, &str, Slot); 8] = [
+        (
+            "Anneau ilvl 82, Auric Gold sur un suffixe",
+            "Metadata/Items/Rings/FourRing10",
+            82,
+            "auric_gold",
+            Slot::Suffix,
+        ),
+        (
+            "Amulette ilvl 82, Bloodvial of Rithva",
+            "Metadata/Items/Amulets/FourAmuletB1a",
+            82,
+            "bloodvial_rithva",
+            Slot::Suffix,
+        ),
+        (
+            "Arc ilvl 60, Crimson Iron sur un préfixe",
+            "Metadata/Items/Weapons/TwoHandWeapons/Bows/FourBow10",
+            60,
+            "crimson_iron",
+            Slot::Prefix,
+        ),
+        (
+            "Arc ilvl 82, Bloodvial of Komaki",
+            "Metadata/Items/Weapons/TwoHandWeapons/Bows/FourBow10",
+            82,
+            "bloodvial_komaki",
+            Slot::Suffix,
+        ),
+        (
+            "Robe ilvl 82, Undying Hide sur un préfixe",
+            "Metadata/Items/Armours/BodyArmours/FourBodyDex10",
+            82,
+            "undying_hide",
+            Slot::Prefix,
+        ),
+        (
+            "Robe ilvl 82, Bloodvial of Eldra",
+            "Metadata/Items/Armours/BodyArmours/FourBodyDex10",
+            82,
+            "bloodvial_eldra",
+            Slot::Suffix,
+        ),
+        (
+            "Ceinture ilvl 82, Bloodvial of Sevira",
+            "Metadata/Items/Belts/FourBelt10",
+            82,
+            "bloodvial_sevira",
+            Slot::Suffix,
+        ),
+        (
+            "Carquois ilvl 75, Sanguine Iron sur un suffixe",
+            "Metadata/Items/Quivers/FourQuiver10",
+            75,
+            "sanguine_iron",
+            Slot::Suffix,
+        ),
+    ];
+
+    #[test]
+    #[ignore]
+    fn exporter_cas_marquage() {
+        let sortie = std::env::var("CAS").unwrap_or_else(|_| "cas-marquage.json".into());
+        let mut out = Vec::new();
+        for (nom, base, ilvl, marque, cote) in CAS {
+            let (_, pb) = pool(base, ilvl).unwrap();
+            let p = pb.pool;
+            let m = MARQUES.iter().find(|m| m.id == marque).unwrap();
+            let c = reforges(m)
+                .into_iter()
+                .find(|c| c.add_slot == Some(cote))
+                .unwrap();
+            // objet de départ : le mod normal le plus lourd de chaque côté (meilleur palier accessible),
+            // puis un second suffixe ; le mod marqué est le premier du côté visé
+            let lourd = |slot: Slot, pris: &[usize]| -> usize {
+                (0..p.affixes.len())
+                    .filter(|&i| {
+                        let a = &p.affixes[i];
+                        a.slot == slot
+                            && a.weight > 0
+                            && !a.desecrated
+                            && !a.conqueror
+                            && a.req_ilvl as u32 <= ilvl
+                            && !pris.iter().any(|&j| p.affixes[j].conflicts(a))
+                    })
+                    .max_by_key(|&i| (p.affixes[i].weight, p.affixes[i].req_ilvl))
+                    .unwrap()
+            };
+            let mut depart = vec![lourd(Slot::Prefix, &[])];
+            depart.push(lourd(Slot::Suffix, &depart));
+            depart.push(lourd(Slot::Suffix, &depart));
+            let marque_pos = depart
+                .iter()
+                .position(|&i| p.affixes[i].slot == cote)
+                .unwrap();
+            let mut it = ItemState::new(Rarity::Rare, ilvl as u8);
+            for &i in &depart {
+                it.push(Mod {
+                    idx: i as u16,
+                    ..Default::default()
+                });
+            }
+            it.remove(marque_pos);
+            let f = DrawFilter {
+                min_mod_level: c.min_mod_level,
+                force_slot: Some(cote),
+                conqueror: c.bloodmark,
+                ..Default::default()
+            };
+            let loi: BTreeMap<String, f64> = p
+                .distribution(&it, &f)
+                .into_iter()
+                .map(|(i, q)| (p.affixes[i as usize].id.clone(), q))
+                .collect();
+            out.push(serde_json::json!({
+                "nom": nom,
+                "base": base,
+                "ilvl": ilvl,
+                "depart": depart.iter().map(|&i| p.affixes[i].id.clone()).collect::<Vec<_>>(),
+                "marque": marque_pos,
+                "niveau": c.min_mod_level,
+                "sang": c.bloodmark,
+                "loi": loi,
+            }));
+        }
+        std::fs::write(&sortie, serde_json::to_string_pretty(&out).unwrap()).unwrap();
+        eprintln!("{} cas écrits dans {sortie}", out.len());
     }
 }

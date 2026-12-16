@@ -577,11 +577,13 @@ def rapport(
             f"Nouvelle version d'arbre ({avant['arbre_version']} → {apres['arbre_version']}) : vérifier l'import des codes PoB."
         )
     sans_poids_avant = {m for m in avant["mods"] if m not in avant["poids"]}
-    # les mods de Désécration prennent le poids de leur tirage RePoE, pas celui d'une page
+    # les mods de Désécration et « Conquerors » prennent le poids de leur tirage RePoE, pas celui d'une page
     sans_poids = sorted(
         m
         for m, d in apres["mods"].items()
-        if m not in apres["poids"] and m not in sans_poids_avant and d.get("domaine") != "desecrated"
+        if m not in apres["poids"]
+        and m not in sans_poids_avant
+        and d.get("domaine") not in ("desecrated", "conquerors")
     )
     if sans_poids:
         attention.append(

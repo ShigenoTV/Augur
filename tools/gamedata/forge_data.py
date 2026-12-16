@@ -9,6 +9,8 @@ Réunit dans un seul fichier compressé :
   `ulaman_mod`, `amanamu_mod` ou `kurgal_mod`), avec leurs étiquettes ;
 - les mods de Breach de l'Altered Collarbone (domaine `desecrated`, étiquette de tirage
   `breach_desecration`) ;
+- les mods « Conquerors » (domaine `conquerors`, 1.0), posés seulement par le Reforge d'un Bloodmark
+  (Bloodvial) ;
 - les bases de `tables/bases.json` ;
 - le relevé de poids poe2db de `tools/theorycraft/donnees/poids-poe2db.json` (estimations de
   Krakenbul, CC BY-NC-SA 3.0 : l'attribution suit ces données, voir `crates/poe2-core/data/README.md`) ;
@@ -107,6 +109,13 @@ def breach(m: dict) -> bool:
     return m["domaine"] == "desecrated" and any(
         s["tag"] == "breach_desecration" and s["weight"] > 0 for s in m["spawn"]
     )
+
+
+def conquerant(m: dict) -> bool:
+    """Mod « Conquerors » tirable (Reforge d'un Bloodmark)."""
+    return m["domaine"] == "conquerors" and any(s["weight"] > 0 for s in m["spawn"])
+
+
 CHAMPS_BASE = ("id", "nom", "classe", "tags", "niveau_drop")
 
 
@@ -130,6 +139,7 @@ def construire(
         if m["id"] in cibles
         or desecration(m)
         or breach(m)
+        or conquerant(m)
         or (
             m["domaine"] in ("item", "misc", "flask")
             and not m.get("essence_seulement")

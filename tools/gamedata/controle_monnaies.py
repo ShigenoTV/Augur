@@ -62,7 +62,7 @@ class Injoignable(Exception):
 
 def sources_forge(texte: str) -> dict[str, list[tuple[str, str]]]:
     """Table `SOURCES` de ninja.rs : catégorie -> [(identifiant Forge, identifiant poe.ninja)]."""
-    constantes = dict(re.findall(r'pub const (CATEGORIE_\w+): &str = "([^"]+)";', texte))
+    constantes = dict(re.findall(r'pub const (CATEGORIE_\w+): &str = "([^"]*)";', texte))
     debut = texte.index("pub const SOURCES")
     fin = texte.index("];", debut)
     bloc = texte[debut:fin]
@@ -143,6 +143,9 @@ def controler(pages: dict[str, dict], sources: dict, essences: dict[str, str], d
             res["pages_vides"].append(cat)
     # 1. Monnaies, Omens, os de Forge sans cote.
     for cat, paires in sources.items():
+        if cat == "":
+            # cotés par l'échange de devises officiel seulement (matières de marquage) : poe.ninja n'en sait rien
+            continue
         cotes = _cotes(pages.get(cat, {}))
         for id_forge, id_ninja in paires:
             if id_ninja not in cotes:

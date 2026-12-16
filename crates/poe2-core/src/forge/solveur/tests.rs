@@ -19,6 +19,7 @@ fn aff(id: String, group: u16, slot: Slot, tier: u8, w: u32) -> Affix {
         desecrated: false,
         breach: false,
         cap_shift: (0, 0),
+        conqueror: false,
         extra_groups: Vec::new(),
     }
 }
@@ -62,6 +63,7 @@ fn cur(id: &str, kind: CurrencyKind, cost: f64) -> Action {
             double: false,
             breach: false,
             putrefaction: false,
+            bloodmark: false,
             unit_cost: cost,
         }),
     }
@@ -1058,5 +1060,99 @@ fn fracture_ignore_le_mod_desecre() {
         ));
         assert!(!it.mods()[4].fractured);
         assert_eq!(it.mods().iter().filter(|m| m.fractured).count(), 1);
+    }
+}
+
+fn forgemark(id: &str, cote: Slot, min: u8, cost: f64) -> Action {
+    let mut a = cur(id, CurrencyKind::Forgemark, cost);
+    if let ActionKind::Currency(c) = &mut a.kind {
+        c.add_slot = Some(cote);
+        c.min_mod_level = min;
+    }
+    a
+}
+
+#[test]
+fn marquage_puis_reforge_conforme_au_moteur_exact() {
+    // Marquage bon marché : le solveur s'en sert (mod tiré fracturé, voulu ou objet mort) et son coût
+    // espéré colle à celui du moteur exact.
+    let marques = vec![
+        forgemark("fm:p", Slot::Prefix, 0, 0.2),
+        forgemark("fm:s", Slot::Suffix, 0, 0.2),
+    ];
+    let (m0, s0) = build(40, 2, vec![]);
+    let (m, s) = build(40, 2, marques);
+    let root = start_id(&m, &s);
+    let v = s.value[root];
+    assert!(
+        v < s0.value[start_id(&m0, &s0)],
+        "le marquage doit faire baisser le coût"
+    );
+    let utilise = (0..m.actions.len())
+        .filter(|&ai| m.actions[ai].id.starts_with("fm:"))
+        .any(|ai| s.policy.contains(&(ai as u32)));
+    assert!(utilise, "le plan doit utiliser le marquage");
+    let mc = verify_policy(
+        &m,
+        &s,
+        ItemState::new(Rarity::Normal, 80),
+        60_000,
+        5_000,
+        4321,
+        |_, _| true,
+    )
+    .unwrap();
+    let se = (mc.ci95_mean.1 - mc.ci95_mean.0) / 3.92;
+    let rel = (mc.mean_cost - v).abs() / v;
+    assert!(
+        rel < 0.03 || (mc.mean_cost - v).abs() < 4.0 * se,
+        "solveur={v} moteur={} ± {se}",
+        mc.mean_cost
+    );
+}
+
+#[test]
+fn le_moteur_marque_un_mod_non_voulu_et_le_fracture() {
+    use rand::SeedableRng;
+    let pool = pool(10);
+    let goal = Goal::new(
+        &pool,
+        &[WantedAffix {
+            group: 1,
+            family: 0,
+            max_tier: 2,
+        }],
+    )
+    .unwrap();
+    let ActionKind::Currency(c) = forgemark("fm:s", Slot::Suffix, 0, 1.0).kind else {
+        unreachable!()
+    };
+    let mut rng = rand::rngs::SmallRng::seed_from_u64(7);
+    for _ in 0..200 {
+        let mut item = ItemState::new(Rarity::Rare, 80);
+        // P_T1 voulu (préfixe) + deux suffixes inutiles
+        for idx in [0u16, 5, 7] {
+            item.push(Mod {
+                idx,
+                ..Default::default()
+            });
+        }
+        assert_eq!(
+            pool.apply_pour(&mut item, &c, &mut rng, Some(&goal)),
+            Outcome::Applied
+        );
+        assert_eq!(item.len(), 3);
+        assert!(
+            item.mods()[0].idx == 0 && !item.mods()[0].fractured,
+            "le voulu reste"
+        );
+        let f: Vec<_> = item.mods().iter().filter(|m| m.fractured).collect();
+        assert_eq!(f.len(), 1);
+        assert_eq!(pool.affixes[f[0].idx as usize].slot, Slot::Suffix);
+        // un objet fracturé ne se marque plus
+        assert_eq!(
+            pool.apply_pour(&mut item, &c, &mut rng, Some(&goal)),
+            Outcome::NotApplicable
+        );
     }
 }

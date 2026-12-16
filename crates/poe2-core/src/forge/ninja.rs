@@ -40,6 +40,10 @@ pub const CATEGORIES: [&str; 5] = [
 /// Catégorie des os abyssaux (Désécration).
 pub const CATEGORIE_OS: &str = "Abyss";
 
+/// Objets que poe.ninja ne cote pas mais que l'échange de devises officiel de GGG cote (matières de
+/// marquage de la 1.0) : catégorie vide de `data/echange.json`, jamais demandée à poe.ninja.
+pub const CATEGORIE_ECHANGE_SEUL: &str = "";
+
 /// Catégorie des Essences : toutes ses lignes sont reprises, sous l'identifiant poe.ninja (qui est
 /// aussi celui de Forge) ; la table de prix écarte celles que Forge ne connaît pas.
 pub const CATEGORIE_ESSENCES: &str = "Essences";
@@ -49,7 +53,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 55] = [
+pub const SOURCES: [(&str, &str, &str); 69] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -170,6 +174,36 @@ pub const SOURCES: [(&str, &str, &str); 55] = [
     ("ancient_collarbone", CATEGORIE_OS, "ancient-collarbone"),
     ("altered_collarbone", CATEGORIE_OS, "altered-collarbone"),
     ("preserved_cranium", CATEGORIE_OS, "preserved-cranium"),
+    ("crimson_iron", CATEGORIE_ECHANGE_SEUL, "crimson-iron"),
+    ("sanguine_iron", CATEGORIE_ECHANGE_SEUL, "sanguine-iron"),
+    ("sovereign_iron", CATEGORIE_ECHANGE_SEUL, "sovereign-iron"),
+    ("scarlet_hide", CATEGORIE_ECHANGE_SEUL, "scarlet-hide"),
+    ("incurable_hide", CATEGORIE_ECHANGE_SEUL, "incurable-hide"),
+    ("undying_hide", CATEGORIE_ECHANGE_SEUL, "undying-hide"),
+    ("vermilion_gold", CATEGORIE_ECHANGE_SEUL, "vermilion-gold"),
+    ("auric_gold", CATEGORIE_ECHANGE_SEUL, "auric-gold"),
+    ("eternal_gold", CATEGORIE_ECHANGE_SEUL, "eternal-gold"),
+    ("raw_bloodstone", CATEGORIE_ECHANGE_SEUL, "raw-bloodstone"),
+    (
+        "bloodvial_komaki",
+        CATEGORIE_ECHANGE_SEUL,
+        "bloodvial-of-komaki",
+    ),
+    (
+        "bloodvial_eldra",
+        CATEGORIE_ECHANGE_SEUL,
+        "bloodvial-of-eldra",
+    ),
+    (
+        "bloodvial_rithva",
+        CATEGORIE_ECHANGE_SEUL,
+        "bloodvial-of-rithva",
+    ),
+    (
+        "bloodvial_sevira",
+        CATEGORIE_ECHANGE_SEUL,
+        "bloodvial-of-sevira",
+    ),
 ];
 
 /// Relevé de prix poe.ninja, en Exalted Orbs.
@@ -438,7 +472,10 @@ mod tests {
         ];
         let r = releve("Forbidden Rites", 1000, &reponses, None).unwrap();
         // les os (catégorie Abyss) ne sont pas dans ces réponses
-        let hors_os = SOURCES.iter().filter(|s| s.1 != CATEGORIE_OS).count();
+        let hors_os = SOURCES
+            .iter()
+            .filter(|s| s.1 != CATEGORIE_OS && s.1 != CATEGORIE_ECHANGE_SEUL)
+            .count();
         // + le Vaal Orb (06/12/2026), absent du relevé enregistré
         assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len() - 1);
         let mut absents = ABSENTS_DU_RELEVE_DU_07_11.to_vec();
@@ -513,18 +550,36 @@ mod tests {
 
     #[test]
     fn chaque_monnaie_et_omen_du_catalogue_a_une_source() {
-        use crate::forge::catalogue::{MONNAIES, OMENS, OS};
+        use crate::forge::catalogue::{MARQUES, MONNAIES, OMENS, OS};
         for id in MONNAIES
             .iter()
             .map(|m| m.id)
             .chain(OMENS.iter().map(|o| o.id))
             .chain(OS.iter().map(|o| o.id))
+            .chain(MARQUES.iter().map(|m| m.id))
         {
             assert!(
                 SOURCES.iter().any(|(s, _, _)| *s == id),
                 "pas de source pour {id}"
             );
         }
-        assert!(SOURCES.iter().all(|(_, c, _)| CATEGORIES.contains(c)));
+        assert!(
+            SOURCES
+                .iter()
+                .all(|(_, c, _)| CATEGORIES.contains(c) || *c == CATEGORIE_ECHANGE_SEUL)
+        );
+        // les matières de marquage sont bien cotées par l'échange officiel sous ces identifiants
+        let ids: std::collections::HashSet<&str> = crate::echange::objets()
+            .values()
+            .map(|o| o.id.as_str())
+            .collect();
+        for (id, c, ninja_id) in &SOURCES {
+            if *c == CATEGORIE_ECHANGE_SEUL {
+                assert!(
+                    ids.contains(ninja_id),
+                    "{id} : {ninja_id} absent de l'échange"
+                );
+            }
+        }
     }
 }

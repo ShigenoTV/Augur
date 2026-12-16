@@ -44,8 +44,8 @@ from traduction_stats import Traducteur
 SCHEMA_VERSION = 1
 
 # Domaines RePoE des affixes d'équipement : `item` (armes, armures, bijoux),
-# `misc` (joyaux), `desecrated` (mods désacralisés des seigneurs).
-MOD_DOMAINS = {"item", "misc", "flask", "desecrated"}
+# `misc` (joyaux), `desecrated` (mods désacralisés des seigneurs), `conquerors` (mods des Bloodvials, 1.0).
+MOD_DOMAINS = {"item", "misc", "flask", "desecrated", "conquerors"}
 MOD_SLOTS = {"prefix", "suffix"}
 
 # Classes d'objets qui reçoivent des affixes. Les Talismans et Pièges, ajoutés

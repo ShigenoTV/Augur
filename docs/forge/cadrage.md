@@ -347,3 +347,58 @@ poe.ninja) ; l'Omen of Corruption n'est pas coté par poe.ninja (prix à saisir)
 
 Non retenus : Architect's Orb et Orbs of Sacrifice du Temple (n'ajoutent qu'un implicite corrompu ou montent un
 mod en version corrompue en retirant un autre au hasard : hors objectif de tiers), Vaal Infusers (qualité).
+
+## Marquage, Reforge et mods « Conquerors » (16/12/2026, 1.0)
+
+Mécanique de la ligue Conquerors of Wraeclast. Règles : descriptions des objets dans RePoE (« Applies a
+Forgemark in place of a modifier of your choice »), notes de GGG (« random fractured modifiers which are then
+locked onto the item ») et émulateur de Craft of Exile 1.0.0.1 (`forgemark`, `applyForgemark`, `reforge`,
+`canForgemark`, `canBloodmark`), sans copier de données.
+
+1. **Forgemark** : le joueur marque un mod de son choix sur un Rare ; le Reforge le remplace par un mod tiré au
+   hasard **du même côté** (pool normal, niveau de mod minimum de la matière) et ce mod est **fracturé**. Un objet
+   qui porte un mod fracturé ne se marque plus : un seul Reforge par objet.
+   - Iron (armes, carquois), Hide (armures, boucliers et focus compris, ceintures), Gold (amulettes, anneaux) :
+     Crimson / Scarlet / Vermilion (Forgemark, objet de niveau 64 au plus), Sanguine / Incurable / Auric
+     (Greater, niveau de mod 35 minimum), Sovereign / Undying / Eternal (Perfect, 50 minimum).
+   - Raw Bloodstone : joyaux (Forgemark, sans condition de niveau).
+2. **Bloodmark** (Bloodvial) : un **suffixe** au choix, sur un objet de niveau 65 au moins, remplacé par un mod
+   « Conquerors » fracturé. Komaki : armes (sans carquois) ; Eldra : armures (sans ceinture) ; Rithva :
+   amulettes et anneaux ; Sevira : amulettes et ceintures.
+3. Mods « Conquerors » : les 70 mods du domaine `conquerors` de RePoE (`forge_data.py`), tous des suffixes de
+   niveau 65, poids RePoE de la base (1, comme l'émulateur). Ils ne sortent d'aucune autre monnaie
+   (`Affix::conqueror`) et deviennent des objectifs possibles dans le panneau (marqués « Bloodvial »). Coût
+   approximatif (poids non mesurés).
+
+Dans Forge, le marquage et le Reforge sont **une seule action** par matière et par côté
+(`CurrencyKind::Forgemark`, `catalogue::MARQUES`). Le joueur marque un seul mod, jamais un voulu : celui dont le
+retrait donne au Reforge la meilleure chance de tirer un voulu. Le mod tiré est fracturé : un voulu reste, tout
+autre mod rend l'objet inutilisable (base abandonnée), comme une Fracturing Orb mal tombée. Marquer plusieurs mods
+à la fois n'est pas modélisé (le solveur ne sait suivre qu'un voulu fracturé), ce qui ne peut que surestimer le
+coût. Prix : échange de devises officiel de GGG (poe.ninja ne cote pas ces matières), sinon à saisir.
+
+Recoupement avec l'émulateur (16/12, `tools/theorycraft/coe_emulateur_marquage.js`, cas exportés par
+`atelier::recoupement_marquage::exporter_cas_marquage`, 20 000 Reforges) : loi du mod tiré.
+
+| Cas | Mods possibles | Variation totale | Plus gros écart |
+|---|---|---|---|
+| Anneau ilvl 82, Auric Gold sur un suffixe | 46 | 1,9 % | 3,3 σ |
+| Arc ilvl 60, Crimson Iron sur un préfixe | 51 | 1,8 % | 2,2 σ |
+| Robe ilvl 82, Undying Hide sur un préfixe | 25 | 1,6 % | 2,5 σ |
+| Carquois ilvl 75, Sanguine Iron sur un suffixe | 17 | 1,5 % | 3,6 σ |
+
+Dans le bruit (avec 20 à 50 mods, une variation totale de 1,5 à 2 % est celle du tirage). Mod toujours fracturé
+dans l'émulateur. **Bloodmark : écart connu de l'émulateur**, qui tire les mêmes 18 mods « Conquerors » quelle que
+soit la classe (amulette, arc, robe, ceinture), y compris des mods de gants ou de bottes sur une amulette, et ne
+relie pas encore les Bloodvials à leur règle (`bloodmark_komaki` etc. sans gestionnaire). Forge suit RePoE : les
+mods « Conquerors » de la classe de l'objet (amulette 9, arc 4, robe 5, ceinture 8). Hypothèse : les quatre
+Bloodvials tirent dans le même pool pour une classe donnée (aucune source ne dit le contraire).
+
+Modèle du solveur contre moteur exact (`marquage_puis_reforge_conforme_au_moteur_exact`) : 34,55 contre
+34,70 ± 0,13 (sans marquage : 42,57). Tests : `le_moteur_marque_un_mod_non_voulu_et_le_fracture`,
+`plan_avec_bloodvial`, `matieres_de_marquage_par_classe`.
+
+Non retenus : Crimson Copper / Leather / Silver (Upgrading Forgemark : palier suivant du mod marqué, objet de
+niveau 35 au plus ; le solveur ne suit pas le palier des mods hors objectif), Bloodstone of Sevira (sans
+description ni règle connue), Recombinators (l'émulateur ne les simule pas encore), Preserved Vertebrae
+(Waystones). Décisions notées dans `tools/gamedata/composants-coe-vus.json`.

@@ -149,20 +149,26 @@ export function AffixColumn({
                 <span
                   className="font-mono text-[11px] text-text-subtle"
                   title={
-                    a.desecre
+                    a.conquerant
                       ? t(
-                          "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.",
+                          "Mod « Conquerors » : posé seulement par un Bloodvial (Bloodmark puis Reforge, mod fracturé). Poids non mesurés : coût approximatif.",
                         )
-                      : a.essence
-                        ? t(essenceHint)
-                        : t("Chance d'être le prochain mod de ce côté")
+                      : a.desecre
+                        ? t(
+                            "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.",
+                          )
+                        : a.essence
+                          ? t(essenceHint)
+                          : t("Chance d'être le prochain mod de ce côté")
                   }
                 >
-                  {a.desecre
-                    ? t("Os")
-                    : a.essence
-                      ? "Essence"
-                      : formatPercent(a.part)}
+                  {a.conquerant
+                    ? "Bloodvial"
+                    : a.desecre
+                      ? t("Os")
+                      : a.essence
+                        ? "Essence"
+                        : formatPercent(a.part)}
                 </span>
               )}
             </li>
@@ -1182,7 +1188,11 @@ export function ForgeCard({
 
   const monnaies = [
     ...catalogue.filter(
-      (c) => c.genre === "monnaie" || c.genre === "omen" || c.genre === "os",
+      (c) =>
+        c.genre === "monnaie" ||
+        c.genre === "omen" ||
+        c.genre === "os" ||
+        c.genre === "marque",
     ),
     {
       id: ESSENCES,

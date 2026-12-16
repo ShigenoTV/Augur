@@ -22,6 +22,10 @@
    "decision": "corruption du Temple, non retenue (lot 6, 06/12/2026)"
   },
   {
+   "nom": "Armour Recombinator",
+   "decision": "Recombinator : l'émulateur ne le simule pas encore (désactivé, « Upcoming recombinate interface »), aucune règle à reprendre (16/12/2026)"
+  },
+  {
    "nom": "Armourer's Scrap",
    "decision": "qualité, ne touche pas aux affixes"
   },
@@ -42,6 +46,18 @@
    "decision": "qualité de catalyseur, que la Forge ne suit pas"
   },
   {
+   "nom": "Crimson Copper",
+   "decision": "Upgrading Forgemark (palier suivant d'un mod, objet de niveau 35 au plus) : le solveur ne suit pas le palier des mods hors objectif (16/12/2026)"
+  },
+  {
+   "nom": "Crimson Leather",
+   "decision": "Upgrading Forgemark (palier suivant d'un mod, objet de niveau 35 au plus) : le solveur ne suit pas le palier des mods hors objectif (16/12/2026)"
+  },
+  {
+   "nom": "Crimson Silver",
+   "decision": "Upgrading Forgemark (palier suivant d'un mod, objet de niveau 35 au plus) : le solveur ne suit pas le palier des mods hors objectif (16/12/2026)"
+  },
+  {
    "nom": "Divine Orb",
    "decision": "relance les valeurs des mods, pas les affixes : la Forge ne suit pas les valeurs"
   },
@@ -56,6 +72,10 @@
   {
    "nom": "Glassblower's Bauble",
    "decision": "qualité, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Jewellery Recombinator",
+   "decision": "Recombinator : l'émulateur ne le simule pas encore (désactivé, « Upcoming recombinate interface »), aucune règle à reprendre (16/12/2026)"
   },
   {
    "nom": "Kamasa's Orb of Sacrifice",
@@ -116,6 +136,10 @@
   {
    "nom": "Omen of the Blessed",
    "decision": "implicites seulement, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Preserved Vertebrae",
+   "decision": "os de Désécration des Waystones, que la Forge ne crafte pas (16/12/2026)"
   },
   {
    "nom": "Reaver Catalyst",
@@ -212,6 +236,10 @@
   {
    "nom": "Vorana's Saga",
    "decision": "journal d'Expedition, hors Forge"
+  },
+  {
+   "nom": "Weapon Recombinator",
+   "decision": "Recombinator : l'émulateur ne le simule pas encore (désactivé, « Upcoming recombinate interface »), aucune règle à reprendre (16/12/2026)"
   },
   {
    "nom": "Xoph's Catalyst",
