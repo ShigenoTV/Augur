@@ -61,6 +61,32 @@ CHAMPS_MOD = (
 LICHES = ("ulaman_mod", "amanamu_mod", "kurgal_mod")
 
 
+def liche(m: dict) -> str | None:
+    """Étiquette de liche d'un mod abyssal : celle de ses étiquettes implicites, sinon (mods ajoutés à
+    la 1.0, sans étiquette implicite) celle de son nom d'affixe (« of Kurgal », « Amanamu's »), sinon
+    celle de son tirage."""
+    if m["domaine"] != "desecrated" or not m["id"].startswith("AbyssMod"):
+        return None
+    for t in m.get("tags", []):
+        if t in LICHES:
+            return t
+    for t in LICHES:
+        if t.removesuffix("_mod") in m.get("nom", "").lower():
+            return t
+    for s in m["spawn"]:
+        if s["tag"] in LICHES and s["weight"] > 0:
+            return s["tag"]
+    return None
+
+
+def completer_liche(m: dict) -> dict:
+    """Ajoute l'étiquette de liche à un mod abyssal qui ne la porte pas (RePoE 1.0.0.4)."""
+    t = liche(m)
+    if t is None or t in m.get("tags", []):
+        return m
+    return {**m, "tags": [*m.get("tags", []), t]}
+
+
 def desecration(m: dict) -> bool:
     """Mod de Désécration d'une liche, posable sur un objet par un os abyssal."""
     # les mods abyssaux des joyaux (`AbyssModJewel…`) n'appartiennent à aucune liche
@@ -100,7 +126,7 @@ def construire(
         raise ValueError(f"mods garantis absents des tables : {', '.join(absents)}")
     garde = [
         {k: m[k] for k in CHAMPS_MOD if k in m and (k != "tags" or desecration(m))}
-        for m in mods["mods"]
+        for m in map(completer_liche, mods["mods"])
         if m["id"] in cibles
         or desecration(m)
         or breach(m)

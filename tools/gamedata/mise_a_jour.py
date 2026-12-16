@@ -22,7 +22,9 @@ Utilisation (depuis la racine du dépôt) :
 
     python tools/gamedata/mise_a_jour.py                  # met à jour et écrit le rapport
     python tools/gamedata/mise_a_jour.py --essai          # rapport seulement
-    python tools/gamedata/mise_a_jour.py --coe            # + poids et Essences Craft of Exile
+    python tools/gamedata/mise_a_jour.py --coe            # + poids et Essences Craft of Exile,
+                                                          #   et contrôle des sources (controle_sources.py)
+    python tools/gamedata/mise_a_jour.py --coe --poe2db-controle  # + poe2db relu pour le contrôle (lent)
     python tools/gamedata/mise_a_jour.py --depuis DOSSIER # fichiers déjà téléchargés, sans réseau
 
 Rapport par défaut : `var/mise-a-jour/rapport-AAAA-MM-JJ.md` (hors dépôt, `var/` est ignoré).
@@ -59,6 +61,8 @@ import forge_data
 import import_repoe
 import trade_stats
 
+sys.path.insert(0, str(THEORYCRAFT))
+
 REPOE = "https://repoe-fork.github.io/poe2/"
 POB = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/dev/src/"
 COE = "https://beta.craftofexile.com/"
@@ -80,6 +84,7 @@ FICHIERS_POB_COMPETENCES = ("act_str.lua", "act_dex.lua", "act_int.lua", "other.
 TRADUCTIONS = "stat_translations/stat_descriptions.min.json"
 
 # Fichiers régénérés : chemin dans le dépôt -> nom dans le dossier de travail.
+FORGE = "crates/poe2-core/data/forge.json.gz"
 EMBARQUES = {
     "crates/poe2-core/data/gemmes.json": "data/gemmes.json",
     "crates/poe2-core/data/arbre.json": "data/arbre.json",
@@ -572,7 +577,12 @@ def rapport(
             f"Nouvelle version d'arbre ({avant['arbre_version']} → {apres['arbre_version']}) : vérifier l'import des codes PoB."
         )
     sans_poids_avant = {m for m in avant["mods"] if m not in avant["poids"]}
-    sans_poids = sorted(m for m in apres["mods"] if m not in apres["poids"] and m not in sans_poids_avant)
+    # les mods de Désécration prennent le poids de leur tirage RePoE, pas celui d'une page
+    sans_poids = sorted(
+        m
+        for m, d in apres["mods"].items()
+        if m not in apres["poids"] and m not in sans_poids_avant and d.get("domaine") != "desecrated"
+    )
     if sans_poids:
         attention.append(
             f"{len(sans_poids)} mod(s) de Forge sans poids connu (probabilité indisponible tant que poe2db / "
@@ -676,6 +686,8 @@ def executer(a: argparse.Namespace, lire=lire_url, racine: Path = RACINE) -> int
             cas_mesures.lire_cas(racine), apres["repoe"], cas_mesures.lire_historiques(racine)
         )
         texte, resume = rapport(avant, apres, date, journal, modifies, remesurer)
+        if "coe" in versions:
+            texte += "\n" + controle_sources_rapport(a, sources, travail / sortie[FORGE], versions, date, racine, resume)
 
         a.rapport.parent.mkdir(parents=True, exist_ok=True)
         a.rapport.write_text(texte, encoding="utf-8")
@@ -697,6 +709,38 @@ def executer(a: argparse.Namespace, lire=lire_url, racine: Path = RACINE) -> int
     return 0
 
 
+def controle_sources_rapport(
+    a: argparse.Namespace, sources: Path, forge: Path, versions: dict, date: str, racine: Path, resume: dict
+) -> str:
+    """Contrôle Craft of Exile (et poe2db avec `--poe2db-controle`) des données régénérées
+    (`controle_sources.py`) ; ses points d'attention rejoignent ceux du rapport."""
+    import controle_sources
+
+    cache = None
+    if a.poe2db_controle:
+        import poe2db_poids
+
+        cache = a.poe2db_cache or (a.cache.parent / f"poe2db-{date}")
+        print(f"Pages poe2db dans {cache} (une toutes les 6 s) …", file=sys.stderr)
+        try:
+            poe2db_poids.telecharger(cache)
+        except poe2db_poids.Arret as e:
+            resume["attention"].append(f"poe2db non relu : {e}")
+            cache = None
+    texte, attention = controle_sources.controler(
+        forge,
+        sources / "coe-data.json",
+        sources / "coe-english.json",
+        versions.get("coe", "?"),
+        cache,
+        sources / "mods.min.json" if cache else None,
+        catalogue=racine / "crates" / "poe2-core" / "src" / "forge",
+        vus=racine / "tools" / "gamedata" / "composants-coe-vus.json",
+    )
+    resume["attention"] += [f"contrôle des sources : {x}" for x in attention]
+    return texte
+
+
 def _lire(chemin: Path) -> bytes | None:
     return chemin.read_bytes() if chemin.exists() else None
 
@@ -714,6 +758,12 @@ def principal(argv: list[str] | None = None, lire=lire_url, racine: Path = RACIN
     p.add_argument("--arbre", default="auto", help="version d'arbre PoB (ex. 0_5) ; auto = la dernière")
     p.add_argument("--coe", action="store_true", help="rafraîchir aussi les poids et Essences Craft of Exile")
     p.add_argument("--poe2db", action="store_true", help="refaire aussi le relevé poe2db (lent)")
+    p.add_argument(
+        "--poe2db-controle",
+        action="store_true",
+        help="avec --coe : relire aussi les pages poe2db pour le contrôle des sources (lent, sans toucher au relevé)",
+    )
+    p.add_argument("--poe2db-cache", type=Path, help="pages poe2db déjà téléchargées (pour --poe2db-controle)")
     p.add_argument("--depuis", type=Path, help="dossier de sources déjà téléchargées (sans réseau)")
     p.add_argument("--repoe-version", help="version RePoE à noter (lue sur le site par défaut)")
     p.add_argument("--cache", type=Path, default=racine / "var" / "mise-a-jour" / "sources")

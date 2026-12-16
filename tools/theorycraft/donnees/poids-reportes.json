@@ -1,9 +1,0 @@
-{
-  "source": "Poids du relevé 0.5 repris pour des mods déplacés à la 1.0 (même texte, mêmes niveaux, mêmes bases, autre côté). Décision de Max du 15/12/2026, à retirer quand le relevé 1.0 donnera leur poids.",
-  "mods": {
-    "GlobalMinionSpellSkillGemLevelWeaponPrefix1": "GlobalMinionSpellSkillGemLevelWeapon1",
-    "GlobalMinionSpellSkillGemLevelWeaponPrefix2": "GlobalMinionSpellSkillGemLevelWeapon2",
-    "GlobalMinionSpellSkillGemLevelWeaponPrefix3": "GlobalMinionSpellSkillGemLevelWeapon3",
-    "GlobalMinionSpellSkillGemLevelWeaponPrefix4": "GlobalMinionSpellSkillGemLevelWeapon4"
-  }
-}

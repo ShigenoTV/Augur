@@ -53,6 +53,9 @@ texte. Chaque fichier note sa version RePoE (`repoe_version` dans `gemmes.json` 
 Procédure complète pour le patch 1.0 (calendrier, cas à re-mesurer, fiche de mesures) :
 [kit-patch-1.0.md](kit-patch-1.0.md).
 
+Avec `--coe`, le rapport se termine par le contrôle des données contre Craft of Exile (et poe2db avec
+`--poe2db-controle`) : liste complète du « Check maj » dans [check-maj.md](check-maj.md).
+
 Sur GitHub, le workflow manuel « Mise à jour des données » lance la même commande, affiche le rapport dans le
 résumé du run et dépose le rapport et les fichiers régénérés en artefact (il ne pousse rien).
 

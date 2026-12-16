@@ -1,0 +1,229 @@
+{
+ "description": "Composants de craft de l'émulateur Craft of Exile (PoE 2) déjà examinés et que la Forge ne gère pas, avec la décision. Lu par controle_sources.py : un composant absent de la Forge et de cette liste est signalé comme nouveau, à proposer à Max. Ajouter une entrée seulement après une décision (Max ou chantier).",
+ "composants": [
+  {
+   "nom": "Adaptive Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Aldur's Saga",
+   "decision": "journal d'Expedition, hors Forge"
+  },
+  {
+   "nom": "Ancient Infuser",
+   "decision": "corruption particulière, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Arcanist's Etcher",
+   "decision": "qualité, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Architect's Orb",
+   "decision": "corruption du Temple, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Armourer's Scrap",
+   "decision": "qualité, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Artificer's Orb",
+   "decision": "ajoute une châsse, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Blacksmith's Whetstone",
+   "decision": "qualité, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Carapace Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Chayula's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Divine Orb",
+   "decision": "relance les valeurs des mods, pas les affixes : la Forge ne suit pas les valeurs"
+  },
+  {
+   "nom": "Esh's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Flesh Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Glassblower's Bauble",
+   "decision": "qualité, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Kamasa's Orb of Sacrifice",
+   "decision": "corruption du Temple, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Kopec's Orb of Sacrifice",
+   "decision": "corruption du Temple, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Medved's Saga",
+   "decision": "journal d'Expedition, hors Forge"
+  },
+  {
+   "nom": "Necrotic Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Neural Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Olroth's Saga",
+   "decision": "journal d'Expedition, hors Forge"
+  },
+  {
+   "nom": "Omen of Catalysing Exaltation",
+   "decision": "écarté (lot 1, 21/11/2026) : qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Omen of Chaotic Effectiveness",
+   "decision": "Omen de Waystone (cartes), hors Forge"
+  },
+  {
+   "nom": "Omen of Chaotic Monsters",
+   "decision": "Omen de Waystone (cartes), hors Forge"
+  },
+  {
+   "nom": "Omen of Chaotic Quantity",
+   "decision": "Omen de Waystone (cartes), hors Forge"
+  },
+  {
+   "nom": "Omen of Chaotic Rarity",
+   "decision": "Omen de Waystone (cartes), hors Forge"
+  },
+  {
+   "nom": "Omen of Homogenising Coronation",
+   "decision": "écarté (lot 1, 21/11/2026) : le solveur ne connaît pas les étiquettes des mods hors objectif"
+  },
+  {
+   "nom": "Omen of Homogenising Exaltation",
+   "decision": "écarté (lot 1, 21/11/2026) : le solveur ne connaît pas les étiquettes des mods hors objectif"
+  },
+  {
+   "nom": "Omen of Sanctification",
+   "decision": "ne touche pas aux affixes"
+  },
+  {
+   "nom": "Omen of the Blessed",
+   "decision": "implicites seulement, ne touche pas aux affixes"
+  },
+  {
+   "nom": "Reaver Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Adaptive Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Carapace Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Chayula's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Esh's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Flesh Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Necrotic Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Neural Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Reaver Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Sibilant Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Skittering Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Tul's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Uul-Netol's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Refined Xoph's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Sibilant Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Skittering Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Tul's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Uhtred's Saga",
+   "decision": "journal d'Expedition, hors Forge"
+  },
+  {
+   "nom": "Uul-Netol's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Vaal Arcanist's Infuser",
+   "decision": "corruption particulière, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Vaal Armourer's Infuser",
+   "decision": "corruption particulière, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Vaal Blacksmith's Infuser",
+   "decision": "corruption particulière, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Vaal Catalysing Infuser",
+   "decision": "corruption particulière, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Vorana's Saga",
+   "decision": "journal d'Expedition, hors Forge"
+  },
+  {
+   "nom": "Xoph's Catalyst",
+   "decision": "qualité de catalyseur, que la Forge ne suit pas"
+  },
+  {
+   "nom": "Yaomac's Orb of Sacrifice",
+   "decision": "corruption du Temple, non retenue (lot 6, 06/12/2026)"
+  },
+  {
+   "nom": "Yugul's Orb of Sacrifice",
+   "decision": "corruption du Temple, non retenue (lot 6, 06/12/2026)"
+  }
+ ]
+}

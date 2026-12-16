@@ -1018,8 +1018,8 @@ mod tests {
         }
     }
 
-    /// Classes ajoutées au lot 4 : talismans (poids mesurés), joyaux, flacons, charmes et pièges
-    /// (aucun poids mesuré : poids uniforme, signalé approximatif).
+    /// Classes ajoutées au lot 4 : talismans et pièges (poids mesurés ; Craft of Exile 1.0 pour les
+    /// pièges), joyaux, flacons et charmes (aucun poids mesuré : poids uniforme, signalé approximatif).
     #[test]
     fn classes_du_lot_4() {
         let b = bases().unwrap();
@@ -1030,7 +1030,7 @@ mod tests {
             ("LifeFlask", true),
             ("ManaFlask", true),
             ("UtilityFlask", true),
-            ("TrapTool", true),
+            ("TrapTool", false),
         ] {
             let v: Vec<_> = b.iter().filter(|x| x.classe == classe).collect();
             assert!(!v.is_empty(), "{classe}");
