@@ -118,6 +118,23 @@ pub struct CraftPlan {
     /// Étape finale facultative hors MDP (instillation d'amulette) : coût fixe payé une seule fois, sur
     /// l'objet réussi. Ses émotions figurent aussi dans `shopping`, mais PAS dans `expected_cost`.
     pub instill: Option<InstillStep>,
+    /// Flux appliqué une fois l'objectif du solveur atteint (1.0) : le mod voulu a été crafté sous un
+    /// autre élément, que le Flux convertit. Son prix est compris dans `expected_cost`, `shopping` et `mc`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flux: Option<FluxStep>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluxStep {
+    pub id: String,
+    pub name: String,
+    /// Élément du mod crafté puis converti, et élément d'arrivée : `feu`, `froid`, `foudre`, `chaos`.
+    pub from: String,
+    pub to: String,
+    /// « Blazing Flux : la résistance au froid devient résistance au feu »
+    pub text: String,
+    pub cost: f64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -539,6 +556,7 @@ fn finish(
         mc: None,
         prices_source: inp.prices_source.clone(),
         instill: None,
+        flux: None,
     }
 }
 

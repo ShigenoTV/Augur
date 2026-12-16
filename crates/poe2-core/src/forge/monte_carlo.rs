@@ -152,6 +152,7 @@ pub(crate) mod tests {
             desecrated: false,
             breach: false,
             cap_shift: (0, 0),
+            conqueror: false,
             extra_groups: Vec::new(),
         }
     }
@@ -174,6 +175,7 @@ pub(crate) mod tests {
             double: false,
             breach: false,
             putrefaction: false,
+            bloodmark: false,
             unit_cost: 1.0,
         }
     }
@@ -438,11 +440,13 @@ pub(crate) mod tests {
         let plus_suffix = affixes.len() as AffixIdx;
         affixes.push(Affix {
             cap_shift: (0, 1),
+            conqueror: false,
             ..aff("+1 Suffix", 50, Slot::Prefix, 0)
         });
         let plus_prefix = affixes.len() as AffixIdx;
         affixes.push(Affix {
             cap_shift: (1, 0),
+            conqueror: false,
             ..aff("+1 Prefix", 50, Slot::Suffix, 0)
         });
         let jewel = AffixPool {

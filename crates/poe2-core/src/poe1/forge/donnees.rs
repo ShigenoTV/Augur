@@ -420,6 +420,7 @@ pub fn construire_pool(
                 desecrated: false,
                 breach: false,
                 cap_shift: (0, 0),
+                conqueror: false,
                 extra_groups: m
                     .groupes
                     .iter()

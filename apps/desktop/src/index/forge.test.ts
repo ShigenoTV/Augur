@@ -19,6 +19,7 @@ import {
   libelleCourt,
   lirePrix,
   peutAjouter,
+  texteFlux,
 } from "./forge";
 
 const affixe = (group: number, slot: "prefix" | "suffix"): ForgeAffix => ({
@@ -245,5 +246,20 @@ describe("coût moyen : budget et prix anciens", () => {
     expect(agePrixAnciens(maintenant - 24 * 3600, maintenant)).toBeNull();
     expect(agePrixAnciens(maintenant - 30 * 3600, maintenant)).toBe("30 h");
     expect(agePrixAnciens(maintenant - 3 * 24 * 3600, maintenant)).toBe("3 jours");
+  });
+});
+
+describe("Flux de fin de plan", () => {
+  it("décrit la conversion", () => {
+    expect(
+      texteFlux({
+        id: "void_flux",
+        name: "Void Flux",
+        from: "foudre",
+        to: "chaos",
+        text: "",
+        cost: 1,
+      }),
+    ).toBe("Void Flux : la résistance à la foudre devient résistance au chaos");
   });
 });

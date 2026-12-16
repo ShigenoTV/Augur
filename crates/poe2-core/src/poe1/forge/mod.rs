@@ -87,6 +87,7 @@ pub fn affixes(
                 part: 0.0,
                 essence: false,
                 desecre: false,
+                conquerant: false,
                 paliers: Vec::new(),
             });
         g.part += f64::from(w);

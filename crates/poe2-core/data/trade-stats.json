@@ -1,6 +1,7 @@
 {
  "sans_stat": [
   "#% chance when collecting an elemental infusion to gain an",
+  "#% increased effect of puppet master",
   "#% increased fishing line strength",
   "#% increased fishing range",
   "#% increased quantity of fish caught",
@@ -11,12 +12,27 @@
   "#% to fire damage over time multiplier",
   "#% to physical damage over time multiplier",
   "additional elemental infusion of the same type",
+  "also be boosted by blood ground",
+  "enemies in your storms have -#% to all elemental resistances",
   "eternal iron hook",
-  "totemic wood lure"
+  "gain # darkness on hit with chaos skills",
+  "grants skill: purity of fire",
+  "legacy of legacy of &lt;utility flask&gt;",
+  "lunar blessing remains active in bear and wyvern forms",
+  "opening blows leech #% of physical attack damage as life",
+  "skills which can be boosted by elemental ground surfaces can",
+  "totemic wood lure",
+  "trigger skittering stone on slam",
+  "walking calamity remains active in werewolf and wyvern forms"
  ],
  "schema": 1,
  "source": "Exiled Exchange 2, renderer/public/data/en/stats.ndjson (https://github.com/Kvan7/Exiled-Exchange-2), licence MIT",
  "stats": {
+  "# charm slot": {
+   "ids": [
+    "explicit.stat_554899692"
+   ]
+  },
   "# life regeneration per second": {
    "ids": [
     "explicit.stat_3325883026"
@@ -166,6 +182,16 @@
     "explicit.stat_239953100"
    ]
   },
+  "# to level of all warcry skill gems": {
+   "ids": [
+    "explicit.stat_2148999925"
+   ]
+  },
+  "# to level of all wind skill gems": {
+   "ids": [
+    "explicit.stat_653358410"
+   ]
+  },
   "# to limit for elemental skills": {
    "ids": [
     "explicit.stat_1713927892"
@@ -297,6 +323,17 @@
   "#% chance to create an additional remnant": {
    "ids": [
     "explicit.stat_2328443419"
+   ]
+  },
+  "#% chance to daze on hit": {
+   "ids": [
+    "explicit.stat_2933846633",
+    "explicit.stat_3146310524"
+   ]
+  },
+  "#% chance to double projectiles of merging skills": {
+   "ids": [
+    "explicit.stat_2523260499"
    ]
   },
   "#% chance to gain a charge when you kill an enemy": {
@@ -485,6 +522,16 @@
   "#% increased bonuses gained from equipped quiver": {
    "ids": [
     "explicit.stat_1200678966"
+   ]
+  },
+  "#% increased bonuses gained from left equipped ring": {
+   "ids": [
+    "explicit.stat_513747733"
+   ]
+  },
+  "#% increased bonuses gained from right equipped ring": {
+   "ids": [
+    "explicit.stat_3885501357"
    ]
   },
   "#% increased bonuses gained from shapeshifting forms": {
@@ -1351,6 +1398,11 @@
     "explicit.stat_1805633363"
    ]
   },
+  "#% increased reservation efficiency of skills": {
+   "ids": [
+    "explicit.stat_2587176568"
+   ]
+  },
   "#% increased runic ward": {
    "ids": [
     "explicit.stat_830161081"
@@ -1394,6 +1446,11 @@
   "#% increased skill speed if you've consumed a frenzy charge recently": {
    "ids": [
     "explicit.stat_3313255158"
+   ]
+  },
+  "#% increased skill speed while in storm skills you use yourself": {
+   "ids": [
+    "explicit.stat_1631992509"
    ]
   },
   "#% increased spell damage": {
@@ -1584,6 +1641,16 @@
     "explicit.stat_2896115339"
    ]
   },
+  "#% of elemental damage taken recouped as life": {
+   "ids": [
+    "explicit.stat_3348123876"
+   ]
+  },
+  "#% of evasion rating also grants elemental damage reduction": {
+   "ids": [
+    "explicit.stat_2733471571"
+   ]
+  },
   "#% of fire damage taken recouped as life": {
    "ids": [
     "explicit.stat_1742651309"
@@ -1622,6 +1689,12 @@
   "#% reduced amount recovered": {
    "ids": [
     "explicit.stat_700317374"
+   ],
+   "negate": true
+  },
+  "#% reduced armour break taken": {
+   "ids": [
+    "explicit.stat_2712223935"
    ],
    "negate": true
   },
@@ -1974,6 +2047,16 @@
     "explicit.stat_2676834156"
    ]
   },
+  "always poison on hit with attacks": {
+   "ids": [
+    "explicit.stat_3954735777"
+   ]
+  },
+  "ambushing hits inflict corrupted blood equal to #% of damage": {
+   "ids": [
+    "explicit.stat_2530234429"
+   ]
+  },
   "archon recovery period expires #% faster": {
    "ids": [
     "explicit.stat_2586152168"
@@ -2014,6 +2097,11 @@
     "explicit.stat_1776411443"
    ]
   },
+  "break #% of armour on heavy stunning an enemy": {
+   "ids": [
+    "explicit.stat_3419511257"
+   ]
+  },
   "break armour equal to #% of physical damage dealt": {
    "ids": [
     "explicit.stat_1103616075"
@@ -2022,6 +2110,11 @@
   "break armour on critical hit with spells equal to #% of physical damage dealt": {
    "ids": [
     "explicit.stat_1286199571"
+   ]
+  },
+  "cannot be frozen": {
+   "ids": [
+    "explicit.stat_876831634"
    ]
   },
   "causes #% increased stun buildup": {
@@ -2057,6 +2150,16 @@
   "corrupted blood cannot be inflicted on you": {
    "ids": [
     "explicit.stat_1658498488"
+   ]
+  },
+  "critical strikes have culling strike": {
+   "ids": [
+    "explicit.stat_2996445420"
+   ]
+  },
+  "curse skills have #% increased skill effect duration": {
+   "ids": [
+    "explicit.stat_1435748744"
    ]
   },
   "dagger skills have #% chance to double number of projectiles fired": {
@@ -2135,6 +2238,11 @@
     "explicit.stat_3127297696"
    ]
   },
+  "freeze you inflict can be consumed # times before being removed": {
+   "ids": [
+    "explicit.stat_1799735797"
+   ]
+  },
   "gain # life per enemy hit with attacks": {
    "ids": [
     "explicit.stat_2797971005"
@@ -2210,6 +2318,11 @@
     "explicit.stat_1158842087"
    ]
   },
+  "gain #% of maximum life as extra maximum energy shield": {
+   "ids": [
+    "explicit.stat_1228337241"
+   ]
+  },
   "gain #% of maximum mana as armour": {
    "ids": [
     "explicit.stat_514290151"
@@ -2243,6 +2356,51 @@
   "grants #% of life recovery to minions": {
    "ids": [
     "explicit.stat_2416869319"
+   ]
+  },
+  "grants skill: decompose": {
+   "ids": [
+    "explicit.stat_3945050822"
+   ]
+  },
+  "grants skill: heart of ice": {
+   "ids": [
+    "explicit.stat_309313137"
+   ]
+  },
+  "grants skill: impurity": {
+   "ids": [
+    "explicit.stat_969061981"
+   ]
+  },
+  "grants skill: purity of ice": {
+   "ids": [
+    "explicit.stat_2759282717"
+   ]
+  },
+  "grants skill: purity of lightning": {
+   "ids": [
+    "explicit.stat_3215540405"
+   ]
+  },
+  "grants skill: sigil of power": {
+   "ids": [
+    "explicit.stat_1927418181"
+   ]
+  },
+  "grants skill: spellslinger": {
+   "ids": [
+    "explicit.stat_1610325947"
+   ]
+  },
+  "grants skill: unleash": {
+   "ids": [
+    "explicit.stat_4154227677"
+   ]
+  },
+  "grants skill: withering presence": {
+   "ids": [
+    "explicit.stat_3201613524"
    ]
   },
   "grenade skills fire # additional projectiles": {
@@ -2306,6 +2464,16 @@
     "explicit.stat_2387539034"
    ]
   },
+  "immune to chill": {
+   "ids": [
+    "explicit.stat_3510243006"
+   ]
+  },
+  "impales # times on hit with slam skills": {
+   "ids": [
+    "explicit.stat_2852392113"
+   ]
+  },
   "increases and reductions to projectile speed also apply to damage with bows": {
    "ids": [
     "explicit.stat_414821772"
@@ -2314,6 +2482,16 @@
   "inflict anaemia on hit, increasing additional life loss from corrupted blood by #%": {
    "ids": [
     "explicit.stat_971590056"
+   ]
+  },
+  "inflict haunted for # seconds on blinding an enemy": {
+   "ids": [
+    "explicit.stat_2976823491"
+   ]
+  },
+  "inflicts corrupted blood equal to #% of physical hit damage": {
+   "ids": [
+    "explicit.stat_4272554393"
    ]
   },
   "inherent rage loss starts # seconds later": {
@@ -2532,6 +2710,16 @@
     "explicit.stat_4215035940"
    ]
   },
+  "physical spell hits inflict bleeding": {
+   "ids": [
+    "explicit.stat_860496443"
+   ]
+  },
+  "pinned you inflict on rare or unique targets can be consumed # time before being removed": {
+   "ids": [
+    "explicit.stat_3793216008"
+   ]
+  },
   "prevent #% of damage from deflected hits": {
    "ids": [
     "explicit.stat_3552135623"
@@ -2643,6 +2831,11 @@
     "explicit.stat_959641748"
    ]
   },
+  "repeatable attacks have #% chance to repeat an additional time": {
+   "ids": [
+    "explicit.stat_3182919012"
+   ]
+  },
   "sand disks have #% increased area of effect": {
    "ids": [
     "explicit.stat_1876670776"
@@ -2666,6 +2859,16 @@
   "shield skills fully break armour when they heavy stun targets": {
    "ids": [
     "explicit.stat_1689748350"
+   ]
+  },
+  "shrine buffs you gain become vampiric shrine buffs": {
+   "ids": [
+    "explicit.stat_2951841104"
+   ]
+  },
+  "skills generate # glory when you warcry": {
+   "ids": [
+    "explicit.stat_4264461288"
    ]
   },
   "skills have #% chance to not remove charges but still count as consuming them": {
@@ -2708,6 +2911,21 @@
     "explicit.stat_1493485657"
    ]
   },
+  "spend a power charge if able when you hit an enemy to trigger moonbeams": {
+   "ids": [
+    "explicit.stat_608798325"
+   ]
+  },
+  "spend an endurance charge if able when you slam to trigger crater": {
+   "ids": [
+    "explicit.stat_3114348029"
+   ]
+  },
+  "strikes deal splash damage": {
+   "ids": [
+    "explicit.stat_3675300253"
+   ]
+  },
   "sword skills used from ready stance have #% chance to be echoed": {
    "ids": [
     "explicit.stat_1669696904"
@@ -2723,9 +2941,59 @@
     "explicit.stat_1058934731"
    ]
   },
+  "the final bolt of crossbow attacks inflicts bleeding on hit": {
+   "ids": [
+    "explicit.stat_3595175826"
+   ]
+  },
   "traps have #% surpassing chance to rearm": {
    "ids": [
     "explicit.stat_138409382"
+   ]
+  },
+  "trigger accelerated growth when you drench an enemy": {
+   "ids": [
+    "explicit.stat_101185621"
+   ]
+  },
+  "trigger blood nova when you use a life flask": {
+   "ids": [
+    "explicit.stat_1374233449"
+   ]
+  },
+  "trigger blood pool when your sand disks expire": {
+   "ids": [
+    "explicit.stat_4084872391"
+   ]
+  },
+  "trigger elemental discharge when you consume ignite": {
+   "ids": [
+    "explicit.stat_2083919829"
+   ]
+  },
+  "trigger engulf in darkness on hit with chaos skills": {
+   "ids": [
+    "explicit.stat_4097332380"
+   ]
+  },
+  "trigger flesh chunks on kill": {
+   "ids": [
+    "explicit.stat_1549421412"
+   ]
+  },
+  "trigger ice fragments when you hit a frozen enemy": {
+   "ids": [
+    "explicit.stat_4172329735"
+   ]
+  },
+  "trigger impaling blade when you heavy stun an enemy": {
+   "ids": [
+    "explicit.stat_3566888924"
+   ]
+  },
+  "trigger toxic pustule when you poison an enemy": {
+   "ids": [
+    "explicit.stat_784771706"
    ]
   },
   "triggered spells deal #% increased spell damage": {
@@ -2753,6 +3021,11 @@
     "explicit.stat_1434716233"
    ]
   },
+  "warcries inflict blind": {
+   "ids": [
+    "explicit.stat_1926991362"
+   ]
+  },
   "warcry skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_2567751411"
@@ -2776,6 +3049,11 @@
   "your minions are gigantic if they have revived recently": {
    "ids": [
     "explicit.stat_1265767008"
+   ]
+  },
+  "your sand disks are vampiric": {
+   "ids": [
+    "explicit.stat_2092597503"
    ]
   }
  }

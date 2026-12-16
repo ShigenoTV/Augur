@@ -4,6 +4,7 @@ import type {
   ForgeActionNode,
   ForgeAffix,
   ForgeBase,
+  ForgeFluxStep,
   ForgeItemSummary,
   ForgePlan,
   ForgeSlot,
@@ -108,6 +109,21 @@ export function decrireEtat(s: ForgeItemSummary, labels: string[]): string {
   ])
     if (b) parts.push(b);
   return parts.join(" · ");
+}
+
+/** « Blazing Flux : la résistance au froid devient résistance au feu », dans la langue de l'appli. */
+export function texteFlux(f: ForgeFluxStep): string {
+  const element = {
+    feu: nt("au feu"),
+    froid: nt("au froid"),
+    foudre: nt("à la foudre"),
+    chaos: nt("au chaos"),
+  };
+  return t("{flux} : la résistance {depuis} devient résistance {vers}", {
+    flux: f.name,
+    depuis: t(element[f.from]),
+    vers: t(element[f.to]),
+  });
 }
 
 /** Libellé court d'un affixe voulu (le texte du mod, sans les fourchettes). */

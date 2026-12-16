@@ -80,6 +80,10 @@ pub struct Affix {
     /// avec le pool normal à la révélation d'un Altered Collarbone (`Currency::breach`).
     #[serde(default)]
     pub breach: bool,
+    /// Mod « Conquerors » (domaine RePoE `conquerors`, 1.0) : jamais tiré par une monnaie normale ni
+    /// par un os abyssal, seulement par le Reforge d'un Bloodmark (Bloodvial), qui ne tire QUE parmi eux.
+    #[serde(default)]
+    pub conqueror: bool,
     /// Décalage du plafond (préfixes, suffixes) tant que ce mod est sur l'objet : stats
     /// `local_maximum_prefixes_allowed_+` / `local_maximum_suffixes_allowed_+` d'un mod (ex. Potent
     /// Liquid Contempt : préfixe « +1 Suffix Modifier allowed » = (0, 1)). (0, 0) pour un mod ordinaire.
@@ -200,6 +204,14 @@ pub enum CurrencyKind {
     Vaal,
     /// Vaal Orb avec l'Omen of Corruption : l'issue « rien » est retirée (une sur trois).
     VaalCorruption,
+    /// Marquage puis Reforge (ligue Conquerors of Wraeclast, 1.0), en une action : le joueur marque un
+    /// mod de son choix du côté `add_slot` (jamais un mod voulu), le Reforge le remplace par un mod tiré
+    /// au hasard du même côté, au niveau de mod minimum de la matière (Forgemark 0, Greater 35, Perfect
+    /// 50), et ce mod devient **fracturé**. Refusé sur un objet qui porte déjà un mod fracturé, donc un
+    /// seul Reforge par objet (notes de GGG : « replaced … with random fractured modifiers » ; émulateur
+    /// de Craft of Exile, `forgemark` / `reforge`). Avec `bloodmark` (Bloodvial) : un suffixe seulement,
+    /// remplacé par un mod « Conquerors ».
+    Forgemark,
 }
 
 /// Une « action de craft » : monnaie (éventuellement Greater/Perfect) + Omen éventuel.
@@ -262,6 +274,9 @@ pub struct Currency {
     /// révélés un à un (côté au hasard, sans niveau minimum ni autre Omen), puis corrompu.
     #[serde(default)]
     pub putrefaction: bool,
+    /// Bloodvial (`CurrencyKind::Forgemark`) : le Reforge tire parmi les mods « Conquerors » seulement.
+    #[serde(default)]
+    pub bloodmark: bool,
     pub unit_cost: f64,
 }
 
@@ -277,6 +292,9 @@ pub struct DrawFilter {
     pub breach: bool,
     /// Omen « the Sovereign/Liege/Blackblooded » : restreint le tirage à un sous-pool via bitmask de tag.
     pub require_tag: Option<u64>,
+    /// Reforge d'un Bloodmark : ne tire QUE parmi les mods « Conquerors » (jamais mélangés au pool
+    /// normal ni à celui de Désécration).
+    pub conqueror: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -578,6 +596,7 @@ impl AffixPool {
             require_desecrated: desecre,
             breach: c.breach,
             require_tag: tag,
+            conqueror: false,
         };
         let mut pris: Vec<AffixIdx> = Vec::new();
         // Chaque tirage (Omen, liche, pool normal) part de son propre pool : une option tirée n'écarte
@@ -647,6 +666,7 @@ impl AffixPool {
         let sous_min = self.sous_niveau_min(item.ilvl, f.min_mod_level);
         move |i: usize, a: &Affix| -> bool {
             a.weight > 0
+                && a.conqueror == f.conqueror
                 && if a.breach {
                     f.breach && !f.require_desecrated
                 } else {
@@ -688,6 +708,7 @@ impl AffixPool {
             double: false,
             breach: false,
             putrefaction: false,
+            bloodmark: false,
             unit_cost: 0.0,
         };
         loop {
@@ -715,6 +736,51 @@ impl AffixPool {
             });
         }
         item.corrupted = true;
+    }
+
+    /// Mod que le joueur marque (Forgemark ou Bloodmark) du côté `cote` : jamais un mod voulu ; avec un
+    /// objectif, celui dont le retrait donne au Reforge la meilleure chance de tirer un mod voulu (le
+    /// premier en cas d'égalité), sans objectif un mod au hasard. `None` : rien à marquer.
+    fn mod_a_marquer(
+        &self,
+        item: &ItemState,
+        cote: Slot,
+        f: &DrawFilter,
+        goal: Option<&Goal>,
+        rng: &mut impl Rng,
+    ) -> Option<usize> {
+        let voulu =
+            |i: AffixIdx| goal.is_some_and(|g| matches!(g.classify(self, i), Class::Wanted(_)));
+        let cands: Vec<usize> = item
+            .mods()
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| self.affixes[m.idx as usize].slot == cote && !voulu(m.idx))
+            .map(|(i, _)| i)
+            .collect();
+        if cands.is_empty() {
+            return None;
+        }
+        if goal.is_none() {
+            return Some(cands[rng.random_range(0..cands.len())]);
+        }
+        let chance = |pos: usize| -> f64 {
+            let mut t = *item;
+            t.remove(pos);
+            self.distribution(&t, f)
+                .iter()
+                .filter(|(i, _)| voulu(*i))
+                .map(|(_, p)| p)
+                .sum()
+        };
+        let mut meilleur = (cands[0], chance(cands[0]));
+        for &pos in &cands[1..] {
+            let p = chance(pos);
+            if p > meilleur.1 + 1e-12 {
+                meilleur = (pos, p);
+            }
+        }
+        Some(meilleur.0)
     }
 
     pub fn apply(&self, item: &mut ItemState, c: &Currency, rng: &mut impl Rng) -> Outcome {
@@ -982,6 +1048,33 @@ impl AffixPool {
                     }
                 }
                 item.corrupted = true;
+            }
+            // un seul Reforge par objet : ses mods deviennent fracturés, et un objet fracturé ne se marque plus
+            Forgemark if item.rarity == Rarity::Rare && !item.has_fractured() => {
+                let Some(cote) = c.add_slot else {
+                    return Outcome::NotApplicable;
+                };
+                let f = DrawFilter {
+                    min_mod_level: c.min_mod_level,
+                    force_slot: Some(cote),
+                    conqueror: c.bloodmark,
+                    ..Default::default()
+                };
+                let Some(pos) = self.mod_a_marquer(item, cote, &f, goal, rng) else {
+                    return Outcome::NotApplicable;
+                };
+                let before = *item;
+                item.remove(pos);
+                let Some(idx) = self.draw(item, &f, rng) else {
+                    *item = before;
+                    return Outcome::NotApplicable;
+                };
+                item.push(Mod {
+                    idx,
+                    fractured: true,
+                    crafted: false,
+                    desecrated: false,
+                });
             }
             _ => return Outcome::NotApplicable,
         }

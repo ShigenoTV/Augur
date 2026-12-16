@@ -9,6 +9,8 @@ Réunit dans un seul fichier compressé :
   `ulaman_mod`, `amanamu_mod` ou `kurgal_mod`), avec leurs étiquettes ;
 - les mods de Breach de l'Altered Collarbone (domaine `desecrated`, étiquette de tirage
   `breach_desecration`) ;
+- les mods « Conquerors » (domaine `conquerors`, 1.0), posés seulement par le Reforge d'un Bloodmark
+  (Bloodvial) ;
 - les bases de `tables/bases.json` ;
 - le relevé de poids poe2db de `tools/theorycraft/donnees/poids-poe2db.json` (estimations de
   Krakenbul, CC BY-NC-SA 3.0 : l'attribution suit ces données, voir `crates/poe2-core/data/README.md`) ;
@@ -107,6 +109,13 @@ def breach(m: dict) -> bool:
     return m["domaine"] == "desecrated" and any(
         s["tag"] == "breach_desecration" and s["weight"] > 0 for s in m["spawn"]
     )
+
+
+def conquerant(m: dict) -> bool:
+    """Mod « Conquerors » tirable (Reforge d'un Bloodmark)."""
+    return m["domaine"] == "conquerors" and any(s["weight"] > 0 for s in m["spawn"])
+
+
 CHAMPS_BASE = ("id", "nom", "classe", "tags", "niveau_drop")
 
 
@@ -118,6 +127,7 @@ def construire(
     complement: dict | None = None,
     essences: dict | None = None,
     reportes: dict | None = None,
+    flux: dict | None = None,
 ) -> dict:
     liste = essences["essences"] if essences else []
     cibles = {m for e in liste for ms in e["cibles"].values() for m in ms}
@@ -130,6 +140,7 @@ def construire(
         if m["id"] in cibles
         or desecration(m)
         or breach(m)
+        or conquerant(m)
         or (
             m["domaine"] in ("item", "misc", "flask")
             and not m.get("essence_seulement")
@@ -160,6 +171,10 @@ def construire(
         sortie["releve"] = {**sortie["releve"], "reportes": reportes}
     if liste:
         sortie["essences"] = liste
+    if flux:
+        # mods de résistance équivalents des Fluxes : cases inconnues des tables vidées
+        ids = {m["id"] for m in garde}
+        sortie["flux"] = [[x if x in ids else None for x in ligne] for ligne in flux["lignes"]]
     return sortie
 
 
@@ -196,6 +211,11 @@ def principal(argv: list[str] | None = None) -> int:
         type=Path,
         help="poids repris d'un ancien identifiant (tools/theorycraft/donnees/poids-reportes.json)",
     )
+    p.add_argument(
+        "--flux",
+        type=Path,
+        help="résistances équivalentes des Fluxes (tools/theorycraft/donnees/flux-coe.json)",
+    )
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(argv)
     lire = lambda chemin: json.loads(chemin.read_text(encoding="utf-8"))
@@ -207,6 +227,7 @@ def principal(argv: list[str] | None = None) -> int:
         lire(a.complement) if a.complement else None,
         lire(a.essences) if a.essences else None,
         lire(a.reportes) if a.reportes else None,
+        lire(a.flux) if a.flux else None,
     )
     ecrire(donnees, a.out)
     print(

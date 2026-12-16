@@ -75,6 +75,12 @@ pub fn est_desecre(m: &ModTable) -> bool {
     m.domaine == "desecrated" && !est_breach(m)
 }
 
+/// Mod « Conquerors » (domaine RePoE `conquerors`, ligue Conquerors of Wraeclast, 1.0) : posé seulement
+/// par le Reforge d'un Bloodmark (Bloodvial), jamais par une autre monnaie.
+pub fn est_conquerant(m: &ModTable) -> bool {
+    m.domaine == "conquerors"
+}
+
 /// Poids d'un mod de Breach dans l'émulateur de Craft of Exile (le même pour tous).
 const POIDS_BREACH: u32 = 1000;
 
@@ -399,7 +405,8 @@ pub fn construire_pool_avec(
         .mods
         .iter()
         .filter(|m| {
-            ((m.domaine == domaine || est_desecre(m)) && eligible(m, &base.tags)
+            ((m.domaine == domaine || est_desecre(m) || est_conquerant(m))
+                && eligible(m, &base.tags)
                 || est_breach(m) && bijou && eligible(m, &tags_breach))
                 && !m.essence_seulement
         })
@@ -408,14 +415,19 @@ pub fn construire_pool_avec(
     // groupe -> famille -> paliers, ordre déterministe (BTreeMap).
     // famille : (type, Désécration) — un mod de Désécration et un mod normal du même type ne sont pas des
     // paliers l'un de l'autre (pools de tirage disjoints), mais partagent le groupe d'exclusion.
-    // famille : (type, liche, Breach)
-    type Familles<'m> = BTreeMap<(&'m str, bool, bool), Vec<&'m ModTable>>;
+    // famille : (type, liche, Breach, Conquerors)
+    type Familles<'m> = BTreeMap<(&'m str, bool, bool, bool), Vec<&'m ModTable>>;
     let mut par_groupe: BTreeMap<&str, Familles> = BTreeMap::new();
     for m in &candidats {
         par_groupe
             .entry(m.groupe.as_str())
             .or_default()
-            .entry((m.famille.as_str(), est_desecre(m), est_breach(m)))
+            .entry((
+                m.famille.as_str(),
+                est_desecre(m),
+                est_breach(m),
+                est_conquerant(m),
+            ))
             .or_default()
             .push(m);
     }
@@ -442,6 +454,7 @@ pub fn construire_pool_avec(
             desecrated: est_desecre(m) || est_breach(m),
             breach: est_breach(m),
             cap_shift: (0, 0),
+            conqueror: est_conquerant(m),
             // renseignés une fois tous les groupes numérotés (voir plus bas)
             extra_groups: Vec::new(),
         })
@@ -464,7 +477,7 @@ pub fn construire_pool_avec(
                     continue;
                 }
                 let slot = slot_de(m);
-                if est_desecre(m) {
+                if est_desecre(m) || est_conquerant(m) {
                     // pas de poids mesuré : poids RePoE de la base (1)
                     let w = m
                         .spawn

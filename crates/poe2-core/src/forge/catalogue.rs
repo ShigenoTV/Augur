@@ -425,6 +425,240 @@ pub fn desecration(o: &Os) -> Currency {
         requires_rare: false,
         double: false,
         putrefaction: false,
+        bloodmark: false,
+        unit_cost: 0.0,
+    }
+}
+
+/// Classes d'objet qu'une matière de marquage accepte (descriptions du jeu, émulateur de Craft of Exile).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CibleMarque {
+    /// Iron : arme ou carquois
+    ArmeOuCarquois,
+    /// Hide : armure (boucliers et focus compris) ou ceinture
+    ArmureOuCeinture,
+    /// Gold : amulette ou anneau
+    AmuletteOuAnneau,
+    /// Raw Bloodstone : joyau
+    Joyau,
+    /// Bloodvial of Komaki : arme (sans carquois)
+    Arme,
+    /// Bloodvial of Eldra : armure (sans ceinture)
+    Armure,
+    /// Bloodvial of Sevira : amulette ou ceinture
+    AmuletteOuCeinture,
+}
+
+/// Une matière de marquage (ligue Conquerors of Wraeclast, 1.0) : Forgemark ou Bloodmark, puis Reforge
+/// (voir `CurrencyKind::Forgemark`).
+#[derive(Clone, Copy, Debug)]
+pub struct Marque {
+    pub id: &'static str,
+    pub nom: &'static str,
+    pub cible: CibleMarque,
+    /// Niveau de mod minimum du Reforge : Greater Forgemark 35, Perfect 50.
+    pub niveau_min: u8,
+    /// Crimson Iron, Scarlet Hide, Vermilion Gold : objet de niveau 64 au plus.
+    pub ilvl_max: Option<u32>,
+    /// Bloodvial : un suffixe seulement, remplacé par un mod « Conquerors » ; objet de niveau 65 au moins.
+    pub sang: bool,
+}
+
+const fn marque(
+    id: &'static str,
+    nom: &'static str,
+    cible: CibleMarque,
+    niveau_min: u8,
+    ilvl_max: Option<u32>,
+) -> Marque {
+    Marque {
+        id,
+        nom,
+        cible,
+        niveau_min,
+        ilvl_max,
+        sang: false,
+    }
+}
+
+const fn fiole(id: &'static str, nom: &'static str, cible: CibleMarque) -> Marque {
+    Marque {
+        id,
+        nom,
+        cible,
+        niveau_min: 0,
+        ilvl_max: None,
+        sang: true,
+    }
+}
+
+/// Niveau d'objet minimum d'un Bloodmark (émulateur de Craft of Exile : `BLOODMARK_INSUFFICIENT_LEVEL`).
+pub const ILVL_MIN_SANG: u32 = 65;
+
+/// Matières de marquage. Pas au catalogue : Crimson Copper / Leather / Silver (Upgrading Forgemark, objet
+/// de niveau 35 au plus : le palier suivant d'un mod n'est pas suivi par le solveur) et Bloodstone of
+/// Sevira (sans description ni règle connue).
+pub const MARQUES: [Marque; 14] = {
+    use CibleMarque::*;
+    [
+        marque("crimson_iron", "Crimson Iron", ArmeOuCarquois, 0, Some(64)),
+        marque("sanguine_iron", "Sanguine Iron", ArmeOuCarquois, 35, None),
+        marque("sovereign_iron", "Sovereign Iron", ArmeOuCarquois, 50, None),
+        marque(
+            "scarlet_hide",
+            "Scarlet Hide",
+            ArmureOuCeinture,
+            0,
+            Some(64),
+        ),
+        marque(
+            "incurable_hide",
+            "Incurable Hide",
+            ArmureOuCeinture,
+            35,
+            None,
+        ),
+        marque("undying_hide", "Undying Hide", ArmureOuCeinture, 50, None),
+        marque(
+            "vermilion_gold",
+            "Vermilion Gold",
+            AmuletteOuAnneau,
+            0,
+            Some(64),
+        ),
+        marque("auric_gold", "Auric Gold", AmuletteOuAnneau, 35, None),
+        marque("eternal_gold", "Eternal Gold", AmuletteOuAnneau, 50, None),
+        marque("raw_bloodstone", "Raw Bloodstone", Joyau, 0, None),
+        fiole("bloodvial_komaki", "Bloodvial of Komaki", Arme),
+        fiole("bloodvial_eldra", "Bloodvial of Eldra", Armure),
+        fiole("bloodvial_rithva", "Bloodvial of Rithva", AmuletteOuAnneau),
+        fiole(
+            "bloodvial_sevira",
+            "Bloodvial of Sevira",
+            AmuletteOuCeinture,
+        ),
+    ]
+};
+
+/// La matière s'applique-t-elle à cette classe d'objet (classes de `tables/bases.json`) ?
+fn marque_accepte(cible: CibleMarque, classe: &str) -> bool {
+    use CibleMarque::*;
+    let os = type_os(classe);
+    let carquois = classe == "Quiver";
+    match cible {
+        ArmeOuCarquois => os == Some(TypeOs::Jawbone),
+        Arme => os == Some(TypeOs::Jawbone) && !carquois,
+        ArmureOuCeinture => os == Some(TypeOs::Rib) || classe == "Belt",
+        Armure => os == Some(TypeOs::Rib),
+        AmuletteOuAnneau => matches!(classe, "Amulet" | "Ring"),
+        AmuletteOuCeinture => matches!(classe, "Amulet" | "Belt"),
+        Joyau => classe == "Jewel",
+    }
+}
+
+/// Matières de marquage utilisables sur cette classe à ce niveau d'objet.
+pub fn marques_pour(classe: &str, ilvl: u32) -> impl Iterator<Item = &'static Marque> {
+    MARQUES.iter().filter(move |m| {
+        marque_accepte(m.cible, classe)
+            && m.ilvl_max.is_none_or(|x| ilvl <= x)
+            && (!m.sang || ilvl >= ILVL_MIN_SANG)
+    })
+}
+
+/// Actions « marquage puis Reforge » d'une matière (sans prix) : un mod marqué de chaque côté, un suffixe
+/// seulement pour un Bloodvial.
+pub fn reforges(m: &Marque) -> Vec<Currency> {
+    let cotes: &[Slot] = if m.sang {
+        &[Slot::Suffix]
+    } else {
+        &[Slot::Prefix, Slot::Suffix]
+    };
+    cotes
+        .iter()
+        .map(|&cote| {
+            let (suffixe_id, libelle) = match cote {
+                Slot::Prefix => ("prefixe", "préfixe"),
+                Slot::Suffix => ("suffixe", "suffixe"),
+            };
+            Currency {
+                id: format!("{}:{suffixe_id}", m.id),
+                label: format!("{} sur un {libelle}, puis Reforge", m.nom),
+                kind: CurrencyKind::Forgemark,
+                min_mod_level: m.niveau_min,
+                add_slot: Some(cote),
+                bloodmark: m.sang,
+                ..sans_effet(m.id)
+            }
+        })
+        .collect()
+}
+
+/// Éléments des Fluxes, dans l'ordre des lignes de la table d'équivalence (`flux` des données) : feu,
+/// froid, foudre, chaos.
+pub const ELEMENTS: [&str; 4] = ["feu", "froid", "foudre", "chaos"];
+
+/// Un Flux (1.0, Expedition) : convertit un mod de résistance d'un élément de départ, tiré au hasard
+/// parmi ceux de l'objet, vers le mod équivalent de l'élément d'arrivée (Objet Magique ou Rare).
+#[derive(Clone, Copy, Debug)]
+pub struct Flux {
+    pub id: &'static str,
+    pub nom: &'static str,
+    /// Élément d'arrivée (indice dans [`ELEMENTS`]).
+    pub vers: usize,
+    /// Éléments de départ.
+    pub depuis: &'static [usize],
+}
+
+/// Les quatre Fluxes : Blazing (froid ou foudre vers le feu), Chilling, Crackling, Void (feu, froid ou
+/// foudre vers le chaos). Description des tables du jeu ; prix sous la catégorie `Expedition`.
+pub const FLUX: [Flux; 4] = [
+    Flux {
+        id: "blazing_flux",
+        nom: "Blazing Flux",
+        vers: 0,
+        depuis: &[1, 2],
+    },
+    Flux {
+        id: "chilling_flux",
+        nom: "Chilling Flux",
+        vers: 1,
+        depuis: &[0, 2],
+    },
+    Flux {
+        id: "crackling_flux",
+        nom: "Crackling Flux",
+        vers: 2,
+        depuis: &[0, 1],
+    },
+    Flux {
+        id: "void_flux",
+        nom: "Void Flux",
+        vers: 3,
+        depuis: &[0, 1, 2],
+    },
+];
+
+/// Monnaie de base sans aucun effet particulier (champs à compléter).
+fn sans_effet(id: &str) -> Currency {
+    Currency {
+        id: id.to_string(),
+        label: id.to_string(),
+        kind: CurrencyKind::Annul,
+        min_mod_level: 0,
+        breach: false,
+        add_slot: None,
+        remove_slot: None,
+        target: None,
+        alt_target: None,
+        more_targets: Vec::new(),
+        require_tag: None,
+        remove_desecrated_only: false,
+        remove_lowest_level: false,
+        reveal_twice: false,
+        requires_rare: false,
+        double: false,
+        putrefaction: false,
+        bloodmark: false,
         unit_cost: 0.0,
     }
 }
@@ -538,6 +772,7 @@ pub fn actions(
             double: false,
             breach: false,
             putrefaction: false,
+            bloodmark: false,
             unit_cost: 0.0,
         };
         if permise(m.id) {

@@ -597,6 +597,8 @@ export const EN: Record<string, string> = {
   "T{n} ou mieux": "T{n} or better",
   "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.":
     "Lich mod: only added by an abyssal bone (Desecration). Weights not measured: approximate cost.",
+  "Mod « Conquerors » : posé seulement par un Bloodvial (Bloodmark puis Reforge, mod fracturé). Poids non mesurés : coût approximatif.":
+    "“Conquerors” mod: only added by a Bloodvial (Bloodmark then Reforge, fractured mod). Weights not measured: approximate cost.",
   "Chance d'être le prochain mod de ce côté":
     "Chance of being the next mod on this side",
   Os: "Bone",
@@ -1108,4 +1110,19 @@ export const EN: Record<string, string> = {
     "Approximate: some lines of the item or character aren't understood.",
   "Quel mod reforger ?":
     "Which mod to reforge?",
+  "au feu": "fire",
+  "au froid": "cold",
+  "à la foudre": "lightning",
+  "au chaos": "chaos",
+  "{flux} : la résistance {depuis} devient résistance {vers}":
+    "{flux}: the {depuis} resistance becomes {vers} resistance",
+  "Dernière étape": "Last step",
+  "{montant}, une seule fois": "{montant}, once",
+  "Dernière étape : un Flux": "Last step: a Flux",
+  "{etape}. Le plan crafte d'abord le mod sous l'autre élément ; le Flux ({montant}) est compris dans les coûts.":
+    "{etape}. The plan first crafts the mod with the other element; the Flux ({montant}) is included in the costs.",
+  "Objet du plan obtenu": "Plan item obtained",
+  "Flux au hasard": "Random Flux",
+  "Une autre résistance que ce Flux sait convertir est sur l'objet : il convertira l'une des deux au hasard.":
+    "Another resistance this Flux can convert is on the item: it will convert one of the two at random.",
 };

@@ -3,7 +3,7 @@ import type { AppError } from "@augur/ui";
 import type { ForgeTip } from "../bridge";
 import { formatCout, useAffichage } from "../index/devise";
 import { cleBilan, EssaiBilan } from "./EssaiBilan";
-import { decrireEtat, formatCount, formatPercent, libelleCourt } from "../index/forge";
+import { decrireEtat, formatCount, formatPercent, libelleCourt, texteFlux } from "../index/forge";
 
 export type ForgeView = { status: "tip"; tip: ForgeTip } | { status: "error"; error: AppError };
 
@@ -96,7 +96,20 @@ export function ForgeTipPanel({
         ))}
       </ul>
       <div className="augur-divider my-3" />
-      {conseil.goalReached ? (
+      {conseil.goalReached && tip.finition ? (
+        <div>
+          <p className="text-2xs text-text-subtle">{t("Dernière étape")}</p>
+          <p className="text-lg font-semibold text-accent">{texteFlux(tip.finition)}</p>
+          <p className="text-2xs text-text-subtle">
+            {t("{montant}, une seule fois", { montant: cout(tip.finition.cost) })}
+          </p>
+          {tip.fluxAuHasard && (
+            <StatePanel icon="alert" title={t("Flux au hasard")} variant="warn">
+              {t("Une autre résistance que ce Flux sait convertir est sur l'objet : il convertira l'une des deux au hasard.")}
+            </StatePanel>
+          )}
+        </div>
+      ) : conseil.goalReached ? (
         <StatePanel icon="check" title={t("Objectif atteint")} variant="info">
           {t("Tous les affixes voulus sont sur l'objet. Plus rien à dépenser.")}
         </StatePanel>

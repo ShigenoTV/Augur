@@ -146,12 +146,12 @@ def nom_famille(ids: list[str]) -> str:
 
 
 def mods_augur(forge: dict) -> set[str]:
-    """Mods d'objet tirables de la Forge (domaines `item` et `desecrated`, poids de tirage non nul,
-    hors mods réservés aux Essences)."""
+    """Mods d'objet tirables de la Forge (domaines `item`, `desecrated` et `conquerors`, poids de tirage
+    non nul, hors mods réservés aux Essences)."""
     return {
         m["id"]
         for m in forge["mods"]["mods"]
-        if m.get("domaine") in ("item", "desecrated")
+        if m.get("domaine") in ("item", "desecrated", "conquerors")
         and not m.get("essence_seulement")
         and any(s["weight"] > 0 for s in m.get("spawn", []))
     }

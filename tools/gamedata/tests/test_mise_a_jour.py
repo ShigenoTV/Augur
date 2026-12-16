@@ -167,6 +167,9 @@ def _faux_depot(racine: Path) -> None:
         json.dumps({"date_releve": "2026-11-08", "pages": {}}), encoding="utf-8"
     )
     (donnees / "essences-coe.json").write_text(json.dumps({"essences": []}), encoding="utf-8")
+    (donnees / "flux-coe.json").write_text(
+        json.dumps({"lignes": [["FireResist5", "ColdResist5", None, None]]}), encoding="utf-8"
+    )
     golden = racine / "tests" / "golden" / "archetype"
     golden.mkdir(parents=True)
     (golden / "arc.yaml").write_text(

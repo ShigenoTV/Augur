@@ -551,6 +551,8 @@ export type ForgeAffix = {
   essence: boolean;
   /** Mod de liche : posé seulement par un os abyssal (Désécration). */
   desecre?: boolean;
+  /** Mod « Conquerors » : posé seulement par le Reforge d'un Bloodmark (Bloodvial). */
+  conquerant?: boolean;
   paliers: ForgeTier[];
 };
 export type ForgeAffixes = {
@@ -735,7 +737,7 @@ export type ForgePoe1History = {
 export type ForgeCatalogueEntry = {
   id: string;
   nom: string;
-  genre: "base" | "monnaie" | "omen" | "os" | "essence";
+  genre: "base" | "monnaie" | "omen" | "os" | "marque" | "flux" | "essence";
 };
 export type ForgePriceSource = "joueur" | "poeNinja" | "indicatif";
 export type ForgeMarket = {
@@ -854,6 +856,17 @@ export type ForgePlan = {
   };
   mc: ForgeVerify | null;
   pricesSource: string;
+  /** Flux appliqué une fois l'objet du plan obtenu (1.0) : prix compris dans les coûts. */
+  flux?: ForgeFluxStep;
+};
+/** Flux de fin de plan : le mod voulu est crafté sous l'élément `from`, puis converti vers `to`. */
+export type ForgeFluxStep = {
+  id: string;
+  name: string;
+  from: "feu" | "froid" | "foudre" | "chaos";
+  to: "feu" | "froid" | "foudre" | "chaos";
+  text: string;
+  cost: number;
 };
 export type ForgePlanResult = {
   plan: ForgePlan;
@@ -905,6 +918,10 @@ export type ForgeTip = {
   conseil: ForgeAdvice;
   /** Bilan de l'essai depuis la copie précédente (absent à la première copie). */
   enchainement: ForgeChain | null;
+  /** Flux à appliquer une fois l'objectif atteint (absent : l'objet est fini). */
+  finition?: ForgeFluxStep;
+  /** Un autre mod que le Flux sait convertir est sur l'objet : il tirera l'un des deux au hasard. */
+  fluxAuHasard?: boolean;
 };
 /** Objet de départ collé dans le panneau, lu par Forge (atelier::analyser_objet). */
 export type ForgeStartItem = {

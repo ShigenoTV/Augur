@@ -181,6 +181,14 @@ async fn fetch(
             reponses.push((categorie, p));
         }
     }
+    // Objets que poe.ninja ne cote pas (matières de marquage de la 1.0) : échange officiel seulement.
+    if let Some(p) = officiel
+        .as_ref()
+        .map(|(_, c)| echange::page(&c.prix, Some(ninja::CATEGORIE_ECHANGE_SEUL)))
+        .filter(|p| p["lines"].as_array().is_some_and(|l| !l.is_empty()))
+    {
+        reponses.push((ninja::CATEGORIE_ECHANGE_SEUL, p));
+    }
     ninja::releve(&ligue, now_unix(), &reponses, precedent).map_err(|e| network(e.to_string()))
 }
 
