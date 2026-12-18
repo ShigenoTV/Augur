@@ -15,6 +15,7 @@ import { COTE_PAR_DEFAUT, EDITION_VIDE, type Edition, type Editable, type PriceS
 import { QuickPriceDetails } from "./QuickPriceDetails";
 import { TradeModsPanel } from "./TradeModsPanel";
 import { ItemEditor } from "./ItemEditor";
+import { UniquesPossibles } from "./UniquesPossibles";
 import { choices } from "./tradeMods";
 import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, quickPriceView, runCopilot, tradable } from "./copilot";
 
@@ -62,6 +63,8 @@ function Overlay() {
   shown.current = view;
   const [search, setSearch] = useState<{ ok: boolean; text: string } | null>(null);
   // Contrôle des Waystones (PoE 2) : la Waystone copiée et les marques du joueur.
+  // Unique non identifié : uniques possibles pour sa base, et celui choisi pour la cote.
+  const [uniques, setUniques] = useState<{ item: ParsedItem; names: string[]; chosen: string | null } | null>(null);
   const [waystone, setWaystone] = useState<{ item: ParsedItem; settings: WaystoneSettings } | null>(null);
   const changeWaystone = (change: (s: WaystoneSettings) => WaystoneSettings) => {
     if (!waystone) return;
@@ -184,6 +187,31 @@ function Overlay() {
     setTradeBase((b) => (b ? { ...b, anyBase } : b));
   };
   const editableFor = useRef<string | null>(null);
+  const chercherUniques = (item: ParsedItem, id: number) => {
+    setUniques(null);
+    if (item.rarity !== "unique" || !item.unidentified) return;
+    void commands
+      .getSettings()
+      .then((s) => (s.game === "poe1" ? [] : commands.getPossibleUniques(item)))
+      .then((names) => run.current === id && names.length > 0 && setUniques({ item, names, chosen: null }))
+      .catch(() => undefined);
+  };
+  const choisirUnique = (name: string) => {
+    const u = uniques;
+    if (!u || tradeBusy.current) return;
+    void commands
+      .identifyUnique(u.item, name)
+      .then((identifie) => {
+        setUniques({ ...u, chosen: name });
+        setTradeMods(null);
+        tradeModsShown.current = null;
+        tradeModsTouched.current = false;
+        const vue = quickPriceView(identifie);
+        setView(vue);
+        priceCheck(false, vue);
+      })
+      .catch((error: unknown) => setSearch({ ok: false, text: isAppError(error) ? error.message : String(error) }));
+  };
   const priceCheck = (avecChoix = false, vue?: CopilotView) => {
     const v = vue ?? shown.current;
     if ((v.status !== "ready" && v.status !== "noCharacter") || !tradable(v.item)) return;
@@ -310,6 +338,7 @@ function Overlay() {
         // même panneau au lieu d'en rouvrir un.
         setTarget(null);
         setWaystone(null);
+        chercherUniques(item, id);
         const settings = commands.getSettings().catch(() => null);
         void settings.then((s) => {
           if (run.current === id && s?.game !== "poe1" && isWaystone(item)) {
@@ -434,6 +463,7 @@ function Overlay() {
         setForgePoe1(null);
         setTarget(null);
         setWaystone(null);
+        chercherUniques(item, id);
         const reglages = commands.getSettings().catch(() => null);
         void reglages.then((s) => {
           if (!s) return;
@@ -474,6 +504,7 @@ function Overlay() {
       on.itemUnrecognized((error) => {
         run.current++;
         setWaystone(null);
+        setUniques(null);
         setTarget(null);
         setForge(null);
         setForgePoe1(null);
@@ -483,6 +514,7 @@ function Overlay() {
       on.overlayHidden(() => {
         run.current++;
         setWaystone(null);
+        setUniques(null);
         setTarget(null);
         setForge(null);
         setForgePoe1(null);
@@ -544,6 +576,9 @@ function Overlay() {
           <span className="inline-block size-1.5 rounded-full bg-signal-loss" aria-hidden />
           {t("Mesures en cours : objet enregistré")}
         </p>
+      )}
+      {uniques && !forge && !forgePoe1 && !poe1 && (
+        <UniquesPossibles base={uniques.item.baseType} names={uniques.names} chosen={uniques.chosen} busy={tradeRunning} onPick={choisirUnique} />
       )}
       {waystone && !forge && !forgePoe1 && !poe1 && (
         <WaystonePanel

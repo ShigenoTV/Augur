@@ -1156,4 +1156,6 @@ export const EN: Record<string, string> = {
   "Fermer la liste des runes": "Close the rune list",
   "Ajouter une rune, un Soul Core ou une Idol": "Add a Rune, Soul Core or Idol",
   "La cote est relancée avec l'objet modifié (une recherche).": "Pricing runs again with the edited item (one search).",
+  "Uniques possibles sur {base} :": "Possible uniques on {base}:",
+  "Clic sur un unique : sa cote, comme s'il était identifié.": "Click a unique: its price, as if identified.",
 };

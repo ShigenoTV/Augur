@@ -57,6 +57,7 @@ import arbre_lua
 import cas_mesures
 import augments_data
 import echange_data
+import uniques_data
 import extract_build_data
 import forge_data
 import import_repoe
@@ -69,6 +70,10 @@ POB = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-
 COE = "https://beta.craftofexile.com/"
 EE2_STATS = (
     "https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/en/stats.ndjson"
+)
+# Uniques par type de base (RePoE ne donne pas la base d'un unique), même dépôt.
+EE2_ITEMS = (
+    "https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/en/items.ndjson"
 )
 USER_AGENT = "Augur-donnees/0.1 (+https://github.com/ShigenoTV/Augur)"
 
@@ -94,6 +99,7 @@ EMBARQUES = {
     "crates/poe2-core/data/trade-stats.json": "data/trade-stats.json",
     "crates/poe2-core/data/echange.json": "data/echange.json",
     "crates/poe2-core/data/augments.json": "data/augments.json",
+    "crates/poe2-core/data/uniques-par-base.json": "data/uniques-par-base.json",
 }
 POIDS = {
     "tools/theorycraft/donnees/poids-poe2db.json": "theo/poids-poe2db.json",
@@ -179,6 +185,7 @@ def telecharger(dossier: Path, arbre: str, coe: bool, lire=lire_url) -> dict:
     for nom in FICHIERS_POB_COMPETENCES:
         (dossier / ("pob-" + nom)).write_bytes(lire(POB + "Data/Skills/" + nom))
     (dossier / "stats.ndjson").write_bytes(lire(EE2_STATS))
+    (dossier / "items.ndjson").write_bytes(lire(EE2_ITEMS))
     if coe:
         v = version_coe(lire(COE + "?game=poe2").decode("utf-8", "replace"))
         versions["coe"] = v
@@ -364,6 +371,15 @@ def regenerer(
                 ],
             )
         )  # fmt: skip
+    # Uniques possibles d'un objet non identifié (absent des anciens dossiers de sources).
+    if (sources / "items.ndjson").exists():
+        journal.append(
+            _lancer(
+                "uniques par base",
+                uniques_data.main,
+                ["--items", str(sources / "items.ndjson"), "--out", str(travail / "data" / "uniques-par-base.json")],
+            )
+        )
     return [ligne.replace(str(travail), "…") for ligne in journal if ligne]
 
 

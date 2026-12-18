@@ -160,6 +160,8 @@ pub fn run() {
             commands::estimate_price,
             commands::trade_price_check,
             commands::get_item_editable,
+            commands::get_possible_uniques,
+            commands::identify_unique,
             commands::open_trade_listings,
             commands::copy_whisper,
             commands::import_pob_code,

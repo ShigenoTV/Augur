@@ -49,6 +49,8 @@ fn main() {
             "estimate_price",
             "trade_price_check",
             "get_item_editable",
+            "get_possible_uniques",
+            "identify_unique",
             "open_trade_listings",
             "copy_whisper",
             "import_pob_code",

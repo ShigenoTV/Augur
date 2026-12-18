@@ -1181,6 +1181,10 @@ export const commands = {
     invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false, edition: edition ?? null }),
   /** Éditeur de la cote : runes de la classe de l'objet et qualité modifiable. */
   getItemEditable: (item: ParsedItem) => invoke<Editable>("get_item_editable", { item }),
+  /** Unique non identifié : uniques possibles pour sa base. */
+  getPossibleUniques: (item: ParsedItem) => invoke<string[]>("get_possible_uniques", { item }),
+  /** Unique non identifié vu comme l'unique choisi, pour le coter. */
+  identifyUnique: (item: ParsedItem, name: string) => invoke<ParsedItem>("identify_unique", { item, name }),
   copyWhisper: (text: string) => invoke<void>("copy_whisper", { text }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),

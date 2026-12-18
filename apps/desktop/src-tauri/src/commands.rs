@@ -858,6 +858,34 @@ pub async fn trade_price_check(
     crate::trade_price::coter(&app, &item, mods, any_base.unwrap_or(false), edition).await
 }
 
+/// Unique non identifié : les uniques possibles pour sa base.
+#[tauri::command]
+pub fn get_possible_uniques(item: ParsedItem) -> Vec<String> {
+    if item.rarity != crate::contracts::Rarity::Unique || !item.unidentified {
+        return Vec::new();
+    }
+    poe2_core::uniques::possibles(&item.base_type)
+}
+
+/// Unique non identifié vu comme l'unique choisi par le joueur, pour le coter.
+#[tauri::command]
+pub fn identify_unique(item: ParsedItem, name: String) -> Result<ParsedItem, AppError> {
+    let possibles = poe2_core::uniques::possibles(&item.base_type);
+    if !item.unidentified || !possibles.contains(&name) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Cet unique ne peut pas avoir cette base.".to_string(),
+        ));
+    }
+    let texte = poe2_core::uniques::identifier(&item.raw_text, &name).ok_or_else(|| {
+        app_error(
+            crate::contracts::ErrorCode::ParseFailed,
+            "Texte de l'objet inattendu.".to_string(),
+        )
+    })?;
+    crate::item_text::parse(&texte)
+}
+
 /// Éditeur de la cote : runes de la classe de l'objet, qualité actuelle et modifiable ou non.
 #[tauri::command]
 pub fn get_item_editable(item: ParsedItem) -> Result<poe2_core::edition::Editable, AppError> {

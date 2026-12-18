@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-identify-unique"
+description = "Enables the identify_unique command without any pre-configured scope."
+commands.allow = ["identify_unique"]
+
+[[permission]]
+identifier = "deny-identify-unique"
+description = "Denies the identify_unique command without any pre-configured scope."
+commands.deny = ["identify_unique"]
