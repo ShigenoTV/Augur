@@ -30,6 +30,7 @@
     "allow-set-upgrade-search-target",
     "allow-set-shortcuts",
     "allow-set-chat-commands",
+    "allow-set-waystone-check",
     "allow-get-measure-status",
     "allow-start-measure-session",
     "allow-stop-measure-session",

@@ -44,6 +44,64 @@ pub struct Settings {
     pub price_check: PriceCheckSettings,
     /// Commandes de chat sur une touche (`chat_commands.rs`), communes aux deux jeux.
     pub chat_commands: Vec<ChatCommand>,
+    /// Contrôle des Waystones (PoE 2) : mods surlignés par profil.
+    pub waystones: WaystoneSettings,
+}
+
+/// Nombre de profils du contrôle des Waystones.
+pub const WAYSTONE_PROFILES: usize = 3;
+/// Mods marqués au plus par profil.
+pub const WAYSTONE_RULES_MAX: usize = 500;
+
+/// Marque d'un mod de Waystone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WaystoneDecision {
+    /// À éviter absolument (rouge).
+    Danger,
+    /// Gênant (orange).
+    Warning,
+    /// Voulu (vert).
+    Desirable,
+}
+
+/// Contrôle des Waystones : profil actif et, par profil, la marque de chaque mod
+/// (texte du mod, chiffres remplacés par « # », en minuscules).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WaystoneSettings {
+    pub profile: u8,
+    pub profiles: Vec<std::collections::BTreeMap<String, WaystoneDecision>>,
+}
+
+impl Default for WaystoneSettings {
+    fn default() -> Self {
+        Self {
+            profile: 0,
+            profiles: vec![Default::default(); WAYSTONE_PROFILES],
+        }
+    }
+}
+
+impl WaystoneSettings {
+    /// Remet un réglage abîmé dans les bornes (3 profils, profil actif valide).
+    pub fn borner(mut self) -> Self {
+        self.profiles
+            .resize_with(WAYSTONE_PROFILES, Default::default);
+        if usize::from(self.profile) >= WAYSTONE_PROFILES {
+            self.profile = 0;
+        }
+        for rules in &mut self.profiles {
+            rules.retain(|k, _| !k.trim().is_empty() && k.chars().count() <= 300);
+            while rules.len() > WAYSTONE_RULES_MAX {
+                let last = rules.keys().next_back().cloned();
+                if let Some(k) = last {
+                    rules.remove(&k);
+                }
+            }
+        }
+        self
+    }
 }
 
 /// Une commande de chat envoyée au jeu par une touche (« /hideout » sur F5…).
@@ -102,6 +160,7 @@ impl Default for Settings {
             language: Language::default(),
             price_check: PriceCheckSettings::default(),
             chat_commands: chat_commands_par_defaut(),
+            waystones: WaystoneSettings::default(),
         }
     }
 }
@@ -451,6 +510,24 @@ mod tests {
         assert!(s.chat_commands[0].send);
         let s: Settings = serde_json::from_str(r#"{"chatCommands":[]}"#).unwrap();
         assert!(s.chat_commands.is_empty());
+    }
+
+    #[test]
+    fn waystones_trois_profils_bornes() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.waystones.profiles.len(), WAYSTONE_PROFILES);
+        let s: Settings = serde_json::from_str(
+            r#"{"waystones":{"profile":7,"profiles":[{"area has patches of ignited ground":"danger","  ":"warning"}]}}"#,
+        )
+        .unwrap();
+        let w = s.waystones.borner();
+        assert_eq!(w.profile, 0);
+        assert_eq!(w.profiles.len(), WAYSTONE_PROFILES);
+        assert_eq!(w.profiles[0].len(), 1);
+        assert_eq!(
+            w.profiles[0].get("area has patches of ignited ground"),
+            Some(&WaystoneDecision::Danger)
+        );
     }
 
     #[test]

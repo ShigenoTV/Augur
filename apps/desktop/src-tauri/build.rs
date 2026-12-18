@@ -31,6 +31,7 @@ fn main() {
             "open_upgrade_search",
             "set_shortcuts",
             "set_chat_commands",
+            "set_waystone_check",
             "get_measure_status",
             "start_measure_session",
             "stop_measure_session",

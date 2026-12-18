@@ -139,6 +139,7 @@ pub fn run() {
             commands::open_upgrade_search,
             commands::set_shortcuts,
             commands::set_chat_commands,
+            commands::set_waystone_check,
             commands::set_update_channel,
             commands::get_client_log_status,
             commands::set_client_log_path,

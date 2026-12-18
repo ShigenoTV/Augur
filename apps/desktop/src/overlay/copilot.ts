@@ -10,9 +10,9 @@ export interface CopilotDeps {
   price: (item: ParsedItem) => Promise<PriceEstimate>;
 }
 
-/** Objets sans comparaison au build (monnaies, essences, gemmes…) : seul le prix compte. */
+/** Objets sans comparaison au build (monnaies, essences, gemmes, Waystones…) : seul le prix compte. */
 export function priceOnly(item: ParsedItem): boolean {
-  return item.rarity === "currency" || item.rarity === "gem" || item.rarity === "other";
+  return item.rarity === "currency" || item.rarity === "gem" || item.rarity === "other" || item.itemClass === "Waystones";
 }
 
 /** Équipement de toute rareté (normal, magique, rare, unique) : cote trade à la demande (raccourci du joueur). */

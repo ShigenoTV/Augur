@@ -411,6 +411,24 @@ pub fn set_chat_commands(
     Ok(settings)
 }
 
+/// Contrôle des Waystones (PoE 2) : profil actif et mods marqués.
+#[tauri::command]
+pub fn set_waystone_check(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    waystones: crate::settings::WaystoneSettings,
+) -> Result<crate::settings::Settings, AppError> {
+    let waystones = waystones.borner();
+    store
+        .update(&app, |s| s.waystones = waystones)
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Réglage non enregistré ({e})."),
+            )
+        })
+}
+
 #[tauri::command]
 pub fn get_client_log_status(
     state: State<'_, crate::client_log::ClientLogState>,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-waystone-check"
+description = "Enables the set_waystone_check command without any pre-configured scope."
+commands.allow = ["set_waystone_check"]
+
+[[permission]]
+identifier = "deny-set-waystone-check"
+description = "Denies the set_waystone_check command without any pre-configured scope."
+commands.deny = ["set_waystone_check"]

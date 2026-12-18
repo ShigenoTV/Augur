@@ -77,6 +77,16 @@ export const COMMANDES_PAR_DEFAUT: ChatCommand[] = [
 ].map((text) => ({ text, hotkey: "", send: true }));
 export const COMMANDES_MAX = 12;
 
+/** Marque d'un mod de Waystone : à éviter, gênant, voulu. */
+export type WaystoneDecision = "danger" | "warning" | "desirable";
+/** Contrôle des Waystones (PoE 2) : profil actif et mods marqués par profil (src-tauri/src/settings.rs). */
+export type WaystoneSettings = {
+  profile: number;
+  /** Par profil : texte du mod (chiffres en « # », minuscules) → marque. */
+  profiles: Record<string, WaystoneDecision>[];
+};
+export const WAYSTONES_PAR_DEFAUT: WaystoneSettings = { profile: 0, profiles: [{}, {}, {}] };
+
 /** Cote trade d'un unique ou d'un rare (src-tauri/src/trade_price.rs). */
 export type TradePriceCheck = {
   /** Absent quand aucune annonce comparable n'est en ligne. */
@@ -242,6 +252,8 @@ export type Settings = {
   priceCheck?: PriceCheckSettings;
   /** Commandes de chat (absentes des anciennes versions du cœur : COMMANDES_PAR_DEFAUT). */
   chatCommands?: ChatCommand[];
+  /** Contrôle des Waystones (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
+  waystones?: WaystoneSettings;
 };
 
 /** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
@@ -1050,6 +1062,8 @@ export const commands = {
   /** Commandes de chat sur une touche (src-tauri/src/chat_commands.rs). */
   setChatCommands: (commands: ChatCommand[]) =>
     invoke<Settings>("set_chat_commands", { commands }),
+  setWaystoneCheck: (waystones: WaystoneSettings) =>
+    invoke<Settings>("set_waystone_check", { waystones }),
   getMeasureStatus: () => invoke<MeasureStatus>("get_measure_status"),
   startMeasureSession: () => invoke<MeasureStatus>("start_measure_session"),
   stopMeasureSession: () => invoke<MeasureStatus>("stop_measure_session"),

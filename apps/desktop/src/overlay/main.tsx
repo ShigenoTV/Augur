@@ -1,5 +1,5 @@
 import "@augur/ui/styles.css";
-import { CopilotOverlay, cx, fixtures, Icon, t, tn, useLangue, type CopilotView } from "@augur/ui";
+import { CopilotOverlay, cx, fixtures, Icon, t, tn, useLangue, type CopilotView, type ParsedItem } from "@augur/ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,7 +9,9 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
-import { COTE_PAR_DEFAUT, type PriceSellers, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
+import { WaystonePanel } from "./WaystonePanel";
+import { isWaystone, normaliser, toggle as toggleWaystone } from "./waystone";
+import { COTE_PAR_DEFAUT, type PriceSellers, type WaystoneSettings, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
 import { QuickPriceDetails } from "./QuickPriceDetails";
 import { TradeModsPanel } from "./TradeModsPanel";
 import { choices } from "./tradeMods";
@@ -58,6 +60,14 @@ function Overlay() {
   const shown = useRef<CopilotView>(view);
   shown.current = view;
   const [search, setSearch] = useState<{ ok: boolean; text: string } | null>(null);
+  // Contrôle des Waystones (PoE 2) : la Waystone copiée et les marques du joueur.
+  const [waystone, setWaystone] = useState<{ item: ParsedItem; settings: WaystoneSettings } | null>(null);
+  const changeWaystone = (change: (s: WaystoneSettings) => WaystoneSettings) => {
+    if (!waystone) return;
+    const settings = change(waystone.settings);
+    setWaystone({ ...waystone, settings });
+    if (isTauri()) void commands.setWaystoneCheck(settings).catch(() => undefined);
+  };
   // PoE 1 : objet copié, cote poe.ninja et recherche de trade.
   const [poe1, setPoe1] = useState<Poe1View | null>(null);
   const [poe1Eval, setPoe1Eval] = useState<Poe1EvalView>({ status: "none" });
@@ -271,8 +281,12 @@ function Overlay() {
         // Les panneaux Forge restent affichés pendant le calcul : un nouvel essai met à jour le
         // même panneau au lieu d'en rouvrir un.
         setTarget(null);
+        setWaystone(null);
         const settings = commands.getSettings().catch(() => null);
         void settings.then((s) => {
+          if (run.current === id && s?.game !== "poe1" && isWaystone(item)) {
+            setWaystone({ item, settings: normaliser(s?.waystones) });
+          }
           if (!s) return;
           setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
           if (s.overlay) setAffichage(s.overlay);
@@ -387,6 +401,7 @@ function Overlay() {
         setForge(null);
         setForgePoe1(null);
         setTarget(null);
+        setWaystone(null);
         const reglages = commands.getSettings().catch(() => null);
         void reglages.then((s) => {
           if (!s) return;
@@ -426,6 +441,7 @@ function Overlay() {
       }),
       on.itemUnrecognized((error) => {
         run.current++;
+        setWaystone(null);
         setTarget(null);
         setForge(null);
         setForgePoe1(null);
@@ -434,6 +450,7 @@ function Overlay() {
       }),
       on.overlayHidden(() => {
         run.current++;
+        setWaystone(null);
         setTarget(null);
         setForge(null);
         setForgePoe1(null);
@@ -495,6 +512,14 @@ function Overlay() {
           <span className="inline-block size-1.5 rounded-full bg-signal-loss" aria-hidden />
           {t("Mesures en cours : objet enregistré")}
         </p>
+      )}
+      {waystone && !forge && !forgePoe1 && !poe1 && (
+        <WaystonePanel
+          item={waystone.item}
+          settings={waystone.settings}
+          onToggle={(text) => changeWaystone((s) => toggleWaystone(s, text))}
+          onProfile={(profile) => changeWaystone((s) => ({ ...s, profile }))}
+        />
       )}
       {forgePoe1 ? (
         <ForgePoe1TipPanel

@@ -1140,4 +1140,14 @@ export const EN: Record<string, string> = {
   "Commandes non enregistrées": "Commands not saved",
   "Les touches ne sont prises que lorsque le jeu est au premier plan. « Envoyer » décoché : le texte reste dans le chat, à compléter.":
     "Keys are only taken while the game is in the foreground. With “Send” unticked, the text stays in the chat for you to finish.",
+  "{n} mod à éviter": "{n} mod to avoid",
+  "{n} mods à éviter": "{n} mods to avoid",
+  "{n} mod gênant": "{n} annoying mod",
+  "{n} mods gênants": "{n} annoying mods",
+  "Aucun mod à éviter": "No mod to avoid",
+  "{n} voulu": "{n} wanted",
+  "{n} voulus": "{n} wanted",
+  Profil: "Profile",
+  "Aucun mod sur cette Waystone.": "No mod on this Waystone.",
+  "Clic sur un mod : à éviter, gênant, voulu, puis sans marque.": "Click a mod: avoid, annoying, wanted, then unmarked.",
 };
