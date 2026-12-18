@@ -29,6 +29,7 @@ import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
 import { ReforgeCard } from "./ReforgeCard";
 import { ForgePoe1Card } from "./ForgePoe1Card";
 import { LedgerCard } from "./LedgerCard";
+import { XpCard } from "./XpCard";
 import { MeasureCard } from "./MeasureCard";
 import { AffichageContext, DEVISES, useAffichage } from "./devise";
 import { AffichagePoe1Context, DEVISES_POE1, useAffichagePoe1 } from "./devisePoe1";
@@ -425,7 +426,10 @@ function App() {
             <ForgePoe1Card />
           </div>
 
-          <div hidden={page !== "ledger"}>
+          <div hidden={page !== "ledger"} className="space-y-4">
+            <Card title={t("Suivi d'XP")}>
+              <XpCard />
+            </Card>
             {/* Un historique par jeu : changer de jeu recharge la carte. */}
             <LedgerCard key={game} />
           </div>

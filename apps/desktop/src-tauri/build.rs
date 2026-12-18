@@ -23,6 +23,8 @@ fn main() {
             "open_poe1_trade_search",
             "set_update_channel",
             "get_client_log_status",
+            "get_xp_status",
+            "set_xp_level",
             "set_client_log_path",
             "get_leagues",
             "set_league",

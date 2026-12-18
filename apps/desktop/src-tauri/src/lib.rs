@@ -106,6 +106,7 @@ pub fn run() {
         .manage(ledger_banner::BannerCtl::default())
         .manage(updates::PendingUpdate::default())
         .manage(client_log::ClientLogState::default())
+        .manage(client_log::XpState::default())
         .manage(measures::MeasureState::default())
         .manage(poe1_items::Poe1Ninja::default())
         .manage(poe2_price::Poe2Ninja::default())
@@ -142,6 +143,8 @@ pub fn run() {
             commands::set_waystone_check,
             commands::set_update_channel,
             commands::get_client_log_status,
+            commands::get_xp_status,
+            commands::set_xp_level,
             commands::set_client_log_path,
             commands::get_measure_status,
             commands::start_measure_session,

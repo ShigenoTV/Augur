@@ -45,7 +45,19 @@ export const EVENTS = {
   overlaySettings: "augur://overlay-settings",
   /** Langue de l'interface changée (charge : Langue). */
   languageChanged: "augur://language-changed",
+  /** Suivi d'XP changé (charge : XpStatus). */
+  xpChanged: "augur://xp-changed",
 } as const;
+
+/** Suivi d'XP (poe2_core::ledger::xp::SuiviXp) : niveaux lus dans Client.txt. */
+export type XpStatus = {
+  niveau: number | null;
+  niveauZone: number | null;
+  /** Multiplicateur d'XP en %. */
+  multiplicateur: number | null;
+  /** Zone sûre restante : 0 ou 1 = le plus d'XP sans pénalité ; négatif = zone trop haute. */
+  marge: number | null;
+};
 
 /** Raccourcis de l'overlay, au format « Alt+U », « Ctrl+Shift+F2 », « Escape » (src-tauri/src/shortcuts.rs). */
 export type ShortcutSettings = {
@@ -1073,6 +1085,8 @@ export const commands = {
   setShortcuts: (shortcuts: ShortcutSettings) =>
     invoke<Settings>("set_shortcuts", { shortcuts }),
   /** Commandes de chat sur une touche (src-tauri/src/chat_commands.rs). */
+  getXpStatus: () => invoke<XpStatus>("get_xp_status"),
+  setXpLevel: (level: number) => invoke<XpStatus>("set_xp_level", { level }),
   setChatCommands: (commands: ChatCommand[]) =>
     invoke<Settings>("set_chat_commands", { commands }),
   setWaystoneCheck: (waystones: WaystoneSettings) =>
@@ -1194,6 +1208,8 @@ export const commands = {
 };
 
 export const on = {
+  xpChanged: (cb: (s: XpStatus) => void): Promise<UnlistenFn> =>
+    listen<XpStatus>(EVENTS.xpChanged, (e) => cb(e.payload)),
   /** Contrat : la charge est l'objet déjà parsé par le cœur Rust. */
   itemCopied: (cb: (p: ParsedItem) => void): Promise<UnlistenFn> =>
     listen<ParsedItem>(EVENTS.itemCopied, (e) => cb(e.payload)),

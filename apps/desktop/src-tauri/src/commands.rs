@@ -429,6 +429,26 @@ pub fn set_waystone_check(
         })
 }
 
+/// Suivi d'XP : niveau du personnage et de la zone, multiplicateur.
+#[tauri::command]
+pub fn get_xp_status(
+    state: State<'_, crate::client_log::XpState>,
+) -> poe2_core::ledger::xp::SuiviXp {
+    state.get()
+}
+
+/// Niveau du personnage réglé à la main (avant le premier « is now level » lu).
+#[tauri::command]
+pub fn set_xp_level(
+    app: AppHandle,
+    state: State<'_, crate::client_log::XpState>,
+    level: u32,
+) -> poe2_core::ledger::xp::SuiviXp {
+    let level = level.clamp(1, 100);
+    state.update(&app, |x, f| x.personnage(f, level));
+    state.get()
+}
+
 #[tauri::command]
 pub fn get_client_log_status(
     state: State<'_, crate::client_log::ClientLogState>,

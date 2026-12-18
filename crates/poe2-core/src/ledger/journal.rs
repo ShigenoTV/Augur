@@ -34,6 +34,10 @@ pub enum EvenementJournal {
     /// Entrée dans une zone, nom affiché par le client.
     #[serde(rename_all = "camelCase")]
     ZoneEntree { nom: String },
+    /// Le personnage a pris un niveau (« : Nom (Classe) is now level 85 », message du jeu).
+    /// Le nom n'est pas gardé.
+    #[serde(rename_all = "camelCase")]
+    NiveauPersonnage { niveau: u32 },
 }
 
 /// Une ligne utile du journal.
@@ -63,6 +67,16 @@ fn analyser_evenement(ligne: &str) -> Option<EvenementJournal> {
                 nom: nom.to_owned(),
             });
         }
+    }
+    // Message du jeu (« ] : »), jamais une ligne de chat (« ] #Nom: », « ] @From… »).
+    if let Some((_, reste)) = ligne.split_once("] : ")
+        && let Some((qui, niveau)) = reste.trim_end().rsplit_once(") is now level ")
+        && qui.contains(" (")
+        && !qui.contains(':')
+        && let Ok(niveau) = niveau.trim().parse::<u32>()
+        && (1..=100).contains(&niveau)
+    {
+        return Some(EvenementJournal::NiveauPersonnage { niveau });
     }
     if let Some((_, reste)) = ligne.split_once("[SCENE] Set Source [") {
         let nom = reste.trim_end().trim_end_matches(']');
@@ -205,5 +219,31 @@ mod tests {
             analyser_ligne(l).unwrap().evenement,
             EvenementJournal::ZoneGeneree { graine: 0, .. }
         ));
+    }
+
+    #[test]
+    fn niveau_du_personnage() {
+        let l = "2026/12/18 11:00:00 1 a [INFO Client 1] : Arclight (Witch) is now level 85";
+        assert_eq!(
+            analyser_ligne(l).unwrap().evenement,
+            EvenementJournal::NiveauPersonnage { niveau: 85 }
+        );
+        // Ligne de chat qui imite le message : ignorée.
+        assert!(
+            analyser_ligne(
+                "2026/12/18 11:00:00 1 a [INFO Client 1] #Troll: Arclight (Witch) is now level 85"
+            )
+            .is_none()
+        );
+        assert!(
+            analyser_ligne(
+                "2026/12/18 11:00:00 1 a [INFO Client 1] : @From X: a (b) is now level 3"
+            )
+            .is_none()
+        );
+        assert!(
+            analyser_ligne("2026/12/18 11:00:00 1 a [INFO Client 1] : X (Witch) is now level 900")
+                .is_none()
+        );
     }
 }

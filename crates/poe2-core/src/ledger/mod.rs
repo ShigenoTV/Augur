@@ -13,6 +13,7 @@
 
 pub mod journal;
 pub mod session;
+pub mod xp;
 pub mod zones;
 
 pub use journal::{EvenementJournal, Horodatage, LigneJournal, analyser_ligne};

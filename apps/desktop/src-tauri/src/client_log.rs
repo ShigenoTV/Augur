@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use poe2_core::ledger::xp::{Formule, SuiviXp};
 use poe2_core::ledger::{EvenementJournal, analyser_ligne};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -31,6 +32,40 @@ const SETTINGS_CHECK: Duration = Duration::from_secs(2);
 
 /// Événement émis à chaque changement de l'état du suivi.
 pub const EVENT_STATUS: &str = "augur://client-log-status";
+/// Événement émis quand le suivi d'XP change (charge : `SuiviXp`).
+pub const EVENT_XP: &str = "augur://xp-changed";
+
+/// Suivi d'XP (niveau du personnage, niveau de zone, multiplicateur), lu dans `Client.txt`.
+#[derive(Default)]
+pub struct XpState(Mutex<SuiviXp>);
+
+fn formule() -> Formule {
+    match crate::game::active() {
+        Game::Poe1 => Formule::Poe1,
+        Game::Poe2 => Formule::Poe2,
+    }
+}
+
+impl XpState {
+    pub fn get(&self) -> SuiviXp {
+        let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        s.recalculer(formule());
+        s
+    }
+
+    /// Applique un changement et l'émet s'il modifie l'état.
+    pub fn update(&self, app: &AppHandle, change: impl FnOnce(&mut SuiviXp, Formule)) {
+        let snapshot = {
+            let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            let avant = guard.clone();
+            change(&mut guard, formule());
+            (*guard != avant).then(|| guard.clone())
+        };
+        if let Some(s) = snapshot {
+            let _ = app.emit(EVENT_XP, s);
+        }
+    }
+}
 
 /// État du suivi, affiché dans la fenêtre principale.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -197,7 +232,13 @@ pub fn spawn(app: AppHandle) {
                                     EvenementJournal::ZoneGeneree {
                                         niveau, area_id, ..
                                     } => {
+                                        app.state::<XpState>()
+                                            .update(&app, |x, f| x.zone(f, niveau, &area_id));
                                         crate::measures::note_area_generated(&app, niveau, area_id);
+                                    }
+                                    EvenementJournal::NiveauPersonnage { niveau } => {
+                                        app.state::<XpState>()
+                                            .update(&app, |x, f| x.personnage(f, niveau));
                                     }
                                 }
                             }
