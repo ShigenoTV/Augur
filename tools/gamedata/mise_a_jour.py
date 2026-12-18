@@ -55,6 +55,7 @@ sys.path[:0] = [str(ICI), str(THEORYCRAFT)]
 
 import arbre_lua
 import cas_mesures
+import augments_data
 import echange_data
 import extract_build_data
 import forge_data
@@ -77,6 +78,7 @@ FICHIERS_REPOE = (
     "base_items.json",
     "mods.min.json",
     "base_items.min.json",
+    "augments.json",
 )
 # Compétences de Path of Building PoE 2 lues pour `additionalAttackTime`.
 FICHIERS_POB_COMPETENCES = ("act_str.lua", "act_dex.lua", "act_int.lua", "other.lua")
@@ -91,6 +93,7 @@ EMBARQUES = {
     "crates/poe2-core/data/forge.json.gz": "data/forge.json.gz",
     "crates/poe2-core/data/trade-stats.json": "data/trade-stats.json",
     "crates/poe2-core/data/echange.json": "data/echange.json",
+    "crates/poe2-core/data/augments.json": "data/augments.json",
 }
 POIDS = {
     "tools/theorycraft/donnees/poids-poe2db.json": "theo/poids-poe2db.json",
@@ -348,6 +351,19 @@ def regenerer(
             ["--base-items", str(sources / "base_items.json"), "--out", str(echange)],
         )
     )
+    # Runes, Soul Cores et Idols de l'éditeur de la cote (absent des anciens dossiers de sources).
+    if (sources / "augments.json").exists():
+        journal.append(
+            _lancer(
+                "objets à sertir",
+                augments_data.main,
+                [
+                    "--augments", str(sources / "augments.json"),
+                    "--base-items", str(sources / "base_items.min.json"),
+                    "--out", str(travail / "data" / "augments.json"),
+                ],
+            )
+        )  # fmt: skip
     return [ligne.replace(str(travail), "…") for ligne in journal if ligne]
 
 

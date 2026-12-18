@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use augur_ratelimit::{BudgetManager, LimiterConfig, Priority, parse_policy_from_pairs};
 use poe2_core::cote;
-use poe2_core::parser;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
@@ -175,8 +174,11 @@ pub async fn coter(
     item: &ParsedItem,
     choix: Option<Vec<cote::ChoixMod>>,
     toutes_bases: bool,
+    edition: Option<poe2_core::edition::Edition>,
 ) -> Result<TradePriceCheck, AppError> {
-    let objet = parser::parser(&item.raw_text)
+    // Éditeur de la cote : l'objet tel qu'il serait avec les runes et la qualité choisies.
+    let edition = edition.unwrap_or_default();
+    let objet = poe2_core::edition::objet_edite(&item.raw_text, &edition)
         .map_err(|e| erreur(ErrorCode::ParseFailed, e.to_string()))?;
     let reglages = app.state::<crate::settings::SettingsStore>().get();
     let part = reglages.price_check.part();

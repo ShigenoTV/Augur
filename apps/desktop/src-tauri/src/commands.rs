@@ -853,8 +853,17 @@ pub async fn trade_price_check(
     item: ParsedItem,
     mods: Option<Vec<poe2_core::cote::ChoixMod>>,
     any_base: Option<bool>,
+    edition: Option<poe2_core::edition::Edition>,
 ) -> Result<crate::trade_price::TradePriceCheck, AppError> {
-    crate::trade_price::coter(&app, &item, mods, any_base.unwrap_or(false)).await
+    crate::trade_price::coter(&app, &item, mods, any_base.unwrap_or(false), edition).await
+}
+
+/// Éditeur de la cote : runes de la classe de l'objet, qualité actuelle et modifiable ou non.
+#[tauri::command]
+pub fn get_item_editable(item: ParsedItem) -> Result<poe2_core::edition::Editable, AppError> {
+    let objet = poe2_core::parser::parser(&item.raw_text)
+        .map_err(|e| app_error(crate::contracts::ErrorCode::ParseFailed, e.to_string()))?;
+    Ok(poe2_core::edition::editable(&objet, &item.raw_text))
 }
 
 /// Copie le message à envoyer au vendeur d'une annonce (clic du joueur dans l'overlay) : le

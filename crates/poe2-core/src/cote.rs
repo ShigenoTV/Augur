@@ -673,6 +673,27 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
             defense: None,
         });
     }
+    // Runes (et runes ajoutées par l'éditeur de la cote) : comptées dans les totaux seulement,
+    // comme le site de trade, qui additionne toutes les sources d'un total.
+    if !lignes.is_empty() {
+        for m in objet.mods_de_genre(GenreMod::Rune) {
+            let norm = achat::normaliser(&m.texte);
+            let (Some((id, libelle, k)), Some(v)) = (pseudo(&norm), achat::valeur_ligne(&m.texte))
+            else {
+                continue;
+            };
+            if let Some(t) = totaux.iter_mut().find(|t| t.0 == id) {
+                t.2 += v * k;
+            } else {
+                totaux.push((id, lignes.len(), v * k, libelle));
+                lignes.push(LigneCote {
+                    texte: String::new(),
+                    filtre: None,
+                    defense: None,
+                });
+            }
+        }
+    }
     for (id, i, total, libelle) in totaux {
         lignes[i] = LigneCote {
             texte: libelle.replace("{v}", &afficher(total)),
@@ -1346,6 +1367,36 @@ mod tests {
     }
 
     const BOTTES: &str = "Item Class: Boots\nRarity: Rare\nInvasion Tread\nBulwark Greaves\n--------\nArmour: 458 (augmented)\n--------\nItem Level: 69\n--------\n+138 to Armour\n25% increased Movement Speed\n+72 to maximum Mana\n+23% of Armour also applies to Elemental Damage\n+18% to Cold Resistance\n+12% to Fire Resistance\n+20 to Strength\n";
+
+    #[test]
+    fn les_runes_comptent_dans_les_totaux() {
+        let avec_rune = format!(
+            "{}--------\n+14% to Cold Resistance (rune)\n+10% to Chaos Resistance (rune)\n",
+            BOTTES
+        );
+        let bottes = parser(&avec_rune).unwrap();
+        let textes: Vec<String> = mods_trade(&bottes).into_iter().map(|m| m.text).collect();
+        assert!(
+            textes.contains(&"+44% total Elemental Resistance".to_string()),
+            "{textes:?}"
+        );
+        // Total seulement présent sur la rune : ajouté.
+        assert!(
+            textes.contains(&"+10% total to Chaos Resistance".to_string()),
+            "{textes:?}"
+        );
+        // Éditeur de la cote : une rune ajoutée compte aussi.
+        let e = crate::edition::Edition {
+            augments: vec!["Glacial Rune".into()],
+            qualite: None,
+        };
+        let editee = crate::edition::objet_edite(BOTTES, &e).unwrap();
+        let textes: Vec<String> = mods_trade(&editee).into_iter().map(|m| m.text).collect();
+        assert!(
+            textes.contains(&"+44% total Elemental Resistance".to_string()),
+            "{textes:?}"
+        );
+    }
 
     #[test]
     fn cherche_les_totaux_comme_exiled_exchange() {

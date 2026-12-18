@@ -1150,4 +1150,10 @@ export const EN: Record<string, string> = {
   Profil: "Profile",
   "Aucun mod sur cette Waystone.": "No mod on this Waystone.",
   "Clic sur un mod : à éviter, gênant, voulu, puis sans marque.": "Click a mod: avoid, annoying, wanted, then unmarked.",
+  "Éditer l'objet avant la cote": "Edit the item before pricing",
+  "Qualité du catalyseur": "Catalyst quality",
+  Retirer: "Remove",
+  "Fermer la liste des runes": "Close the rune list",
+  "Ajouter une rune, un Soul Core ou une Idol": "Add a Rune, Soul Core or Idol",
+  "La cote est relancée avec l'objet modifié (une recherche).": "Pricing runs again with the edited item (one search).",
 };

@@ -185,6 +185,7 @@ def _faux_reseau(skills: dict, tree: dict, arbres: str = GAME_VERSIONS, repoe: s
         maj.REPOE + "base_items.json": (REPOE_TEST / "base_items.min.json").read_bytes(),
         maj.REPOE + "base_items.min.json": (REPOE_TEST / "base_items.min.json").read_bytes(),
         maj.REPOE + "mods.min.json": (REPOE_TEST / "mods.min.json").read_bytes(),
+        maj.REPOE + "augments.json": b"{}",
         maj.REPOE + maj.TRADUCTIONS: (REPOE_TEST / "stat_descriptions.min.json").read_bytes(),
         maj.POB + "GameVersions.lua": arbres.encode(),
         maj.POB + "Data/Bases/crossbow.lua": b'itemBases["Test Crossbow"] = {\n\tname = "Test Crossbow",\n\tweapon = { ReloadTimeBase = 0.8, },\n}\n',
@@ -228,7 +229,7 @@ def test_commande_complete(tmp_path: Path) -> None:
     trade = json.loads((racine / "crates/poe2-core/data/trade-stats.json").read_text(encoding="utf-8"))
     assert "stats" in trade and "sans_stat" in trade
     premier = _embarques(racine)
-    assert len(premier) == 5
+    assert len(premier) == 6
 
     # Deuxième passage, mêmes sources : rien ne change, sortie déterministe.
     lire, _ = _faux_reseau(SKILLS, TREE)

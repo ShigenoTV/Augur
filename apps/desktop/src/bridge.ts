@@ -148,6 +148,16 @@ export type TradeMod = {
   value: number | null;
 };
 
+/** Éditeur de la cote (poe2_core::edition) : runes ajoutées et qualité voulue. */
+export type Edition = { augments: string[]; qualite: number | null };
+export const EDITION_VIDE: Edition = { augments: [], qualite: null };
+export const EDITION_AUGMENTS_MAX = 6;
+export const EDITION_QUALITE_MAX = 20;
+/** Un objet à sertir et ce qu'il ajoute à la classe de l'objet. */
+export type Augment = { nom: string; genre: string; niveau: number; lignes: string[] };
+/** Ce que l'éditeur peut changer sur l'objet copié. */
+export type Editable = { augments: Augment[]; qualite: number; catalyseur: boolean; qualiteModifiable: boolean };
+
 /** Choix du joueur pour un mod, dans l'ordre de `TradePriceCheck.mods`. */
 export type TradeModChoice = { enabled: boolean; value: number | null };
 
@@ -1167,8 +1177,10 @@ export const commands = {
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
-  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean) =>
-    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false }),
+  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean, edition?: Edition | null) =>
+    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false, edition: edition ?? null }),
+  /** Éditeur de la cote : runes de la classe de l'objet et qualité modifiable. */
+  getItemEditable: (item: ParsedItem) => invoke<Editable>("get_item_editable", { item }),
   copyWhisper: (text: string) => invoke<void>("copy_whisper", { text }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),

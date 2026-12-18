@@ -11,9 +11,10 @@ import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
 import { WaystonePanel } from "./WaystonePanel";
 import { isWaystone, normaliser, toggle as toggleWaystone } from "./waystone";
-import { COTE_PAR_DEFAUT, type PriceSellers, type WaystoneSettings, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
+import { COTE_PAR_DEFAUT, EDITION_VIDE, type Edition, type Editable, type PriceSellers, type WaystoneSettings, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
 import { QuickPriceDetails } from "./QuickPriceDetails";
 import { TradeModsPanel } from "./TradeModsPanel";
+import { ItemEditor } from "./ItemEditor";
 import { choices } from "./tradeMods";
 import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, quickPriceView, runCopilot, tradable } from "./copilot";
 
@@ -160,6 +161,20 @@ function Overlay() {
       .then(() => priceCheck(true))
       .catch(() => undefined);
   };
+  // Éditeur de la cote : runes et qualité ajoutées à l'objet avant de le coter.
+  const [editable, setEditable] = useState<Editable | null>(null);
+  const [edition, setEdition] = useState<Edition>(EDITION_VIDE);
+  const editionShown = useRef(edition);
+  editionShown.current = edition;
+  const changeEdition = (e: Edition) => {
+    setEdition(e);
+    editionShown.current = e;
+    // Objet modifié : ses mods changent, la cote repart de la sélection automatique.
+    tradeModsTouched.current = false;
+    setTradeMods(null);
+    tradeModsShown.current = null;
+    priceCheck();
+  };
   const changeTradeMods = (mods: TradeMod[]) => {
     tradeModsTouched.current = true;
     setTradeMods(mods);
@@ -168,6 +183,7 @@ function Overlay() {
     tradeModsTouched.current = true;
     setTradeBase((b) => (b ? { ...b, anyBase } : b));
   };
+  const editableFor = useRef<string | null>(null);
   const priceCheck = (avecChoix = false, vue?: CopilotView) => {
     const v = vue ?? shown.current;
     if ((v.status !== "ready" && v.status !== "noCharacter") || !tradable(v.item)) return;
@@ -185,8 +201,16 @@ function Overlay() {
     setTradeRunning(true);
     if (!mods) setTrade(null);
     setView({ ...v, price: undefined, pricing: "pending", priceNote: undefined });
+    const edition = editionShown.current;
+    if (!editableFor.current || editableFor.current !== v.item.rawText) {
+      editableFor.current = v.item.rawText;
+      void commands
+        .getItemEditable(v.item)
+        .then((e) => run.current === id && setEditable(e))
+        .catch(() => undefined);
+    }
     void commands
-      .tradePriceCheck(v.item, mods, anyBase)
+      .tradePriceCheck(v.item, mods, anyBase, edition.augments.length > 0 || edition.qualite !== null ? edition : null)
       .then((r) => {
         if (run.current !== id) return;
         setTrade({
@@ -277,6 +301,10 @@ function Overlay() {
         setTradeMods(null);
         setTradeBase(null);
         tradeModsTouched.current = false;
+        setEditable(null);
+        setEdition(EDITION_VIDE);
+        editionShown.current = EDITION_VIDE;
+        editableFor.current = null;
         setPoe1(null);
         // Les panneaux Forge restent affichés pendant le calcul : un nouvel essai met à jour le
         // même panneau au lieu d'en rouvrir un.
@@ -397,6 +425,10 @@ function Overlay() {
         setTradeMods(null);
         setTradeBase(null);
         tradeModsTouched.current = false;
+        setEditable(null);
+        setEdition(EDITION_VIDE);
+        editionShown.current = EDITION_VIDE;
+        editableFor.current = null;
         setPoe1(null);
         setForge(null);
         setForgePoe1(null);
@@ -570,6 +602,7 @@ function Overlay() {
           }
           aside={
             trade && tradeMods && tradeMods.length > 0 ? (
+              <>
               <TradeModsPanel
                 mods={tradeMods}
                 base={tradeBase}
@@ -581,6 +614,8 @@ function Overlay() {
                 sellers={vendeurs}
                 onSellers={changeVendeurs}
               />
+              {editable && <ItemEditor editable={editable} edition={edition} busy={tradeRunning} onChange={changeEdition} />}
+              </>
             ) : undefined
           }
         />
