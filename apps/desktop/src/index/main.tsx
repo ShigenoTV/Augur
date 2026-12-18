@@ -22,7 +22,7 @@ import { CharacterCard } from "./CharacterCard";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
-import { LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
+import { ChatCommandsCard, LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
 import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
@@ -475,7 +475,7 @@ function App() {
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
             {game !== "poe1" && (
-              <Card title={t("Cote trade (Alt+D)")}>
+              <Card title={t("Cote trade (Ctrl+D)")}>
                 <PriceCheckCard settings={settings} onSettings={setSettings} />
               </Card>
             )}
@@ -484,6 +484,9 @@ function App() {
             </Card>
             <Card title={t("Raccourcis de l'overlay")}>
               <ShortcutsCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Commandes de chat")}>
+              <ChatCommandsCard settings={settings} onSettings={setSettings} />
             </Card>
             <Card title={t("Affichage de l'overlay")}>
               <OverlayCard settings={settings} onSettings={setSettings} />

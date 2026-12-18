@@ -52,7 +52,30 @@ export type ShortcutSettings = {
   closeOverlay: string;
   upgradeSearch: string;
   priceCheck: string;
+  /** Version des raccourcis par défaut (cote passée d'Alt+D à Ctrl+D le 18/12/2026). */
+  version?: number;
 };
+
+/** Commande de chat envoyée au jeu par une touche (src-tauri/src/chat_commands.rs). */
+export type ChatCommand = {
+  /** Texte tapé dans le chat ; « @last » au début ou à la fin vise le dernier message privé. */
+  text: string;
+  /** Raccourci (« F5 », « Ctrl+F2 ») ; vide = aucun. */
+  hotkey: string;
+  /** Envoyer (Entrée) ; sinon le texte reste dans le chat. */
+  send: boolean;
+};
+
+/** Commandes proposées par défaut, sans touche (comme Exiled Exchange 2, F5 et F9 en moins). */
+export const COMMANDES_PAR_DEFAUT: ChatCommand[] = [
+  "/hideout",
+  "/exit",
+  "@last ty",
+  "/invite @last",
+  "/tradewith @last",
+  "/hideout @last",
+].map((text) => ({ text, hotkey: "", send: true }));
+export const COMMANDES_MAX = 12;
 
 /** Cote trade d'un unique ou d'un rare (src-tauri/src/trade_price.rs). */
 export type TradePriceCheck = {
@@ -215,8 +238,10 @@ export type Settings = {
   overlay?: OverlaySettings;
   /** Langue de l'interface (absente des anciennes versions du cœur : français). */
   language?: Langue;
-  /** Cote trade Alt+D de PoE 2 (absente des anciennes versions du cœur : COTE_PAR_DEFAUT). */
+  /** Cote trade de PoE 2 (absente des anciennes versions du cœur : COTE_PAR_DEFAUT). */
   priceCheck?: PriceCheckSettings;
+  /** Commandes de chat (absentes des anciennes versions du cœur : COMMANDES_PAR_DEFAUT). */
+  chatCommands?: ChatCommand[];
 };
 
 /** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
@@ -1022,6 +1047,9 @@ export const commands = {
   ) => invoke<Settings>("set_upgrade_budget", { budget, currency }),
   setShortcuts: (shortcuts: ShortcutSettings) =>
     invoke<Settings>("set_shortcuts", { shortcuts }),
+  /** Commandes de chat sur une touche (src-tauri/src/chat_commands.rs). */
+  setChatCommands: (commands: ChatCommand[]) =>
+    invoke<Settings>("set_chat_commands", { commands }),
   getMeasureStatus: () => invoke<MeasureStatus>("get_measure_status"),
   startMeasureSession: () => invoke<MeasureStatus>("start_measure_session"),
   stopMeasureSession: () => invoke<MeasureStatus>("stop_measure_session"),

@@ -30,6 +30,7 @@ fn main() {
             "set_upgrade_budget",
             "open_upgrade_search",
             "set_shortcuts",
+            "set_chat_commands",
             "get_measure_status",
             "start_measure_session",
             "stop_measure_session",

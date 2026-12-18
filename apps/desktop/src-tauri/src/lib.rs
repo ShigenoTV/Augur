@@ -15,6 +15,7 @@ use tauri::{AppHandle, Manager, WindowEvent};
 mod acl_tests;
 mod bug_report;
 mod character;
+mod chat_commands;
 mod client_log;
 mod clipboard;
 mod commands;
@@ -100,6 +101,7 @@ pub fn run() {
         .manage(AppState::default())
         .manage(overlay::OverlayCtl::default())
         .manage(shortcuts::PriceKey::default())
+        .manage(chat_commands::ChatKeys::default())
         .manage(quick_price::PendingPriceCheck::default())
         .manage(ledger_banner::BannerCtl::default())
         .manage(updates::PendingUpdate::default())
@@ -136,6 +138,7 @@ pub fn run() {
             commands::set_upgrade_budget,
             commands::open_upgrade_search,
             commands::set_shortcuts,
+            commands::set_chat_commands,
             commands::set_update_channel,
             commands::get_client_log_status,
             commands::set_client_log_path,

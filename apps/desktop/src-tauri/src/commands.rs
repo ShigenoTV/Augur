@@ -358,8 +358,12 @@ pub fn set_shortcuts(
         close_overlay: shortcuts.close_overlay.trim().to_string(),
         upgrade_search: shortcuts.upgrade_search.trim().to_string(),
         price_check: shortcuts.price_check.trim().to_string(),
+        version: crate::settings::SHORTCUTS_VERSION,
     };
     crate::shortcuts::validate(&shortcuts)
+        .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
+    // Une touche déjà prise par une commande de chat est refusée.
+    crate::chat_commands::validate(&store.get().chat_commands, &shortcuts)
         .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
     let visible = app.state::<overlay::OverlayCtl>().is_visible();
     if visible {
@@ -375,6 +379,36 @@ pub fn set_shortcuts(
             format!("Réglage non enregistré ({e})."),
         )
     })
+}
+
+/// Commandes de chat sur une touche (Réglages). Les touches sont prises au jeu au
+/// prochain passage du suivi (jeu au premier plan).
+#[tauri::command]
+pub fn set_chat_commands(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    commands: Vec<crate::settings::ChatCommand>,
+) -> Result<crate::settings::Settings, AppError> {
+    let commands: Vec<_> = commands
+        .into_iter()
+        .map(|c| crate::settings::ChatCommand {
+            text: c.text.trim().to_string(),
+            hotkey: c.hotkey.trim().to_string(),
+            send: c.send,
+        })
+        .collect();
+    crate::chat_commands::validate(&commands, &store.get().shortcuts)
+        .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
+    let settings = store
+        .update(&app, |s| s.chat_commands = commands)
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Réglage non enregistré ({e})."),
+            )
+        })?;
+    crate::chat_commands::sync(&app);
+    Ok(settings)
 }
 
 #[tauri::command]

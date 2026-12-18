@@ -29,6 +29,7 @@
     "allow-set-upgrade-budget",
     "allow-set-upgrade-search-target",
     "allow-set-shortcuts",
+    "allow-set-chat-commands",
     "allow-get-measure-status",
     "allow-start-measure-session",
     "allow-stop-measure-session",

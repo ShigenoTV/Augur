@@ -921,7 +921,7 @@ export const EN: Record<string, string> = {
   "Élémentaire": "Elemental",
   "Chaos": "Chaos",
   "Résistances totales": "Total resistance",
-  "Cote trade (Alt+D)": "Trade price check (Alt+D)",
+  "Cote trade (Ctrl+D)": "Trade price check (Ctrl+D)",
   "Réglage de la cote enregistré.": "Price check setting saved.",
   "Indique une marge entière de 1 à {max} %.": "Enter a whole margin from 1 to {max}%.",
   "Ligue privée": "Private league",
@@ -931,7 +931,7 @@ export const EN: Record<string, string> = {
   "Valeur des mods cherchés": "Searched mod values",
   "Marge des mods cherchés, en pour cent": "Searched mod margin, in percent",
   "Valeur exacte": "Exact value",
-  "Alt+D cherche chaque mod à au moins cette part de sa valeur (−20 % par défaut). Ajustable ensuite mod par mod dans l'overlay.": "Alt+D searches each mod at no less than this share of its value (−20% by default). You can still adjust each mod in the overlay.",
+  "Ctrl+D cherche chaque mod à au moins cette part de sa valeur (−20 % par défaut). Ajustable ensuite mod par mod dans l'overlay.": "Ctrl+D searches each mod at no less than this share of its value (−20% by default). You can still adjust each mod in the overlay.",
   "Devise des prix": "Price currency",
   "Au-delà d'une divine, le prix reste affiché en divines.": "Above one divine, prices are still shown in divines.",
   "Glisser pour déplacer l'overlay épinglé": "Drag to move the pinned overlay",
@@ -1125,4 +1125,19 @@ export const EN: Record<string, string> = {
   "Flux au hasard": "Random Flux",
   "Une autre résistance que ce Flux sait convertir est sur l'objet : il convertira l'une des deux au hasard.":
     "Another resistance this Flux can convert is on the item: it will convert one of the two at random.",
+  "Commandes de chat": "Chat commands",
+  "Une touche envoie une commande dans le chat du jeu (une seule par appui). « @last » au début ou à la fin vise le dernier joueur en message privé. Aucune touche n'est attribuée par défaut.":
+    "A key sends one command to the game chat (one per press). “@last” at the start or end targets the last player you whispered with. No key is assigned by default.",
+  Commande: "Command",
+  "sans touche": "no key",
+  Touche: "Key",
+  "Sans touche": "Remove key",
+  Envoyer: "Send",
+  "Retirer la commande": "Remove the command",
+  "Ajouter une commande": "Add a command",
+  "Commandes par défaut": "Default commands",
+  "Commandes enregistrées.": "Commands saved.",
+  "Commandes non enregistrées": "Commands not saved",
+  "Les touches ne sont prises que lorsque le jeu est au premier plan. « Envoyer » décoché : le texte reste dans le chat, à compléter.":
+    "Keys are only taken while the game is in the foreground. With “Send” unticked, the text stays in the chat for you to finish.",
 };

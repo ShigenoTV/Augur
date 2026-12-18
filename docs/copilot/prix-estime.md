@@ -7,7 +7,7 @@ Demande de Max du 18/11/2026 (check-list d'idées du 11/11, « prix estimé »).
 | Objet copié | Prix | Comment |
 | --- | --- | --- |
 | Monnaies, essences, Omens, runes, Soul Cores, catalyseurs, fragments, gemmes brutes, gemmes de lignée, Idols… | automatique | cote du marché (échange de devises officiel de GGG, poe.ninja en secours), en Exalted ou en Divine dès 1 Divine ; pour une pile, prix de la pile et prix à l'unité |
-| Uniques et rares identifiés | sur raccourci (**Alt+D**, modifiable dans Réglages) | cote du site de trade, lancée depuis le PC du joueur |
+| Uniques et rares identifiés | sur raccourci (**Ctrl+D**, Alt+D avant le 18/12/2026, modifiable dans Réglages) | cote du site de trade, lancée depuis le PC du joueur |
 | Magiques, normaux, rares non identifiés | aucun | Alt+U ouvre toujours la recherche d'upgrades |
 
 Le prix ne dépend pas du personnage importé : une monnaie n'affiche que son prix, et un unique
@@ -96,7 +96,7 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.
 
-## Cote seule : Alt+D sans Ctrl+C préalable
+## Cote seule : Ctrl+D (ex-Alt+D) sans Ctrl+C préalable
 
 Demande de Max du 15/12/2026 : « avoir un check price seul, pas forcément qu'on ait Copilot avec ».
 
