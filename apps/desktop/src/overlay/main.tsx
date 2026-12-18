@@ -251,6 +251,8 @@ function Overlay() {
           listings: r.listings ?? [],
           sellFast: r.sellFast ?? null,
           staleExcluded: r.staleExcluded ?? 0,
+          searchesLeft: r.searchesLeft ?? null,
+          searchesWindowS: r.searchesWindowS ?? null,
         });
         setTradeMods(r.mods ?? []);
         setTradeBase(r.base ? { base: r.base, anyBase: r.anyBase ?? false } : null);
@@ -680,6 +682,9 @@ type TradeInfo = {
   listings: TradeListing[];
   sellFast: number | null;
   staleExcluded: number;
+  /** Recherches encore permises par GGG, et la durée de la fenêtre (s). */
+  searchesLeft: number | null;
+  searchesWindowS: number | null;
 };
 
 /**
@@ -715,6 +720,16 @@ function CoteDetails({
           {trade.widened === "categorie" &&
             ` · ${t("recherche élargie : au moins {min} mods sur {total}, toutes les bases", { min: trade.minMods, total: trade.totalMods })}`}
         </button>
+      )}
+      {trade && trade.searchesLeft !== null && (
+        <p className={`text-[11px] ${trade.searchesLeft <= 1 ? "text-signal-warn" : "text-text-subtle"}`}>
+          {tn(
+            trade.searchesLeft,
+            "Limite du trade : encore {n} recherche permise sur {s} s",
+            "Limite du trade : encore {n} recherches permises sur {s} s",
+            { s: trade.searchesWindowS ?? 0 },
+          )}
+        </p>
       )}
       {detail && view.status === "ready" && (
         <QuickPriceDetails

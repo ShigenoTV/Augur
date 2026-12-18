@@ -18,6 +18,7 @@ export type { OverlayState } from "./generated/OverlayState";
 export type { ParsedItem } from "./generated/ParsedItem";
 export type { PolicyStatus } from "./generated/PolicyStatus";
 export type { PriceEstimate } from "./generated/PriceEstimate";
+export type { PriceTrend } from "./generated/PriceTrend";
 export type { PriceSource } from "./generated/PriceSource";
 export type { Rarity } from "./generated/Rarity";
 export type { RateLimitStatus } from "./generated/RateLimitStatus";

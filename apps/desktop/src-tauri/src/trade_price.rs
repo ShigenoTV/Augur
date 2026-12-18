@@ -67,6 +67,21 @@ pub struct TradePriceCheck {
     pub stale_excluded: u32,
     /// Prix conseillé pour vendre vite, dans la devise de `price`.
     pub sell_fast: Option<f64>,
+    /// Recherches trade encore permises par GGG dans la fenêtre la plus serrée, et sa durée (s).
+    pub searches_left: Option<u32>,
+    pub searches_window_s: Option<u32>,
+}
+
+/// Recherches encore permises sur un point d'accès : la fenêtre GGG la plus serrée
+/// (restant, durée en s). `None` tant que GGG n'a pas donné ses limites.
+fn restant(budget: &BudgetManager, point: &str) -> Option<(u32, u32)> {
+    budget
+        .view_for(point)
+        .filter(|v| v.known)?
+        .windows
+        .iter()
+        .map(|w| (w.usable_hits.saturating_sub(w.hits), w.period_s))
+        .min_by_key(|(r, _)| *r)
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -262,7 +277,13 @@ pub async fn coter(
         listings: Vec::new(),
         stale_excluded: 0,
         sell_fast: None,
+        searches_left: None,
+        searches_window_s: None,
     };
+    if let Some((r, p)) = restant(budget, "trade2-search") {
+        check.searches_left = Some(r);
+        check.searches_window_s = Some(p);
+    }
     if annonces.is_empty() {
         return Ok(check);
     }
@@ -319,6 +340,7 @@ pub async fn coter(
             stale: false,
             quantity: None,
             unit_price: None,
+            trend: None,
         }
     });
     Ok(check)

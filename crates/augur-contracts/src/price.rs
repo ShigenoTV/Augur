@@ -40,4 +40,19 @@ pub struct PriceEstimate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub unit_price: Option<f64>,
+    /// Évolution du cours sur 7 jours (objets empilables cotés par poe.ninja).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub trend: Option<PriceTrend>,
+}
+
+/// Évolution du cours d'un objet sur les 7 derniers jours (poe.ninja).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PriceTrend {
+    /// Variation totale sur la période, en %.
+    pub change: f64,
+    /// Variation de chaque jour par rapport au premier, en % (premier point : 0).
+    pub points: Vec<f64>,
 }

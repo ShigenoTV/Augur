@@ -155,3 +155,12 @@ cotes faites à la demande du joueur.
 
 Le site de trade refuse les requêtes venant du cloud : la cote trade n'a pas pu être essayée avant
 le premier test de Max (Alt+D sur un unique, puis sur un rare).
+
+## Tendance et limite du trade (18/12/2026, idée tirée d'Exiled Exchange 2)
+
+- Objets empilables : sous le prix, la variation du cours sur 7 jours et une petite courbe
+  (`sparkline` des pages poe.ninja, `PriceEstimate.trend`), même quand le prix vient de l'échange
+  de devises officiel. Aucune source affichée.
+- Cote trade : sous le lien des annonces, les recherches encore permises par GGG dans la fenêtre
+  la plus serrée (« encore 3 recherches permises sur 60 s »), lues dans le budget local
+  (`BudgetManager::view_for`, en-têtes `X-Rate-Limit`). En orange à 1 ou 0.

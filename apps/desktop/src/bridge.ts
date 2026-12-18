@@ -115,6 +115,9 @@ export type TradePriceCheck = {
   staleExcluded?: number;
   /** Prix conseillé pour vendre vite, dans la devise de `price`. */
   sellFast?: number | null;
+  /** Recherches trade encore permises par GGG dans la fenêtre la plus serrée, et sa durée (s). */
+  searchesLeft?: number | null;
+  searchesWindowS?: number | null;
 };
 
 /** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade). */

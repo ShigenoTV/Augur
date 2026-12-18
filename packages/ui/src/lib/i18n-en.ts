@@ -1158,4 +1158,7 @@ export const EN: Record<string, string> = {
   "La cote est relancée avec l'objet modifié (une recherche).": "Pricing runs again with the edited item (one search).",
   "Uniques possibles sur {base} :": "Possible uniques on {base}:",
   "Clic sur un unique : sa cote, comme s'il était identifié.": "Click a unique: its price, as if identified.",
+  "Limite du trade : encore {n} recherche permise sur {s} s": "Trade limit: {n} more search allowed in {s} s",
+  "Limite du trade : encore {n} recherches permises sur {s} s": "Trade limit: {n} more searches allowed in {s} s",
+  "7 jours : {v} %": "7 days: {v}%",
 };

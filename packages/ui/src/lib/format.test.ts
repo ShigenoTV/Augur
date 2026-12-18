@@ -32,3 +32,14 @@ describe("format", () => {
     expect(formatDuration(65_000)).toBe(`1${nnbsp}min${nnbsp}05`);
   });
 });
+
+import { trendPath } from "../components/PriceTag";
+
+describe("courbe de tendance", () => {
+  it("trace une courbe dans le cadre", () => {
+    expect(trendPath([0, 10], 48, 12)).toBe("M0.0,12.0 L48.0,0.0");
+    expect(trendPath([5], 48, 12)).toBe("");
+    // Courbe plate : au bas du cadre, sans division par zéro.
+    expect(trendPath([3, 3, 3], 48, 12)).toBe("M0.0,12.0 L24.0,12.0 L48.0,12.0");
+  });
+});
