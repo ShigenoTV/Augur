@@ -358,8 +358,12 @@ pub fn set_shortcuts(
         close_overlay: shortcuts.close_overlay.trim().to_string(),
         upgrade_search: shortcuts.upgrade_search.trim().to_string(),
         price_check: shortcuts.price_check.trim().to_string(),
+        version: crate::settings::SHORTCUTS_VERSION,
     };
     crate::shortcuts::validate(&shortcuts)
+        .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
+    // Une touche déjà prise par une commande de chat est refusée.
+    crate::chat_commands::validate(&store.get().chat_commands, &shortcuts)
         .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
     let visible = app.state::<overlay::OverlayCtl>().is_visible();
     if visible {
@@ -375,6 +379,74 @@ pub fn set_shortcuts(
             format!("Réglage non enregistré ({e})."),
         )
     })
+}
+
+/// Commandes de chat sur une touche (Réglages). Les touches sont prises au jeu au
+/// prochain passage du suivi (jeu au premier plan).
+#[tauri::command]
+pub fn set_chat_commands(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    commands: Vec<crate::settings::ChatCommand>,
+) -> Result<crate::settings::Settings, AppError> {
+    let commands: Vec<_> = commands
+        .into_iter()
+        .map(|c| crate::settings::ChatCommand {
+            text: c.text.trim().to_string(),
+            hotkey: c.hotkey.trim().to_string(),
+            send: c.send,
+        })
+        .collect();
+    crate::chat_commands::validate(&commands, &store.get().shortcuts)
+        .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
+    let settings = store
+        .update(&app, |s| s.chat_commands = commands)
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Réglage non enregistré ({e})."),
+            )
+        })?;
+    crate::chat_commands::sync(&app);
+    Ok(settings)
+}
+
+/// Contrôle des Waystones (PoE 2) : profil actif et mods marqués.
+#[tauri::command]
+pub fn set_waystone_check(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    waystones: crate::settings::WaystoneSettings,
+) -> Result<crate::settings::Settings, AppError> {
+    let waystones = waystones.borner();
+    store
+        .update(&app, |s| s.waystones = waystones)
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Réglage non enregistré ({e})."),
+            )
+        })
+}
+
+/// Suivi d'XP : niveau du personnage et de la zone, multiplicateur.
+#[tauri::command]
+pub fn get_xp_status(
+    state: State<'_, crate::client_log::XpState>,
+) -> poe2_core::ledger::xp::SuiviXp {
+    state.get()
+}
+
+/// Niveau du personnage réglé à la main (avant le premier « is now level » lu).
+#[tauri::command]
+pub fn set_xp_level(
+    app: AppHandle,
+    state: State<'_, crate::client_log::XpState>,
+    level: u32,
+) -> poe2_core::ledger::xp::SuiviXp {
+    let level = level.clamp(1, 100);
+    state.update(&app, |x, f| x.personnage(f, level));
+    state.get()
 }
 
 #[tauri::command]
@@ -801,8 +873,45 @@ pub async fn trade_price_check(
     item: ParsedItem,
     mods: Option<Vec<poe2_core::cote::ChoixMod>>,
     any_base: Option<bool>,
+    edition: Option<poe2_core::edition::Edition>,
 ) -> Result<crate::trade_price::TradePriceCheck, AppError> {
-    crate::trade_price::coter(&app, &item, mods, any_base.unwrap_or(false)).await
+    crate::trade_price::coter(&app, &item, mods, any_base.unwrap_or(false), edition).await
+}
+
+/// Unique non identifié : les uniques possibles pour sa base.
+#[tauri::command]
+pub fn get_possible_uniques(item: ParsedItem) -> Vec<String> {
+    if item.rarity != crate::contracts::Rarity::Unique || !item.unidentified {
+        return Vec::new();
+    }
+    poe2_core::uniques::possibles(&item.base_type)
+}
+
+/// Unique non identifié vu comme l'unique choisi par le joueur, pour le coter.
+#[tauri::command]
+pub fn identify_unique(item: ParsedItem, name: String) -> Result<ParsedItem, AppError> {
+    let possibles = poe2_core::uniques::possibles(&item.base_type);
+    if !item.unidentified || !possibles.contains(&name) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Cet unique ne peut pas avoir cette base.".to_string(),
+        ));
+    }
+    let texte = poe2_core::uniques::identifier(&item.raw_text, &name).ok_or_else(|| {
+        app_error(
+            crate::contracts::ErrorCode::ParseFailed,
+            "Texte de l'objet inattendu.".to_string(),
+        )
+    })?;
+    crate::item_text::parse(&texte)
+}
+
+/// Éditeur de la cote : runes de la classe de l'objet, qualité actuelle et modifiable ou non.
+#[tauri::command]
+pub fn get_item_editable(item: ParsedItem) -> Result<poe2_core::edition::Editable, AppError> {
+    let objet = poe2_core::parser::parser(&item.raw_text)
+        .map_err(|e| app_error(crate::contracts::ErrorCode::ParseFailed, e.to_string()))?;
+    Ok(poe2_core::edition::editable(&objet, &item.raw_text))
 }
 
 /// Copie le message à envoyer au vendeur d'une annonce (clic du joueur dans l'overlay) : le

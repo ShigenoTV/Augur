@@ -11,7 +11,7 @@ Tous les états sur fond sombre, clair et chargé : [sombre](maquettes/overlay-e
 
 ## 1. Déclenchement et cycle de vie
 
-1. Le joueur fait **Ctrl+C** sur un objet en jeu (sol, coffre, trade). Le jeu copie le texte de l'objet. Seule touche qu'Augur envoie au jeu : le Ctrl+C unique de la cote seule (Alt+D, voir [prix-estime.md](../copilot/prix-estime.md)).
+1. Le joueur fait **Ctrl+C** sur un objet en jeu (sol, coffre, trade). Le jeu copie le texte de l'objet. Touches qu'Augur envoie au jeu : le Ctrl+C unique de la cote seule (Ctrl+D, voir [prix-estime.md](../copilot/prix-estime.md)) et les commandes de chat choisies par le joueur (voir [commandes-de-chat.md](../copilot/commandes-de-chat.md)).
 2. Augur voit le presse-papier changer, vérifie que la fenêtre au premier plan est **Path of Exile 2** et que le texte est un objet.
 3. L'overlay apparaît **à droite du curseur** (24 px d'écart pour ne pas masquer le tooltip du jeu), bascule à gauche près du bord droit, reste dans l'écran courant (multi-écrans gérés).
 4. Il **ne prend jamais le focus** : le clavier reste au jeu, même quand on clique dans l'overlay (`WS_EX_NOACTIVATE`).
@@ -27,7 +27,7 @@ Tous les états sur fond sombre, clair et chargé : [sombre](maquettes/overlay-e
 | Ctrl+C (jeu) | Ouvre l'overlay | Toujours (c'est la copie native du jeu) |
 | Échap | Ferme l'overlay | **Seulement pendant l'affichage**, sinon la touche reste au jeu |
 | Alt+U | Recherche d'un meilleur objet sous budget (sprint 3) | Seulement pendant l'affichage |
-| Alt+D | Cote de l'objet survolé (un Ctrl+C envoyé au jeu, overlay « cote seule »), ou de l'objet affiché | Jeu PoE 2 au premier plan ou overlay affiché |
+| Ctrl+D (ex-Alt+D) | Cote de l'objet survolé (un Ctrl+C envoyé au jeu, overlay « cote seule »), ou de l'objet affiché | Jeu PoE 2 au premier plan ou overlay affiché |
 
 Une pression = une action au plus. Aucune macro, aucune répétition.
 

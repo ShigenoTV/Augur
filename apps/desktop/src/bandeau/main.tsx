@@ -2,7 +2,8 @@ import "@augur/ui/styles.css";
 import { t, useLangue } from "@augur/ui";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { commands, isTauri, on, suivreLangue, type LedgerStatus } from "../bridge";
+import { commands, isTauri, on, suivreLangue, type LedgerStatus, type XpStatus } from "../bridge";
+import { xpSegment } from "../index/xp";
 import { segments } from "./bandeau";
 
 /** Relecture du bilan (maps, rythme) même sans changement de zone. */
@@ -26,6 +27,14 @@ function Bandeau() {
   const [status, setStatus] = useState<LedgerStatus | null>(isTauri() ? null : APERCU);
   const [now, setNow] = useState(() => Date.now());
   const active = status?.active ?? false;
+  // Suivi d'XP (Client.txt) : une case de plus quand le multiplicateur est connu.
+  const [xp, setXp] = useState<XpStatus | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void commands.getXpStatus().then(setXp).catch(() => undefined);
+    const unlisten = on.xpChanged(setXp);
+    return () => void unlisten.then((f) => f());
+  }, []);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -46,8 +55,10 @@ function Bandeau() {
     };
   }, [active]);
 
-  const items = segments(status, now);
-  if (items.length === 0) return null;
+  const base = segments(status, now);
+  if (base.length === 0) return null;
+  const x = xpSegment(xp);
+  const items = x ? [...base, x] : base;
 
   return (
     <div className="flex h-screen items-start justify-center pt-0.5">

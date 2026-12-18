@@ -1,7 +1,8 @@
 //! Surveillance du presse-papier : quand le joueur fait Ctrl+C sur un objet
 //! dans le jeu, le texte de l'objet arrive dans le presse-papier. Augur le
-//! lit, sans jamais écrire dans le presse-papier. Seule exception à « aucune
-//! touche simulée » : le Ctrl+C unique d'Alt+D (cote seule, `quick_price`).
+//! lit. Exceptions : le Ctrl+C unique de la cote seule (`quick_price`) et les
+//! commandes de chat (`chat_commands`), qui passent par le presse-papier puis le
+//! remettent ; ces écritures d'Augur ne sont pas lues comme un objet copié.
 
 use std::time::Duration;
 
@@ -48,6 +49,9 @@ pub fn spawn_watcher(app: AppHandle) {
                     continue;
                 }
                 last = token;
+                if crate::chat_commands::clipboard_is_ours() {
+                    continue;
+                }
                 // Pendant une session de mesures, les codes Path of Building
                 // copiés depuis PoB (jeu pas au premier plan) sont aussi gardés.
                 let measuring = app.state::<MeasureState>().is_active();
@@ -76,7 +80,7 @@ pub fn spawn_watcher(app: AppHandle) {
                     let result = parsed.clone().map_err(|e| e.message.clone());
                     measures::record_item(&app, &text, &result);
                 }
-                // Copie lancée par Alt+D : cote seule, sans Copilot ni Forge.
+                // Copie lancée par la touche de cote (Ctrl+D) : cote seule, sans Copilot ni Forge.
                 let quick = app.state::<crate::quick_price::PendingPriceCheck>().take();
                 let item = match parsed {
                     Ok(item) => item,

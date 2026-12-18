@@ -1,6 +1,8 @@
 import { getLangue, Kbd, LANGUES, nt, setLangue, StatePanel, t, type Langue } from "@augur/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
+  COMMANDES_MAX,
+  COMMANDES_PAR_DEFAUT,
   commands,
   COTE_MARGE_MAX,
   COTE_PAR_DEFAUT,
@@ -13,6 +15,7 @@ import {
   OVERLAY_PAR_DEFAUT,
   OVERLAY_SCALE_MAX,
   OVERLAY_SCALE_MIN,
+  type ChatCommand,
   type OverlaySettings,
   type PriceCheckSettings,
   type Settings,
@@ -290,7 +293,7 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
   );
 }
 
-type Champ = keyof ShortcutSettings;
+type Champ = Exclude<keyof ShortcutSettings, "version">;
 
 const LIGNES: { id: Champ; action: string }[] = [
   { id: "closeOverlay", action: nt("Fermer l'overlay") },
@@ -373,6 +376,140 @@ export function ShortcutsCard({ settings, onSettings }: { settings: Settings | n
       </div>
       {error && (
         <StatePanel icon="alert" title={t("Raccourci refusé")} variant="warn">
+          {t(error)}
+        </StatePanel>
+      )}
+    </div>
+  );
+}
+
+/** Commandes de chat sur une touche (« /hideout » sur F5…), comme Exiled Exchange 2. */
+export function ChatCommandsCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
+  const enregistrees = settings?.chatCommands ?? COMMANDES_PAR_DEFAUT;
+  const [brouillon, setBrouillon] = useState<ChatCommand[] | null>(null);
+  const [capture, setCapture] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const liste = brouillon ?? enregistrees;
+
+  function changer(i: number, change: Partial<ChatCommand>) {
+    setInfo(null);
+    setBrouillon(liste.map((c, j) => (j === i ? { ...c, ...change } : c)));
+  }
+
+  async function enregistrer(nouvelles: ChatCommand[]) {
+    setError(null);
+    setInfo(null);
+    try {
+      onSettings(await commands.setChatCommands(nouvelles));
+      setBrouillon(null);
+      setInfo(t("Commandes enregistrées."));
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+
+  function onKeyDown(i: number, e: KeyboardEvent) {
+    if (capture !== i) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const touche = lireTouche(e.nativeEvent);
+    if (!touche) return;
+    setCapture(null);
+    changer(i, { hotkey: touche });
+  }
+
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-text-muted">
+        {t("Une touche envoie une commande dans le chat du jeu (une seule par appui). « @last » au début ou à la fin vise le dernier joueur en message privé. Aucune touche n'est attribuée par défaut.")}
+      </p>
+      <ul className="divide-y divide-ink-800">
+        {liste.map((c, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2 py-2">
+            <input
+              value={c.text}
+              onChange={(e) => changer(i, { text: e.target.value })}
+              aria-label={t("Commande")}
+              maxLength={200}
+              className={`${champ} flex-1`}
+            />
+            {capture === i ? (
+              <span className="text-xs text-accent">{t("Tape la combinaison…")}</span>
+            ) : c.hotkey ? (
+              <Kbd>{afficherRaccourci(c.hotkey)}</Kbd>
+            ) : (
+              <span className="text-xs text-text-subtle">{t("sans touche")}</span>
+            )}
+            <button
+              type="button"
+              disabled={!settings}
+              onClick={() => {
+                setError(null);
+                setCapture(capture === i ? null : i);
+              }}
+              onKeyDown={(e) => onKeyDown(i, e)}
+              onBlur={() => setCapture((x) => (x === i ? null : x))}
+              className={btnSecondary}
+            >
+              {capture === i ? t("Annuler") : t("Touche")}
+            </button>
+            {c.hotkey && (
+              <button type="button" onClick={() => changer(i, { hotkey: "" })} className={btnSecondary}>
+                {t("Sans touche")}
+              </button>
+            )}
+            <label className="flex items-center gap-1 text-xs text-text-muted">
+              <input
+                type="checkbox"
+                checked={c.send}
+                onChange={(e) => changer(i, { send: e.target.checked })}
+                className="accent-[var(--color-accent)]"
+              />
+              {t("Envoyer")}
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setInfo(null);
+                setBrouillon(liste.filter((_, j) => j !== i));
+              }}
+              className={btnSecondary}
+              aria-label={t("Retirer la commande")}
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={liste.length >= COMMANDES_MAX}
+          onClick={() => setBrouillon([...liste, { text: "/", hotkey: "", send: true }])}
+          className={btnSecondary}
+        >
+          {t("Ajouter une commande")}
+        </button>
+        <button type="button" disabled={!settings} onClick={() => void enregistrer(COMMANDES_PAR_DEFAUT)} className={btnSecondary}>
+          {t("Commandes par défaut")}
+        </button>
+        <span className="flex-1" />
+        <button
+          type="button"
+          disabled={!settings || brouillon === null}
+          onClick={() => void enregistrer(liste)}
+          className={btnSecondary}
+        >
+          {t("Enregistrer")}
+        </button>
+      </div>
+      <p className="text-xs text-text-subtle">
+        {t("Les touches ne sont prises que lorsque le jeu est au premier plan. « Envoyer » décoché : le texte reste dans le chat, à compléter.")}
+      </p>
+      {info && <p className="text-xs text-text-muted">{info}</p>}
+      {error && (
+        <StatePanel icon="alert" title={t("Commandes non enregistrées")} variant="warn">
           {t(error)}
         </StatePanel>
       )}
@@ -582,7 +719,7 @@ export function PriceCheckCard({ settings, onSettings }: { settings: Settings | 
           </label>
         </div>
         <p className="text-xs text-text-subtle">
-          {t("Alt+D cherche chaque mod à au moins cette part de sa valeur (−20 % par défaut). Ajustable ensuite mod par mod dans l'overlay.")}
+          {t("Ctrl+D cherche chaque mod à au moins cette part de sa valeur (−20 % par défaut). Ajustable ensuite mod par mod dans l'overlay.")}
         </p>
       </div>
       <div className="space-y-1">

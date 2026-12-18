@@ -216,6 +216,33 @@ pub fn coter(page: &Value, objet: &Objet) -> Option<Cote> {
     })
 }
 
+/// Évolution du cours sur 7 jours (`lines[].sparkline` de poe.ninja) : (variation totale en %,
+/// variation de chaque jour en %). `None` sans courbe.
+pub fn tendance(page: &Value, objet: &Objet) -> Option<(f64, Vec<f64>)> {
+    let items = page["items"].as_array()?;
+    let id = noms(objet).iter().find_map(|nom| {
+        items.iter().find(|i| {
+            i["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(nom))
+        })?["id"]
+            .as_str()
+    })?;
+    let ligne = page["lines"]
+        .as_array()?
+        .iter()
+        .find(|l| l["id"].as_str() == Some(id))?;
+    let courbe = &ligne["sparkline"];
+    let points: Vec<f64> = courbe["data"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .collect();
+    let total = courbe["totalChange"].as_f64().filter(|v| v.is_finite())?;
+    (points.len() >= 2).then_some((total, points))
+}
+
 /// Cours de la Divine Orb en Exalted, tiré de la page `Currency`.
 pub fn exalts_par_divine(page_devises: &Value) -> Option<f64> {
     let facteur = facteur_exalted(page_devises).ok()?;
@@ -672,6 +699,27 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
             filtre,
             defense: None,
         });
+    }
+    // Runes (et runes ajoutées par l'éditeur de la cote) : comptées dans les totaux seulement,
+    // comme le site de trade, qui additionne toutes les sources d'un total.
+    if !lignes.is_empty() {
+        for m in objet.mods_de_genre(GenreMod::Rune) {
+            let norm = achat::normaliser(&m.texte);
+            let (Some((id, libelle, k)), Some(v)) = (pseudo(&norm), achat::valeur_ligne(&m.texte))
+            else {
+                continue;
+            };
+            if let Some(t) = totaux.iter_mut().find(|t| t.0 == id) {
+                t.2 += v * k;
+            } else {
+                totaux.push((id, lignes.len(), v * k, libelle));
+                lignes.push(LigneCote {
+                    texte: String::new(),
+                    filtre: None,
+                    defense: None,
+                });
+            }
+        }
     }
     for (id, i, total, libelle) in totaux {
         lignes[i] = LigneCote {
@@ -1346,6 +1394,51 @@ mod tests {
     }
 
     const BOTTES: &str = "Item Class: Boots\nRarity: Rare\nInvasion Tread\nBulwark Greaves\n--------\nArmour: 458 (augmented)\n--------\nItem Level: 69\n--------\n+138 to Armour\n25% increased Movement Speed\n+72 to maximum Mana\n+23% of Armour also applies to Elemental Damage\n+18% to Cold Resistance\n+12% to Fire Resistance\n+20 to Strength\n";
+
+    #[test]
+    fn tendance_sur_sept_jours() {
+        let page = serde_json::json!({
+            "core": {"primary": "divine", "rates": {"exalted": 100.0}},
+            "items": [{"id": "alch", "name": "Orb of Alchemy"}],
+            "lines": [{"id": "alch", "primaryValue": 0.006,
+                       "sparkline": {"totalChange": -38.81, "data": [0, -8.67, 14.6, 8.09, -15.81, -25.57, -38.81]}}]
+        });
+        let o = devise("Orb of Alchemy", None);
+        let (total, points) = tendance(&page, &o).unwrap();
+        assert_eq!(total, -38.81);
+        assert_eq!(points.len(), 7);
+        assert!(tendance(&page, &devise("Chaos Orb", None)).is_none());
+    }
+
+    #[test]
+    fn les_runes_comptent_dans_les_totaux() {
+        let avec_rune = format!(
+            "{}--------\n+14% to Cold Resistance (rune)\n+10% to Chaos Resistance (rune)\n",
+            BOTTES
+        );
+        let bottes = parser(&avec_rune).unwrap();
+        let textes: Vec<String> = mods_trade(&bottes).into_iter().map(|m| m.text).collect();
+        assert!(
+            textes.contains(&"+44% total Elemental Resistance".to_string()),
+            "{textes:?}"
+        );
+        // Total seulement présent sur la rune : ajouté.
+        assert!(
+            textes.contains(&"+10% total to Chaos Resistance".to_string()),
+            "{textes:?}"
+        );
+        // Éditeur de la cote : une rune ajoutée compte aussi.
+        let e = crate::edition::Edition {
+            augments: vec!["Glacial Rune".into()],
+            qualite: None,
+        };
+        let editee = crate::edition::objet_edite(BOTTES, &e).unwrap();
+        let textes: Vec<String> = mods_trade(&editee).into_iter().map(|m| m.text).collect();
+        assert!(
+            textes.contains(&"+44% total Elemental Resistance".to_string()),
+            "{textes:?}"
+        );
+    }
 
     #[test]
     fn cherche_les_totaux_comme_exiled_exchange() {

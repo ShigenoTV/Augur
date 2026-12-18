@@ -22,13 +22,14 @@ import { CharacterCard } from "./CharacterCard";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
-import { LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
+import { ChatCommandsCard, LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
 import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
 import { ReforgeCard } from "./ReforgeCard";
 import { ForgePoe1Card } from "./ForgePoe1Card";
 import { LedgerCard } from "./LedgerCard";
+import { XpCard } from "./XpCard";
 import { MeasureCard } from "./MeasureCard";
 import { AffichageContext, DEVISES, useAffichage } from "./devise";
 import { AffichagePoe1Context, DEVISES_POE1, useAffichagePoe1 } from "./devisePoe1";
@@ -425,7 +426,10 @@ function App() {
             <ForgePoe1Card />
           </div>
 
-          <div hidden={page !== "ledger"}>
+          <div hidden={page !== "ledger"} className="space-y-4">
+            <Card title={t("Suivi d'XP")}>
+              <XpCard />
+            </Card>
             {/* Un historique par jeu : changer de jeu recharge la carte. */}
             <LedgerCard key={game} />
           </div>
@@ -475,7 +479,7 @@ function App() {
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
             {game !== "poe1" && (
-              <Card title={t("Cote trade (Alt+D)")}>
+              <Card title={t("Cote trade (Ctrl+D)")}>
                 <PriceCheckCard settings={settings} onSettings={setSettings} />
               </Card>
             )}
@@ -484,6 +488,9 @@ function App() {
             </Card>
             <Card title={t("Raccourcis de l'overlay")}>
               <ShortcutsCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Commandes de chat")}>
+              <ChatCommandsCard settings={settings} onSettings={setSettings} />
             </Card>
             <Card title={t("Affichage de l'overlay")}>
               <OverlayCard settings={settings} onSettings={setSettings} />

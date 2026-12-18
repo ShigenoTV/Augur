@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use augur_ratelimit::{BudgetManager, LimiterConfig, Priority, parse_policy_from_pairs};
 use poe2_core::cote;
-use poe2_core::parser;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
@@ -68,6 +67,21 @@ pub struct TradePriceCheck {
     pub stale_excluded: u32,
     /// Prix conseillé pour vendre vite, dans la devise de `price`.
     pub sell_fast: Option<f64>,
+    /// Recherches trade encore permises par GGG dans la fenêtre la plus serrée, et sa durée (s).
+    pub searches_left: Option<u32>,
+    pub searches_window_s: Option<u32>,
+}
+
+/// Recherches encore permises sur un point d'accès : la fenêtre GGG la plus serrée
+/// (restant, durée en s). `None` tant que GGG n'a pas donné ses limites.
+fn restant(budget: &BudgetManager, point: &str) -> Option<(u32, u32)> {
+    budget
+        .view_for(point)
+        .filter(|v| v.known)?
+        .windows
+        .iter()
+        .map(|w| (w.usable_hits.saturating_sub(w.hits), w.period_s))
+        .min_by_key(|(r, _)| *r)
 }
 
 fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
@@ -175,8 +189,11 @@ pub async fn coter(
     item: &ParsedItem,
     choix: Option<Vec<cote::ChoixMod>>,
     toutes_bases: bool,
+    edition: Option<poe2_core::edition::Edition>,
 ) -> Result<TradePriceCheck, AppError> {
-    let objet = parser::parser(&item.raw_text)
+    // Éditeur de la cote : l'objet tel qu'il serait avec les runes et la qualité choisies.
+    let edition = edition.unwrap_or_default();
+    let objet = poe2_core::edition::objet_edite(&item.raw_text, &edition)
         .map_err(|e| erreur(ErrorCode::ParseFailed, e.to_string()))?;
     let reglages = app.state::<crate::settings::SettingsStore>().get();
     let part = reglages.price_check.part();
@@ -260,7 +277,13 @@ pub async fn coter(
         listings: Vec::new(),
         stale_excluded: 0,
         sell_fast: None,
+        searches_left: None,
+        searches_window_s: None,
     };
+    if let Some((r, p)) = restant(budget, "trade2-search") {
+        check.searches_left = Some(r);
+        check.searches_window_s = Some(p);
+    }
     if annonces.is_empty() {
         return Ok(check);
     }
@@ -317,6 +340,7 @@ pub async fn coter(
             stale: false,
             quantity: None,
             unit_price: None,
+            trend: None,
         }
     });
     Ok(check)

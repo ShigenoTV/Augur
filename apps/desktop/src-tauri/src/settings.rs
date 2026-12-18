@@ -15,7 +15,7 @@ pub const DEFAULT_LEAGUE: &str = "Conquerors of Wraeclast";
 /// Ligue PoE 1 par défaut : Standard ne disparaît pas à la fin d'une ligue temporaire.
 pub const DEFAULT_LEAGUE_POE1: &str = "Standard";
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// Canal bêta des mises à jour (option « Rejoindre la bêta »).
@@ -40,8 +40,129 @@ pub struct Settings {
     pub overlay: OverlaySettings,
     /// Langue de l'interface (les noms de mods et d'objets restent en anglais).
     pub language: Language,
-    /// Cote trade Alt+D de PoE 2 (comme Exiled Exchange 2).
+    /// Cote trade de PoE 2 (Ctrl+D par défaut, comme Exiled Exchange 2).
     pub price_check: PriceCheckSettings,
+    /// Commandes de chat sur une touche (`chat_commands.rs`), communes aux deux jeux.
+    pub chat_commands: Vec<ChatCommand>,
+    /// Contrôle des Waystones (PoE 2) : mods surlignés par profil.
+    pub waystones: WaystoneSettings,
+}
+
+/// Nombre de profils du contrôle des Waystones.
+pub const WAYSTONE_PROFILES: usize = 3;
+/// Mods marqués au plus par profil.
+pub const WAYSTONE_RULES_MAX: usize = 500;
+
+/// Marque d'un mod de Waystone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WaystoneDecision {
+    /// À éviter absolument (rouge).
+    Danger,
+    /// Gênant (orange).
+    Warning,
+    /// Voulu (vert).
+    Desirable,
+}
+
+/// Contrôle des Waystones : profil actif et, par profil, la marque de chaque mod
+/// (texte du mod, chiffres remplacés par « # », en minuscules).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WaystoneSettings {
+    pub profile: u8,
+    pub profiles: Vec<std::collections::BTreeMap<String, WaystoneDecision>>,
+}
+
+impl Default for WaystoneSettings {
+    fn default() -> Self {
+        Self {
+            profile: 0,
+            profiles: vec![Default::default(); WAYSTONE_PROFILES],
+        }
+    }
+}
+
+impl WaystoneSettings {
+    /// Remet un réglage abîmé dans les bornes (3 profils, profil actif valide).
+    pub fn borner(mut self) -> Self {
+        self.profiles
+            .resize_with(WAYSTONE_PROFILES, Default::default);
+        if usize::from(self.profile) >= WAYSTONE_PROFILES {
+            self.profile = 0;
+        }
+        for rules in &mut self.profiles {
+            rules.retain(|k, _| !k.trim().is_empty() && k.chars().count() <= 300);
+            while rules.len() > WAYSTONE_RULES_MAX {
+                let last = rules.keys().next_back().cloned();
+                if let Some(k) = last {
+                    rules.remove(&k);
+                }
+            }
+        }
+        self
+    }
+}
+
+/// Une commande de chat envoyée au jeu par une touche (« /hideout » sur F5…).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChatCommand {
+    /// Texte tapé dans le chat. `@last` au début ou à la fin : dernier joueur en message privé.
+    pub text: String,
+    /// Raccourci (« F5 », « Ctrl+F2 ») ; vide = aucun.
+    pub hotkey: String,
+    /// Envoyer le message (Entrée) ; sinon le texte reste dans le chat, à compléter.
+    pub send: bool,
+}
+
+impl Default for ChatCommand {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            hotkey: String::new(),
+            send: true,
+        }
+    }
+}
+
+/// Commandes proposées au premier lancement, comme Exiled Exchange 2, mais sans
+/// aucune touche : rien n'est pris au jeu tant que le joueur n'en choisit pas.
+pub fn chat_commands_par_defaut() -> Vec<ChatCommand> {
+    [
+        "/hideout",
+        "/exit",
+        "@last ty",
+        "/invite @last",
+        "/tradewith @last",
+        "/hideout @last",
+    ]
+    .into_iter()
+    .map(|text| ChatCommand {
+        text: text.into(),
+        ..Default::default()
+    })
+    .collect()
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            beta_channel: false,
+            client_log_path: None,
+            league: None,
+            shortcuts: ShortcutSettings::default(),
+            upgrade_budget: None,
+            upgrade_search_target: false,
+            game: Game::default(),
+            poe1: GameSettings::default(),
+            overlay: OverlaySettings::default(),
+            language: Language::default(),
+            price_check: PriceCheckSettings::default(),
+            chat_commands: chat_commands_par_defaut(),
+            waystones: WaystoneSettings::default(),
+        }
+    }
 }
 
 /// Marge par défaut des mods cherchés par la cote Alt+D : −20 %, soit 80 % de leur valeur.
@@ -237,6 +358,24 @@ pub struct ShortcutSettings {
     pub upgrade_search: String,
     /// Cote trade de l'unique ou du rare affiché.
     pub price_check: String,
+    /// Version des raccourcis par défaut du fichier : 0 = d'avant le 18/12/2026, où la
+    /// cote était sur Alt+D (passée sur Ctrl+D à la demande de Max, voir `migrer`).
+    #[serde(default)]
+    pub version: u8,
+}
+
+/// Version actuelle des raccourcis par défaut.
+pub const SHORTCUTS_VERSION: u8 = 1;
+
+impl ShortcutSettings {
+    /// Ancien fichier : la cote encore sur l'ancien défaut (Alt+D) passe sur Ctrl+D.
+    /// Un raccourci choisi par le joueur est gardé.
+    pub fn migrer(&mut self) {
+        if self.version < 1 && self.price_check.trim().eq_ignore_ascii_case("Alt+D") {
+            self.price_check = "Ctrl+D".into();
+        }
+        self.version = SHORTCUTS_VERSION;
+    }
 }
 
 impl Default for ShortcutSettings {
@@ -244,7 +383,8 @@ impl Default for ShortcutSettings {
         Self {
             close_overlay: "Escape".into(),
             upgrade_search: "Alt+U".into(),
-            price_check: "Alt+D".into(),
+            price_check: "Ctrl+D".into(),
+            version: SHORTCUTS_VERSION,
         }
     }
 }
@@ -263,10 +403,11 @@ fn file(app: &AppHandle) -> Option<PathBuf> {
 
 impl SettingsStore {
     pub fn load(app: &AppHandle) -> Self {
-        let settings = file(app)
+        let mut settings: Settings = file(app)
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
+        settings.shortcuts.migrer();
         Self {
             current: Mutex::new(settings),
         }
@@ -327,6 +468,66 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(p.part(), 0.5);
+    }
+
+    #[test]
+    fn cote_passe_de_alt_d_a_ctrl_d() {
+        // Fichier d'avant le 18/12/2026, cote sur l'ancien défaut : Ctrl+D.
+        let mut s: Settings =
+            serde_json::from_str(r#"{"shortcuts":{"priceCheck":"Alt+D"}}"#).unwrap();
+        assert_eq!(s.shortcuts.version, 0);
+        s.shortcuts.migrer();
+        assert_eq!(s.shortcuts.price_check, "Ctrl+D");
+        // Raccourci choisi par le joueur : gardé.
+        let mut s: Settings =
+            serde_json::from_str(r#"{"shortcuts":{"priceCheck":"Alt+F2"}}"#).unwrap();
+        s.shortcuts.migrer();
+        assert_eq!(s.shortcuts.price_check, "Alt+F2");
+        // Alt+D choisi après la migration : gardé.
+        let mut s: Settings =
+            serde_json::from_str(r#"{"shortcuts":{"priceCheck":"Alt+D","version":1}}"#).unwrap();
+        s.shortcuts.migrer();
+        assert_eq!(s.shortcuts.price_check, "Alt+D");
+        // Fichier vide : Ctrl+D.
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.shortcuts.price_check, "Ctrl+D");
+    }
+
+    #[test]
+    fn commandes_de_chat_sans_touche_par_defaut() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.chat_commands.len(), 6);
+        assert_eq!(s.chat_commands[0].text, "/hideout");
+        assert!(
+            s.chat_commands
+                .iter()
+                .all(|c| c.hotkey.is_empty() && c.send)
+        );
+        let s: Settings =
+            serde_json::from_str(r#"{"chatCommands":[{"text":"/kingsmarch","hotkey":"F6"}]}"#)
+                .unwrap();
+        assert_eq!(s.chat_commands.len(), 1);
+        assert!(s.chat_commands[0].send);
+        let s: Settings = serde_json::from_str(r#"{"chatCommands":[]}"#).unwrap();
+        assert!(s.chat_commands.is_empty());
+    }
+
+    #[test]
+    fn waystones_trois_profils_bornes() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.waystones.profiles.len(), WAYSTONE_PROFILES);
+        let s: Settings = serde_json::from_str(
+            r#"{"waystones":{"profile":7,"profiles":[{"area has patches of ignited ground":"danger","  ":"warning"}]}}"#,
+        )
+        .unwrap();
+        let w = s.waystones.borner();
+        assert_eq!(w.profile, 0);
+        assert_eq!(w.profiles.len(), WAYSTONE_PROFILES);
+        assert_eq!(w.profiles[0].len(), 1);
+        assert_eq!(
+            w.profiles[0].get("area has patches of ignited ground"),
+            Some(&WaystoneDecision::Danger)
+        );
     }
 
     #[test]

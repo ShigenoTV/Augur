@@ -145,8 +145,39 @@ function PriceTagContent({ pricing, price, rateLimit, note, priceCheckKey, promi
           {formatAge(price.observedAt, now)}
         </span>
       </p>
+      {price.trend && <PriceTrendLine trend={price.trend} />}
       {note && <p className="text-2xs text-text-subtle">{t(note)}</p>}
       {rateLimit && <RateLimitNotice status={rateLimit} />}
     </div>
+  );
+}
+
+/** Points d'une petite courbe (largeur × hauteur) pour une suite de valeurs. */
+export function trendPath(points: number[], width: number, height: number): string {
+  if (points.length < 2) return "";
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  return points
+    .map((v, i) => {
+      const x = (i / (points.length - 1)) * width;
+      const y = height - ((v - min) / span) * height;
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+/** Évolution du cours sur 7 jours : variation et petite courbe. */
+function PriceTrendLine({ trend }: { trend: NonNullable<PriceEstimate["trend"]> }) {
+  const hausse = trend.change > 0;
+  const couleur = Math.abs(trend.change) < 1 ? "text-text-subtle" : hausse ? "text-signal-gain" : "text-signal-loss";
+  const signe = hausse ? "+" : "";
+  return (
+    <p className={cx("flex items-center gap-1.5 text-2xs tabular-nums", couleur)}>
+      <svg width="48" height="12" viewBox="0 0 48 12" aria-hidden="true" className="overflow-visible">
+        <path d={trendPath(trend.points, 48, 12)} fill="none" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+      {t("7 jours : {v} %", { v: `${signe}${trend.change.toLocaleString(undefined, { maximumFractionDigits: 1 })}` })}
+    </p>
   );
 }

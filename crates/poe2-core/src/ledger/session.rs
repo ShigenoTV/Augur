@@ -121,6 +121,7 @@ impl SuiviSession {
     pub fn pousser(&mut self, ligne: &LigneJournal) {
         match &ligne.evenement {
             EvenementJournal::ZoneEntree { nom } => self.nommer(nom),
+            EvenementJournal::NiveauPersonnage { .. } => {}
             EvenementJournal::ZoneGeneree {
                 niveau,
                 area_id,

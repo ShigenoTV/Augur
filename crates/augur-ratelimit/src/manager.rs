@@ -140,6 +140,13 @@ impl BudgetManager {
         }
     }
 
+    /// État de la politique d'un point d'accès (`None` s'il n'a encore servi), pour l'UI.
+    pub fn view_for(&self, endpoint: &str) -> Option<PolicyView> {
+        let now = Instant::now().into_std();
+        let st = self.state.lock().expect("verrou du budget manager");
+        st.limiters.get(st.key(endpoint)).map(|l| l.view(now))
+    }
+
     /// État de toutes les politiques connues, pour l'UI et la télémétrie.
     pub fn snapshot(&self) -> Vec<(String, PolicyView)> {
         let now = Instant::now().into_std();
@@ -210,6 +217,18 @@ mod tests {
         assert_eq!(views.len(), 1);
         assert_eq!(views[0].0, "trade");
         assert_eq!(views[0].1.windows[0].hits, 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn vue_d_un_point_d_acces() {
+        let mgr = BudgetManager::default();
+        assert!(mgr.view_for("search").is_none());
+        mgr.acquire("search", Priority::Interactive)
+            .await
+            .complete(Some(&snap("trade", "1:10:0")), 200);
+        let v = mgr.view_for("search").unwrap();
+        assert!(v.known);
+        assert_eq!((v.windows[0].hits, v.windows[0].usable_hits), (1, 3));
     }
 
     #[tokio::test(start_paused = true)]

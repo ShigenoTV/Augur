@@ -45,14 +45,59 @@ export const EVENTS = {
   overlaySettings: "augur://overlay-settings",
   /** Langue de l'interface changée (charge : Langue). */
   languageChanged: "augur://language-changed",
+  /** Suivi d'XP changé (charge : XpStatus). */
+  xpChanged: "augur://xp-changed",
 } as const;
+
+/** Suivi d'XP (poe2_core::ledger::xp::SuiviXp) : niveaux lus dans Client.txt. */
+export type XpStatus = {
+  niveau: number | null;
+  niveauZone: number | null;
+  /** Multiplicateur d'XP en %. */
+  multiplicateur: number | null;
+  /** Zone sûre restante : 0 ou 1 = le plus d'XP sans pénalité ; négatif = zone trop haute. */
+  marge: number | null;
+};
 
 /** Raccourcis de l'overlay, au format « Alt+U », « Ctrl+Shift+F2 », « Escape » (src-tauri/src/shortcuts.rs). */
 export type ShortcutSettings = {
   closeOverlay: string;
   upgradeSearch: string;
   priceCheck: string;
+  /** Version des raccourcis par défaut (cote passée d'Alt+D à Ctrl+D le 18/12/2026). */
+  version?: number;
 };
+
+/** Commande de chat envoyée au jeu par une touche (src-tauri/src/chat_commands.rs). */
+export type ChatCommand = {
+  /** Texte tapé dans le chat ; « @last » au début ou à la fin vise le dernier message privé. */
+  text: string;
+  /** Raccourci (« F5 », « Ctrl+F2 ») ; vide = aucun. */
+  hotkey: string;
+  /** Envoyer (Entrée) ; sinon le texte reste dans le chat. */
+  send: boolean;
+};
+
+/** Commandes proposées par défaut, sans touche (comme Exiled Exchange 2, F5 et F9 en moins). */
+export const COMMANDES_PAR_DEFAUT: ChatCommand[] = [
+  "/hideout",
+  "/exit",
+  "@last ty",
+  "/invite @last",
+  "/tradewith @last",
+  "/hideout @last",
+].map((text) => ({ text, hotkey: "", send: true }));
+export const COMMANDES_MAX = 12;
+
+/** Marque d'un mod de Waystone : à éviter, gênant, voulu. */
+export type WaystoneDecision = "danger" | "warning" | "desirable";
+/** Contrôle des Waystones (PoE 2) : profil actif et mods marqués par profil (src-tauri/src/settings.rs). */
+export type WaystoneSettings = {
+  profile: number;
+  /** Par profil : texte du mod (chiffres en « # », minuscules) → marque. */
+  profiles: Record<string, WaystoneDecision>[];
+};
+export const WAYSTONES_PAR_DEFAUT: WaystoneSettings = { profile: 0, profiles: [{}, {}, {}] };
 
 /** Cote trade d'un unique ou d'un rare (src-tauri/src/trade_price.rs). */
 export type TradePriceCheck = {
@@ -82,6 +127,9 @@ export type TradePriceCheck = {
   staleExcluded?: number;
   /** Prix conseillé pour vendre vite, dans la devise de `price`. */
   sellFast?: number | null;
+  /** Recherches trade encore permises par GGG dans la fenêtre la plus serrée, et sa durée (s). */
+  searchesLeft?: number | null;
+  searchesWindowS?: number | null;
 };
 
 /** Une annonce lue sur le site de trade (poe2_core::cote::AnnonceTrade). */
@@ -114,6 +162,16 @@ export type TradeMod = {
   /** Valeur demandée (« au moins », ou « au plus » pour une réduction) ; null : sans borne. */
   value: number | null;
 };
+
+/** Éditeur de la cote (poe2_core::edition) : runes ajoutées et qualité voulue. */
+export type Edition = { augments: string[]; qualite: number | null };
+export const EDITION_VIDE: Edition = { augments: [], qualite: null };
+export const EDITION_AUGMENTS_MAX = 6;
+export const EDITION_QUALITE_MAX = 20;
+/** Un objet à sertir et ce qu'il ajoute à la classe de l'objet. */
+export type Augment = { nom: string; genre: string; niveau: number; lignes: string[] };
+/** Ce que l'éditeur peut changer sur l'objet copié. */
+export type Editable = { augments: Augment[]; qualite: number; catalyseur: boolean; qualiteModifiable: boolean };
 
 /** Choix du joueur pour un mod, dans l'ordre de `TradePriceCheck.mods`. */
 export type TradeModChoice = { enabled: boolean; value: number | null };
@@ -215,8 +273,12 @@ export type Settings = {
   overlay?: OverlaySettings;
   /** Langue de l'interface (absente des anciennes versions du cœur : français). */
   language?: Langue;
-  /** Cote trade Alt+D de PoE 2 (absente des anciennes versions du cœur : COTE_PAR_DEFAUT). */
+  /** Cote trade de PoE 2 (absente des anciennes versions du cœur : COTE_PAR_DEFAUT). */
   priceCheck?: PriceCheckSettings;
+  /** Commandes de chat (absentes des anciennes versions du cœur : COMMANDES_PAR_DEFAUT). */
+  chatCommands?: ChatCommand[];
+  /** Contrôle des Waystones (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
+  waystones?: WaystoneSettings;
 };
 
 /** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
@@ -1022,6 +1084,13 @@ export const commands = {
   ) => invoke<Settings>("set_upgrade_budget", { budget, currency }),
   setShortcuts: (shortcuts: ShortcutSettings) =>
     invoke<Settings>("set_shortcuts", { shortcuts }),
+  /** Commandes de chat sur une touche (src-tauri/src/chat_commands.rs). */
+  getXpStatus: () => invoke<XpStatus>("get_xp_status"),
+  setXpLevel: (level: number) => invoke<XpStatus>("set_xp_level", { level }),
+  setChatCommands: (commands: ChatCommand[]) =>
+    invoke<Settings>("set_chat_commands", { commands }),
+  setWaystoneCheck: (waystones: WaystoneSettings) =>
+    invoke<Settings>("set_waystone_check", { waystones }),
   getMeasureStatus: () => invoke<MeasureStatus>("get_measure_status"),
   startMeasureSession: () => invoke<MeasureStatus>("start_measure_session"),
   stopMeasureSession: () => invoke<MeasureStatus>("stop_measure_session"),
@@ -1125,14 +1194,22 @@ export const commands = {
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
-  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean) =>
-    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false }),
+  tradePriceCheck: (item: ParsedItem, mods?: TradeModChoice[], anyBase?: boolean, edition?: Edition | null) =>
+    invoke<TradePriceCheck>("trade_price_check", { item, mods: mods ?? null, anyBase: anyBase ?? false, edition: edition ?? null }),
+  /** Éditeur de la cote : runes de la classe de l'objet et qualité modifiable. */
+  getItemEditable: (item: ParsedItem) => invoke<Editable>("get_item_editable", { item }),
+  /** Unique non identifié : uniques possibles pour sa base. */
+  getPossibleUniques: (item: ParsedItem) => invoke<string[]>("get_possible_uniques", { item }),
+  /** Unique non identifié vu comme l'unique choisi, pour le coter. */
+  identifyUnique: (item: ParsedItem, name: string) => invoke<ParsedItem>("identify_unique", { item, name }),
   copyWhisper: (text: string) => invoke<void>("copy_whisper", { text }),
   openTradeListings: (url: string) =>
     invoke<void>("open_trade_listings", { url }),
 };
 
 export const on = {
+  xpChanged: (cb: (s: XpStatus) => void): Promise<UnlistenFn> =>
+    listen<XpStatus>(EVENTS.xpChanged, (e) => cb(e.payload)),
   /** Contrat : la charge est l'objet déjà parsé par le cœur Rust. */
   itemCopied: (cb: (p: ParsedItem) => void): Promise<UnlistenFn> =>
     listen<ParsedItem>(EVENTS.itemCopied, (e) => cb(e.payload)),

@@ -1,9 +1,10 @@
 //! Raccourcis globaux. Règle GGG : une pression de touche ne déclenche
-//! jamais plus d'une action. La seule touche envoyée au jeu est le Ctrl+C de la
-//! cote seule (un par appui d'Alt+D, voir `quick_price`).
+//! jamais plus d'une action. Touches envoyées au jeu : le Ctrl+C de la cote seule
+//! (un par appui de Ctrl+D, voir `quick_price`) et les commandes de chat choisies
+//! par le joueur (une commande par appui, voir `chat_commands`).
 //!
 //! Échap et Alt+U ne sont enregistrés que pendant l'affichage de l'overlay, pour
-//! ne pas confisquer ces touches au jeu. Le raccourci de cote (Alt+D) l'est aussi
+//! ne pas confisquer ces touches au jeu. Le raccourci de cote (Ctrl+D) l'est aussi
 //! quand le jeu est au premier plan : il copie et cote l'objet survolé sans
 //! Ctrl+C préalable. Ctrl+C et Ctrl+Alt+C passent par le presse-papier du jeu et
 //! ne sont pas modifiables.
@@ -119,7 +120,9 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
                 return;
             }
             let [close, upgrade, price] = current(app);
-            if shortcut.id == close.id {
+            if crate::chat_commands::handle(app, shortcut.id) {
+                // Une seule action : la commande de chat liée à cette touche, une fois.
+            } else if shortcut.id == close.id {
                 overlay::hide(app);
             } else if shortcut.id == upgrade.id {
                 // Une seule action : demander à l'interface de préparer la
@@ -159,7 +162,7 @@ pub struct PriceKey(Mutex<Option<Shortcut>>, std::sync::atomic::AtomicBool);
 const PRICE_KEY_POLL: Duration = Duration::from_millis(150);
 
 /// Prend le raccourci de cote quand le jeu est au premier plan ou l'overlay affiché,
-/// et le rend dès que ni l'un ni l'autre (Alt+D reste libre dans les autres applis).
+/// et le rend dès que ni l'un ni l'autre (Ctrl+D reste libre dans les autres applis).
 pub fn sync_price_key(app: &AppHandle) {
     let wanted =
         crate::game_window::game_is_foreground() || app.state::<overlay::OverlayCtl>().is_visible();
@@ -197,7 +200,10 @@ pub fn spawn_price_key_guard(app: AppHandle) {
             loop {
                 std::thread::sleep(PRICE_KEY_POLL);
                 let handle = app.clone();
-                let _ = app.run_on_main_thread(move || sync_price_key(&handle));
+                let _ = app.run_on_main_thread(move || {
+                    sync_price_key(&handle);
+                    crate::chat_commands::sync(&handle);
+                });
             }
         });
     if let Err(err) = spawned {
@@ -213,7 +219,8 @@ mod tests {
         ShortcutSettings {
             close_overlay: close.into(),
             upgrade_search: upgrade.into(),
-            price_check: "Alt+D".into(),
+            price_check: "Ctrl+D".into(),
+            version: crate::settings::SHORTCUTS_VERSION,
         }
     }
 
@@ -248,6 +255,6 @@ mod tests {
     #[test]
     fn refuse_deux_raccourcis_identiques() {
         assert!(validate(&set("Alt+U", "alt+KeyU")).is_err());
-        assert!(validate(&set("Escape", "Alt+D")).is_err());
+        assert!(validate(&set("Escape", "Ctrl+D")).is_err());
     }
 }

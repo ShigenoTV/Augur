@@ -114,7 +114,15 @@ fn estimation(c: &cote::Cote, divine: Option<f64>, ligue: &str, date: String) ->
         stale: false,
         quantity: pile.then_some(c.quantite),
         unit_price: pile.then(|| cote::arrondi(c.unite / taux)),
+        trend: None,
     }
+}
+
+fn tendance(doc: &Value, objet: &Objet) -> Option<crate::contracts::PriceTrend> {
+    cote::tendance(doc, objet).map(|(change, points)| crate::contracts::PriceTrend {
+        change: cote::arrondi(change),
+        points,
+    })
 }
 
 fn non_cote(message: impl Into<String>) -> AppError {
@@ -163,7 +171,17 @@ pub async fn estimer(app: &AppHandle, item: &ParsedItem) -> Result<PriceEstimate
         if let Some(cote) = cote::coter(&page, &objet) {
             let divine = c.prix.get(echange::DIVINE).copied();
             let date = crate::time::rfc3339_from_unix(i64::try_from(c.jusqua).unwrap_or(0));
-            return Ok(estimation(&cote, divine, &ligue, date));
+            let mut e = estimation(&cote, divine, &ligue, date);
+            // Tendance sur 7 jours : courbe de poe.ninja (l'échange officiel n'en donne pas).
+            for cat in pages.iter().copied() {
+                if let Ok((_, doc)) = ninja.page(&client, &ligue, cat).await
+                    && let Some(t) = tendance(&doc, &objet)
+                {
+                    e.trend = Some(t);
+                    break;
+                }
+            }
+            return Ok(e);
         }
     }
     for categorie in pages {
@@ -180,7 +198,9 @@ pub async fn estimer(app: &AppHandle, item: &ParsedItem) -> Result<PriceEstimate
                 .ok()
                 .and_then(|(_, d)| cote::exalts_par_divine(&d)),
         };
-        return Ok(estimation(&c, divine, &ligue, date));
+        let mut e = estimation(&c, divine, &ligue, date);
+        e.trend = tendance(&doc, &objet);
+        return Ok(e);
     }
     Err(non_cote(format!("Pas de cote pour cet objet en {ligue}.")))
 }

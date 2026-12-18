@@ -18,13 +18,16 @@
 
 #![forbid(unsafe_code)]
 
+pub mod augments;
 pub mod calc;
 pub mod cible;
 pub mod comparaison;
 pub mod cote;
 pub mod echange;
+pub mod edition;
 pub mod forge;
 pub mod ledger;
 pub mod parser;
 pub mod pob;
 pub mod poe1;
+pub mod uniques;

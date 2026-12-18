@@ -15,6 +15,7 @@ use tauri::{AppHandle, Manager, WindowEvent};
 mod acl_tests;
 mod bug_report;
 mod character;
+mod chat_commands;
 mod client_log;
 mod clipboard;
 mod commands;
@@ -100,10 +101,12 @@ pub fn run() {
         .manage(AppState::default())
         .manage(overlay::OverlayCtl::default())
         .manage(shortcuts::PriceKey::default())
+        .manage(chat_commands::ChatKeys::default())
         .manage(quick_price::PendingPriceCheck::default())
         .manage(ledger_banner::BannerCtl::default())
         .manage(updates::PendingUpdate::default())
         .manage(client_log::ClientLogState::default())
+        .manage(client_log::XpState::default())
         .manage(measures::MeasureState::default())
         .manage(poe1_items::Poe1Ninja::default())
         .manage(poe2_price::Poe2Ninja::default())
@@ -136,8 +139,12 @@ pub fn run() {
             commands::set_upgrade_budget,
             commands::open_upgrade_search,
             commands::set_shortcuts,
+            commands::set_chat_commands,
+            commands::set_waystone_check,
             commands::set_update_channel,
             commands::get_client_log_status,
+            commands::get_xp_status,
+            commands::set_xp_level,
             commands::set_client_log_path,
             commands::get_measure_status,
             commands::start_measure_session,
@@ -155,6 +162,9 @@ pub fn run() {
             commands::evaluate_item,
             commands::estimate_price,
             commands::trade_price_check,
+            commands::get_item_editable,
+            commands::get_possible_uniques,
+            commands::identify_unique,
             commands::open_trade_listings,
             commands::copy_whisper,
             commands::import_pob_code,
