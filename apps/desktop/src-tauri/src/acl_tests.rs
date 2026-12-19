@@ -5,10 +5,11 @@ use std::collections::BTreeSet;
 
 const LIB: &str = include_str!("lib.rs");
 const BUILD: &str = include_str!("../build.rs");
-const CAPABILITIES: [&str; 3] = [
+const CAPABILITIES: [&str; 4] = [
     include_str!("../capabilities/main.json"),
     include_str!("../capabilities/overlay.json"),
     include_str!("../capabilities/ledger-banner.json"),
+    include_str!("../capabilities/calculator.json"),
 ];
 
 fn commandes_enregistrees() -> BTreeSet<String> {

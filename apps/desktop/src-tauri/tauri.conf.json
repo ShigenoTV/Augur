@@ -55,6 +55,22 @@
         "resizable": false,
         "focus": false,
         "visible": false
+      },
+      {
+        "label": "calculator",
+        "create": false,
+        "title": "Augur Calculatrice",
+        "url": "calculator.html",
+        "width": 260,
+        "height": 420,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "visible": false
       }
     ],
     "security": {

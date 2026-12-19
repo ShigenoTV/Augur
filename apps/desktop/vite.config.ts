@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// Trois fenêtres, trois points d'entrée : la fenêtre principale, l'overlay et le bandeau Ledger.
+// Quatre fenêtres, quatre points d'entrée : la fenêtre principale, l'overlay, le bandeau Ledger et la calculatrice.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
@@ -11,7 +11,7 @@ export default defineConfig({
   build: {
     target: "chrome120",
     rollupOptions: {
-      input: { main: "index.html", overlay: "overlay.html", ledgerBanner: "ledger-banner.html" },
+      input: { main: "index.html", overlay: "overlay.html", ledgerBanner: "ledger-banner.html", calculator: "calculator.html" },
     },
   },
   test: { environment: "jsdom" },

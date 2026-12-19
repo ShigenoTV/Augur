@@ -93,6 +93,14 @@ pub fn validate(s: &ShortcutSettings) -> Result<(), String> {
     if close.id == upgrade.id || close.id == price.id || upgrade.id == price.id {
         return Err("Les raccourcis doivent être différents.".into());
     }
+    // Calculatrice : facultative (vide = aucun raccourci).
+    let calculator = s.calculator.trim();
+    if !calculator.is_empty() {
+        let c = parse(calculator)?;
+        if [close.id, upgrade.id, price.id].contains(&c.id) {
+            return Err("Les raccourcis doivent être différents.".into());
+        }
+    }
     Ok(())
 }
 
@@ -122,8 +130,12 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             let [close, upgrade, price] = current(app);
             if crate::chat_commands::handle(app, shortcut.id) {
                 // Une seule action : la commande de chat liée à cette touche, une fois.
+            } else if crate::calculator::handle(app, shortcut.id) {
+                // Une seule action : ouvrir ou fermer la calculatrice.
             } else if shortcut.id == close.id {
                 overlay::hide(app);
+                // Échap pris par l'overlay : la calculatrice rend aussi le clavier au jeu.
+                crate::calculator::set_keyboard(app, false);
             } else if shortcut.id == upgrade.id {
                 // Une seule action : demander à l'interface de préparer la
                 // recherche. La requête de trade part ensuite du client, une fois.
@@ -203,6 +215,7 @@ pub fn spawn_price_key_guard(app: AppHandle) {
                 let _ = app.run_on_main_thread(move || {
                     sync_price_key(&handle);
                     crate::chat_commands::sync(&handle);
+                    crate::calculator::sync_key(&handle);
                 });
             }
         });
@@ -220,6 +233,7 @@ mod tests {
             close_overlay: close.into(),
             upgrade_search: upgrade.into(),
             price_check: "Ctrl+D".into(),
+            calculator: "Alt+C".into(),
             version: crate::settings::SHORTCUTS_VERSION,
         }
     }
@@ -250,6 +264,23 @@ mod tests {
         assert!(parse("Super+U").is_err());
         assert!(parse("").is_err());
         assert!(parse("Alt+").is_err());
+    }
+
+    #[test]
+    fn calculatrice_facultative_et_distincte() {
+        let mut s = ShortcutSettings::default();
+        assert_eq!(s.calculator, "Alt+C");
+        s.calculator = String::new();
+        assert!(validate(&s).is_ok(), "aucun raccourci de calculatrice");
+        s.calculator = "Alt+U".into();
+        assert!(
+            validate(&s).is_err(),
+            "même touche que la recherche d'upgrades"
+        );
+        s.calculator = "C".into();
+        assert!(validate(&s).is_err(), "lettre seule");
+        s.calculator = "F7".into();
+        assert!(validate(&s).is_ok());
     }
 
     #[test]

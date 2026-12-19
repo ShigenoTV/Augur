@@ -170,6 +170,30 @@ pub fn validate(list: &[ChatCommand], overlay: &ShortcutSettings) -> Result<(), 
     Ok(())
 }
 
+/// La touche de la calculatrice ne sert pas aussi à une commande de chat. Vérifié à
+/// l'enregistrement seulement : une commande déjà sur cette touche (réglages d'avant la
+/// calculatrice) reste prioritaire, et la calculatrice ne prend alors pas la touche.
+pub fn validate_calculator(list: &[ChatCommand], overlay: &ShortcutSettings) -> Result<(), String> {
+    let Ok(calc) = crate::shortcuts::parse(overlay.calculator.trim()) else {
+        return Ok(());
+    };
+    match list
+        .iter()
+        .find(|c| crate::shortcuts::parse(c.hotkey.trim()).is_ok_and(|s| s.id == calc.id))
+    {
+        Some(c) => Err(format!(
+            "« {} » sert déjà à la calculatrice.",
+            c.hotkey.trim()
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Vrai si une commande de chat a déjà cette touche.
+pub fn uses_key(app: &AppHandle, id: u32) -> bool {
+    find(app, id).is_some()
+}
+
 /// Commande liée à un raccourci, si le jeu est au premier plan.
 fn find(app: &AppHandle, id: u32) -> Option<ChatCommand> {
     app.state::<SettingsStore>()
@@ -444,5 +468,14 @@ mod tests {
             .map(|i| cmd(&format!("/{i}"), ""))
             .collect();
         assert!(validate(&trop, &overlay).is_err());
+    }
+
+    #[test]
+    fn touche_de_la_calculatrice() {
+        let mut overlay = ShortcutSettings::default();
+        assert!(validate_calculator(&[cmd("/hideout", "F5")], &overlay).is_ok());
+        assert!(validate_calculator(&[cmd("/hideout", "alt+KeyC")], &overlay).is_err());
+        overlay.calculator = String::new();
+        assert!(validate_calculator(&[cmd("/hideout", "Alt+C")], &overlay).is_ok());
     }
 }

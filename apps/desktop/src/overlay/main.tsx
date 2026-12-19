@@ -43,6 +43,22 @@ function PinButton({ pinned, compact, onToggle }: { pinned: boolean; compact: bo
   );
 }
 
+/** Ouvre ou ferme la calculatrice (sa propre fenêtre d'overlay, qui reste ouverte). */
+function CalcButton({ hotkey }: { hotkey: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => (isTauri() ? void commands.toggleCalculator().catch(() => undefined) : undefined)}
+      className="flex items-center gap-1 hover:text-text-muted"
+      title={hotkey ? t("Calculatrice ({touche})", { touche: hotkey }) : t("Calculatrice")}
+    >
+      {/* L'icône seule : le pied tient sur une ligne. */}
+      <Icon name="calc" size={12} />
+      <span className="sr-only">{t("calculatrice")}</span>
+    </button>
+  );
+}
+
 function Overlay() {
   // Tout l'overlay se redessine quand la langue change.
   useLangue();
@@ -309,7 +325,13 @@ function Overlay() {
       .then((s) => s.overlay && setAffichage(s.overlay))
       .catch(() => undefined);
   };
-  const pin = <PinButton pinned={affichage.pinned} compact={affichage.compact} onToggle={togglePin} />;
+  const pin = (
+    // Calculatrice et épinglage ensemble : si le pied déborde, ils passent à la ligne d'un bloc.
+    <span className="ml-auto flex items-center gap-2">
+      <CalcButton hotkey={raccourcis.calculator ? afficherRaccourci(raccourcis.calculator) : ""} />
+      <PinButton pinned={affichage.pinned} compact={affichage.compact} onToggle={togglePin} />
+    </span>
+  );
 
   useEffect(() => {
     if (!isTauri()) return;

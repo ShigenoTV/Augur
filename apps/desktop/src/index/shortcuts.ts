@@ -6,7 +6,7 @@
 import { t } from "@augur/ui";
 import type { ShortcutSettings } from "../bridge";
 
-export const SHORTCUTS_PAR_DEFAUT: ShortcutSettings = { closeOverlay: "Escape", upgradeSearch: "Alt+U", priceCheck: "Ctrl+D" };
+export const SHORTCUTS_PAR_DEFAUT: ShortcutSettings = { closeOverlay: "Escape", upgradeSearch: "Alt+U", priceCheck: "Ctrl+D", calculator: "Alt+C" };
 
 type Touche = Pick<KeyboardEvent, "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
 

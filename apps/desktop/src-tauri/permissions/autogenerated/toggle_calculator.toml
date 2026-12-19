@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toggle-calculator"
+description = "Enables the toggle_calculator command without any pre-configured scope."
+commands.allow = ["toggle_calculator"]
+
+[[permission]]
+identifier = "deny-toggle-calculator"
+description = "Denies the toggle_calculator command without any pre-configured scope."
+commands.deny = ["toggle_calculator"]

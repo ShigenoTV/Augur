@@ -47,7 +47,21 @@ export const EVENTS = {
   languageChanged: "augur://language-changed",
   /** Suivi d'XP changé (charge : XpStatus). */
   xpChanged: "augur://xp-changed",
+  /** Calculatrice affichée ou masquée (charge : boolean). */
+  calculatorVisible: "augur://calculator-visible",
+  /** Saisie au clavier de la calculatrice active ou rendue au jeu (charge : boolean). */
+  calculatorKeyboard: "augur://calculator-keyboard",
 } as const;
+
+/** Cours d'une devise pour la calculatrice (src-tauri/src/calculator.rs), dans l'unité `base`. */
+export type CalculatorRate = { id: string; name: string; value: number };
+export type CalculatorRates = {
+  game: "poe1" | "poe2";
+  league: string;
+  /** « exalted » (PoE 2) ou « chaos » (PoE 1). */
+  base: string;
+  rates: CalculatorRate[];
+};
 
 /** Suivi d'XP (poe2_core::ledger::xp::SuiviXp) : niveaux lus dans Client.txt. */
 export type XpStatus = {
@@ -64,6 +78,8 @@ export type ShortcutSettings = {
   closeOverlay: string;
   upgradeSearch: string;
   priceCheck: string;
+  /** Ouvre ou ferme la calculatrice ; vide : aucun raccourci. */
+  calculator: string;
   /** Version des raccourcis par défaut (cote passée d'Alt+D à Ctrl+D le 18/12/2026). */
   version?: number;
 };
@@ -244,6 +260,8 @@ export type OverlaySettings = {
   pinnedPosition?: [number, number] | null;
   /** Bandeau Atlas Ledger en haut de l'écran pendant une session ; absent des anciens cœurs : activé. */
   ledgerBanner?: boolean;
+  /** Dernière place de la calculatrice (pixels physiques). */
+  calculatorPosition?: [number, number] | null;
 };
 
 export const OVERLAY_SCALE_MIN = 80;
@@ -1191,6 +1209,11 @@ export const commands = {
   /** PoE 1, Alt+U : recherche pondérée par Path of Building pour l'objet copié. */
   openPoe1UpgradeSearch: () =>
     invoke<UpgradeSearch>("open_poe1_upgrade_search"),
+  toggleCalculator: () => invoke<void>("toggle_calculator"),
+  hideCalculator: () => invoke<void>("hide_calculator"),
+  fitCalculator: (width: number, height: number) => invoke<void>("fit_calculator", { width, height }),
+  setCalculatorKeyboard: (on: boolean) => invoke<boolean>("set_calculator_keyboard", { on }),
+  getCalculatorRates: () => invoke<CalculatorRates>("get_calculator_rates"),
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */
@@ -1239,6 +1262,10 @@ export const on = {
     listen<OverlaySettings>(EVENTS.overlaySettings, (e) => cb(e.payload)),
   measureSession: (cb: (p: MeasureStatus) => void): Promise<UnlistenFn> =>
     listen<MeasureStatus>(EVENTS.measureSession, (e) => cb(e.payload)),
+  calculatorVisible: (cb: (visible: boolean) => void): Promise<UnlistenFn> =>
+    listen<boolean>(EVENTS.calculatorVisible, (e) => cb(e.payload)),
+  calculatorKeyboard: (cb: (on: boolean) => void): Promise<UnlistenFn> =>
+    listen<boolean>(EVENTS.calculatorKeyboard, (e) => cb(e.payload)),
   ledgerSession: (cb: (p: LedgerStatus) => void): Promise<UnlistenFn> =>
     listen<LedgerStatus>(EVENTS.ledgerSession, (e) => cb(e.payload)),
   characterChanged: (

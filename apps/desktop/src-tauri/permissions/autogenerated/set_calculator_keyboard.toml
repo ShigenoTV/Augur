@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-calculator-keyboard"
+description = "Enables the set_calculator_keyboard command without any pre-configured scope."
+commands.allow = ["set_calculator_keyboard"]
+
+[[permission]]
+identifier = "deny-set-calculator-keyboard"
+description = "Denies the set_calculator_keyboard command without any pre-configured scope."
+commands.deny = ["set_calculator_keyboard"]
