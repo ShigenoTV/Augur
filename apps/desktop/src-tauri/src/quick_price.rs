@@ -43,6 +43,11 @@ impl PendingPriceCheck {
             .store(at + COPY_TIMEOUT.as_millis() as u64, Ordering::Release);
     }
 
+    /// Un appui attend l'objet copié (le presse-papier est alors surveillé de plus près).
+    pub fn is_armed(&self) -> bool {
+        self.0.load(Ordering::Acquire) != 0
+    }
+
     /// Prend l'appui en attente s'il n'a pas expiré : un seul objet par appui.
     pub fn take(&self) -> bool {
         self.take_at(now_ms())
@@ -68,6 +73,7 @@ pub fn requested(app: &AppHandle) {
     }
     let pending = app.state::<PendingPriceCheck>();
     pending.arm(now_ms());
+    crate::clipboard::wake_watcher();
     if let Err(err) = keys::send_copy() {
         log::warn!("Ctrl+C non envoyé au jeu : {err}");
         fallback(app);
@@ -239,5 +245,8 @@ mod tests {
         assert!(!p.take_at(1_201));
         p.arm(1_000);
         assert!(!p.take_at(1_000 + COPY_TIMEOUT.as_millis() as u64 + 1));
+        assert!(!p.is_armed());
+        p.arm(1_000);
+        assert!(p.is_armed());
     }
 }

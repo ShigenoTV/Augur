@@ -13,6 +13,9 @@ use crate::measures::{self, MeasureState};
 use crate::{AppState, game_window, item_text, overlay};
 
 const POLL: Duration = Duration::from_millis(60);
+/// Pendant l'attente de l'objet copié par la touche de cote : lecture du compteur du
+/// presse-papier (rien d'autre) toutes les 10 ms, la cote part ~25 ms plus tôt en moyenne.
+const POLL_COTE: Duration = Duration::from_millis(10);
 /// Événement propre à l'appli (hors contrat) : charge `AppError`, émis quand
 /// le texte copié ressemble à un objet mais que le parseur le refuse.
 pub const EVENT_ITEM_UNRECOGNIZED: &str = "augur://item-unrecognized";
@@ -36,14 +39,34 @@ fn change_token(clipboard: &mut Option<arboard::Clipboard>) -> u64 {
     h.finish()
 }
 
+/// Fil de surveillance, pour le réveiller dès un appui sur la touche de cote.
+static WATCHER: std::sync::OnceLock<std::thread::Thread> = std::sync::OnceLock::new();
+
+/// Réveille la surveillance (touche de cote pressée) : elle passe tout de suite au rythme
+/// de 10 ms au lieu de finir son attente de 60 ms.
+pub fn wake_watcher() {
+    if let Some(t) = WATCHER.get() {
+        t.unpark();
+    }
+}
+
 pub fn spawn_watcher(app: AppHandle) {
     let spawned = std::thread::Builder::new()
         .name("augur-clipboard".into())
         .spawn(move || {
+            let _ = WATCHER.set(std::thread::current());
             let mut clipboard = arboard::Clipboard::new().ok();
             let mut last = change_token(&mut clipboard);
             loop {
-                std::thread::sleep(POLL);
+                let attente = if app
+                    .state::<crate::quick_price::PendingPriceCheck>()
+                    .is_armed()
+                {
+                    POLL_COTE
+                } else {
+                    POLL
+                };
+                std::thread::park_timeout(attente);
                 let token = change_token(&mut clipboard);
                 if token == last {
                     continue;

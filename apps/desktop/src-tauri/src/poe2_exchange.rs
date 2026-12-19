@@ -237,15 +237,18 @@ fn fin_des_heures(digests: &[Digest], plus_recente: u64) -> u64 {
 
 /// Client HTTP de l'échange (même fournisseur de chiffrement que celui de poe.ninja).
 pub fn client(version: &str) -> Result<reqwest::Client, AppError> {
-    let _ = crate::forge_prices::client(version)?;
-    reqwest::Client::builder()
-        .user_agent(crate::forge_prices::user_agent(
-            version,
-            "outil personnel PoE 2 ; une requête par heure au plus",
-        ))
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|e| indisponible(format!("Client HTTP indisponible ({e}).")))
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    crate::forge_prices::partage(&CLIENT, || {
+        crate::forge_prices::installer_chiffrement();
+        reqwest::Client::builder()
+            .user_agent(crate::forge_prices::user_agent(
+                version,
+                "outil personnel PoE 2 ; une requête par heure au plus",
+            ))
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|e| indisponible(format!("Client HTTP indisponible ({e}).")))
+    })
 }
 
 /// Cours de la ligue PoE 2 des Réglages (ou de `ligue` si donnée).

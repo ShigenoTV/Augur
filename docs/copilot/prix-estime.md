@@ -164,3 +164,27 @@ le premier test de Max (Alt+D sur un unique, puis sur un rare).
 - Cote trade : sous le lien des annonces, les recherches encore permises par GGG dans la fenêtre
   la plus serrée (« encore 3 recherches permises sur 60 s »), lues dans le budget local
   (`BudgetManager::view_for`, en-têtes `X-Rate-Limit`). En orange à 1 ou 0.
+
+## Vitesse de la cote Ctrl+D (19/12/2026)
+
+Retour de Max : la cote est un peu lente. D'où venait l'attente, dans l'ordre d'un appui :
+
+1. Lecture du presse-papier toutes les 60 ms : l'objet copié attendait en moyenne ~30 ms.
+2. Un client HTTP neuf à chaque cote : nouvelle connexion chiffrée (TLS) pour la recherche, puis
+   une autre pour le `fetch` (même site), ~50 à 250 ms chacune.
+3. Cours des devises (échange officiel + poe.ninja) lus **après** le `fetch`, l'un après l'autre :
+   au premier appui de chaque heure, un fichier de l'échange (~3,5 Mo, ~0,4 s mesuré), et au
+   premier appui après le lancement trois fichiers (~1,2 s) + poe.ninja (~0,35 s).
+
+Corrections (aucune requête de plus au site de trade, limites `X-Rate-Limit` et arrêt au premier
+refus inchangés, même User-Agent) :
+
+- Clients HTTP partagés pour toute la durée de l'appli (trade, échange, poe.ninja) : la
+  connexion reste ouverte entre la recherche, le `fetch` et les cotes suivantes.
+- Les cours des devises partent en même temps que la recherche trade, et poe.ninja en même temps
+  que l'échange officiel : leur temps est caché derrière celui du trade.
+- Pendant l'attente de l'objet copié, le presse-papier est surveillé toutes les 10 ms, et la
+  touche réveille tout de suite la surveillance.
+
+Seul effet de bord : quand la recherche ne trouve aucune annonce, les cours des devises sont
+quand même lus (une fois, puis gardés en mémoire comme avant).

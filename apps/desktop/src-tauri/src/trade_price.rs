@@ -88,22 +88,26 @@ fn erreur(code: ErrorCode, message: impl Into<String>) -> AppError {
     app_error(code, message.into())
 }
 
+/// Client du site de trade, partagé : la recherche et le `fetch` d'une cote, puis les cotes
+/// suivantes, réutilisent la même connexion à pathofexile.com.
 fn client(version: &str) -> Result<reqwest::Client, AppError> {
-    // Même fournisseur de chiffrement que le client poe.ninja.
-    let _ = crate::forge_prices::client(version)?;
-    reqwest::Client::builder()
-        .user_agent(crate::forge_prices::user_agent(
-            version,
-            "outil personnel PoE 2 ; cote à la demande du joueur",
-        ))
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|e| {
-            erreur(
-                ErrorCode::Network,
-                format!("Client HTTP indisponible ({e})."),
-            )
-        })
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    crate::forge_prices::partage(&CLIENT, || {
+        crate::forge_prices::installer_chiffrement();
+        reqwest::Client::builder()
+            .user_agent(crate::forge_prices::user_agent(
+                version,
+                "outil personnel PoE 2 ; cote à la demande du joueur",
+            ))
+            .timeout(Duration::from_secs(15))
+            .build()
+            .map_err(|e| {
+                erreur(
+                    ErrorCode::Network,
+                    format!("Client HTTP indisponible ({e})."),
+                )
+            })
+    })
 }
 
 /// Envoie une requête au site de trade sous le contrôle du budget.
@@ -211,6 +215,13 @@ pub async fn coter(
         .price_check
         .league(reglages.league_for(Game::Poe2))
         .to_string();
+    // Cours des devises (échange officiel / poe.ninja, pas le site de trade) chargés pendant
+    // la recherche plutôt qu'après le `fetch` : au premier appui de l'heure, ils ne s'ajoutent
+    // plus au temps de la cote. Aucune requête de plus : la cote les lisait déjà.
+    let devises = {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { crate::poe2_price::page_devises(&app).await })
+    };
     let version = app.package_info().version.to_string();
     let http = client(&version)?;
     let budget = &app.state::<TradeBudget>().0;
@@ -298,8 +309,10 @@ pub async fn coter(
     )
     .await?;
 
-    // Cours des devises : page poe.ninja des monnaies (gardée 30 min).
-    let devises = crate::poe2_price::page_devises(app).await?;
+    // Cours des devises, lancés au début de la cote (gardés en mémoire ensuite).
+    let devises = devises
+        .await
+        .map_err(|e| erreur(ErrorCode::Internal, format!("Cours des devises ({e}).")))??;
     let taux = cote::taux_devises(&devises);
     // Annonces de plus de 24 h écartées du prix s'il en reste au moins 3 récentes.
     let depuis = crate::time::rfc3339_from_unix(crate::time::unix_now() - 86_400);

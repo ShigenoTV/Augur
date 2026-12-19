@@ -77,12 +77,22 @@ pub async fn page_devises(app: &AppHandle) -> Result<Value, AppError> {
         .league_for(Game::Poe2)
         .to_string();
     let client = crate::forge_prices::client(&app.package_info().version.to_string())?;
-    let ninja = app
-        .state::<Poe2Ninja>()
-        .page(&client, &ligue, "Currency")
+    // poe.ninja et l'échange officiel en même temps (deux sites différents, chacun sa limite).
+    let ninja = {
+        let (app, ligue) = (app.clone(), ligue.clone());
+        tauri::async_runtime::spawn(async move {
+            app.state::<Poe2Ninja>()
+                .page(&client, &ligue, "Currency")
+                .await
+                .map(|(_, doc)| doc)
+        })
+    };
+    let cours = crate::poe2_exchange::cours(app, Some(&ligue)).await;
+    let ninja = ninja
         .await
-        .map(|(_, doc)| doc);
-    if let Ok((_, mut c)) = crate::poe2_exchange::cours(app, Some(&ligue)).await {
+        .map_err(|e| app_error(ErrorCode::Internal, format!("Cours poe.ninja ({e}).")))
+        .and_then(|r| r);
+    if let Ok((_, mut c)) = cours {
         if let Ok(doc) = &ninja {
             echange::corriger_ecarts(&mut c.prix, std::slice::from_ref(doc));
         }
