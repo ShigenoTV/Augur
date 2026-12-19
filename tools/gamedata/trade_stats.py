@@ -5,7 +5,8 @@
 voulu y devient un filtre de stat (`explicit.stat_…`). Ce script relie chaque texte de mod de
 `forge.json.gz` (valeurs remplacées par `#`) à ses identifiants de trade, relevés dans les données
 d'Exiled Exchange 2 (`renderer/public/data/en/stats.ndjson`, licence MIT, © Alexander Drozdov et
-contributeurs). Seules les lignes utilisées par Forge sont gardées.
+contributeurs). Seules les lignes utilisées par Forge sont gardées, plus celles des mods de tablettes
+(`--mods`, `mods.min.json` de RePoE, domaine `tablet`) pour la cote Ctrl+D des tablettes.
 
 Un texte peut avoir deux identifiants (stat globale et stat locale d'une pièce d'équipement : la
 recherche accepte l'un ou l'autre). `negate` : le site de trade range la stat sous sa forme inverse
@@ -18,7 +19,7 @@ Utilisation :
 
     curl -sSLO https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/en/stats.ndjson
     python tools/gamedata/trade_stats.py --forge crates/poe2-core/data/forge.json.gz \\
-        --stats stats.ndjson --out crates/poe2-core/data/trade-stats.json
+        --stats stats.ndjson --mods mods.min.json --out crates/poe2-core/data/trade-stats.json
 
 Python 3.11+, bibliothèque standard seulement. Sortie déterministe.
 """
@@ -54,6 +55,21 @@ def lignes_forge(chemin: Path) -> set[str]:
     lignes: set[str] = set()
     for mod in donnees["mods"]["mods"]:
         for ligne in mod["texte"].split("\n"):
+            n = normaliser(ligne)
+            if n:
+                lignes.add(n)
+    return lignes
+
+
+def lignes_tablettes(mods: dict) -> set[str]:
+    """Lignes des préfixes et suffixes de tablettes (domaine `tablet` de RePoE), normalisées."""
+    from import_repoe import clean_text
+
+    lignes: set[str] = set()
+    for mod in mods.values():
+        if mod.get("domain") != "tablet" or mod.get("generation_type") not in ("prefix", "suffix"):
+            continue
+        for ligne in clean_text(mod.get("text") or "").split("\n"):
             n = normaliser(ligne)
             if n:
                 lignes.add(n)
@@ -101,11 +117,15 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--forge", type=Path, required=True)
     p.add_argument("--stats", type=Path, required=True)
+    p.add_argument("--mods", type=Path, help="mods.min.json de RePoE (mods de tablettes)")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     with a.stats.open(encoding="utf-8") as f:
         table = table_trade(f)
-    sortie = construire(lignes_forge(a.forge), table)
+    lignes = lignes_forge(a.forge)
+    if a.mods:
+        lignes |= lignes_tablettes(json.loads(a.mods.read_text(encoding="utf-8")))
+    sortie = construire(lignes, table)
     a.out.write_text(
         json.dumps(sortie, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )

@@ -15,22 +15,26 @@
   "also be boosted by blood ground",
   "enemies in your storms have -#% to all elemental resistances",
   "eternal iron hook",
-  "gain # darkness on hit with chaos skills",
-  "grants skill: purity of fire",
   "legacy of legacy of &lt;utility flask&gt;",
-  "lunar blessing remains active in bear and wyvern forms",
-  "opening blows leech #% of physical attack damage as life",
   "skills which can be boosted by elemental ground surfaces can",
-  "totemic wood lure",
-  "trigger skittering stone on slam",
-  "walking calamity remains active in werewolf and wyvern forms"
+  "totemic wood lure"
  ],
  "schema": 1,
  "source": "Exiled Exchange 2, renderer/public/data/en/stats.ndjson (https://github.com/Kvan7/Exiled-Exchange-2), licence MIT",
  "stats": {
+  "# additional rare monsters are spawned from abysses in map": {
+   "ids": [
+    "explicit.stat_243380454"
+   ]
+  },
   "# charm slot": {
    "ids": [
     "explicit.stat_554899692"
+   ]
+  },
+  "# extra pack of monsters around vaal beacons in map": {
+   "ids": [
+    "explicit.stat_3294218801"
    ]
   },
   "# life regeneration per second": {
@@ -290,6 +294,11 @@
     "explicit.stat_3771516363"
    ]
   },
+  "#% chance for an extra packs of monsters around vaal beacons in map": {
+   "ids": [
+    "explicit.stat_1359775981"
+   ]
+  },
   "#% chance for charms you use to not consume charges": {
    "ids": [
     "explicit.stat_501873429"
@@ -313,6 +322,11 @@
   "#% chance for spell skills to fire # additional projectiles": {
    "ids": [
     "explicit.stat_2910761524"
+   ]
+  },
+  "#% chance to add a vaal beacon unique monster to the map": {
+   "ids": [
+    "explicit.stat_3937291366"
    ]
   },
   "#% chance to build an additional combo on hit": {
@@ -339,6 +353,11 @@
   "#% chance to gain a charge when you kill an enemy": {
    "ids": [
     "explicit.stat_828533480"
+   ]
+  },
+  "#% chance to gain an additional crystal from vaal beacons in map": {
+   "ids": [
+    "explicit.stat_1940774881"
    ]
   },
   "#% chance to gain arcane surge when you deal a critical hit": {
@@ -569,6 +588,16 @@
     "explicit.stat_1914226331"
    ]
   },
+  "#% increased chance for abyssal monsters in map to have abyssal modifiers": {
+   "ids": [
+    "explicit.stat_2789248444"
+   ]
+  },
+  "#% increased chance for desecrated currency from abysses in map": {
+   "ids": [
+    "explicit.stat_1710200734"
+   ]
+  },
   "#% increased chance to inflict ailments": {
    "ids": [
     "explicit.stat_1772247089"
@@ -577,6 +606,16 @@
   "#% increased chance to shock": {
    "ids": [
     "explicit.stat_293638271"
+   ]
+  },
+  "#% increased chance vaal beacon chests are rare in map": {
+   "ids": [
+    "explicit.stat_2514439422"
+   ]
+  },
+  "#% increased chance vaal beacons summon additional monsters in map": {
+   "ids": [
+    "explicit.stat_632698321"
    ]
   },
   "#% increased chaos damage": {
@@ -871,6 +910,11 @@
     "explicit.stat_712554801"
    ]
   },
+  "#% increased effectiveness of rare breach monsters in map": {
+   "ids": [
+    "explicit.stat_2895378479"
+   ]
+  },
   "#% increased elemental ailment threshold": {
    "ids": [
     "explicit.stat_3544800472"
@@ -925,6 +969,26 @@
   "#% increased evasion rating from equipped body armour": {
    "ids": [
     "explicit.stat_3509362078"
+   ]
+  },
+  "#% increased expedition explosive area of effect in map": {
+   "ids": [
+    "explicit.stat_3039133122"
+   ]
+  },
+  "#% increased expedition explosive placement range in map": {
+   "ids": [
+    "explicit.stat_1539368271"
+   ]
+  },
+  "#% increased expedition monster rarity in map": {
+   "ids": [
+    "explicit.stat_2905096233"
+   ]
+  },
+  "#% increased experience gain in map": {
+   "ids": [
+    "explicit.stat_57434274"
    ]
   },
   "#% increased explicit chaos modifier magnitudes": {
@@ -1045,6 +1109,11 @@
   "#% increased glory generation for banner skills": {
    "ids": [
     "explicit.stat_1869147066"
+   ]
+  },
+  "#% increased gold found in map": {
+   "ids": [
+    "explicit.stat_1276056105"
    ]
   },
   "#% increased grenade damage": {
@@ -1307,6 +1376,21 @@
     "explicit.stat_3107707789"
    ]
   },
+  "#% increased number of rare expedition monsters in map": {
+   "ids": [
+    "explicit.stat_2694800111"
+   ]
+  },
+  "#% increased pack size for monsters around vaal beacons in map": {
+   "ids": [
+    "explicit.stat_890040946"
+   ]
+  },
+  "#% increased pack size in map": {
+   "ids": [
+    "explicit.stat_2017682521"
+   ]
+  },
   "#% increased parried debuff duration": {
    "ids": [
     "explicit.stat_3401186585"
@@ -1357,9 +1441,39 @@
     "explicit.stat_3759663284"
    ]
   },
+  "#% increased quantity of expedition logbooks dropped by runic monsters in map": {
+   "ids": [
+    "explicit.stat_1083387327"
+   ]
+  },
   "#% increased quantity of gold dropped by slain enemies": {
    "ids": [
     "explicit.stat_3175163625"
+   ]
+  },
+  "#% increased quantity of hiveblood found in map": {
+   "ids": [
+    "explicit.stat_2778285247"
+   ]
+  },
+  "#% increased quantity of items dropped by map bosses": {
+   "ids": [
+    "explicit.stat_3119172063"
+   ]
+  },
+  "#% increased quantity of waystones dropped by map bosses": {
+   "ids": [
+    "explicit.stat_1457896329"
+   ]
+  },
+  "#% increased quantity of waystones found in map": {
+   "ids": [
+    "explicit.stat_2777224821"
+   ]
+  },
+  "#% increased quantity of wombgifts found in map": {
+   "ids": [
+    "explicit.stat_472809816"
    ]
   },
   "#% increased rage cost efficiency": {
@@ -1367,10 +1481,20 @@
     "explicit.stat_2416650879"
    ]
   },
+  "#% increased rarity of items dropped by map bosses": {
+   "ids": [
+    "explicit.stat_4255069232"
+   ]
+  },
   "#% increased rarity of items found": {
    "ids": [
     "explicit.stat_2306002879",
     "explicit.stat_3917489142"
+   ]
+  },
+  "#% increased rarity of items found in map": {
+   "ids": [
+    "explicit.stat_2306002879"
    ]
   },
   "#% increased recovery rate": {
@@ -1487,6 +1611,11 @@
   "#% increased spirit reservation efficiency of skills": {
    "ids": [
     "explicit.stat_53386210"
+   ]
+  },
+  "#% increased stack size of simulacrum splinters found in map": {
+   "ids": [
+    "explicit.stat_3836551197"
    ]
   },
   "#% increased strength": {
@@ -1937,6 +2066,31 @@
     "explicit.stat_2715190555"
    ]
   },
+  "abyss pits in map are twice as likely to have rewards": {
+   "ids": [
+    "explicit.stat_4256531808"
+   ]
+  },
+  "abyssal monsters have #% increased effectiveness for each closed pit, up to #%": {
+   "ids": [
+    "explicit.stat_664606484"
+   ]
+  },
+  "abyssal monsters in map have increased difficulty and reward for each closed pit": {
+   "ids": [
+    "explicit.stat_360553763"
+   ]
+  },
+  "abysses in map have #% increased chance to lead to an abyssal depths": {
+   "ids": [
+    "explicit.stat_2722831300"
+   ]
+  },
+  "abysses in map spawn #% increased monsters": {
+   "ids": [
+    "explicit.stat_944630113"
+   ]
+  },
   "add #% of maximum energy shield to your ailment threshold": {
    "ids": [
     "explicit.stat_3248607513"
@@ -2092,6 +2246,11 @@
     "explicit.stat_2463230181"
    ]
   },
+  "breaches in map have #% increased pack size": {
+   "ids": [
+    "explicit.stat_1210760818"
+   ]
+  },
   "break #% increased armour": {
    "ids": [
     "explicit.stat_1776411443"
@@ -2197,6 +2356,49 @@
     "explicit.stat_1238227257"
    ]
   },
+  "deferring favours at ritual altars in map costs #% reduced tribute": {
+   "ids": [
+    "explicit.stat_1345835998"
+   ],
+   "negate": true
+  },
+  "delirium encounters in map are #% more likely to spawn unique bosses": {
+   "ids": [
+    "explicit.stat_3962960008"
+   ]
+  },
+  "delirium fog in map applies #% increased deliriousness to players": {
+   "ids": [
+    "explicit.stat_1769611692"
+   ]
+  },
+  "delirium fog in map dissipates #% slower": {
+   "ids": [
+    "explicit.stat_3350944114"
+   ],
+   "negate": true
+  },
+  "delirium fog in map lasts # additional seconds before dissipating": {
+   "ids": [
+    "explicit.stat_1174954559",
+    "explicit.stat_3226351972"
+   ]
+  },
+  "delirium fog in map spawns #% increased fracturing mirrors": {
+   "ids": [
+    "explicit.stat_551040294"
+   ]
+  },
+  "delirium fog in map spawns #% increased mirror shards": {
+   "ids": [
+    "explicit.stat_900933517"
+   ]
+  },
+  "delirium monsters in map have #% increased pack size": {
+   "ids": [
+    "explicit.stat_3465791711"
+   ]
+  },
   "empowered attacks deal #% increased damage": {
    "ids": [
     "explicit.stat_1569101201"
@@ -2228,6 +2430,46 @@
    ],
    "negate": true
   },
+  "expeditions contain # additional boss encased in ice in map": {
+   "ids": [
+    "explicit.stat_1183698646"
+   ]
+  },
+  "expeditions contain # additional verisium sentries in map": {
+   "ids": [
+    "explicit.stat_1109460697"
+   ]
+  },
+  "expeditions contain # buried strongboxes in map": {
+   "ids": [
+    "explicit.stat_181823691"
+   ]
+  },
+  "expeditions contain # vaal relics in map": {
+   "ids": [
+    "explicit.stat_2852112245"
+   ]
+  },
+  "expeditions have #% surpassing chance to contain an additional verisium remnant": {
+   "ids": [
+    "explicit.stat_3653794255"
+   ]
+  },
+  "expeditions have #% surpassing chance to duplicate runic monsters in map": {
+   "ids": [
+    "explicit.stat_779964546"
+   ]
+  },
+  "favours deferred at ritual altars in map reappear #% sooner": {
+   "ids": [
+    "explicit.stat_28208665"
+   ]
+  },
+  "favours rerolled at ritual altars in map have #% chance to cost no tribute": {
+   "ids": [
+    "explicit.stat_937291386"
+   ]
+  },
   "flasks gain # charges per second": {
    "ids": [
     "explicit.stat_731781020"
@@ -2241,6 +2483,11 @@
   "freeze you inflict can be consumed # times before being removed": {
    "ids": [
     "explicit.stat_1799735797"
+   ]
+  },
+  "gain # darkness on hit with chaos skills": {
+   "ids": [
+    "explicit.stat_3834562438"
    ]
   },
   "gain # life per enemy hit with attacks": {
@@ -2371,6 +2618,11 @@
   "grants skill: impurity": {
    "ids": [
     "explicit.stat_969061981"
+   ]
+  },
+  "grants skill: purity of fire": {
+   "ids": [
+    "explicit.stat_1523029617"
    ]
   },
   "grants skill: purity of ice": {
@@ -2570,9 +2822,147 @@
     "explicit.stat_1967051901"
    ]
   },
+  "lunar blessing remains active in bear and wyvern forms": {
+   "ids": [
+    "explicit.stat_3471964705"
+   ]
+  },
   "mana flasks gain # charges per second": {
    "ids": [
     "explicit.stat_2200293569"
+   ]
+  },
+  "map bosses grant #% increased experience": {
+   "ids": [
+    "explicit.stat_3860150265"
+   ]
+  },
+  "map contains # additional azmeri spirit": {
+   "ids": [
+    "explicit.stat_358129101"
+   ]
+  },
+  "map contains # additional azmeri spirits": {
+   "ids": [
+    "explicit.stat_358129101",
+    "explicit.stat_775597083"
+   ]
+  },
+  "map contains # additional essences": {
+   "ids": [
+    "explicit.stat_2162684861",
+    "explicit.stat_395808938"
+   ]
+  },
+  "map contains # additional rare chests": {
+   "ids": [
+    "explicit.stat_231864447"
+   ]
+  },
+  "map contains # additional shrines": {
+   "ids": [
+    "explicit.stat_1468737867",
+    "explicit.stat_3042527515"
+   ]
+  },
+  "map contains # additional strongboxes": {
+   "ids": [
+    "explicit.stat_3040603554",
+    "explicit.stat_3240183538"
+   ]
+  },
+  "map contains #% increased number of runic monster markers": {
+   "ids": [
+    "explicit.stat_1640965354"
+   ]
+  },
+  "map contains an additional abyss": {
+   "ids": [
+    "explicit.stat_1070816711",
+    "explicit.stat_3490187949"
+   ]
+  },
+  "map contains an additional essence": {
+   "ids": [
+    "explicit.stat_2162684861",
+    "explicit.stat_395808938"
+   ]
+  },
+  "map contains an additional shrine": {
+   "ids": [
+    "explicit.stat_1468737867",
+    "explicit.stat_3042527515"
+   ]
+  },
+  "map contains an additional strongbox": {
+   "ids": [
+    "explicit.stat_3040603554",
+    "explicit.stat_3240183538"
+   ]
+  },
+  "map contains an additional summoning circle": {
+   "ids": [
+    "explicit.stat_2839545956"
+   ]
+  },
+  "map has # additional random modifier": {
+   "ids": [
+    "explicit.stat_588512487"
+   ]
+  },
+  "map has #% chance to contain four additional abysses": {
+   "ids": [
+    "explicit.stat_2890355696"
+   ]
+  },
+  "map has #% increased chance to contain a summoning circle": {
+   "ids": [
+    "explicit.stat_267210597"
+   ]
+  },
+  "map has #% increased chance to contain azmeri spirits": {
+   "ids": [
+    "explicit.stat_3815617979"
+   ]
+  },
+  "map has #% increased chance to contain essences": {
+   "ids": [
+    "explicit.stat_1825943485"
+   ]
+  },
+  "map has #% increased chance to contain rogue exiles": {
+   "ids": [
+    "explicit.stat_1352729973"
+   ]
+  },
+  "map has #% increased chance to contain shrines": {
+   "ids": [
+    "explicit.stat_689816330"
+   ]
+  },
+  "map has #% increased chance to contain strongboxes": {
+   "ids": [
+    "explicit.stat_4279535856"
+   ]
+  },
+  "map has #% increased magic monsters": {
+   "ids": [
+    "explicit.stat_3873704640"
+   ]
+  },
+  "map has #% increased monster rarity": {
+   "ids": [
+    "explicit.stat_4142653832"
+   ]
+  },
+  "map has #% increased number of rare monsters": {
+   "ids": [
+    "explicit.stat_3793155082"
+   ]
+  },
+  "map is inhabited by # additional rogue exile": {
+   "ids": [
+    "explicit.stat_3550168289"
    ]
   },
   "mark skills have #% increased skill effect duration": {
@@ -2690,6 +3080,21 @@
     "explicit.stat_3249412463"
    ]
   },
+  "monsters from verisium remnants drop #% increased verisium": {
+   "ids": [
+    "explicit.stat_3520418269"
+   ]
+  },
+  "monsters have #% increased effectiveness": {
+   "ids": [
+    "explicit.stat_2065500219"
+   ]
+  },
+  "monsters sacrificed at ritual altars in map grant #% increased tribute": {
+   "ids": [
+    "explicit.stat_159726667"
+   ]
+  },
   "offering skills have #% increased buff effect": {
    "ids": [
     "explicit.stat_3191479793"
@@ -2708,6 +3113,11 @@
   "on corruption, item gains two enchantments": {
    "ids": [
     "explicit.stat_4215035940"
+   ]
+  },
+  "opening blows leech #% of physical attack damage as life": {
+   "ids": [
+    "explicit.stat_2352969338"
    ]
   },
   "physical spell hits inflict bleeding": {
@@ -2763,6 +3173,11 @@
   "projectiles have #% increased critical hit chance against enemies further than #m": {
    "ids": [
     "explicit.stat_2706625504"
+   ]
+  },
+  "rare monsters in map have a #% surpassing chance to have an additional modifier": {
+   "ids": [
+    "explicit.stat_3732878551"
    ]
   },
   "recover # life when used": {
@@ -2836,6 +3251,32 @@
     "explicit.stat_3182919012"
    ]
   },
+  "rerolling favours at ritual altars in map costs #% reduced tribute": {
+   "ids": [
+    "explicit.stat_2282052746"
+   ],
+   "negate": true
+  },
+  "revived monsters from ritual altars in map have #% increased chance to be magic": {
+   "ids": [
+    "explicit.stat_1031644647"
+   ]
+  },
+  "revived monsters from ritual altars in map have #% increased chance to be rare": {
+   "ids": [
+    "explicit.stat_3979184174"
+   ]
+  },
+  "ritual altars in map allow rerolling favours # additional times": {
+   "ids": [
+    "explicit.stat_120737942"
+   ]
+  },
+  "ritual favours in map have #% increased chance to be omens": {
+   "ids": [
+    "explicit.stat_4219853180"
+   ]
+  },
   "sand disks have #% increased area of effect": {
    "ids": [
     "explicit.stat_1876670776"
@@ -2896,6 +3337,11 @@
     "explicit.stat_4001105802"
    ]
   },
+  "slaying rare monsters in map pauses the delirium mirror timer for # seconds": {
+   "ids": [
+    "explicit.stat_2323782229"
+   ]
+  },
   "spell skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_1967040409"
@@ -2946,6 +3392,11 @@
     "explicit.stat_3595175826"
    ]
   },
+  "the first # unearthed runic monsters will be rare monsters in map": {
+   "ids": [
+    "explicit.stat_3963944561"
+   ]
+  },
   "traps have #% surpassing chance to rearm": {
    "ids": [
     "explicit.stat_138409382"
@@ -2991,6 +3442,11 @@
     "explicit.stat_3566888924"
    ]
   },
+  "trigger skittering stone on slam": {
+   "ids": [
+    "explicit.stat_4101210464"
+   ]
+  },
   "trigger toxic pustule when you poison an enemy": {
    "ids": [
     "explicit.stat_784771706"
@@ -3001,6 +3457,21 @@
     "explicit.stat_3067892458"
    ]
   },
+  "unique monsters have # additional rare modifier": {
+   "ids": [
+    "explicit.stat_3371085671"
+   ]
+  },
+  "unstable breaches in map have #% increased chance to contain vruun, marshal of xesht": {
+   "ids": [
+    "explicit.stat_2433436306"
+   ]
+  },
+  "unstable breaches in map spawn # additional rare monsters when stabilised": {
+   "ids": [
+    "explicit.stat_3762913035"
+   ]
+  },
   "upgrades radius to large": {
    "ids": [
     "explicit.stat_3891355829"
@@ -3009,6 +3480,16 @@
   "upgrades radius to medium": {
    "ids": [
     "explicit.stat_3891355829"
+   ]
+  },
+  "verisium remnants have #% chance to add an additional runic modifier in map": {
+   "ids": [
+    "explicit.stat_3871299443"
+   ]
+  },
+  "walking calamity remains active in werewolf and wyvern forms": {
+   "ids": [
+    "explicit.stat_1516616862"
    ]
   },
   "warcries empower # additional attacks": {
@@ -3029,6 +3510,11 @@
   "warcry skills have #% increased area of effect": {
    "ids": [
     "explicit.stat_2567751411"
+   ]
+  },
+  "wombgifts have #% chance to drop one level higher in map": {
+   "ids": [
+    "explicit.stat_2889272422"
    ]
   },
   "you can apply # maximum impales on targets": {
