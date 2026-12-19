@@ -54,3 +54,19 @@ def test_groupes_resolve_reunis():
     })]
     table = ts.table_trade(ndjson)
     assert table["# to armour"] == {"ids": ["explicit.stat_3484657501", "explicit.stat_809229260"]}
+
+
+def test_lignes_tablettes():
+    mods = {
+        "TabletChests": {"domain": "tablet", "generation_type": "prefix",
+                         "text": "Map contains (2-3) additional [Rare] Chests"},
+        "TabletShrines": {"domain": "tablet", "generation_type": "suffix",
+                          "text": "Map has (60-100)% increased chance to contain [Shrine|Shrines]"},
+        "TowerImplicit": {"domain": "tablet", "generation_type": "unique",
+                          "text": "Empowers the Map Boss of a Map \n10 uses remaining"},
+        "Life": {"domain": "item", "generation_type": "prefix", "text": "+(10-19) to maximum Life"},
+    }
+    assert ts.lignes_tablettes(mods) == {
+        "map contains # additional rare chests",
+        "map has #% increased chance to contain shrines",
+    }

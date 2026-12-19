@@ -287,6 +287,13 @@ pub fn recherche_trade(objet: &Objet) -> Option<RechercheAchat> {
 /// [`recherche_trade`] avec les mods cherchés à `part` de leur valeur (réglage « Valeur des mods » :
 /// 0,8 par défaut, 1 = valeur exacte).
 pub fn recherche_trade_avec(objet: &Objet, part: f64) -> Option<RechercheAchat> {
+    let mut r = recherche_objet(objet, part)?;
+    ajouter_utilisations(&mut r, objet);
+    Some(r)
+}
+
+/// [`recherche_trade_avec`] sans les utilisations restantes d'une tablette.
+fn recherche_objet(objet: &Objet, part: f64) -> Option<RechercheAchat> {
     match objet.rarete {
         Rarete::Normal => return recherche_base(objet, "normal"),
         Rarete::Rare if objet.non_identifie => return recherche_base(objet, "rare"),
@@ -407,6 +414,15 @@ const AUTRES_BASES: &[&str] = &[
     "Time-Lost Emerald",
     "Time-Lost Sapphire",
     "Time-Lost Diamond",
+    // Tablettes de la 1.0 (« Overseer Tablet »), puis leurs anciens noms (0.x, « Precursor »).
+    "Abyss Tablet",
+    "Breach Tablet",
+    "Delirium Tablet",
+    "Expedition Tablet",
+    "Irradiated Tablet",
+    "Overseer Tablet",
+    "Ritual Tablet",
+    "Temple Tablet",
     "Precursor Tablet",
     "Breach Precursor Tablet",
     "Delirium Precursor Tablet",
@@ -460,10 +476,7 @@ fn recherche_magique(objet: &Objet, part: f64) -> Option<RechercheAchat> {
         return None;
     }
     let base = base_magique(objet);
-    let categorie = objet
-        .classe
-        .as_deref()
-        .and_then(crate::comparaison::recherche::categorie);
+    let categorie = categorie_objet(objet);
     if base.is_none() && categorie.is_none() {
         return None;
     }
@@ -547,6 +560,8 @@ fn lignes_trade(objet: &Objet) -> Vec<String> {
     objet
         .mods
         .iter()
+        // Mode d'emploi d'une tablette, copié comme une ligne de mod.
+        .filter(|m| !m.texte.starts_with("Can be used in a personal Map Device"))
         .filter(|m| match m.genre {
             GenreMod::Explicite | GenreMod::Fracture => true,
             GenreMod::Desacralise => objet.rarete != Rarete::Magique,
@@ -845,10 +860,64 @@ pub fn categorie_trade(objet: &Objet) -> Option<&'static str> {
     if objet.rarete == Rarete::Unique {
         return None;
     }
-    objet
-        .classe
-        .as_deref()
-        .and_then(crate::comparaison::recherche::categorie)
+    categorie_objet(objet)
+}
+
+/// Catégorie du site de trade d'une classe d'objet : celles de l'équipement, plus les tablettes
+/// (`map.tablet`, comme Exiled Exchange 2).
+fn categorie_objet(objet: &Objet) -> Option<&'static str> {
+    let classe = objet.classe.as_deref()?;
+    if est_tablette(objet) {
+        return Some("map.tablet");
+    }
+    crate::comparaison::recherche::categorie(classe)
+}
+
+/// Tablette de carte (« Item Class: Tablet »), ou ancienne « Precursor Tablet ».
+fn est_tablette(objet: &Objet) -> bool {
+    matches!(
+        objet.classe.as_deref(),
+        Some("Tablet" | "Tablets" | "Precursor Tablets" | "Tower Augmentation")
+    ) || objet.base.ends_with(" Tablet")
+}
+
+/// Stat « pseudo » du site de trade : utilisations restantes d'une tablette.
+const PSEUDO_UTILISATIONS: &str = "pseudo.pseudo_number_of_uses_remaining";
+
+/// Utilisations restantes d'une tablette (« 10 uses remaining »).
+fn utilisations(objet: &Objet) -> Option<f64> {
+    if !est_tablette(objet) {
+        return None;
+    }
+    objet.mods.iter().find_map(|m| {
+        matches!(m.modele.as_str(), "# uses remaining" | "# use remaining")
+            .then(|| m.valeurs.first().copied())
+            .flatten()
+    })
+}
+
+/// Tablette : au moins autant d'utilisations restantes (stat pseudo, son propre groupe « and »,
+/// gardé tel quel par l'élargissement des rares).
+fn ajouter_utilisations(r: &mut RechercheAchat, objet: &Objet) {
+    let Some(n) = utilisations(objet) else {
+        return;
+    };
+    let groupe = serde_json::json!({
+        "type": "and",
+        "filters": [{ "id": PSEUDO_UTILISATIONS, "value": { "min": n } }],
+    });
+    let q = &mut r.requete["query"];
+    match q["stats"].as_array_mut() {
+        Some(g) => g.push(groupe),
+        None => q["stats"] = serde_json::json!([groupe]),
+    }
+}
+
+/// Groupe de stats qui ne porte que le filtre des utilisations restantes.
+fn groupe_utilisations(g: &Value) -> bool {
+    g["filters"]
+        .as_array()
+        .is_some_and(|f| !f.is_empty() && f.iter().all(|f| f["id"] == PSEUDO_UTILISATIONS))
 }
 
 /// Recherche de trade avec les mods choisis par le joueur : la même que [`recherche_trade`] (base,
@@ -863,6 +932,7 @@ pub fn recherche_choisie(
     let mods = mods_choisis(objet, choix);
     if !mods.is_empty() {
         appliquer_mods(&mut r, objet, &mods);
+        ajouter_utilisations(&mut r, objet);
     }
     if toutes_bases && let Some(cat) = categorie_trade(objet) {
         if let Some(q) = r.requete["query"].as_object_mut() {
@@ -897,7 +967,7 @@ pub struct EtapeTrade {
 }
 
 /// Recherches à essayer dans l'ordre jusqu'à trouver des annonces : la
-/// stricte ([`recherche_trade`]), puis pour un rare d'au moins 2 mods
+/// stricte ([`recherche_trade`]), puis pour un rare (ou une tablette magique) d'au moins 2 mods
 /// reconnus, la même base avec au moins la moitié des mods, puis toute la
 /// catégorie de l'objet. Exiger tous les mods d'un rare ne donne presque
 /// jamais d'annonce.
@@ -909,35 +979,44 @@ pub fn etapes_trade(objet: &Objet, stricte: &RechercheAchat) -> Vec<EtapeTrade> 
         mods_min: total,
         mods_total: total,
     }];
-    if objet.rarete != Rarete::Rare || total < 2 {
+    // Tablette magique aussi : ses deux mods exigés ensemble ne donnent souvent aucune annonce.
+    let elargir =
+        objet.rarete == Rarete::Rare || (objet.rarete == Rarete::Magique && est_tablette(objet));
+    if !elargir || total < 2 {
         return etapes;
     }
     let min = total.div_ceil(2);
     // Tous les identifiants dans un seul groupe « count » : un filtre à deux
     // identifiants (stat globale ou locale) ne compte qu'une fois sur l'annonce.
-    let filtres: Vec<Value> = stricte.requete["query"]["stats"]
-        .as_array()
+    let groupes = stricte.requete["query"]["stats"].as_array();
+    let filtres: Vec<Value> = groupes
         .into_iter()
         .flatten()
+        .filter(|g| !groupe_utilisations(g))
         .flat_map(|g| g["filters"].as_array().cloned().unwrap_or_default())
         .collect();
-    let mut moitie = stricte.requete.clone();
-    moitie["query"]["stats"] = serde_json::json!([{
+    let mut stats = vec![serde_json::json!({
         "type": "count",
         "value": { "min": min },
         "filters": filtres,
-    }]);
+    })];
+    // Utilisations restantes d'une tablette : toujours exigées, hors du compte des mods.
+    stats.extend(
+        groupes
+            .into_iter()
+            .flatten()
+            .filter(|g| groupe_utilisations(g))
+            .cloned(),
+    );
+    let mut moitie = stricte.requete.clone();
+    moitie["query"]["stats"] = Value::Array(stats);
     etapes.push(EtapeTrade {
         requete: moitie.clone(),
         elargissement: Some(Elargissement::MoitieDesMods),
         mods_min: min,
         mods_total: total,
     });
-    if let Some(cat) = objet
-        .classe
-        .as_deref()
-        .and_then(crate::comparaison::recherche::categorie)
-    {
+    if let Some(cat) = categorie_objet(objet) {
         let mut categorie = moitie;
         if let Some(q) = categorie["query"].as_object_mut() {
             q.remove("type");
@@ -1151,6 +1230,100 @@ pub fn fourchette(prix: &[f64]) -> Option<(f64, f64, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const TABLETTE: &str = "Item Class: Tablet\nRarity: Magic\nTreasurer's Overseer Tablet of Shrines\n--------\nItem Level: 68\n--------\nEmpowers the Map Boss of a Map (implicit)\n10 uses remaining (implicit)\n--------\nMap contains 3 additional Rare Chests\nMap has 94% increased chance to contain Shrines\n--------\nCan be used in a personal Map Device to add modifiers to a Map.\n";
+
+    #[test]
+    fn tablette_magique_par_base_mods_et_utilisations() {
+        let o = parser(TABLETTE).unwrap();
+        let r = recherche_trade(&o).expect("tablette cotée");
+        let q = &r.requete["query"];
+        assert_eq!(q["type"], "Overseer Tablet");
+        assert_eq!(
+            q["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "magic"
+        );
+        let stats = q["stats"].as_array().unwrap();
+        let ids: Vec<&str> = stats
+            .iter()
+            .flat_map(|g| g["filters"].as_array().unwrap())
+            .filter_map(|f| f["id"].as_str())
+            .collect();
+        assert!(ids.contains(&"explicit.stat_231864447"), "{ids:?}");
+        assert_eq!(ids.len(), 3, "{ids:?}");
+        let utilisations = stats.iter().find(|g| groupe_utilisations(g)).unwrap();
+        assert_eq!(utilisations["filters"][0]["value"]["min"], 10.0);
+        // Le mode d'emploi n'est ni cherché ni signalé « non cherchable ».
+        assert!(r.ignorees.is_empty(), "{:?}", r.ignorees);
+        assert_eq!(mods_trade(&o).len(), 2);
+        assert_eq!(categorie_trade(&o), Some("map.tablet"));
+        // Aucune annonce avec les deux mods : au moins un, puis toutes les tablettes.
+        let etapes = etapes_trade(&o, &r);
+        assert_eq!(etapes.len(), 3);
+        assert_eq!(etapes[1].mods_min, 1);
+    }
+
+    #[test]
+    fn tablette_rare_elargie_garde_les_utilisations() {
+        let texte = TABLETTE
+            .replace(
+                "Rarity: Magic\nTreasurer's Overseer Tablet of Shrines",
+                "Rarity: Rare\nDoom Seal\nOverseer Tablet",
+            )
+            .replace("10 uses remaining", "7 uses remaining");
+        let o = parser(&texte).unwrap();
+        let r = recherche_trade(&o).expect("tablette rare cotée");
+        assert_eq!(r.requete["query"]["type"], "Overseer Tablet");
+        let etapes = etapes_trade(&o, &r);
+        assert_eq!(etapes.len(), 3);
+        for e in &etapes[1..] {
+            let stats = e.requete["query"]["stats"].as_array().unwrap();
+            assert_eq!(stats.len(), 2, "{stats:?}");
+            assert_eq!(stats[0]["filters"].as_array().unwrap().len(), 2);
+            assert_eq!(stats[1]["filters"][0]["value"]["min"], 7.0);
+        }
+        assert_eq!(
+            etapes[2].requete["query"]["filters"]["type_filters"]["filters"]["category"]["option"],
+            "map.tablet"
+        );
+    }
+
+    #[test]
+    fn tablette_mods_choisis_garde_les_utilisations() {
+        let o = parser(TABLETTE).unwrap();
+        let choix = [
+            ChoixMod {
+                enabled: true,
+                value: Some(2.0),
+            },
+            ChoixMod {
+                enabled: false,
+                value: None,
+            },
+        ];
+        let r = recherche_choisie(&o, &choix, true).unwrap();
+        let q = &r.requete["query"];
+        assert!(q["type"].is_null());
+        assert_eq!(
+            q["filters"]["type_filters"]["filters"]["category"]["option"],
+            "map.tablet"
+        );
+        let stats = q["stats"].as_array().unwrap();
+        assert_eq!(stats.len(), 2, "{stats:?}");
+        assert_eq!(stats[0]["filters"][0]["value"]["min"], 2.0);
+        assert!(groupe_utilisations(&stats[1]));
+    }
+
+    #[test]
+    fn tablette_normale_par_sa_base() {
+        let texte = "Item Class: Tablet\nRarity: Normal\nRitual Tablet\n--------\nItem Level: 75\n--------\nAdds Ritual Altars to a Map (implicit)\n4 uses remaining (implicit)\n--------\nCan be used in a personal Map Device to add modifiers to a Map.\n";
+        let o = parser(texte).unwrap();
+        let r = recherche_trade(&o).unwrap();
+        assert_eq!(r.requete["query"]["type"], "Ritual Tablet");
+        assert_eq!(
+            r.requete["query"]["stats"][0]["filters"][0]["value"]["min"],
+            4.0
+        );
+    }
     use crate::parser::parser;
 
     fn donnees(nom: &str) -> Value {

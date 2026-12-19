@@ -92,6 +92,17 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   Sur une pièce d'armure, les mods locaux de défense (« +# to Armour », « #% increased Armour »…)
   sont remplacés par la défense totale de l'objet (« Armour: 458 », filtre `equipment_filters` à
   80 %). Vaut aussi pour la cote automatique d'un rare ou d'un magique.
+- Tablettes (19/12/2026, retour de Max : « la cote ne prend pas en compte les tablettes ») : les
+  bases de la 1.0 (« Overseer Tablet », « Ritual Tablet »…, plus « Precursor » dans le nom) sont
+  retrouvées dans le nom d'une tablette magique, la catégorie du site est `map.tablet`, et les mods
+  de tablettes (domaine `tablet` de RePoE) sont reliés à leurs stats de trade dans
+  `trade-stats.json` (`trade_stats.py --mods`). Les utilisations restantes sont exigées au moins
+  égales (stat `pseudo.pseudo_number_of_uses_remaining`, comme Exiled Exchange 2), dans un groupe à
+  part que l'élargissement garde. Une tablette magique s'élargit comme un rare (au moins un de ses
+  deux mods, puis toutes les tablettes). Le mode d'emploi (« Can be used in a personal Map
+  Device… ») n'est ni cherché ni signalé. Requêtes vérifiées le 19/12 depuis le navigateur du PC
+  (200 ; « Treasurer's Overseer Tablet of Shrines » : 0 annonce avec les deux mods, 191 avec au
+  moins un).
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.
