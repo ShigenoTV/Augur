@@ -46,6 +46,37 @@ pub fn fit_overlay(app: AppHandle, width: f64, height: f64) -> bool {
     overlay::fit(&app, width, height)
 }
 
+/// Ouvre ou ferme la calculatrice (bouton de l'overlay).
+#[tauri::command]
+pub fn toggle_calculator(app: AppHandle) {
+    crate::calculator::toggle(&app);
+}
+
+#[tauri::command]
+pub fn hide_calculator(app: AppHandle) {
+    crate::calculator::hide(&app);
+}
+
+#[tauri::command]
+pub fn fit_calculator(app: AppHandle, width: f64, height: f64) {
+    crate::calculator::fit(&app, width, height);
+}
+
+/// Saisie au clavier dans la calculatrice (`true`) ou focus rendu au jeu (`false`).
+#[tauri::command]
+pub fn set_calculator_keyboard(app: AppHandle, on: bool) -> bool {
+    crate::calculator::set_keyboard(&app, on)
+}
+
+/// Cours des devises de la ligue des Réglages, pour la calculatrice.
+#[tauri::command]
+pub async fn get_calculator_rates(
+    app: AppHandle,
+    refresh: Option<bool>,
+) -> Result<crate::calculator::CalculatorRates, AppError> {
+    crate::calculator::rates(&app, refresh.unwrap_or(false)).await
+}
+
 /// Version compacte et taille de l'overlay (Réglages).
 #[tauri::command]
 pub fn set_overlay_display(
@@ -358,12 +389,16 @@ pub fn set_shortcuts(
         close_overlay: shortcuts.close_overlay.trim().to_string(),
         upgrade_search: shortcuts.upgrade_search.trim().to_string(),
         price_check: shortcuts.price_check.trim().to_string(),
+        calculator: shortcuts.calculator.trim().to_string(),
         version: crate::settings::SHORTCUTS_VERSION,
     };
     crate::shortcuts::validate(&shortcuts)
         .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
     // Une touche déjà prise par une commande de chat est refusée.
     crate::chat_commands::validate(&store.get().chat_commands, &shortcuts)
+        .and_then(|()| {
+            crate::chat_commands::validate_calculator(&store.get().chat_commands, &shortcuts)
+        })
         .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
     let visible = app.state::<overlay::OverlayCtl>().is_visible();
     if visible {
@@ -398,6 +433,7 @@ pub fn set_chat_commands(
         })
         .collect();
     crate::chat_commands::validate(&commands, &store.get().shortcuts)
+        .and_then(|()| crate::chat_commands::validate_calculator(&commands, &store.get().shortcuts))
         .map_err(|m| app_error(crate::contracts::ErrorCode::Internal, m))?;
     let settings = store
         .update(&app, |s| s.chat_commands = commands)

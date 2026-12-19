@@ -281,6 +281,8 @@ pub struct OverlaySettings {
     /// Bandeau Atlas Ledger en haut de l'écran pendant une session (activé
     /// par défaut : il n'apparaît que si le joueur lance une session).
     pub ledger_banner: bool,
+    /// Dernière place de la calculatrice (coin haut gauche, pixels physiques).
+    pub calculator_position: Option<(i32, i32)>,
 }
 
 impl Default for OverlaySettings {
@@ -291,6 +293,7 @@ impl Default for OverlaySettings {
             pinned: false,
             pinned_position: None,
             ledger_banner: true,
+            calculator_position: None,
         }
     }
 }
@@ -358,6 +361,8 @@ pub struct ShortcutSettings {
     pub upgrade_search: String,
     /// Cote trade de l'unique ou du rare affiché.
     pub price_check: String,
+    /// Ouvre ou ferme la calculatrice (vide : aucun raccourci).
+    pub calculator: String,
     /// Version des raccourcis par défaut du fichier : 0 = d'avant le 18/12/2026, où la
     /// cote était sur Alt+D (passée sur Ctrl+D à la demande de Max, voir `migrer`).
     #[serde(default)]
@@ -384,6 +389,7 @@ impl Default for ShortcutSettings {
             close_overlay: "Escape".into(),
             upgrade_search: "Alt+U".into(),
             price_check: "Ctrl+D".into(),
+            calculator: "Alt+C".into(),
             version: SHORTCUTS_VERSION,
         }
     }
@@ -548,6 +554,16 @@ mod tests {
         assert!(s.beta_channel);
         assert_eq!(s.league(), DEFAULT_LEAGUE);
         assert_eq!(s.shortcuts, ShortcutSettings::default());
+    }
+
+    #[test]
+    fn ancien_fichier_sans_calculatrice() {
+        let s: Settings = serde_json::from_str(
+            r#"{"shortcuts":{"closeOverlay":"Escape","upgradeSearch":"Alt+U","priceCheck":"Ctrl+D","version":1},"overlay":{"pinned":true}}"#,
+        )
+        .unwrap();
+        assert_eq!(s.shortcuts.calculator, "Alt+C");
+        assert_eq!(s.overlay.calculator_position, None);
     }
 
     #[test]

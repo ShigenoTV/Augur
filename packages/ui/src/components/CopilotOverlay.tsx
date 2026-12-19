@@ -121,7 +121,7 @@ export function CopilotOverlay({
   const footer = (
     <footer
       className={cx(
-        "flex items-center justify-between gap-2 border-t border-ink-700 pt-2 text-2xs text-text-subtle",
+        "flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-ink-700 pt-2 text-2xs text-text-subtle",
         compact ? "mt-2" : "mt-3",
       )}
     >

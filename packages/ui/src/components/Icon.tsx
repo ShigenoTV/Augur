@@ -14,6 +14,7 @@ const paths = {
   pause: "M5.5 3.5v9M10.5 3.5v9",
   search: "M7 2.8a4.2 4.2 0 1 0 0 8.4a4.2 4.2 0 0 0 0-8.4zM10.1 10.1l3.4 3.4",
   pin: "M5.5 2.5h5M6.8 2.5v3.8L4.5 9h7L9.2 6.3V2.5M8 9v4.5",
+  calc: "M4.5 2h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5.5 4.5h5M5.8 7.5h.4M7.8 7.5h.4M9.8 7.5h.4M5.8 9.8h.4M7.8 9.8h.4M9.8 9.8h.4M5.8 12h.4M7.8 12h2.4",
 } as const;
 
 export type IconName = keyof typeof paths;

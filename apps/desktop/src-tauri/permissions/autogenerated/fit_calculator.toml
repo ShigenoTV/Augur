@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fit-calculator"
+description = "Enables the fit_calculator command without any pre-configured scope."
+commands.allow = ["fit_calculator"]
+
+[[permission]]
+identifier = "deny-fit-calculator"
+description = "Denies the fit_calculator command without any pre-configured scope."
+commands.deny = ["fit_calculator"]

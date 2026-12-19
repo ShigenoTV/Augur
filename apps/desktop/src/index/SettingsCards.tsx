@@ -299,6 +299,7 @@ const LIGNES: { id: Champ; action: string }[] = [
   { id: "closeOverlay", action: nt("Fermer l'overlay") },
   { id: "upgradeSearch", action: nt("Chercher un meilleur objet (recherche de trade pondérée)") },
   { id: "priceCheck", action: nt("Coter l'objet survolé, sans Ctrl+C (cote seule)") },
+  { id: "calculator", action: nt("Ouvrir ou fermer la calculatrice") },
 ];
 
 /** Raccourcis de l'overlay : Échap, Alt+U et Alt+D modifiables, Ctrl+C et Ctrl+Alt+C fixés par le jeu. */

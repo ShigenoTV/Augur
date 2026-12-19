@@ -309,11 +309,11 @@ pub(crate) mod native {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GA_ROOT, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetWindowLongPtrW, GetWindowRect,
-        GetWindowThreadProcessId, HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE,
-        SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-        SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WindowFromPoint,
+        GA_ROOT, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW,
+        GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST, IsWindowVisible, SW_HIDE,
+        SW_SHOWNOACTIVATE, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WindowFromPoint,
     };
 
     /// Coordonnée hors de tout écran (convention Windows des fenêtres réduites).
@@ -336,6 +336,40 @@ pub(crate) mod native {
                 GWL_EXSTYLE,
                 style | WS_EX_NOACTIVATE.0 as isize | WS_EX_TOOLWINDOW.0 as isize,
             );
+        }
+    }
+
+    /// Saisie au clavier (calculatrice) : la fenêtre redevient activable et prend le focus,
+    /// à la demande du joueur (clic sur l'affichage). Renvoie la fenêtre qui avait le focus
+    /// (le jeu), à lui rendre ensuite par [`give_focus_back`].
+    pub fn take_focus(win: &WebviewWindow) -> Option<isize> {
+        let hwnd = hwnd(win)?;
+        // SAFETY : hwnd désigne notre propre fenêtre ; lecture de la fenêtre au premier plan.
+        unsafe {
+            let before = GetForegroundWindow();
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style & !(WS_EX_NOACTIVATE.0 as isize));
+            // Permis : Augur vient de recevoir le clic du joueur (dernière entrée).
+            let _ = SetForegroundWindow(hwnd);
+            let _ = win.set_focus();
+            (!before.is_invalid() && before != hwnd).then_some(before.0 as isize)
+        }
+    }
+
+    /// Fin de la saisie au clavier : la fenêtre ne prend plus le focus, et le rend à
+    /// `before` si elle l'a encore (si le joueur a cliqué dans le jeu, rien à faire).
+    pub fn give_focus_back(win: &WebviewWindow, before: Option<isize>) {
+        let Some(hwnd) = hwnd(win) else { return };
+        // SAFETY : hwnd désigne notre propre fenêtre ; `before` est une fenêtre relevée par
+        // GetForegroundWindow (si elle n'existe plus, SetForegroundWindow échoue sans effet).
+        unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE.0 as isize);
+            if let Some(b) = before
+                && GetForegroundWindow() == hwnd
+            {
+                let _ = SetForegroundWindow(HWND(b as *mut core::ffi::c_void));
+            }
         }
     }
 
@@ -576,4 +610,11 @@ pub(crate) mod native {
     pub fn hide_quiet(win: &WebviewWindow) {
         let _ = win.hide();
     }
+
+    pub fn take_focus(win: &WebviewWindow) -> Option<isize> {
+        let _ = win.set_focus();
+        None
+    }
+
+    pub fn give_focus_back(_win: &WebviewWindow, _before: Option<isize>) {}
 }

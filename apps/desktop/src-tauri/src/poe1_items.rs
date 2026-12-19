@@ -35,6 +35,13 @@ impl Poe1Ninja {
             .map(|(_, v)| v.clone())
     }
 
+    /// Oublie une page : la prochaine demande la retélécharge (bouton « actualiser » de la
+    /// calculatrice).
+    pub(crate) fn oublier(&self, ligue: &str, page: ninja::Page) {
+        let mut pages = self.pages.lock().unwrap_or_else(|e| e.into_inner());
+        pages.remove(&(ligue.to_string(), page));
+    }
+
     fn garder(&self, ligue: &str, page: ninja::Page, doc: Value) {
         let mut pages = self.pages.lock().unwrap_or_else(|e| e.into_inner());
         pages.retain(|_, (at, _)| at.elapsed() < DUREE_CACHE);

@@ -14,6 +14,7 @@ use tauri::{AppHandle, Manager, WindowEvent};
 #[cfg(test)]
 mod acl_tests;
 mod bug_report;
+mod calculator;
 mod character;
 mod chat_commands;
 mod client_log;
@@ -100,6 +101,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(overlay::OverlayCtl::default())
+        .manage(calculator::CalculatorCtl::default())
         .manage(shortcuts::PriceKey::default())
         .manage(chat_commands::ChatKeys::default())
         .manage(quick_price::PendingPriceCheck::default())
@@ -121,6 +123,11 @@ pub fn run() {
             commands::fit_overlay,
             commands::set_overlay_display,
             commands::set_overlay_pinned,
+            commands::toggle_calculator,
+            commands::hide_calculator,
+            commands::fit_calculator,
+            commands::set_calculator_keyboard,
+            commands::get_calculator_rates,
             commands::set_ledger_banner,
             commands::get_language,
             commands::set_language,
@@ -241,6 +248,7 @@ pub fn run() {
             });
             overlay::prepare(handle)?;
             ledger_banner::prepare(handle)?;
+            calculator::prepare(handle)?;
             tray::create(handle)?;
             clipboard::spawn_watcher(handle.clone());
             shortcuts::spawn_price_key_guard(handle.clone());

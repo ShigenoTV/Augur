@@ -20,6 +20,7 @@
 
 pub mod augments;
 pub mod calc;
+pub mod calculatrice;
 pub mod cible;
 pub mod comparaison;
 pub mod cote;
