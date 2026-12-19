@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use poe2_core::echange;
@@ -104,19 +104,40 @@ pub(crate) fn user_agent(version: &str, usage: &str) -> String {
 }
 
 pub(crate) fn client(version: &str) -> Result<reqwest::Client, AppError> {
-    // reqwest est compilé sans fournisseur de chiffrement (« rustls-no-provider », imposé par
-    // tauri-plugin-updater) : on installe ring, comme le fait le plugin.
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    partage(&CLIENT, || {
+        installer_chiffrement();
+        reqwest::Client::builder()
+            .user_agent(user_agent(
+                version,
+                "outil personnel ; actualisation manuelle, 5 min au moins",
+            ))
+            .timeout(Duration::from_secs(20))
+            .build()
+            .map_err(|e| network(format!("Client HTTP indisponible ({e}).")))
+    })
+}
+
+/// reqwest est compilé sans fournisseur de chiffrement (« rustls-no-provider », imposé par
+/// tauri-plugin-updater) : on installe ring, comme le fait le plugin.
+pub(crate) fn installer_chiffrement() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
-    reqwest::Client::builder()
-        .user_agent(user_agent(
-            version,
-            "outil personnel ; actualisation manuelle, 5 min au moins",
-        ))
-        .timeout(Duration::from_secs(20))
-        .build()
-        .map_err(|e| network(format!("Client HTTP indisponible ({e}).")))
+}
+
+/// Client HTTP construit une fois pour toute la durée de l'appli (la version ne change pas
+/// en cours de route) : ses connexions restent ouvertes entre deux requêtes, ce qui évite
+/// de refaire la connexion chiffrée (TLS) à chaque cote. Ne change pas le nombre de requêtes.
+pub(crate) fn partage(
+    cell: &'static OnceLock<reqwest::Client>,
+    construire: impl FnOnce() -> Result<reqwest::Client, AppError>,
+) -> Result<reqwest::Client, AppError> {
+    if let Some(c) = cell.get() {
+        return Ok(c.clone());
+    }
+    let c = construire()?;
+    Ok(cell.get_or_init(|| c).clone())
 }
 
 /// Liste des ligues de poe.ninja d'un jeu (une requête, à l'ouverture de Réglages).
