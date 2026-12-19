@@ -54,13 +54,21 @@ function Calculatrice() {
   const etat = useRef({ calcul, historique });
   etat.current = { calcul, historique };
 
-  const charger = () => {
-    if (!isTauri()) return;
+  // Heure du dernier relevé des cours, et relevé en cours (bouton « actualiser »).
+  const [releve, setReleve] = useState<Date | null>(isTauri() ? null : new Date());
+  const [enCours, setEnCours] = useState(false);
+  const charger = (actualiser = false) => {
+    if (!isTauri()) return setReleve(new Date());
     setCoursErreur(null);
+    setEnCours(true);
     void commands
-      .getCalculatorRates()
-      .then(setCours)
-      .catch((e: unknown) => setCoursErreur(isAppError(e) ? e.message : String(e)));
+      .getCalculatorRates(actualiser)
+      .then((c) => {
+        setCours(c);
+        setReleve(new Date());
+      })
+      .catch((e: unknown) => setCoursErreur(isAppError(e) ? e.message : String(e)))
+      .finally(() => setEnCours(false));
   };
 
   // À chaque ouverture : cours et raccourci relus, saisie au clavier coupée.
@@ -278,7 +286,7 @@ function Calculatrice() {
         {coursErreur ? (
           <p className="text-2xs text-signal-warn">
             {t(coursErreur)}{" "}
-            <button type="button" onClick={charger} className="underline hover:text-text-primary">
+            <button type="button" onClick={() => charger(true)} className="underline hover:text-text-primary">
               {t("réessayer")}
             </button>
           </p>
@@ -305,10 +313,26 @@ function Calculatrice() {
               })}
             </div>
             <div className="mt-1 flex items-center gap-2 text-2xs text-text-subtle">
-              <span className="flex-1 truncate">{cours.league}</span>
-              <button type="button" onClick={() => setToutes((v) => !v)} className="flex items-center gap-1 hover:text-text-muted">
+              <span className="min-w-0 flex-1 truncate">{cours.league}</span>
+              <button
+                type="button"
+                disabled={enCours}
+                onClick={() => charger(true)}
+                className="flex items-center gap-1 hover:text-text-muted disabled:opacity-60"
+                title={t("Actualiser les cours des devises")}
+              >
+                <span className={cx("inline-block", enCours && "animate-spin")} aria-hidden>
+                  ↻
+                </span>
+                {enCours
+                  ? t("actualisation…")
+                  : releve
+                    ? releve.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })
+                    : t("actualiser")}
+              </button>
+              <button type="button" onClick={() => setToutes((v) => !v)} className="flex shrink-0 items-center gap-1 hover:text-text-muted">
                 <Icon name={toutes ? "up" : "down"} size={9} />
-                {toutes ? t("moins de devises") : t("toutes les devises")}
+                {toutes ? t("moins") : t("toutes")}
               </button>
             </div>
           </>

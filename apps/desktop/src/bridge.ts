@@ -1213,7 +1213,7 @@ export const commands = {
   hideCalculator: () => invoke<void>("hide_calculator"),
   fitCalculator: (width: number, height: number) => invoke<void>("fit_calculator", { width, height }),
   setCalculatorKeyboard: (on: boolean) => invoke<boolean>("set_calculator_keyboard", { on }),
-  getCalculatorRates: () => invoke<CalculatorRates>("get_calculator_rates"),
+  getCalculatorRates: (refresh = false) => invoke<CalculatorRates>("get_calculator_rates", { refresh }),
   estimatePrice: (item: ParsedItem) =>
     invoke<PriceEstimate>("estimate_price", { item }),
   /** Cote trade (équipement de toute rareté), une fois par appui sur le raccourci du joueur. */

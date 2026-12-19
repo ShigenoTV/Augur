@@ -1194,8 +1194,6 @@ export const EN: Record<string, string> = {
   "réessayer": "retry",
   "Chargement des cours…": "Loading rates…",
   "Ajoute au calcul le cours de 1 {nom} en {unite}": "Adds the rate of 1 {nom} in {unite} to the calculation",
-  "moins de devises": "fewer currencies",
-  "toutes les devises": "all currencies",
   "Division par zéro": "Division by zero",
   "Calcul incomplet": "Incomplete calculation",
   "Parenthèse en trop": "Extra parenthesis",
@@ -1203,4 +1201,9 @@ export const EN: Record<string, string> = {
   "Nombre illisible": "Unreadable number",
   "Caractère non permis": "Character not allowed",
   "Résultat trop grand": "Result too large",
+  "Actualiser les cours des devises": "Refresh currency rates",
+  "actualisation…": "refreshing…",
+  "actualiser": "refresh",
+  "moins": "fewer",
+  "toutes": "all",
 };

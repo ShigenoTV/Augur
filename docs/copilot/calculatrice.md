@@ -35,6 +35,9 @@ parenthèses) dans **un overlay à elle**, pour faire ses calculs devant le marc
 - PoE 2 : échange de devises officiel de GGG, poe.ninja en secours (même page que la cote trade,
   avec la règle des écarts à plus de ×2). Valeurs en Exalted, affichables en Divine ou en Chaos.
 - PoE 1 : page des devises de poe.ninja, en Chaos ou en Divine.
-- Huit devises courantes affichées, les autres sous « toutes les devises ». Un clic insère la
+- Huit devises courantes affichées, les autres sous « toutes ».
+- Bouton « actualiser » (↻, avec l'heure du dernier relevé) : la page poe.ninja gardée 30 min en
+  mémoire est retéléchargée ; l'échange officiel est publié heure par heure, Augur prend la
+  dernière heure publiée. Les cours sont aussi relus à chaque ouverture. Un clic insère la
   valeur de 1 devise dans l'unité choisie : après un nombre, elle est multipliée (« 3 » puis
   Divine donne « 3×512 »). Aucune source n'est affichée dans l'appli.

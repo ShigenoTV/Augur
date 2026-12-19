@@ -42,6 +42,13 @@ impl Poe2Ninja {
             .map(|(_, date, v)| (date.clone(), v.clone()))
     }
 
+    /// Oublie la page d'une catégorie : la prochaine demande la retélécharge (bouton
+    /// « actualiser » de la calculatrice).
+    pub fn oublier(&self, ligue: &str, categorie: &'static str) {
+        let mut pages = self.pages.lock().unwrap_or_else(|e| e.into_inner());
+        pages.remove(&(ligue.to_string(), categorie));
+    }
+
     /// Page d'échange d'une catégorie, avec la date de son relevé (RFC 3339).
     async fn page(
         &self,

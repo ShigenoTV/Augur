@@ -259,21 +259,30 @@ pub struct CalculatorRates {
 }
 
 /// PoE 2 : échange de devises officiel (poe.ninja en secours) ; PoE 1 : poe.ninja.
-pub async fn rates(app: &AppHandle) -> Result<CalculatorRates, AppError> {
+/// `refresh` (bouton « actualiser ») : la page poe.ninja gardée en mémoire est retéléchargée ;
+/// l'échange officiel prend de lui-même la dernière heure publiée.
+pub async fn rates(app: &AppHandle, refresh: bool) -> Result<CalculatorRates, AppError> {
     let settings = app.state::<SettingsStore>().get();
     let game = settings.game;
     let league = settings.league_for(game).to_string();
+    let devises = poe2_core::poe1::ninja::Page::Echange("Currency");
+    if refresh {
+        match game {
+            Game::Poe2 => app
+                .state::<crate::poe2_price::Poe2Ninja>()
+                .oublier(&league, "Currency"),
+            Game::Poe1 => app
+                .state::<crate::poe1_items::Poe1Ninja>()
+                .oublier(&league, devises),
+        }
+    }
     let (page, base) = match game {
         Game::Poe2 => (crate::poe2_price::page_devises(app).await?, "exalted"),
         Game::Poe1 => {
             let client = crate::forge_prices::client(&app.package_info().version.to_string())?;
             let page = app
                 .state::<crate::poe1_items::Poe1Ninja>()
-                .page(
-                    &client,
-                    &league,
-                    poe2_core::poe1::ninja::Page::Echange("Currency"),
-                )
+                .page(&client, &league, devises)
                 .await?;
             (page, "chaos")
         }

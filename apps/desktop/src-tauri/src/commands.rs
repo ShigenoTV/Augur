@@ -72,8 +72,9 @@ pub fn set_calculator_keyboard(app: AppHandle, on: bool) -> bool {
 #[tauri::command]
 pub async fn get_calculator_rates(
     app: AppHandle,
+    refresh: Option<bool>,
 ) -> Result<crate::calculator::CalculatorRates, AppError> {
-    crate::calculator::rates(&app).await
+    crate::calculator::rates(&app, refresh.unwrap_or(false)).await
 }
 
 /// Version compacte et taille de l'overlay (Réglages).
