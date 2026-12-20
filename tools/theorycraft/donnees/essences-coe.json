@@ -1,5 +1,5 @@
 {
- "date_releve": "2026-12-16",
+ "date_releve": "2026-12-20",
  "essences": [
   {
    "cibles": {
@@ -50,6 +50,9 @@
      "AlloySpellLevelManaHybrid1"
     ],
     "Talisman": [
+     "AlloyAccuracyCritChanceHybrid1"
+    ],
+    "TrapTool": [
      "AlloyAccuracyCritChanceHybrid1"
     ],
     "Two Hand Axe": [
@@ -183,6 +186,9 @@
      "LocalIncreasedAccuracy5"
     ],
     "Talisman": [
+     "LocalIncreasedAccuracy5"
+    ],
+    "TrapTool": [
      "LocalIncreasedAccuracy5"
     ],
     "Two Hand Axe": [
@@ -732,6 +738,9 @@
     "Talisman": [
      "LocalIncreasedCriticalStrikeChance3"
     ],
+    "TrapTool": [
+     "LocalIncreasedCriticalStrikeChance3"
+    ],
     "Two Hand Axe": [
      "LocalIncreasedCriticalStrikeChance3"
     ],
@@ -1279,6 +1288,10 @@
      "LocalIncreasedAccuracy7",
      "IncreasedAccuracy7"
     ],
+    "TrapTool": [
+     "LocalIncreasedAccuracy7",
+     "IncreasedAccuracy7"
+    ],
     "Two Hand Axe": [
      "LocalIncreasedAccuracy7",
      "IncreasedAccuracy7"
@@ -1754,6 +1767,9 @@
     "Talisman": [
      "LocalIncreasedCriticalStrikeChance4"
     ],
+    "TrapTool": [
+     "LocalIncreasedCriticalStrikeChance4"
+    ],
     "Two Hand Axe": [
      "LocalIncreasedCriticalStrikeChance4"
     ],
@@ -2128,6 +2144,9 @@
      "LocalIncreasedAccuracy3"
     ],
     "Talisman": [
+     "LocalIncreasedAccuracy3"
+    ],
+    "TrapTool": [
      "LocalIncreasedAccuracy3"
     ],
     "Two Hand Axe": [
@@ -2599,6 +2618,9 @@
      "SpellCriticalStrikeChanceTwoHand2"
     ],
     "Talisman": [
+     "LocalIncreasedCriticalStrikeChance2"
+    ],
+    "TrapTool": [
      "LocalIncreasedCriticalStrikeChance2"
     ],
     "Two Hand Axe": [
@@ -3188,6 +3210,9 @@
     "Talisman": [
      "EssenceOnslaughtonKill1"
     ],
+    "TrapTool": [
+     "EssenceOnslaughtonKill1"
+    ],
     "Two Hand Axe": [
      "EssenceOnslaughtonKill1"
     ],
@@ -3390,6 +3415,9 @@
     "Talisman": [
      "AlloyAilmentMagnitude1"
     ],
+    "TrapTool": [
+     "AlloyAilmentMagnitude1"
+    ],
     "Two Hand Axe": [
      "AlloyAilmentMagnitude1"
     ],
@@ -3456,6 +3484,9 @@
     ],
     "Targe": [
      "AlloyRunicWardOnBlock1"
+    ],
+    "TrapTool": [
+     "AlloyMaximumRunicWardWeapon1"
     ],
     "Two Hand Axe": [
      "AlloyMaximumRunicWardWeapon1"
@@ -3560,6 +3591,9 @@
     ],
     "Targe": [
      "AlloyLocalWardIncreasePercent1"
+    ],
+    "TrapTool": [
+     "AlloyEffectOfSocketedAugments1"
     ],
     "Two Hand Axe": [
      "AlloyEffectOfSocketedAugments1"
@@ -3685,6 +3719,9 @@
     "Talisman": [
      "AlloyAttributeIncreasedLocalPhysicalDamageHybrid1"
     ],
+    "TrapTool": [
+     "AlloyAttributeIncreasedLocalPhysicalDamageHybrid1"
+    ],
     "Two Hand Axe": [
      "AlloyAttributeIncreasedLocalPhysicalDamageHybrid1"
     ],
@@ -3707,5 +3744,5 @@
   }
  ],
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",
- "version_donnees": "1.0.0.1"
+ "version_donnees": "1.0.0.5.2"
 }

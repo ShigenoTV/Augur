@@ -1,6 +1,6 @@
 {
  "communs_identiques": 6119,
- "date_releve": "2026-12-16",
+ "date_releve": "2026-12-20",
  "licence": "données tierces, voir LICENCE-poids-coe.md",
  "pages": {
   "Amulets": {
@@ -4028,5 +4028,5 @@
   }
  },
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",
- "version_donnees": "1.0.0.1"
+ "version_donnees": "1.0.0.5.2"
 }
