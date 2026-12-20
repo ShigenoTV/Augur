@@ -303,6 +303,18 @@ pub struct GroupeAffixe {
     /// Natures que le joueur peut exiger pour ce mod sur cette base (fracturé, désacralisé, Essence) ;
     /// vide : aucun choix (mod de liche toujours désacralisé, mod « Conquerors » toujours fracturé).
     pub natures: Vec<Nature>,
+    /// Tous les groupes d'exclusion du mod (le sien, plus ceux d'un Alloy hybride) : deux voulus qui en
+    /// partagent un s'excluent, le panneau grise l'un quand l'autre est coché.
+    pub groupes: Vec<GroupId>,
+}
+
+/// Ajoute à `g` les groupes d'exclusion d'un palier de `a`, sans doublon.
+pub(crate) fn ajoute_groupes(g: &mut GroupeAffixe, a: &Affix) {
+    for x in a.groups() {
+        if !g.groupes.contains(&x) {
+            g.groupes.push(x);
+        }
+    }
 }
 
 /// Affixes d'une base à un niveau d'objet.
@@ -370,7 +382,9 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 conquerant: a.conqueror,
                 paliers: Vec::new(),
                 natures: Vec::new(),
+                groupes: Vec::new(),
             });
+        ajoute_groupes(g, a);
         if !a.desecrated && !a.conqueror {
             let mut ajoute = |n: Nature| {
                 if !g.natures.contains(&n) {
@@ -2452,10 +2466,35 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
         };
-        assert!(matches!(
-            planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)),
-            Err(ErreurAtelier::Objectif(_))
-        ));
+        match planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)) {
+            Err(ErreurAtelier::Objectif(m)) => {
+                assert!(
+                    m.contains("to all Attributes") && m.contains("to Dexterity"),
+                    "{m}"
+                )
+            }
+            r => panic!("objectif accepté : {:?}", r.map(|_| ())),
+        }
+        // le panneau le sait d'avance : le mod hybride porte les groupes de la Force, de la Dextérité
+        // et de l'Intelligence, dont il grise les mods
+        let groupes = |t: &str| {
+            a.affixes
+                .iter()
+                .find(|g| g.libelle.contains(t))
+                .unwrap()
+                .groupes
+                .clone()
+        };
+        let hybride = groupes("to all Attributes");
+        assert!(hybride.len() >= 3, "{hybride:?}");
+        for t in ["to Strength", "to Dexterity", "to Intelligence"] {
+            assert!(groupes(t).iter().any(|g| hybride.contains(g)), "{t}");
+        }
+        assert!(
+            !groupes("increased Physical Damage")
+                .iter()
+                .any(|g| hybride.contains(g))
+        );
     }
 
     #[test]

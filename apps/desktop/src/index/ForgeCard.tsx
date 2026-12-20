@@ -42,6 +42,8 @@ import {
   lirePrix,
   nomClasse,
   peutAjouter,
+  exclusPar,
+  conflitsVoulus,
   texteFlux,
   versExalts,
 } from "./forge";
@@ -119,13 +121,24 @@ export function AffixColumn({
       <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
         {liste.map((a) => {
           const w = voulus.find((v) => cleAffixe(v) === cleAffixe(a));
-          const libre = Boolean(w) || peutAjouter(affixes, voulus, a, parCote);
+          // Voulu coché qui partage un groupe d'exclusion : non coché, l'affixe est grisé ; déjà coché
+          // (plan repris, autre base), le conflit est signalé sur la ligne.
+          const exclu = exclusPar(affixes, voulus, a);
+          const libre =
+            Boolean(w) || (!exclu && peutAjouter(affixes, voulus, a, parCote));
+          const raison = exclu
+            ? t(
+                "Incompatible avec « {mod} », déjà coché : même groupe d'exclusion, un objet ne peut pas porter les deux.",
+                { mod: libelleCourt(exclu.libelle) },
+              )
+            : undefined;
           const natureVisible =
             Boolean(w && onNature) && (a.natures?.length ?? 0) > 0;
           return (
             <li
               key={cleAffixe(a)}
-              className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-chip px-1.5 py-0.5 text-xs ${w ? "bg-ink-800" : ""}`}
+              className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-chip px-1.5 py-0.5 text-xs ${w ? (exclu ? "bg-ink-800 ring-1 ring-signal-loss/70" : "bg-ink-800") : ""} ${!w && exclu ? "opacity-45" : ""}`}
+              title={raison}
             >
               <input
                 type="checkbox"
@@ -134,11 +147,17 @@ export function AffixColumn({
                 onChange={() => onToggle(a)}
                 className="accent-[var(--color-accent)]"
                 aria-label={a.libelle}
+                title={raison}
               />
               <span
-                className={`min-w-0 flex-1 truncate ${w ? "text-text-primary" : "text-text-muted"}`}
-                title={a.libelle}
+                className={`min-w-0 flex-1 truncate ${w ? "text-text-primary" : exclu ? "text-text-subtle line-through decoration-text-subtle/60" : "text-text-muted"}`}
+                title={raison ?? a.libelle}
               >
+                {w && exclu && (
+                  <span className="mr-1 text-signal-loss" aria-hidden>
+                    ⚠
+                  </span>
+                )}
                 {libelleCourt(a.libelle)}
               </span>
               {w ? (
@@ -215,6 +234,39 @@ export function AffixColumn({
         })}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Voulus cochés qui s'excluent (même groupe d'exclusion), repris d'un plan enregistré, d'un objet de
+ * départ ou d'une autre base : signalés avant le calcul, qui les refuserait.
+ */
+export function ConflitsVoulus({
+  affixes,
+  voulus,
+}: {
+  affixes: ForgeAffix[];
+  voulus: ForgeWanted[];
+}) {
+  const paires = conflitsVoulus(affixes, voulus);
+  if (paires.length === 0) return null;
+  return (
+    <StatePanel
+      icon="alert"
+      title={t("Affixes voulus incompatibles")}
+      variant="warn"
+    >
+      <ul className="space-y-0.5">
+        {paires.map(([a, b]) => (
+          <li key={`${cleAffixe(a)}-${cleAffixe(b)}`}>
+            {t(
+              "« {a} » et « {b} » s'excluent (même groupe d'exclusion) : décoche l'un des deux.",
+              { a: libelleCourt(a.libelle), b: libelleCourt(b.libelle) },
+            )}
+          </li>
+        ))}
+      </ul>
+    </StatePanel>
   );
 }
 
@@ -1477,10 +1529,15 @@ export function ForgeCard({
                   ))}
                 </div>
               </details>
+              <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  disabled={busy || voulus.length === 0}
+                  disabled={
+                    busy ||
+                    voulus.length === 0 ||
+                    conflitsVoulus(affixes.affixes, voulus).length > 0
+                  }
                   onClick={() => void calculer()}
                   className={btnPrimary}
                 >

@@ -85,6 +85,52 @@ export function peutAjouter(
   return memeCote < parCote;
 }
 
+/** Groupes d'exclusion d'un affixe (le sien, plus ceux d'un Alloy hybride). */
+const groupesDe = (a: ForgeAffix): number[] => a.groupes ?? [a.group];
+
+/** Les deux affixes partagent-ils un groupe d'exclusion (un objet ne peut pas porter les deux) ? */
+export function sExcluent(a: ForgeAffix, b: ForgeAffix): boolean {
+  if (cleAffixe(a) === cleAffixe(b)) return false;
+  const g = groupesDe(b);
+  return groupesDe(a).some((x) => g.includes(x));
+}
+
+/**
+ * Voulu déjà coché qui exclut l'affixe `a` (même groupe d'exclusion), ou `undefined` : le panneau grise
+ * alors `a` plutôt que de laisser le calcul refuser l'objectif.
+ */
+export function exclusPar(
+  affixes: ForgeAffix[],
+  voulus: ForgeWanted[],
+  a: ForgeAffix,
+): ForgeAffix | undefined {
+  for (const w of voulus) {
+    const x = affixes.find((y) => cleAffixe(y) === cleAffixe(w));
+    if (x && sExcluent(a, x)) return x;
+  }
+  return undefined;
+}
+
+/**
+ * Paires de voulus qui s'excluent (objectif repris d'un plan enregistré, d'un objet de départ ou d'une
+ * autre base) : à signaler avant le calcul.
+ */
+export function conflitsVoulus(
+  affixes: ForgeAffix[],
+  voulus: ForgeWanted[],
+): [ForgeAffix, ForgeAffix][] {
+  const choisis = voulus
+    .map((w) => affixes.find((y) => cleAffixe(y) === cleAffixe(w)))
+    .filter((x): x is ForgeAffix => Boolean(x));
+  const paires: [ForgeAffix, ForgeAffix][] = [];
+  choisis.forEach((a, i) =>
+    choisis.slice(i + 1).forEach((b) => {
+      if (sExcluent(a, b)) paires.push([a, b]);
+    }),
+  );
+  return paires;
+}
+
 /** Libellé d'une nature de mod voulu. */
 export const NATURE_LABEL: Record<ForgeNature, string> = {
   fracture: nt("fracturé"),

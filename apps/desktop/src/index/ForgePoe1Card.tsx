@@ -23,13 +23,14 @@ import {
   useCoutPoe1,
   versChaos,
 } from "./devisePoe1";
-import { AffixColumn, StartItemPicker } from "./ForgeCard";
+import { AffixColumn, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
 import {
   agePrixAnciens,
   avecNature,
   chanceQuantiles,
   cleAffixe,
+  conflitsVoulus,
   etapes,
   formatCount,
   libelleCourt,
@@ -1182,10 +1183,15 @@ export function ForgePoe1Card() {
               parCote={base?.maxParCote}
             />
           </div>
+          <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />
           <div className="flex items-center gap-3">
             <button
               type="button"
-              disabled={busy || voulus.length === 0}
+              disabled={
+                busy ||
+                voulus.length === 0 ||
+                conflitsVoulus(affixes.affixes, voulus).length > 0
+              }
               onClick={() => void calculer()}
               className={btnPrimary}
             >

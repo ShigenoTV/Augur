@@ -21,6 +21,9 @@ import {
   libelleCourt,
   lirePrix,
   peutAjouter,
+  exclusPar,
+  conflitsVoulus,
+  sExcluent,
   texteFlux,
 } from "./forge";
 
@@ -32,6 +35,41 @@ const affixe = (group: number, slot: "prefix" | "suffix"): ForgeAffix => ({
   part: 0.1,
   essence: false,
   paliers: [],
+});
+
+describe("Forge : groupes d'exclusion", () => {
+  const vitesse = { ...affixe(10, "suffix"), libelle: "#% increased Attack Speed" };
+  const hybride = {
+    ...affixe(20, "suffix"),
+    libelle: "#% increased Attack Speed Companions have #% increased Attack Speed",
+    groupes: [20, 10],
+  };
+  const autreFamille = { ...affixe(10, "suffix"), family: 1 };
+  const dex = affixe(30, "suffix");
+  const tous = [vitesse, hybride, autreFamille, dex];
+  const voulu = (a: ForgeAffix) => ({ group: a.group, family: a.family, maxTier: 99 });
+
+  it("deux mods qui partagent un groupe s'excluent (famille ou Alloy hybride)", () => {
+    expect(sExcluent(vitesse, hybride)).toBe(true);
+    expect(sExcluent(vitesse, autreFamille)).toBe(true);
+    expect(sExcluent(hybride, dex)).toBe(false);
+    expect(sExcluent(vitesse, vitesse)).toBe(false);
+  });
+
+  it("grise un mod exclu par un voulu coché, pas les autres", () => {
+    const v = [voulu(vitesse)];
+    expect(exclusPar(tous, v, hybride)).toBe(vitesse);
+    expect(exclusPar(tous, v, autreFamille)).toBe(vitesse);
+    expect(exclusPar(tous, v, dex)).toBeUndefined();
+    expect(exclusPar(tous, v, vitesse)).toBeUndefined();
+  });
+
+  it("liste les voulus déjà cochés qui s'excluent", () => {
+    expect(conflitsVoulus(tous, [voulu(vitesse), voulu(dex)])).toEqual([]);
+    expect(
+      conflitsVoulus(tous, [voulu(vitesse), voulu(dex), voulu(hybride)]),
+    ).toEqual([[vitesse, hybride]]);
+  });
 });
 
 describe("Forge", () => {

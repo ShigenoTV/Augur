@@ -92,6 +92,7 @@ impl Goal {
         // Intelligence). Tout mod qui touche la zone sans être accepté la bloque.
         let mut by_group = HashMap::new();
         let mut slots = Vec::new();
+        let mut textes: Vec<String> = Vec::new();
         for (k, w) in wanted.iter().enumerate() {
             let a = pool
                 .affixes
@@ -99,13 +100,15 @@ impl Goal {
                 .find(|a| a.group == w.group && a.family_id == w.family)
                 .ok_or_else(|| format!("groupe {} absent du pool de cette base", w.group))?;
             for g in a.groups() {
-                if by_group.insert(g, k).is_some() {
-                    return Err(
-                        "deux affixes voulus s'excluent (même groupe d'exclusion) : objectif impossible"
-                            .into(),
-                    );
+                if let Some(j) = by_group.insert(g, k).filter(|&j| j != k) {
+                    return Err(format!(
+                        "« {} » et « {} » s'excluent (même groupe d'exclusion, un objet ne porte pas les deux) : décoche l'un des deux",
+                        textes[j],
+                        a.text.replace('\n', " / ")
+                    ));
                 }
             }
+            textes.push(a.text.replace('\n', " / "));
             slots.push(a.slot);
         }
         for n in [Nature::Fracture, Nature::Desacralise, Nature::Essence] {
