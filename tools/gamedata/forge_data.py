@@ -22,6 +22,10 @@ Réunit dans un seul fichier compressé :
   (`tools/theorycraft/donnees/essences-coe.json`, Craft of Exile). Ces mods sont gardés même quand ils
   ne sont pas tirables (mods réservés aux Essences et aux Alloys).
 
+Ordre des sources de poids (décision de Max du 20/12/2026) : RePoE d'abord (ses poids PoE 2 valent
+0 ou 1 : un mod à 0 n'est jamais tirable, quel que soit le poids des autres sources), puis poe2db, puis
+Craft of Exile pour les mods que poe2db ne pèse pas.
+
 Seuls les champs lus par `poe2_core::forge::donnees` sont gardés. La sortie est déterministe
 (JSON canonique, gzip sans date) : deux exécutions sur les mêmes entrées donnent les mêmes octets.
 

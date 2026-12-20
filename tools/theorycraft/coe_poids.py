@@ -19,7 +19,7 @@ la source principale.
         --date 2026-11-08 --out tools/theorycraft/donnees/poids-coe.json
 
 Si un poids connu des deux sources diffère, le poids poe2db est gardé (décision de Max du
-20/12/2026 : poe2db est la référence des poids, Craft of Exile seulement en complément) ; les écarts
+20/12/2026 : RePoE d'abord, puis poe2db, puis Craft of Exile en complément) ; les écarts
 sont listés dans le fichier de sortie (`differents`) et dans le message final.
 
 Python 3.11+, bibliothèque standard seulement.
