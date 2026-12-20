@@ -99,7 +99,9 @@ pub fn affixes(
                 } else {
                     Vec::new()
                 },
+                groupes: Vec::new(),
             });
+        crate::forge::atelier::ajoute_groupes(g, a);
         g.part += f64::from(w);
         g.paliers.push(PalierAffixe {
             tier: a.tier,

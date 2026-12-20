@@ -617,6 +617,11 @@ export const EN: Record<string, string> = {
     "Lich mod: only added by an abyssal bone (Desecration). Weights not measured: approximate cost.",
   "Mod « Conquerors » : posé seulement par un Bloodvial (Bloodmark puis Reforge, mod fracturé). Poids non mesurés : coût approximatif.":
     "“Conquerors” mod: only added by a Bloodvial (Bloodmark then Reforge, fractured mod). Weights not measured: approximate cost.",
+  "Incompatible avec « {mod} », déjà coché : même groupe d'exclusion, un objet ne peut pas porter les deux.":
+    "Incompatible with “{mod}”, already ticked: same exclusion group, an item cannot carry both.",
+  "Affixes voulus incompatibles": "Incompatible wanted affixes",
+  "« {a} » et « {b} » s'excluent (même groupe d'exclusion) : décoche l'un des deux.":
+    "“{a}” and “{b}” exclude each other (same exclusion group): untick one of them.",
   "Chance d'être le prochain mod de ce côté":
     "Chance of being the next mod on this side",
   Os: "Bone",

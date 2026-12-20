@@ -656,6 +656,8 @@ export type ForgeAffix = {
   paliers: ForgeTier[];
   /** Natures que l'on peut exiger pour ce mod sur cette base (vide ou absent : aucun choix). */
   natures?: ForgeNature[];
+  /** Groupes d'exclusion du mod : deux voulus qui en partagent un s'excluent. */
+  groupes?: number[];
 };
 /** Nature exigée d'un mod voulu sur l'objet fini (absente : peu importe). */
 export type ForgeNature = "fracture" | "desacralise" | "essence";
