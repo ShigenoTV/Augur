@@ -581,6 +581,7 @@ fn actions_essences(
                 breach: false,
                 putrefaction: false,
                 bloodmark: false,
+                amelioration: false,
                 unit_cost: prix,
             };
             let vers_action = |c: Currency| Action {
@@ -1286,10 +1287,10 @@ mod tests {
         assert!(!b.iter().any(|b| ecartee(&b.nom)));
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
         // 35 + Vaal Orb et Omen of Corruption + 8 Omens de Désécration (Putrefaction comprise) et
-        // Omen of Light + 11 os (Altered Collarbone compris) + 14 matières de marquage et 4 Fluxes (1.0)
+        // Omen of Light + 11 os (Altered Collarbone compris) + 17 matières de marquage (Sanguar comprises) et 4 Fluxes (1.0)
         assert_eq!(
             catalogue().len(),
-            35 + 2 + 8 + 11 + 14 + 4 + d.essences.len()
+            35 + 2 + 8 + 11 + 17 + 4 + d.essences.len()
         );
         assert_eq!(d.flux.len(), 15);
         assert!(d.essences.len() > 90);
@@ -1727,6 +1728,20 @@ mod tests {
         );
         assert_eq!(ids("Jewel", 82), ["raw_bloodstone"]);
         assert!(ids("LifeFlask", 82).is_empty());
+        // Sanguar : objet de niveau 35 au plus
+        assert_eq!(
+            ids("Bow", 35),
+            [
+                "crimson_iron",
+                "sanguine_iron",
+                "sovereign_iron",
+                "sanguar_resin"
+            ]
+        );
+        assert_eq!(ids("Quiver", 30).last(), Some(&"sanguar_resin"));
+        assert_eq!(ids("Belt", 35).last(), Some(&"sanguar_thread"));
+        assert_eq!(ids("Ring", 35).last(), Some(&"sanguar_oil"));
+        assert!(!ids("Bow", 36).contains(&"sanguar_resin"));
     }
 
     /// Charme (Magique seulement) : un préfixe et un suffixe, par Transmutation, Augmentation, Annulment
@@ -1877,6 +1892,7 @@ mod tests {
                 breach: false,
                 putrefaction: false,
                 bloodmark: false,
+                amelioration: false,
                 unit_cost: 1.0,
             };
             let mut rng = rand::rngs::SmallRng::seed_from_u64(8);
@@ -2054,6 +2070,7 @@ mod tests {
                 breach: false,
                 putrefaction: false,
                 bloodmark: false,
+                amelioration: false,
                 unit_cost: 1.0,
             };
             let mut rng = rand::rngs::SmallRng::seed_from_u64(9);

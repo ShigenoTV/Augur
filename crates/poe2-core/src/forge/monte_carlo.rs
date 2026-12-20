@@ -176,6 +176,7 @@ pub(crate) mod tests {
             breach: false,
             putrefaction: false,
             bloodmark: false,
+            amelioration: false,
             unit_cost: 1.0,
         }
     }

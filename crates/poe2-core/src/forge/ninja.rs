@@ -57,7 +57,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 73] = [
+pub const SOURCES: [(&str, &str, &str); 76] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -212,6 +212,9 @@ pub const SOURCES: [(&str, &str, &str); 73] = [
         CATEGORIE_ECHANGE_SEUL,
         "bloodvial-of-sevira",
     ),
+    ("sanguar_resin", CATEGORIE_ECHANGE_SEUL, "sanguar-resin"),
+    ("sanguar_thread", CATEGORIE_ECHANGE_SEUL, "sanguar-thread"),
+    ("sanguar_oil", CATEGORIE_ECHANGE_SEUL, "sanguar-oil"),
 ];
 
 /// Relevé de prix poe.ninja, en Exalted Orbs.

@@ -1366,11 +1366,6 @@
     "explicit.stat_2250533757"
    ]
   },
-  "#% increased movement speed penalty while readied": {
-   "ids": [
-    "explicit.stat_227374493"
-   ]
-  },
   "#% increased movement speed while sprinting": {
    "ids": [
     "explicit.stat_3107707789"
@@ -1900,6 +1895,12 @@
   "#% reduced movement speed penalty from using skills while moving": {
    "ids": [
     "explicit.stat_2590797182"
+   ],
+   "negate": true
+  },
+  "#% reduced movement speed penalty while readied": {
+   "ids": [
+    "explicit.stat_227374493"
    ],
    "negate": true
   },

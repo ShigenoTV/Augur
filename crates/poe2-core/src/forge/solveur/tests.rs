@@ -64,6 +64,7 @@ fn cur(id: &str, kind: CurrencyKind, cost: f64) -> Action {
             breach: false,
             putrefaction: false,
             bloodmark: false,
+            amelioration: false,
             unit_cost: cost,
         }),
     }
@@ -1155,4 +1156,97 @@ fn le_moteur_marque_un_mod_non_voulu_et_le_fracture() {
             Outcome::NotApplicable
         );
     }
+}
+
+fn sanguar(id: &str, cote: Slot, cost: f64) -> Action {
+    let mut a = forgemark(id, cote, 0, cost);
+    if let ActionKind::Currency(c) = &mut a.kind {
+        c.amelioration = true;
+    }
+    a
+}
+
+#[test]
+fn le_moteur_passe_le_mod_marque_au_palier_suivant() {
+    use rand::SeedableRng;
+    let pool = pool(10);
+    assert_eq!(pool.palier_suivant(1), 0, "P_T2 → P_T1");
+    assert_eq!(pool.palier_suivant(0), 0, "déjà au meilleur palier");
+    let goal = Goal::new(
+        &pool,
+        &[WantedAffix {
+            group: 1,
+            family: 0,
+            max_tier: 1,
+        }],
+    )
+    .unwrap();
+    let ActionKind::Currency(c) = sanguar("sg:p", Slot::Prefix, 1.0).kind else {
+        unreachable!()
+    };
+    let mut rng = rand::rngs::SmallRng::seed_from_u64(3);
+    let mut item = ItemState::new(Rarity::Rare, 30);
+    // P_T2 (tier trop bas du voulu), un préfixe inutile, un suffixe inutile
+    for idx in [1u16, 4, 5] {
+        item.push(Mod {
+            idx,
+            ..Default::default()
+        });
+    }
+    assert_eq!(
+        pool.apply_pour(&mut item, &c, &mut rng, Some(&goal)),
+        Outcome::Applied
+    );
+    assert_eq!(item.len(), 3);
+    let f: Vec<_> = item.mods().iter().filter(|m| m.fractured).collect();
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].idx, 0, "le mod au tier trop bas devient P_T1 fracturé");
+    assert!(goal.is_met(&item));
+    // un seul Reforge par objet
+    assert_eq!(
+        pool.apply_pour(&mut item, &c, &mut rng, Some(&goal)),
+        Outcome::NotApplicable
+    );
+}
+
+#[test]
+fn sanguar_conforme_au_moteur_exact() {
+    // T2 trop bas : le palier suivant est T1, toujours accepté ; le solveur s'en sert et son coût espéré
+    // colle à celui du moteur exact.
+    let (m0, s0) = build(40, 1, vec![]);
+    let (m, s) = build(
+        40,
+        1,
+        vec![
+            sanguar("sg:p", Slot::Prefix, 0.2),
+            sanguar("sg:s", Slot::Suffix, 0.2),
+        ],
+    );
+    let root = start_id(&m, &s);
+    let v = s.value[root];
+    assert!(
+        v < s0.value[start_id(&m0, &s0)],
+        "la matière Sanguar doit faire baisser le coût"
+    );
+    let utilise = (0..m.actions.len())
+        .filter(|&ai| m.actions[ai].id.starts_with("sg:"))
+        .any(|ai| s.policy.contains(&(ai as u32)));
+    assert!(utilise, "le plan doit utiliser la matière Sanguar");
+    let mc = verify_policy(
+        &m,
+        &s,
+        ItemState::new(Rarity::Normal, 80),
+        60_000,
+        5_000,
+        4321,
+        |_, _| true,
+    )
+    .unwrap();
+    let se = (mc.ci95_mean.1 - mc.ci95_mean.0) / 3.92;
+    let rel = (mc.mean_cost - v).abs() / v;
+    assert!(
+        rel < 0.03 || (mc.mean_cost - v).abs() < 4.0 * se,
+        "solveur={v} moteur={} ± {se}",
+        mc.mean_cost
+    );
 }

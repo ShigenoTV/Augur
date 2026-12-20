@@ -426,6 +426,7 @@ pub fn desecration(o: &Os) -> Currency {
         double: false,
         putrefaction: false,
         bloodmark: false,
+        amelioration: false,
         unit_cost: 0.0,
     }
 }
@@ -462,6 +463,8 @@ pub struct Marque {
     pub ilvl_max: Option<u32>,
     /// Bloodvial : un suffixe seulement, remplacé par un mod « Conquerors » ; objet de niveau 65 au moins.
     pub sang: bool,
+    /// Sanguar Resin / Thread / Oil : le mod marqué passe au palier suivant (voir `Currency::amelioration`).
+    pub amelioration: bool,
 }
 
 const fn marque(
@@ -478,8 +481,26 @@ const fn marque(
         niveau_min,
         ilvl_max,
         sang: false,
+        amelioration: false,
     }
 }
+
+/// Matière Sanguar (anciens Crimson Copper / Leather / Silver) : palier suivant du mod marqué, objet de
+/// niveau 35 au plus (émulateur de Craft of Exile : `UPGRADE_FORGEMARK_LVL_ERROR`).
+const fn sanguar(id: &'static str, nom: &'static str, cible: CibleMarque) -> Marque {
+    Marque {
+        id,
+        nom,
+        cible,
+        niveau_min: 0,
+        ilvl_max: Some(ILVL_MAX_SANGUAR),
+        sang: false,
+        amelioration: true,
+    }
+}
+
+/// Niveau d'objet maximum d'une matière Sanguar.
+pub const ILVL_MAX_SANGUAR: u32 = 35;
 
 const fn fiole(id: &'static str, nom: &'static str, cible: CibleMarque) -> Marque {
     Marque {
@@ -489,16 +510,15 @@ const fn fiole(id: &'static str, nom: &'static str, cible: CibleMarque) -> Marqu
         niveau_min: 0,
         ilvl_max: None,
         sang: true,
+        amelioration: false,
     }
 }
 
 /// Niveau d'objet minimum d'un Bloodmark (émulateur de Craft of Exile : `BLOODMARK_INSUFFICIENT_LEVEL`).
 pub const ILVL_MIN_SANG: u32 = 65;
 
-/// Matières de marquage. Pas au catalogue : Crimson Copper / Leather / Silver (Upgrading Forgemark, objet
-/// de niveau 35 au plus : le palier suivant d'un mod n'est pas suivi par le solveur) et Bloodstone of
-/// Sevira (sans description ni règle connue).
-pub const MARQUES: [Marque; 14] = {
+/// Matières de marquage. Pas au catalogue : Bloodstone of Sevira (sans description ni règle connue).
+pub const MARQUES: [Marque; 17] = {
     use CibleMarque::*;
     [
         marque("crimson_iron", "Crimson Iron", ArmeOuCarquois, 0, Some(64)),
@@ -537,6 +557,9 @@ pub const MARQUES: [Marque; 14] = {
             "Bloodvial of Sevira",
             AmuletteOuCeinture,
         ),
+        sanguar("sanguar_resin", "Sanguar Resin", ArmeOuCarquois),
+        sanguar("sanguar_thread", "Sanguar Thread", ArmureOuCeinture),
+        sanguar("sanguar_oil", "Sanguar Oil", AmuletteOuAnneau),
     ]
 };
 
@@ -580,13 +603,19 @@ pub fn reforges(m: &Marque) -> Vec<Currency> {
                 Slot::Prefix => ("prefixe", "préfixe"),
                 Slot::Suffix => ("suffixe", "suffixe"),
             };
+            let suite = if m.amelioration {
+                "puis Reforge au palier suivant"
+            } else {
+                "puis Reforge"
+            };
             Currency {
                 id: format!("{}:{suffixe_id}", m.id),
-                label: format!("{} sur un {libelle}, puis Reforge", m.nom),
+                label: format!("{} sur un {libelle}, {suite}", m.nom),
                 kind: CurrencyKind::Forgemark,
                 min_mod_level: m.niveau_min,
                 add_slot: Some(cote),
                 bloodmark: m.sang,
+                amelioration: m.amelioration,
                 ..sans_effet(m.id)
             }
         })
@@ -659,6 +688,7 @@ fn sans_effet(id: &str) -> Currency {
         double: false,
         putrefaction: false,
         bloodmark: false,
+        amelioration: false,
         unit_cost: 0.0,
     }
 }
@@ -773,6 +803,7 @@ pub fn actions(
             breach: false,
             putrefaction: false,
             bloodmark: false,
+            amelioration: false,
             unit_cost: 0.0,
         };
         if permise(m.id) {

@@ -1,7 +1,6 @@
 import sys
 from pathlib import Path
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import coe_controle as k
@@ -58,18 +57,22 @@ def test_page_de():
 
 def test_completer_ne_garde_que_les_poids_absents_de_poe2db():
     poe2db = {"pages": {"Rings": {"poids": {"Life1": 1000}}}}
-    pages, communs = c.completer(COE, LANGUE, poe2db)
+    pages, communs, differents = c.completer(COE, LANGUE, poe2db)
     assert communs == 1
+    assert differents == []
     # poids de 1 = non mesuré, ignoré ; page (BASE) ignorée
     assert pages["Rings"]["poids"] == {"Cast1": 500, "Cast2": 250, "Influence": 800}
     assert pages["Gloves_str"]["poids"] == {"Life1": 1000}
     assert "Gloves_base" not in pages
 
 
-def test_completer_refuse_un_poids_different():
+def test_completer_garde_le_poids_poe2db_en_cas_d_ecart():
     poe2db = {"pages": {"Rings": {"poids": {"Life1": 999}}}}
-    with pytest.raises(ValueError, match="Life1"):
-        c.completer(COE, LANGUE, poe2db)
+    pages, communs, differents = c.completer(COE, LANGUE, poe2db)
+    assert communs == 0
+    assert differents == [["Rings", "Life1", 999, 1000]]
+    # le poids Craft of Exile n'est pas ajouté : poe2db reste la référence
+    assert "Life1" not in pages["Rings"]["poids"]
 
 
 def test_controle_identique_et_ecart():

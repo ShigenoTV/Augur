@@ -136,6 +136,10 @@ pub struct Model {
     /// Loi du niveau requis d'un mod posé, par catégorie de l'état abstrait (Omen of Whittling : le Chaos
     /// retire le mod tenu du niveau le plus bas, or l'état ne garde pas les niveaux).
     levels: Levels,
+    /// Matière Sanguar (`Currency::amelioration`) : par voulu k, chance que le palier suivant d'un mod au
+    /// tier trop bas de son groupe soit accepté (loi des tiers trop bas au tirage, l'état ne garde pas les
+    /// tiers). Vide sans matière Sanguar.
+    amelioration: Vec<f64>,
 }
 
 /// Loi discrète d'un niveau requis : (niveau, probabilité), niveaux croissants.
@@ -357,7 +361,34 @@ impl Model {
             tracked: Vec::new(),
             pruned: Vec::new(),
             levels: Levels::default(),
+            amelioration: Vec::new(),
         };
+        if m.actions.iter().any(
+            |a| matches!(&a.kind, ActionKind::Currency(c) if c.kind == CurrencyKind::Forgemark && c.amelioration),
+        ) {
+            let (pool, goal) = (&m.pool, &m.goal);
+            m.amelioration = (0..goal.len())
+                .map(|k| {
+                    let (mut ok, mut total) = (0.0, 0.0);
+                    for (i, a) in pool.affixes.iter().enumerate() {
+                        if a.weight == 0
+                            || a.req_ilvl > ilvl
+                            || a.desecrated
+                            || a.breach
+                            || a.conqueror
+                            || goal.classify(pool, i as AffixIdx) != Class::Blocked(k)
+                        {
+                            continue;
+                        }
+                        total += a.weight as f64;
+                        if goal.classify(pool, pool.palier_suivant(i as AffixIdx)) == Class::Wanted(k) {
+                            ok += a.weight as f64;
+                        }
+                    }
+                    if total > 0.0 { ok / total } else { 0.0 }
+                })
+                .collect();
+        }
         {
             let (pool, goal) = (&m.pool, &m.goal);
             // Un mod tiré l'a été par une monnaie Greater/Perfect (niveau minimum) ou non : loi du niveau =
@@ -1732,6 +1763,48 @@ impl Model {
             // Marquage puis Reforge (voir `CurrencyKind::Forgemark`) : le joueur marque, du côté de la matière,
             // le mod non voulu dont le retrait donne la meilleure chance de tirer un voulu ; le mod tiré est
             // fracturé : un voulu reste (fracturé), tout autre mod rend l'objet mort (abandon).
+            // Matière Sanguar : le joueur marque le mod au tier trop bas d'un voulu de ce côté (celui qui a le
+            // plus de chances de passer au tier accepté) ; il devient fracturé : accepté, ou objet mort.
+            Forgemark if cur.amelioration && s.rarity == Rarity::Rare && s.frac == 0 => {
+                let Some(cote) = cur.add_slot else {
+                    return;
+                };
+                let meilleur = (0..self.goal.len())
+                    .filter(|&k| {
+                        s.blocked >> k & 1 == 1
+                            && self.goal.slots[k] == cote
+                            && s.desec != DESEC_BLOCKED + k as u8
+                    })
+                    .map(|k| (k, self.amelioration.get(k).copied().unwrap_or(0.0)))
+                    .filter(|x| x.1 > 0.0)
+                    .max_by(|a, b| a.1.total_cmp(&b.1));
+                let Some((k, p)) = meilleur else {
+                    return;
+                };
+                let bit = 1u8 << k;
+                v.push((
+                    MacroState {
+                        held: s.held | bit,
+                        blocked: s.blocked & !bit,
+                        frac: k as u8 + 1,
+                        craft: if s.craft == DESEC_BLOCKED + k as u8 {
+                            CRAFT_NONE
+                        } else {
+                            s.craft
+                        },
+                        ..s
+                    },
+                    p,
+                ));
+                if p < 1.0 {
+                    out.push(Tr {
+                        to: self.restart,
+                        p: 1.0 - p,
+                        extra: self.abandon_extra,
+                        abandon: true,
+                    });
+                }
+            }
             Forgemark if s.rarity == Rarity::Rare && s.frac == 0 => {
                 let Some(cote) = cur.add_slot else {
                     return;

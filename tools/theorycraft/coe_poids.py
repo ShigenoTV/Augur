@@ -18,8 +18,9 @@ la source principale.
         --poe2db tools/theorycraft/donnees/poids-poe2db.json \\
         --date 2026-11-08 --out tools/theorycraft/donnees/poids-coe.json
 
-Le script s'arrête si un poids connu des deux sources diffère : les données ne sont plus
-cohérentes, il faut regarder avant de compléter.
+Si un poids connu des deux sources diffère, le poids poe2db est gardé (décision de Max du
+20/12/2026 : RePoE d'abord, puis poe2db, puis Craft of Exile en complément) ; les écarts
+sont listés dans le fichier de sortie (`differents`) et dans le message final.
 
 Python 3.11+, bibliothèque standard seulement.
 """
@@ -73,12 +74,14 @@ def page_de(classe: str) -> str | None:
     return classe.replace(" ", "_")
 
 
-def completer(coe: dict, langue: list, poe2db: dict) -> tuple[dict, int]:
-    """Pages `{page: {"poids": {mod: poids}}}` des poids que poe2db n'a pas, et le nombre de poids
-    connus des deux sources (tous identiques, sinon `ValueError`)."""
+def completer(coe: dict, langue: list, poe2db: dict) -> tuple[dict, int, list]:
+    """Pages `{page: {"poids": {mod: poids}}}` des poids que poe2db n'a pas, le nombre de poids
+    identiques dans les deux sources, et les écarts `[page, mod, poids poe2db, poids Craft of Exile]`
+    (le poids poe2db est gardé)."""
     cle = {str(m["id"]): m["key"] for m in coe["mods"]["entries"]}
     pages: dict[str, dict] = {}
     communs = 0
+    differents: list = []
     for c in coe["classes"]["entries"]:
         page = page_de(langue[c["label"]])
         poids_coe = coe["classmods"].get(str(c["id"]), {})
@@ -92,13 +95,14 @@ def completer(coe: dict, langue: list, poe2db: dict) -> tuple[dict, int]:
                 continue
             if mod in connus:
                 if connus[mod] != w:
-                    raise ValueError(f"{page} {mod} : poe2db {connus[mod]}, Craft of Exile {w}")
-                communs += 1
+                    differents.append([page, mod, connus[mod], w])
+                else:
+                    communs += 1
             else:
                 ajout[mod] = w
         if ajout:
             pages[page] = {"poids": dict(sorted(ajout.items()))}
-    return dict(sorted(pages.items())), communs
+    return dict(sorted(pages.items())), communs, sorted(differents)
 
 
 def principal(argv: list[str] | None = None) -> int:
@@ -111,20 +115,24 @@ def principal(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(argv)
     poe2db = json.loads(a.poe2db.read_text(encoding="utf-8"))
-    pages, communs = completer(lire_js(a.data), lire_js(a.langue), poe2db)
+    pages, communs, differents = completer(lire_js(a.data), lire_js(a.langue), poe2db)
     sortie = {
         "source": SOURCE,
         "licence": "données tierces, voir LICENCE-poids-coe.md",
         "date_releve": a.date,
         "version_donnees": a.version,
         "communs_identiques": communs,
+        "differents_poe2db_garde": differents,
         "pages": pages,
     }
     a.out.write_text(
         json.dumps(sortie, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
     total = sum(len(v["poids"]) for v in pages.values())
-    print(f"{a.out} : {total} poids ajoutés sur {len(pages)} pages ; {communs} poids communs identiques")
+    print(
+        f"{a.out} : {total} poids ajoutés sur {len(pages)} pages ; {communs} poids communs identiques ; "
+        f"{len(differents)} différents (poids poe2db gardé)"
+    )
     return 0
 
 

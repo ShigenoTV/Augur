@@ -398,8 +398,13 @@ Modèle du solveur contre moteur exact (`marquage_puis_reforge_conforme_au_moteu
 34,70 ± 0,13 (sans marquage : 42,57). Tests : `le_moteur_marque_un_mod_non_voulu_et_le_fracture`,
 `plan_avec_bloodvial`, `matieres_de_marquage_par_classe`.
 
-Non retenus : Crimson Copper / Leather / Silver (Upgrading Forgemark : palier suivant du mod marqué, objet de
-niveau 35 au plus ; le solveur ne suit pas le palier des mods hors objectif), Bloodstone of Sevira (sans
+Sanguar Resin / Thread / Oil (anciens Crimson Copper / Leather / Silver, 20/12/2026) : le mod marqué passe au
+palier suivant, fracturé, objet de niveau 35 au plus (émulateur : `upgrade_forgemark`). Le solveur ne garde pas
+les tiers : il marque un mod au tier trop bas d'un voulu et compte la chance que son palier suivant soit accepté
+(loi des tiers trop bas au tirage) ; le moteur exact choisit le mod dont le palier suivant est accepté. Tests :
+`le_moteur_passe_le_mod_marque_au_palier_suivant`, `sanguar_conforme_au_moteur_exact`.
+
+Non retenus : Bloodstone of Sevira (sans
 description ni règle connue), Recombinators (l'émulateur ne les simule pas encore), Preserved Vertebrae
 (Waystones). Décisions notées dans `tools/gamedata/composants-coe-vus.json`.
 

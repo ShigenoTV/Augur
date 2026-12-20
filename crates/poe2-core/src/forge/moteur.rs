@@ -210,7 +210,8 @@ pub enum CurrencyKind {
     /// 50), et ce mod devient **fracturé**. Refusé sur un objet qui porte déjà un mod fracturé, donc un
     /// seul Reforge par objet (notes de GGG : « replaced … with random fractured modifiers » ; émulateur
     /// de Craft of Exile, `forgemark` / `reforge`). Avec `bloodmark` (Bloodvial) : un suffixe seulement,
-    /// remplacé par un mod « Conquerors ».
+    /// remplacé par un mod « Conquerors ». Avec `amelioration` (Sanguar) : le mod marqué passe au palier
+    /// suivant, fracturé (voir [`AffixPool::palier_suivant`]).
     Forgemark,
 }
 
@@ -277,6 +278,11 @@ pub struct Currency {
     /// Bloodvial (`CurrencyKind::Forgemark`) : le Reforge tire parmi les mods « Conquerors » seulement.
     #[serde(default)]
     pub bloodmark: bool,
+    /// Sanguar Resin / Thread / Oil (`CurrencyKind::Forgemark`, objet de niveau 35 au plus) : le Reforge
+    /// remplace le mod marqué par le palier suivant du même mod (le même s'il est déjà au meilleur
+    /// palier), fracturé, sans tirage (émulateur de Craft of Exile, `upgrade_forgemark`).
+    #[serde(default)]
+    pub amelioration: bool,
     pub unit_cost: f64,
 }
 
@@ -333,6 +339,28 @@ impl AffixPool {
             rare_cap: Rarity::Rare.cap(),
             magique_seulement: false,
         }
+    }
+
+    /// Palier suivant (meilleur d'un cran) d'un affixe : même groupe, même famille, même côté et même domaine,
+    /// tier `tier - 1`, sans condition de niveau d'objet ; l'affixe lui-même s'il est déjà au meilleur
+    /// palier (émulateur de Craft of Exile : `upgrade_forgemark`, mod suivant du groupe pour la classe).
+    pub fn palier_suivant(&self, idx: AffixIdx) -> AffixIdx {
+        let a = &self.affixes[idx as usize];
+        if a.tier <= 1 {
+            return idx;
+        }
+        self.affixes
+            .iter()
+            .position(|b| {
+                b.group == a.group
+                    && b.family_id == a.family_id
+                    && b.slot == a.slot
+                    && b.desecrated == a.desecrated
+                    && b.conqueror == a.conqueror
+                    && b.breach == a.breach
+                    && b.tier == a.tier - 1
+            })
+            .map_or(idx, |i| i as AffixIdx)
     }
 
     /// Affixes que le niveau de mod minimum d'une monnaie Greater / Perfect écarte, à cet ilvl
@@ -709,6 +737,7 @@ impl AffixPool {
             breach: false,
             putrefaction: false,
             bloodmark: false,
+            amelioration: false,
             unit_cost: 0.0,
         };
         loop {
@@ -781,6 +810,46 @@ impl AffixPool {
             }
         }
         Some(meilleur.0)
+    }
+
+    /// Mod que le joueur marque d'une matière Sanguar du côté `cote` : avec un objectif, un mod au tier trop
+    /// bas d'un groupe voulu dont le palier suivant est accepté, sinon un tel mod au tier trop bas, sinon
+    /// un mod non voulu ; sans objectif, un mod au hasard. `None` : rien à marquer.
+    fn mod_a_ameliorer(
+        &self,
+        item: &ItemState,
+        cote: Slot,
+        goal: Option<&Goal>,
+        rng: &mut impl Rng,
+    ) -> Option<usize> {
+        let cands: Vec<usize> = item
+            .mods()
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| self.affixes[m.idx as usize].slot == cote)
+            .map(|(i, _)| i)
+            .collect();
+        if cands.is_empty() {
+            return None;
+        }
+        let Some(g) = goal else {
+            return Some(cands[rng.random_range(0..cands.len())]);
+        };
+        let rang = |pos: usize| -> u8 {
+            let idx = item.mods()[pos].idx;
+            match g.classify(self, idx) {
+                Class::Blocked(k) => {
+                    if g.classify(self, self.palier_suivant(idx)) == Class::Wanted(k) {
+                        0
+                    } else {
+                        1
+                    }
+                }
+                Class::Other => 2,
+                Class::Wanted(_) => 3,
+            }
+        };
+        cands.into_iter().min_by_key(|&p| rang(p))
     }
 
     pub fn apply(&self, item: &mut ItemState, c: &Currency, rng: &mut impl Rng) -> Outcome {
@@ -1054,6 +1123,20 @@ impl AffixPool {
                 let Some(cote) = c.add_slot else {
                     return Outcome::NotApplicable;
                 };
+                if c.amelioration {
+                    let Some(pos) = self.mod_a_ameliorer(item, cote, goal, rng) else {
+                        return Outcome::NotApplicable;
+                    };
+                    let m = item.mods()[pos];
+                    item.remove(pos);
+                    item.push(Mod {
+                        idx: self.palier_suivant(m.idx),
+                        fractured: true,
+                        crafted: false,
+                        desecrated: m.desecrated,
+                    });
+                    return Outcome::Applied;
+                }
                 let f = DrawFilter {
                     min_mod_level: c.min_mod_level,
                     force_slot: Some(cote),
