@@ -1,5 +1,5 @@
 import { locale, nt, t, tn } from "@augur/ui";
-import type { GapItem, GapReport } from "../bridge";
+import type { GapItem, GapLever, GapReport, GapResistance } from "../bridge";
 
 /** Libellés français des emplacements de Path of Building (« Helmet » → « Casque »). */
 const SLOTS: Record<string, string> = {
@@ -105,4 +105,66 @@ export function formatGain(p: number | null): string {
 export function readBudget(v: string): number | null {
   const n = Number(v.trim().replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Ligne de la carte des chiffres : DPS, EHP, vie, bouclier ou une résistance. */
+export type StatKey = "dps" | "ehp" | "life" | "energyShield" | GapResistance["element"];
+
+/** Ce que le changement fait gagner à la ligne `key` (null : pas calculé). */
+export function leverGain(lever: GapLever, key: StatKey): number | null {
+  const g = lever.gains;
+  switch (key) {
+    case "dps":
+      return g.dps;
+    case "ehp":
+      return g.ehp;
+    case "life":
+      return g.life;
+    case "energyShield":
+      return g.energyShield;
+    default:
+      return g.resistances.find((r) => r.element === key)?.value ?? null;
+  }
+}
+
+/** Les changements qui font monter la ligne `key`, du plus fort au plus faible. */
+export function leversFor(levers: GapLever[], key: StatKey, limit = 5): GapLever[] {
+  return levers
+    .filter((l) => (leverGain(l, key) ?? 0) >= 0.5)
+    .sort((a, b) => (leverGain(b, key) ?? 0) - (leverGain(a, key) ?? 0))
+    .slice(0, limit);
+}
+
+const RESISTANCE: Record<GapResistance["element"], RegExp> = {
+  fire: /Fire\b.*Resist|Elemental Resist|all Resist/i,
+  cold: /Cold\b.*Resist|Elemental Resist|all Resist/i,
+  lightning: /Lightning\b.*Resist|Elemental Resist|all Resist/i,
+  chaos: /Chaos\b.*Resist|all Resist/i,
+};
+
+/**
+ * Mods de l'objet cible à mettre en avant pour la ligne `key` : ceux qui
+ * parlent de la stat (vie, bouclier, résistance) ; pour le DPS et l'EHP, les
+ * premiers mods qui manquent.
+ */
+export function modsFor(mods: string[], key: StatKey, limit = 4): string[] {
+  const filtre =
+    key === "life"
+      ? /maximum Life|increased Life/i
+      : key === "energyShield"
+        ? /Energy Shield/i
+        : key === "dps" || key === "ehp"
+          ? null
+          : RESISTANCE[key];
+  return (filtre ? mods.filter((m) => filtre.test(m)) : mods).slice(0, limit);
+}
+
+/** Gain lisible : « +412 (+59 %) » pour un chiffre, « +30 » pour une résistance. */
+export function formatLeverGain(key: StatKey, gain: number, current: number | null): string {
+  if (key !== "dps" && key !== "ehp" && key !== "life" && key !== "energyShield") {
+    return `+${Math.round(gain).toLocaleString(locale())}`;
+  }
+  const abs = `+${formatStat(gain)}`;
+  if (current === null || current <= 0) return abs;
+  return `${abs} (${formatGain((gain / current) * 100)})`;
 }

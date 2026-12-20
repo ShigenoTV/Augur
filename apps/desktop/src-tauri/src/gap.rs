@@ -7,6 +7,7 @@
 
 use poe2_core::calc::stats::TypeDegats;
 use poe2_core::cible::{self, ChiffresPob, Ecart, Statut};
+use poe2_core::comparaison::leviers::Changement;
 use poe2_core::comparaison::{self, Chiffres};
 use poe2_core::pob::BuildPob;
 use serde::Serialize;
@@ -250,6 +251,201 @@ pub fn report(game: Game, actuel: &BuildPob, cible: &BuildPob) -> GapReport {
     }
 }
 
+// --- Pistes : avec quoi rattraper la cible, ligne par ligne -----------------
+
+/// Ce que gagne une ligne de la carte (DPS, EHP…) avec un changement : écart
+/// absolu (après − avant). `None` : pas calculé.
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeverGains {
+    pub dps: Option<f64>,
+    pub ehp: Option<f64>,
+    pub life: Option<f64>,
+    pub energy_shield: Option<f64>,
+    pub resistances: Vec<GapResistance>,
+}
+
+/// Changement essayé seul sur le personnage actuel.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum GapLeverKind {
+    /// L'objet de la cible à cet emplacement, avec les mods qui lui manquent.
+    Item {
+        slot: String,
+        item: Option<String>,
+        mods: Vec<String>,
+    },
+    /// Un support de la cible ajouté à la compétence.
+    Support { skill: String, support: String },
+    /// Un passif de la cible (ses lignes de stats).
+    Passive { lines: Vec<String> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GapLever {
+    #[serde(flatten)]
+    pub kind: GapLeverKind,
+    pub gains: LeverGains,
+}
+
+/// Résultat de `get_gap_levers`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GapLevers {
+    pub source: NumbersSource,
+    /// Les supports et passifs ne sont pas chiffrés (PoE 1) : ils restent
+    /// listés dans la carte sans gain.
+    pub items_only: bool,
+    pub levers: Vec<GapLever>,
+}
+
+/// Emplacements où l'objet actuel n'atteint pas celui de la cible, avec les
+/// mods (texte de la cible) qui manquent ou sont plus faibles.
+fn emplacements_a_ameliorer(actuel: &BuildPob, cible: &BuildPob) -> Vec<(String, Vec<String>)> {
+    cible::ecart(actuel, cible)
+        .objets
+        .into_iter()
+        .filter(|o| o.statut != Statut::Atteint)
+        .map(|o| {
+            let mut mods = o.mods_manquants;
+            mods.extend(o.mods_plus_faibles.into_iter().map(|m| m.cible));
+            (o.emplacement, mods)
+        })
+        .collect()
+}
+
+fn gains_augur(avant: &Chiffres, apres: &Chiffres) -> LeverGains {
+    let (a, b) = (&avant.defenses, &apres.defenses);
+    LeverGains {
+        dps: avant.dps.zip(apres.dps).map(|(x, y)| y - x),
+        ehp: Some(b.ehp() - a.ehp()),
+        life: Some(b.vie - a.vie),
+        energy_shield: Some(b.bouclier_energie - a.bouclier_energie),
+        resistances: b
+            .resistances
+            .iter()
+            .filter_map(|r| {
+                let av = a.resistance(r.type_degats)?;
+                Some(GapResistance {
+                    element: element(r.type_degats)?,
+                    value: r.valeur() - av.valeur(),
+                    cap: Some(r.maximale),
+                })
+            })
+            .collect(),
+    }
+}
+
+/// Pistes PoE 2 : chaque objet, support et passif de la cible essayé seul sur
+/// le personnage actuel, avec le moteur d'Augur (mêmes calculs que la carte).
+pub fn levers_poe2(actuel: &BuildPob, cible: &BuildPob) -> GapLevers {
+    let a_ameliorer = emplacements_a_ameliorer(actuel, cible);
+    let emplacements: Vec<String> = a_ameliorer.iter().map(|(e, _)| e.clone()).collect();
+    let base = comparaison::chiffres(actuel);
+    let levers = comparaison::leviers::leviers(actuel, cible, &emplacements)
+        .into_iter()
+        .map(|l| GapLever {
+            gains: gains_augur(&base, &l.chiffres),
+            kind: match l.changement {
+                Changement::Objet { emplacement, objet } => GapLeverKind::Item {
+                    mods: a_ameliorer
+                        .iter()
+                        .find(|(e, _)| *e == emplacement)
+                        .map(|(_, m)| m.clone())
+                        .unwrap_or_default(),
+                    slot: emplacement,
+                    item: objet,
+                },
+                Changement::Support {
+                    competence,
+                    support,
+                } => GapLeverKind::Support {
+                    skill: competence,
+                    support,
+                },
+                Changement::Passif { lignes, .. } => GapLeverKind::Passive { lines: lignes },
+            },
+        })
+        .filter(|l| l.gains.has_any())
+        .collect();
+    GapLevers {
+        source: NumbersSource::Augur,
+        items_only: false,
+        levers,
+    }
+}
+
+impl LeverGains {
+    /// Au moins une ligne bouge.
+    fn has_any(&self) -> bool {
+        let bouge = |v: Option<f64>| v.is_some_and(|x| x.abs() > 1e-6);
+        bouge(self.dps)
+            || bouge(self.ehp)
+            || bouge(self.life)
+            || bouge(self.energy_shield)
+            || self.resistances.iter().any(|r| r.value.abs() > 1e-6)
+    }
+}
+
+/// Objets de la cible à essayer en PoE 1 (par Path of Building embarqué) :
+/// emplacement, texte PoB de l'objet cible, mods qui manquent.
+pub fn items_to_try_poe1(
+    actuel: &BuildPob,
+    cible: &BuildPob,
+) -> Vec<(String, String, Option<String>, Vec<String>)> {
+    emplacements_a_ameliorer(actuel, cible)
+        .into_iter()
+        .filter_map(|(e, mods)| {
+            let o = cible.objet(&e)?;
+            Some((
+                e,
+                o.texte.clone(),
+                o.nom.clone().or_else(|| o.base.clone()),
+                mods,
+            ))
+        })
+        .collect()
+}
+
+/// Gains PoE 1 lus dans la comparaison de PoB (avant / après).
+pub fn gains_poe1(avant: &pob_poe1::Resume, apres: &pob_poe1::Resume) -> LeverGains {
+    let r = |e: Element, a: pob_poe1::Resistance, b: pob_poe1::Resistance| GapResistance {
+        element: e,
+        value: b.value.min(b.cap) - a.value.min(a.cap),
+        cap: Some(b.cap),
+    };
+    let (ra, rb) = (&avant.resistances, &apres.resistances);
+    LeverGains {
+        dps: Some(apres.dps() - avant.dps()),
+        ehp: Some(apres.ehp - avant.ehp),
+        life: Some(apres.life - avant.life),
+        energy_shield: Some(apres.energy_shield - avant.energy_shield),
+        resistances: vec![
+            r(Element::Fire, ra.fire, rb.fire),
+            r(Element::Cold, ra.cold, rb.cold),
+            r(Element::Lightning, ra.lightning, rb.lightning),
+            r(Element::Chaos, ra.chaos, rb.chaos),
+        ],
+    }
+}
+
+/// Assemble les pistes PoE 1 à partir des comparaisons de PoB.
+pub fn levers_poe1(essais: Vec<(String, Option<String>, Vec<String>, LeverGains)>) -> GapLevers {
+    GapLevers {
+        source: NumbersSource::Pob,
+        items_only: true,
+        levers: essais
+            .into_iter()
+            .map(|(slot, item, mods, gains)| GapLever {
+                kind: GapLeverKind::Item { slot, item, mods },
+                gains,
+            })
+            .filter(|l| l.gains.has_any())
+            .collect(),
+    }
+}
+
 // --- Objet copié en jeu face à la cible (overlay et Alt+U) ----------------
 
 /// Ce que l'overlay affiche sous l'objet copié : où il en est par rapport à
@@ -461,6 +657,43 @@ Implicits: 0
         );
         assert!(r.url.contains("exalted"));
         assert!(target_search(Game::Poe2, &c, "Gloves", &s).is_err());
+    }
+
+    #[test]
+    fn pistes_poe2_par_ligne() {
+        let a = build("PathOfBuilding2", 3000.0, "+50 to maximum Life");
+        let c = build(
+            "PathOfBuilding2",
+            3000.0,
+            "+90 to maximum Life\n+30% to Cold Resistance",
+        );
+        let l = levers_poe2(&a, &c);
+        assert_eq!(l.source, NumbersSource::Augur);
+        assert_eq!(l.levers.len(), 1);
+        let p = &l.levers[0];
+        match &p.kind {
+            GapLeverKind::Item { slot, mods, .. } => {
+                assert_eq!(slot, "Helmet");
+                assert_eq!(
+                    mods,
+                    &vec![
+                        "+30% to Cold Resistance".to_string(),
+                        "+90 to maximum Life".to_string()
+                    ]
+                );
+            }
+            k => panic!("{k:?}"),
+        }
+        assert!(p.gains.life.unwrap() > 39.0);
+        let froid = p
+            .gains
+            .resistances
+            .iter()
+            .find(|r| r.element == Element::Cold);
+        assert_eq!(froid.map(|r| r.value), Some(30.0));
+        let json = serde_json::to_value(p).unwrap();
+        assert_eq!(json["kind"], "item");
+        assert!(levers_poe2(&a, &a).levers.is_empty());
     }
 
     #[test]

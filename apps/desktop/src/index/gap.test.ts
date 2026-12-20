@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { GapItem, GapReport } from "../bridge";
-import { craftSlots, formatGain, formatStat, itemSummary, percentGap, pobSlotLabel, progress, readBudget, sortItems } from "./gap";
+import type { GapItem, GapLever, GapReport } from "../bridge";
+import {
+  craftSlots,
+  formatGain,
+  formatLeverGain,
+  formatStat,
+  itemSummary,
+  leverGain,
+  leversFor,
+  modsFor,
+  percentGap,
+  pobSlotLabel,
+  progress,
+  readBudget,
+  sortItems,
+} from "./gap";
 
 const item = (over: Partial<GapItem>): GapItem => ({
   slot: "Helmet",
@@ -77,5 +91,51 @@ describe("écart actuel → cible", () => {
     expect(readBudget("12,5")).toBe(12.5);
     expect(readBudget("0")).toBeNull();
     expect(readBudget("abc")).toBeNull();
+  });
+});
+
+describe("pistes par ligne de l'écart", () => {
+  const gains = (over: Partial<GapLever["gains"]>): GapLever["gains"] => ({
+    dps: 0,
+    ehp: 0,
+    life: 0,
+    energyShield: 0,
+    resistances: [],
+    ...over,
+  });
+  const casque: GapLever = {
+    kind: "item",
+    slot: "Helmet",
+    item: "Gale Crown, Voltaic Helm",
+    mods: ["+90 to maximum Life", "+30% to Cold Resistance", "+12% to Fire and Cold Resistances", "+40 to maximum Energy Shield"],
+    gains: gains({ life: 40, ehp: 300, resistances: [{ element: "cold", value: 30, cap: 75 }] }),
+  };
+  const support: GapLever = { kind: "support", skill: "Arc", support: "Controlled Destruction", gains: gains({ dps: 120 }) };
+  const passif: GapLever = { kind: "passive", lines: ["12% increased Lightning Damage"], gains: gains({ dps: 300 }) };
+
+  it("classe les changements qui font monter une ligne", () => {
+    const all = [casque, support, passif];
+    expect(leversFor(all, "dps")).toEqual([passif, support]);
+    expect(leversFor(all, "cold")).toEqual([casque]);
+    expect(leversFor(all, "fire")).toEqual([]);
+    expect(leverGain(casque, "life")).toBe(40);
+    expect(leverGain(casque, "chaos")).toBeNull();
+    expect(leversFor(all, "dps", 1)).toEqual([passif]);
+  });
+
+  it("met en avant les mods de la stat", () => {
+    expect(modsFor(casque.kind === "item" ? casque.mods : [], "cold")).toEqual([
+      "+30% to Cold Resistance",
+      "+12% to Fire and Cold Resistances",
+    ]);
+    expect(modsFor(casque.kind === "item" ? casque.mods : [], "fire")).toEqual(["+12% to Fire and Cold Resistances"]);
+    expect(modsFor(casque.kind === "item" ? casque.mods : [], "life")).toEqual(["+90 to maximum Life"]);
+    expect(modsFor(casque.kind === "item" ? casque.mods : [], "dps", 2)).toHaveLength(2);
+  });
+
+  it("formate le gain", () => {
+    expect(formatLeverGain("dps", 412, 694)).toMatch(/^\+412 \(\+59 %\)$/);
+    expect(formatLeverGain("lightning", 36, 39)).toBe("+36");
+    expect(formatLeverGain("life", 40, null)).toBe("+40");
   });
 });

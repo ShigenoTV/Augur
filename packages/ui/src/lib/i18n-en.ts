@@ -197,6 +197,19 @@ export const EN: Record<string, string> = {
   "Cible PoE 1 : où je vais": "PoE 1 target: where I'm going",
   "Cible : où je vais": "Target: where I'm going",
   "Écart actuel → cible": "Current gap → target",
+  "Avec quoi faire monter cette ligne": "What would raise this line",
+  "Calcul des pistes…": "Working out what would help…",
+  "Pistes indisponibles pour le moment.": "Suggestions unavailable for now.",
+  "Déjà au niveau de la cible.": "Already at the target's level.",
+  "Aucun objet, support ou passif de la cible ne fait monter cette ligne à lui seul.":
+    "No item, support or passive from the target raises this line on its own.",
+  "Ce qui la fait le plus monter, essayé seul sur ton équipement actuel :":
+    "What raises it most, each tried alone on your current gear:",
+  "En PoE 1, seuls les objets sont chiffrés (Path of Building) : les gemmes et passifs qui manquent sont listés plus bas.":
+    "In PoE 1, only items are calculated (Path of Building): missing gems and passives are listed below.",
+  "{emplacement} de la cible : {objet}": "Target's {emplacement}: {objet}",
+  "Support {support} sur {competence}": "{support} support on {competence}",
+  "Passif de la cible : {stats}": "Target passive: {stats}",
   Raccourcis: "Shortcuts",
   "sur un objet en jeu : ouvre l'overlay avec sa cote poe.ninja":
     "on an item in game: opens the overlay with its poe.ninja price",

@@ -705,6 +705,46 @@ pub fn get_gap(
     state.with_pair(game, |a, c| crate::gap::report(game, a, c))
 }
 
+/// Pistes de la carte « Écart » : chaque objet, support et passif de la cible
+/// essayé seul sur le personnage actuel, et ce qu'il fait gagner à chaque ligne
+/// (DPS, EHP, vie, bouclier d'énergie, résistances). PoE 2 : moteur d'Augur ;
+/// PoE 1 : Path of Building embarqué (objets seulement). Hors du fil de l'interface.
+#[tauri::command]
+pub async fn get_gap_levers(app: AppHandle) -> Result<Option<crate::gap::GapLevers>, AppError> {
+    let game = crate::game::active();
+    tauri::async_runtime::spawn_blocking(move || {
+        let etat = app.state::<crate::character::CharacterState>();
+        match game {
+            crate::game::Game::Poe2 => etat.with_pair(game, crate::gap::levers_poe2),
+            crate::game::Game::Poe1 => {
+                let essais = etat.with_pair(game, crate::gap::items_to_try_poe1)?;
+                let gains = essais
+                    .into_iter()
+                    .filter_map(|(slot, texte, item, mods)| {
+                        match crate::poe1_calc::essayer(&app, &texte, &slot) {
+                            Ok((avant, apres)) => {
+                                Some((slot, item, mods, crate::gap::gains_poe1(&avant, &apres)))
+                            }
+                            Err(e) => {
+                                log::warn!("piste {slot} non calculée par PoB : {e}");
+                                None
+                            }
+                        }
+                    })
+                    .collect();
+                Some(crate::gap::levers_poe1(gains))
+            }
+        }
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })
+}
+
 /// Quel mod reforger : pour chaque rare porté par le personnage importé du jeu
 /// actif, ses mods explicites du moins coûteux au plus coûteux à perdre (DPS et
 /// EHP recalculés sans chacun). PoE 2 : moteur d'Augur ; PoE 1 : Path of
