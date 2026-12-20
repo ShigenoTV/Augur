@@ -831,7 +831,42 @@ impl Model {
     }
 
     pub fn is_goal(&self, s: &MacroState) -> bool {
-        s.held & self.goal_mask == self.goal_mask
+        s.held & self.goal_mask == self.goal_mask && self.natures_ok(s)
+    }
+
+    /// Natures exigées des voulus (voir [`Nature`]) : un seul mod fracturé, un seul désacralisé et un seul
+    /// crafted par objet, d'où un seul voulu au plus par nature.
+    fn natures_ok(&self, s: &MacroState) -> bool {
+        self.goal
+            .wanted
+            .iter()
+            .enumerate()
+            .all(|(k, w)| match w.nature {
+                Nature::Indifferente => true,
+                Nature::Fracture => s.frac == k as u8 + 1,
+                Nature::Desacralise => s.desec == DESEC_HELD + k as u8,
+                Nature::Essence => s.craft == DESEC_HELD + k as u8,
+            })
+    }
+
+    /// Un état final (objectif atteint) de rareté `rarity` : tous les voulus, avec leur nature.
+    pub fn etat_but(&self, rarity: Rarity) -> MacroState {
+        let mut s = MacroState {
+            held: self.goal_mask,
+            ..MacroState::empty(rarity)
+        };
+        for (k, w) in self.goal.wanted.iter().enumerate() {
+            match w.nature {
+                Nature::Indifferente => {}
+                Nature::Fracture => s.frac = k as u8 + 1,
+                Nature::Desacralise => {
+                    s.desecrated = true;
+                    s.desec = DESEC_HELD + k as u8;
+                }
+                Nature::Essence => s.craft = DESEC_HELD + k as u8,
+            }
+        }
+        s
     }
 
     /// Plafond effectif dans l'état `s` : celui de la base, décalé par le mod décaleur éventuel.
@@ -1617,8 +1652,7 @@ impl Model {
             Desecrate if cur.putrefaction => {
                 let p = self.putrefaction[ai];
                 if s.rarity == Rarity::Rare && !s.desecrated && s.frac == 0 && p > 0.0 {
-                    let mut fini = MacroState::empty(Rarity::Rare);
-                    fini.held = self.goal_mask;
+                    let mut fini = self.etat_but(Rarity::Rare);
                     fini.desecrated = true;
                     v.push((fini, p));
                     if p < 1.0 {

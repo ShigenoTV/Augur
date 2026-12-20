@@ -2,7 +2,7 @@ import { nt, t } from "@augur/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ForgeActionNode, ForgePlan, ForgeTerminalNode } from "../bridge";
 import { useCout } from "./devise";
-import { arbre, decrireEtat, formatCount, formatPercent, libelleCourt, type NoeudArbre } from "./forge";
+import { arbre, decrireEtat, formatCount, formatPercent, libelleVoulu, type NoeudArbre } from "./forge";
 
 const L = 210;
 const H = 76;
@@ -42,7 +42,7 @@ export function DecisionTree({
   zoomCourant.current = zoom;
   const glisse = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const arb = useMemo(() => arbre(plan), [plan]);
-  const labels = plan.goal.map((g) => libelleCourt(g.label));
+  const labels = plan.goal.map(libelleVoulu);
   const pos = new Map(arb.noeuds.map((n) => [n.id, n]));
   const etat = (n: ForgeActionNode | ForgeTerminalNode) => (decrire ? decrire(n) : decrireEtat(n.state, labels));
   const largeur = MARGE * 2 + (arb.colonnes - 1) * PAS_X + L;

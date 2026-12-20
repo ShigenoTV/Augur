@@ -198,6 +198,7 @@ pub(crate) mod tests {
                     group: 1,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 }],
             )
             .unwrap(),
@@ -234,6 +235,7 @@ pub(crate) mod tests {
                     group: 1,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 }],
             )
             .unwrap(),
@@ -886,6 +888,7 @@ pub(crate) mod tests {
                 group: 3,
                 family: 0,
                 max_tier: 1,
+                nature: Default::default(),
             }],
         )
         .unwrap();

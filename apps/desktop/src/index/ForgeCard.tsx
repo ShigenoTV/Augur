@@ -18,6 +18,7 @@ import {
   type ForgeSlot,
   type ForgeStartItem,
   type ForgeTracking,
+  type ForgeNature,
   type ForgeWanted,
 } from "../bridge";
 import {
@@ -28,6 +29,9 @@ import {
   cleAffixe,
   comparerAchat,
   dateReleve,
+  avecNature,
+  libelleVoulu,
+  NATURE_LABEL,
   deviseSaisie,
   decrireEtat,
   etapes,
@@ -90,6 +94,7 @@ export function AffixColumn({
   voulus,
   onToggle,
   onTier,
+  onNature,
   essenceHint = nt("Posé seulement par une Essence ou un Alloy"),
   parCote,
 }: {
@@ -98,6 +103,8 @@ export function AffixColumn({
   voulus: ForgeWanted[];
   onToggle: (a: ForgeAffix) => void;
   onTier: (a: ForgeAffix, tier: number) => void;
+  /** Nature exigée du mod voulu ; sans ce rappel, aucun choix de nature n'est proposé. */
+  onNature?: (a: ForgeAffix, nature: ForgeNature | undefined) => void;
   essenceHint?: string;
   /** Mods voulus au plus par côté (3 par défaut). */
   parCote?: number;
@@ -113,10 +120,12 @@ export function AffixColumn({
         {liste.map((a) => {
           const w = voulus.find((v) => cleAffixe(v) === cleAffixe(a));
           const libre = Boolean(w) || peutAjouter(affixes, voulus, a, parCote);
+          const natureVisible =
+            Boolean(w && onNature) && (a.natures?.length ?? 0) > 0;
           return (
             <li
               key={cleAffixe(a)}
-              className={`flex items-center gap-2 rounded-chip px-1.5 py-0.5 text-xs ${w ? "bg-ink-800" : ""}`}
+              className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-chip px-1.5 py-0.5 text-xs ${w ? "bg-ink-800" : ""}`}
             >
               <input
                 type="checkbox"
@@ -133,6 +142,11 @@ export function AffixColumn({
                 {libelleCourt(a.libelle)}
               </span>
               {w ? (
+                <div
+                  className={
+                    natureVisible ? "flex basis-full gap-1 pl-5" : "contents"
+                  }
+                >
                 <select
                   value={w.maxTier}
                   onChange={(e) => onTier(a, Number(e.target.value))}
@@ -146,6 +160,30 @@ export function AffixColumn({
                     </option>
                   ))}
                 </select>
+              {natureVisible && (
+                <select
+                  value={w.nature ?? ""}
+                  onChange={(e) =>
+                    onNature?.(
+                      a,
+                      (e.target.value || undefined) as ForgeNature | undefined,
+                    )
+                  }
+                  className={`${input} py-0`}
+                  aria-label={t("Nature du mod")}
+                  title={t(
+                    "Nature du mod sur l'objet fini : fracturé (Fracturing Orb ou marquage), désacralisé (os abyssal) ou posé par une Essence",
+                  )}
+                >
+                  <option value="">{t("peu importe")}</option>
+                  {a.natures?.map((n) => (
+                    <option key={n} value={n}>
+                      {t(NATURE_LABEL[n])}
+                    </option>
+                  ))}
+                </select>
+              )}
+                </div>
               ) : (
                 <span
                   className="font-mono text-[11px] text-text-subtle"
@@ -757,7 +795,7 @@ function PlanView({
   const age = agePrixAnciens(releveA);
   const [vue, setVue] = useState<"arbre" | "etapes" | "courses">("arbre");
   const { plan } = result;
-  const labels = plan.goal.map((g) => libelleCourt(g.label));
+  const labels = plan.goal.map(libelleVoulu);
   const mc = plan.mc;
   const vues = [
     ["arbre", nt("Arbre de décision")],
@@ -1108,6 +1146,11 @@ export function ForgeCard({
     );
   }
 
+  function setNature(a: ForgeAffix, nature: ForgeNature | undefined) {
+    setResult(null);
+    setVoulus((v) => avecNature(v, a, nature));
+  }
+
   function setTier(a: ForgeAffix, tier: number) {
     setResult(null);
     setVoulus((v) =>
@@ -1378,6 +1421,7 @@ export function ForgeCard({
                   voulus={voulus}
                   onToggle={toggle}
                   onTier={setTier}
+                  onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
                 />
                 <AffixColumn
@@ -1386,6 +1430,7 @@ export function ForgeCard({
                   voulus={voulus}
                   onToggle={toggle}
                   onTier={setTier}
+                  onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
                 />
               </div>

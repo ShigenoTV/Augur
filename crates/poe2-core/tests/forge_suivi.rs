@@ -29,6 +29,7 @@ fn plan(textes: &[&str]) -> PlanActif {
                 group: g.group,
                 family: g.family,
                 max_tier: u8::MAX,
+                nature: Default::default(),
             }
         })
         .collect();
@@ -136,6 +137,7 @@ mod objet_de_depart {
                     group: g.group,
                     family: g.family,
                     max_tier: u8::MAX,
+                    nature: Default::default(),
                 }
             })
             .collect();
@@ -423,6 +425,7 @@ fn objectif_minion_sur_sceptre() {
             group: g.group,
             family: g.family,
             max_tier: 2,
+            nature: Default::default(),
         }],
         exclues: vec![],
         objet_depart: None,

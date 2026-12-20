@@ -13,6 +13,9 @@ pub struct GoalItem {
     pub group: GroupId,
     pub family_id: u16,
     pub max_tier: u8,
+    /// Nature exigée (fracturé, désacralisé, Essence) ; absente : peu importe.
+    #[serde(default, skip_serializing_if = "Nature::indifferente")]
+    pub nature: Nature,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -416,10 +419,7 @@ pub fn build_plan(inp: &PlanInputs, cfg: &PlanConfig) -> Result<CraftPlan, Strin
     }
 
     // nœud terminal « objectif atteint »
-    let full = MacroState {
-        held: model.goal_mask,
-        ..MacroState::empty(Rarity::Rare)
-    };
+    let full = model.etat_but(Rarity::Rare);
     nodes.insert(
         goal_id.clone(),
         CraftNode::Terminal(TerminalNode {

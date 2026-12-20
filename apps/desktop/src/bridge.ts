@@ -654,7 +654,11 @@ export type ForgeAffix = {
   /** Mod « Conquerors » : posé seulement par le Reforge d'un Bloodmark (Bloodvial). */
   conquerant?: boolean;
   paliers: ForgeTier[];
+  /** Natures que l'on peut exiger pour ce mod sur cette base (vide ou absent : aucun choix). */
+  natures?: ForgeNature[];
 };
+/** Nature exigée d'un mod voulu sur l'objet fini (absente : peu importe). */
+export type ForgeNature = "fracture" | "desacralise" | "essence";
 export type ForgeAffixes = {
   baseId: string;
   ilvl: number;
@@ -853,7 +857,13 @@ export type ForgePrices = {
   prix: Record<string, number>;
   sources: Record<string, ForgePriceSource>;
 };
-export type ForgeWanted = { group: number; family: number; maxTier: number };
+export type ForgeWanted = {
+  group: number;
+  family: number;
+  maxTier: number;
+  /** Nature exigée sur l'objet fini ; absente : peu importe. */
+  nature?: ForgeNature;
+};
 export type ForgePlanRequest = {
   baseId: string;
   ilvl: number;
@@ -941,6 +951,7 @@ export type ForgePlan = {
     group: number;
     familyId: number;
     maxTier: number;
+    nature?: ForgeNature;
   }[];
   rootId: string;
   nodes: Record<string, ForgeActionNode | ForgeTerminalNode>;

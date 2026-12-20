@@ -80,11 +80,13 @@ fn build(n_bad: u16, max_tier: u8, extra: Vec<Action>) -> (Model, Solution) {
                     group: 1,
                     family: 0,
                     max_tier,
+                    nature: Default::default(),
                 },
                 WantedAffix {
                     group: 2,
                     family: 0,
                     max_tier,
+                    nature: Default::default(),
                 },
             ],
         )
@@ -151,6 +153,7 @@ fn visits_cost_equals_value_at_root() {
                 group: 1,
                 family_id: 0,
                 max_tier: 1,
+                nature: Default::default(),
             },
             GoalItem {
                 label: "S".into(),
@@ -158,6 +161,7 @@ fn visits_cost_equals_value_at_root() {
                 group: 2,
                 family_id: 0,
                 max_tier: 1,
+                nature: Default::default(),
             },
         ],
         prices_source: "test".into(),
@@ -270,6 +274,7 @@ fn unreachable_goal_is_reported() {
                 group: 1,
                 family: 0,
                 max_tier: 1,
+                nature: Default::default(),
             }],
         )
         .unwrap(),
@@ -318,6 +323,7 @@ fn shifted_base_cap_allows_four_prefixes_and_matches_monte_carlo() {
             group: g,
             family: 0,
             max_tier: 1,
+            nature: Default::default(),
         })
         .collect();
     assert!(
@@ -390,6 +396,7 @@ fn budget_success_probability_matches_closed_form() {
                 group: 1,
                 family: 0,
                 max_tier: 2,
+                nature: Default::default(),
             }],
         )
         .unwrap(),
@@ -487,6 +494,7 @@ fn zone_d_un_mod_a_plusieurs_groupes() {
             group: 1,
             family: 0,
             max_tier: 1,
+            nature: Default::default(),
         }],
     )
     .unwrap();
@@ -515,11 +523,13 @@ fn zone_d_un_mod_a_plusieurs_groupes() {
                     group: 1,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
                 WantedAffix {
                     group: 2,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
             ],
         )
@@ -570,11 +580,13 @@ fn nouveaux_omens_meme_loi_que_le_moteur() {
                     group: 1,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
                 WantedAffix {
                     group: 2,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
             ],
         )
@@ -790,11 +802,13 @@ fn desecration_meme_loi_que_le_moteur() {
                     group: 1,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
                 WantedAffix {
                     group: 900,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
             ],
         )
@@ -885,11 +899,13 @@ fn plan_avec_desecration() {
                     group: 1,
                     family: 0,
                     max_tier: 2,
+                    nature: Default::default(),
                 },
                 WantedAffix {
                     group: 900,
                     family: 0,
                     max_tier: 1,
+                    nature: Default::default(),
                 },
             ],
         )
@@ -1122,6 +1138,7 @@ fn le_moteur_marque_un_mod_non_voulu_et_le_fracture() {
             group: 1,
             family: 0,
             max_tier: 2,
+            nature: Default::default(),
         }],
     )
     .unwrap();
@@ -1178,6 +1195,7 @@ fn le_moteur_passe_le_mod_marque_au_palier_suivant() {
             group: 1,
             family: 0,
             max_tier: 1,
+            nature: Default::default(),
         }],
     )
     .unwrap();

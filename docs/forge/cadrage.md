@@ -451,3 +451,30 @@ Exemple (`plan_avec_void_flux`, anneau ilvl 82, résistance au chaos + vie, Void
 Flux. Tests : `plan_avec_void_flux`, `flux_sur_un_objet_de_depart`,
 `pas_de_flux_si_un_autre_voulu_serait_converti`. Prix : poe.ninja (catégorie `Expedition`), sinon échange
 officiel, sinon à saisir.
+
+## Nature d'un mod voulu (20/12)
+
+Demande de Max : pour chaque mod voulu, choisir sa nature sur l'objet fini. Menu à côté du tier, proposé
+seulement quand la nature est possible sur la base :
+
+- **peu importe** (par défaut, comportement d'avant) ;
+- **fracturé** : Rare d'au moins 4 mods (pas un objet Magique seulement). Atteint par une Fracturing Orb ou par
+  un marquage puis Reforge. Jamais sur un mod de liche (le jeu et Craft of Exile ne fracturent pas un mod
+  désacralisé) ;
+- **désacralisé** : la classe accepte un os abyssal et le mod est tirable (révélation du Well of Souls) ;
+- **par Essence** : une Essence ou un Alloy de la classe peut poser ce mod (le mod « crafté » de l'objet).
+
+Un objet ne porte qu'un mod fracturé, un désacralisé et un crafted : une nature ne va qu'à un voulu (le panneau la
+retire de l'autre, `Goal::new` refuse sinon). Les mods de liche (toujours désacralisés) et « Conquerors » (toujours
+fracturés) n'ont pas de menu. Laissés de côté : implicite (fixé par la base), enchantement de corruption
+(aléatoire), runes et Soul Cores (enchâssés, pas des affixes).
+
+Modèle : `WantedAffix.nature` ; `Model::is_goal` exige `frac`, `desec` ou `craft` sur le voulu ; le moteur exact
+(`Goal::is_met`) exige le drapeau du mod, donc la vérification Monte-Carlo compte juste. Un mauvais mod fracturé
+laisse l'objet à abandonner, comme avant. PoE 1 : seule la nature « fracturé » (Fracturing Orb en cours de craft,
+`Modele::fractures_exiges`) ; les méthodes de spam ne fracturent rien et sont alors écartées.
+
+Recoupement (`tools/theorycraft/coe_emulateur_fracture.js`, 20 000 essais, anneau) : vie fracturée sur 4, 5 et 6
+mods, 0,257 / 0,196 / 0,168 contre 1/4, 1/5, 1/6 (dans le bruit). Tests : `plan_avec_mod_voulu_fracture`,
+`plan_avec_mod_voulu_desacralise`, `plan_avec_mod_voulu_d_essence`, `deux_voulus_fractures_refuses`,
+`natures_proposees`, PoE 1 `voulu_fracture_exige`.

@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::forge::atelier::{GroupeAffixe, PalierAffixe};
-use crate::forge::{Goal, GroupId, Slot, WantedAffix};
+use crate::forge::{Goal, GroupId, Nature, Rarity, Slot, WantedAffix};
 
 pub use calcul::{MethodePoe1, ResultatPoe1};
 pub use depart::{ObjetDepartPoe1, analyser_objet};
@@ -56,6 +56,10 @@ pub fn affixes(
     influence: Option<&str>,
 ) -> Result<AffixesPoe1, ErreurForgePoe1> {
     let pb = construire_pool(base_id, ilvl, influence)?;
+    let fracturable = !pb.pool.magique_seulement && {
+        let (p, q) = pb.pool.cap(Rarity::Rare);
+        p + q >= 4
+    };
     let garantis: Vec<u16> = pb
         .essences
         .iter()
@@ -89,6 +93,12 @@ pub fn affixes(
                 desecre: false,
                 conquerant: false,
                 paliers: Vec::new(),
+                // Fracturing Orb : Rare d'au moins 4 mods (pas un objet Magique seulement : flacon, teinture)
+                natures: if fracturable {
+                    vec![Nature::Fracture]
+                } else {
+                    Vec::new()
+                },
             });
         g.part += f64::from(w);
         g.paliers.push(PalierAffixe {
@@ -180,7 +190,28 @@ pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
         .and_then(depart::brins_texte)
         .unwrap_or(d.brins)
         .min(100);
-    let mut r = calcul::methodes(&pb, &d.voulus, &d.prix)?;
+    // Un mod voulu fracturé : les méthodes de spam ne fracturent rien, seul le plan conseillé (Fracturing
+    // Orb en cours de craft) y mène.
+    let fracture = d.voulus.iter().any(|w| w.nature == Nature::Fracture);
+    let mut r = if fracture {
+        let sans: Vec<WantedAffix> = d
+            .voulus
+            .iter()
+            .map(|w| WantedAffix {
+                nature: Nature::Indifferente,
+                ..*w
+            })
+            .collect();
+        let mut r = calcul::methodes(&pb, &sans, &d.prix)?;
+        r.methodes.clear();
+        r.ecartees = vec![calcul::Ecartee {
+            nom: "Méthodes de spam".into(),
+            raison: "un mod voulu doit être fracturé : seul le plan conseillé (Fracturing Orb en cours de craft) y mène".into(),
+        }];
+        r
+    } else {
+        calcul::methodes(&pb, &d.voulus, &d.prix)?
+    };
     let texte = d
         .objet_depart
         .as_deref()

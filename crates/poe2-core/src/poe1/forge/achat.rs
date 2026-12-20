@@ -85,6 +85,7 @@ mod tests {
                     group: g.group,
                     family: g.family,
                     max_tier: 2,
+                    nature: Default::default(),
                 }
             })
             .collect();

@@ -294,6 +294,7 @@ fn a_garder(pool: &AffixPool, idx: usize) -> WantedAffix {
         group: a.group,
         family: a.family_id,
         max_tier: a.tier,
+        nature: Default::default(),
     }
 }
 

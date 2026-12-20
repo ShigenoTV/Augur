@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ForgeAffix, ForgePlan, ForgeVerify } from "../bridge";
 import {
+  avecNature,
+  libelleVoulu,
   agePrixAnciens,
   arbre,
   chanceQuantiles,
@@ -261,5 +263,26 @@ describe("Flux de fin de plan", () => {
         cost: 1,
       }),
     ).toBe("Void Flux : la résistance à la foudre devient résistance au chaos");
+  });
+});
+
+describe("nature d'un mod voulu", () => {
+  it("une même nature ne reste que sur un voulu", () => {
+    const v = [
+      { group: 1, family: 0, maxTier: 255, nature: "fracture" as const },
+      { group: 2, family: 0, maxTier: 255 },
+    ];
+    const r = avecNature(v, { group: 2, family: 0 }, "fracture");
+    expect(r[0]?.nature).toBeUndefined();
+    expect(r[1]?.nature).toBe("fracture");
+    const r2 = avecNature(r, { group: 2, family: 0 }, undefined);
+    expect(r2[1]?.nature).toBeUndefined();
+  });
+
+  it("le libellé de l'objectif porte la nature", () => {
+    expect(libelleVoulu({ label: "+(10-20) to maximum Life" })).not.toContain("(");
+    expect(
+      libelleVoulu({ label: "+(10-20) to maximum Life", nature: "fracture" }),
+    ).toMatch(/\(fracturé\)$/);
   });
 });

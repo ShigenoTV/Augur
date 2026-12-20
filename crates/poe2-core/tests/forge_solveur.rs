@@ -43,6 +43,7 @@ fn vie_et_feu_sur_gants_dex() {
         group: groupe(famille),
         family: 0,
         max_tier: u8::MAX,
+        nature: Default::default(),
     };
     let pool = Arc::new(pb.pool.clone());
     let goal = Arc::new(Goal::new(&pool, &[voulu("IncreasedLife"), voulu("FireResist")]).unwrap());
