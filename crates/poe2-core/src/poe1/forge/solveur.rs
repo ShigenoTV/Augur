@@ -886,6 +886,8 @@ struct FossileSolveur {
 struct Modele<'a> {
     goal: &'a Goal,
     complet: u8,
+    /// Voulus à finir fracturés (`Nature::Fracture`).
+    fractures_exiges: u8,
     /// Voulus « interdits » (changement d'élément Harvest : le groupe de l'élément d'arrivée) : aucun
     /// tier accepté, l'objet fini ne doit pas en porter.
     interdits: u8,
@@ -1531,7 +1533,9 @@ impl<'a> Modele<'a> {
     }
 
     fn reussi(&self, e: &Etat) -> bool {
-        e.bons == self.complet && e.bloques & self.interdits == 0
+        e.bons == self.complet
+            && e.bloques & self.interdits == 0
+            && e.fx.bons & self.fractures_exiges == self.fractures_exiges
     }
 
     /// Tirage de Harvest Reforge More / Less Likely depuis l'objet `e` (fait une fois, à la demande).
@@ -2920,6 +2924,7 @@ fn conversions(pb: &PoolPoe1, goal: &Goal, prix: &BTreeMap<String, f64>) -> Vec<
                 group: b.group,
                 family: b.family_id,
                 max_tier: idx.iter().map(|&j| pool.affixes[j].tier).max().unwrap_or(0),
+                nature: Default::default(),
             };
             out.push(Conversion {
                 k,
@@ -2951,6 +2956,7 @@ fn objectif_converti(pb: &PoolPoe1, goal: &Goal, c: &Conversion) -> Option<(Goal
     voulus[c.k] = c.voulu;
     voulus.push(WantedAffix {
         max_tier: 0,
+        nature: Default::default(),
         ..natif
     });
     // l'interdit ne prend pas de place voulue : une place de plus de son côté pour la vérification
@@ -3216,11 +3222,13 @@ fn objectif_domine(
         group: origine.group,
         family: origine.family_id,
         max_tier: srcs.iter().map(|&i| pool.affixes[i].tier).max()?,
+        nature: Default::default(),
     };
     voulus.push(WantedAffix {
         group: g1,
         family: a1.family_id,
         max_tier: u8::MAX,
+        nature: Default::default(),
     });
     let mut interdits = 0u8;
     if let Some(&g2) = autres_c.first() {
@@ -3231,6 +3239,7 @@ fn objectif_domine(
             group: g2,
             family: premier(g2)?.family_id,
             max_tier: 0,
+            nature: Default::default(),
         });
         interdits = 1 << (n + 1);
     }
@@ -4040,6 +4049,12 @@ fn resoudre_interdits<'a>(
     let mut m = Modele {
         goal,
         complet: ((1u16 << n) - 1) as u8 & !interdits,
+        fractures_exiges: goal
+            .wanted
+            .iter()
+            .enumerate()
+            .filter(|(_, w)| w.nature == crate::forge::Nature::Fracture)
+            .fold(0u8, |acc, (k, _)| acc | 1 << k),
         interdits,
         cotes,
         cap_magique: [mp, ms],
@@ -4205,6 +4220,7 @@ mod tests {
             group: a.group,
             family: a.family_id,
             max_tier: a.tier,
+            nature: Default::default(),
         }
     }
 
@@ -5046,6 +5062,7 @@ mod tests {
                 group: a.group,
                 family: a.family_id,
                 max_tier: 255,
+                nature: Default::default(),
             }
         };
         let voulus = [
@@ -5409,6 +5426,7 @@ mod tests {
                         group: a.group,
                         family: a.family_id,
                         max_tier: 255,
+                        nature: Default::default(),
                     }
                 })
                 .collect();
@@ -5638,6 +5656,44 @@ mod tests {
         assert!(plan.actions.iter().any(|u| u.action == FRACTURING));
         // Les situations à mod fracturé sont décrites dans le pas à pas.
         assert!(plan.etapes.iter().any(|e| !e.voulus_fractures.is_empty()));
+        let sim = simuler(&sol, &pb, 6_000);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.05,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+    }
+
+    /// La vie voulue fracturée : le plan finit par une Fracturing Orb qui doit tomber sur elle.
+    #[test]
+    fn voulu_fracture_exige() {
+        let pb = construire_pool(ARMURE, 84, None).unwrap();
+        let mut voulus = [
+            voulu(&pb.pool, "IncreasedLife9"),
+            voulu(&pb.pool, "FireResist6"),
+            voulu(&pb.pool, "ColdResist6"),
+        ];
+        let prix = prix(&[
+            (CHAOS, 1.0),
+            (ALCHEMY, 0.5),
+            (EXALTED, 1.0),
+            (ANNULMENT, 3.0),
+            (SCOURING, 0.8),
+            (FRACTURING, 2.0),
+        ]);
+        let libre = resoudre(&pb, &Goal::new(&pb.pool, &voulus).unwrap(), &prix)
+            .unwrap()
+            .cout_moyen;
+        voulus[0].nature = crate::forge::Nature::Fracture;
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let sol = resoudre(&pb, &goal, &prix).unwrap();
+        let plan = plan_depuis(&sol);
+        eprintln!(
+            "libre {libre} fracturée {} {:?}",
+            sol.cout_moyen, plan.actions
+        );
+        assert!(sol.cout_moyen > libre);
+        assert!(plan.actions.iter().any(|u| u.action == FRACTURING));
         let sim = simuler(&sol, &pb, 6_000);
         assert!(
             (sol.cout_moyen - sim).abs() / sim < 0.05,
@@ -6394,6 +6450,7 @@ mod tests {
                     .map(|a| a.tier)
                     .max()
                     .unwrap(),
+                nature: Default::default(),
             };
             let objectifs: [(&str, Vec<WantedAffix>); 2] = [
                 (

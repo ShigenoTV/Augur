@@ -437,6 +437,7 @@ mod tests {
                 group: vie.group,
                 family: vie.family,
                 max_tier: 2,
+                nature: Default::default(),
             }],
             exclues: vec![],
             objet_depart: None,

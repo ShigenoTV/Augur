@@ -607,6 +607,11 @@ export const EN: Record<string, string> = {
     "Only added by an Essence or an Alloy",
   "Tier minimum": "Minimum tier",
   "tout tier": "any tier",
+  "Nature du mod": "Mod type",
+  "Nature du mod sur l'objet fini : fracturé (Fracturing Orb ou marquage), désacralisé (os abyssal) ou posé par une Essence":
+    "Mod type on the finished item: fractured (Fracturing Orb or marking), desecrated (abyssal bone) or added by an Essence",
+  "peu importe": "any",
+  "par Essence": "by Essence",
   "T{n} ou mieux": "T{n} or better",
   "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.":
     "Lich mod: only added by an abyssal bone (Desecration). Weights not measured: approximate cost.",

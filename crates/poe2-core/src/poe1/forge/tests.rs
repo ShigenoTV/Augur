@@ -19,6 +19,7 @@ fn voulu(pool: &AffixPool, id_mod: &str) -> WantedAffix {
         group: a.group,
         family: a.family_id,
         max_tier: a.tier,
+        nature: Default::default(),
     }
 }
 
@@ -300,6 +301,7 @@ fn essence_garantit_son_mod() {
             group: cible.group,
             family: cible.family_id,
             max_tier: cible.tier,
+            nature: Default::default(),
         },
         voulu(&pb.pool, "IncreasedLife5"),
     ];
@@ -357,6 +359,7 @@ fn deux_prefixes_ecartent_l_alteration() {
             group: mana.group,
             family: mana.family_id,
             max_tier: mana.tier,
+            nature: Default::default(),
         },
     ];
     let goal = Goal::new(&pb.pool, &voulus).unwrap();
@@ -388,6 +391,7 @@ fn etabli_finit_un_rare() {
             group: a.group,
             family: a.family_id,
             max_tier: a.tier,
+            nature: Default::default(),
         },
     ];
     let goal = Goal::new(&pb.pool, &voulus).unwrap();
@@ -409,6 +413,7 @@ fn etabli_finit_un_magique() {
             group: a.group,
             family: a.family_id,
             max_tier: a.tier,
+            nature: Default::default(),
         },
     ];
     let goal = Goal::new(&pb.pool, &voulus).unwrap();
@@ -1058,6 +1063,7 @@ fn bases_experimentales_de_heist() {
                 group: a.group,
                 family: a.family_id,
                 max_tier: u8::MAX,
+                nature: Default::default(),
             })
             .unwrap()
     };

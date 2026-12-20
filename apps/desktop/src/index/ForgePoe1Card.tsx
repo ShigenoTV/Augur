@@ -12,6 +12,7 @@ import {
   type ForgePoe1Request,
   type ForgePoe1Result,
   type ForgePoe1StartItem,
+  type ForgeNature,
   type ForgeWanted,
 } from "../bridge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
@@ -26,6 +27,7 @@ import { AffixColumn, StartItemPicker } from "./ForgeCard";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
 import {
   agePrixAnciens,
+  avecNature,
   chanceQuantiles,
   cleAffixe,
   etapes,
@@ -835,6 +837,11 @@ export function ForgePoe1Card() {
     );
   }
 
+  function setNature(a: ForgeAffix, nature: ForgeNature | undefined) {
+    setResult(null);
+    setVoulus((v) => avecNature(v, a, nature));
+  }
+
   function setTier(a: ForgeAffix, tier: number) {
     setResult(null);
     setVoulus((v) =>
@@ -1156,6 +1163,7 @@ export function ForgePoe1Card() {
               voulus={voulus}
               onToggle={toggle}
               onTier={setTier}
+              onNature={setNature}
               essenceHint={nt(
                 "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
               )}
@@ -1167,6 +1175,7 @@ export function ForgePoe1Card() {
               voulus={voulus}
               onToggle={toggle}
               onTier={setTier}
+              onNature={setNature}
               essenceHint={nt(
                 "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
               )}

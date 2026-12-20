@@ -15,7 +15,7 @@ use super::donnees::{
     construire_pool, construire_pool_avec,
 };
 use super::moteur::{Affix, AffixPool, Currency, CurrencyKind, GroupId, ItemState, Rarity, Slot};
-use super::objectif::{Class, Goal, WantedAffix};
+use super::objectif::{Class, Goal, Nature, WantedAffix};
 use super::prix::{BASE_NEUVE, REVENTE_BASE, SourcePrix, TablePrix};
 use super::solveur::{
     Action, ActionKind, CraftPlan, FluxStep, GoalItem, MacroState, Model, PlanConfig, PlanInputs,
@@ -300,6 +300,9 @@ pub struct GroupeAffixe {
     pub conquerant: bool,
     /// Paliers accessibles, du meilleur (T1) au plus bas.
     pub paliers: Vec<PalierAffixe>,
+    /// Natures que le joueur peut exiger pour ce mod sur cette base (fracturé, désacralisé, Essence) ;
+    /// vide : aucun choix (mod de liche toujours désacralisé, mod « Conquerors » toujours fracturé).
+    pub natures: Vec<Nature>,
 }
 
 /// Affixes d'une base à un niveau d'objet.
@@ -333,6 +336,21 @@ fn pool_de(a: &Affix) -> u8 {
 /// Affixes que le panneau propose comme objectif.
 pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
     let (d, pb) = pool(base_id, ilvl)?;
+    let classe = base(d, base_id)?.classe.as_str();
+    // Fracture : Rare d'au moins 4 mods (Fracturing Orb) ; Désécration : un os pour cette classe ; Essence :
+    // une Essence ou un Alloy dont un mod possible est de ce groupe
+    let fracturable = !pb.pool.magique_seulement && {
+        let (p, q) = pb.pool.cap(Rarity::Rare);
+        p + q >= 4
+    };
+    let os = os_pour(classe, ilvl).next().is_some() && !pb.pool.magique_seulement;
+    let essences: BTreeSet<&str> = d
+        .essences
+        .iter()
+        .filter_map(|e| e.cibles.get(classe))
+        .flatten()
+        .map(String::as_str)
+        .collect();
     let mut par_cle: BTreeMap<(u8, GroupId, u16), GroupeAffixe> = BTreeMap::new();
     let mut total: BTreeMap<u8, f64> = BTreeMap::new();
     for a in &pb.pool.affixes {
@@ -351,7 +369,24 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 desecre: a.desecrated,
                 conquerant: a.conqueror,
                 paliers: Vec::new(),
+                natures: Vec::new(),
             });
+        if !a.desecrated && !a.conqueror {
+            let mut ajoute = |n: Nature| {
+                if !g.natures.contains(&n) {
+                    g.natures.push(n);
+                }
+            };
+            if fracturable {
+                ajoute(Nature::Fracture);
+            }
+            if os && a.weight > 0 {
+                ajoute(Nature::Desacralise);
+            }
+            if essences.contains(a.id.as_str()) {
+                ajoute(Nature::Essence);
+            }
+        }
         g.part += f64::from(a.weight);
         g.paliers.push(PalierAffixe {
             tier: a.tier,
@@ -375,6 +410,7 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 .unwrap_or(0.0);
             g.part = if t > 0.0 { g.part / t } else { 0.0 };
             g.essence = g.paliers.iter().all(|p| p.poids == 0);
+            g.natures.sort_by_key(|n| *n as u8);
             g
         })
         .collect();
@@ -1014,6 +1050,7 @@ fn variantes_flux(
                     group: a.group,
                     family: a.family_id,
                     max_tier: a.tier,
+                    nature: Default::default(),
                 };
                 out.push(VarianteFlux {
                     k,
@@ -1129,6 +1166,7 @@ fn planifier_variante(
                 group: w.group,
                 family_id: w.family,
                 max_tier: w.max_tier,
+                nature: w.nature,
             }
         })
         .collect();
@@ -1372,6 +1410,7 @@ mod tests {
                 group: g.group,
                 family: g.family,
                 max_tier: 2,
+                nature: Default::default(),
             }
         };
         let demande = DemandePlan {
@@ -1428,6 +1467,7 @@ mod tests {
                 group: vie.group,
                 family: vie.family,
                 max_tier: u8::MAX,
+                nature: Default::default(),
             }],
             exclues: vec![],
             objet_depart: None,
@@ -1490,11 +1530,13 @@ mod tests {
                     group: vie.group,
                     family: vie.family,
                     max_tier: u8::MAX,
+                    nature: Default::default(),
                 },
                 WantedAffix {
                     group: feu.group,
                     family: feu.family,
                     max_tier: 2,
+                    nature: Default::default(),
                 },
             ],
             exclues: vec![],
@@ -1552,6 +1594,7 @@ mod tests {
                 group: g.group,
                 family: g.family,
                 max_tier: u8::MAX,
+                nature: Default::default(),
             }],
             exclues: vec![],
             objet_depart: None,
@@ -1575,10 +1618,20 @@ mod tests {
     /// Plan dont les voulus sont donnés par identifiant de mod (pire tier de leur famille accepté), prix
     /// indicatifs plus ceux saisis ; le moteur exact confirme le coût du solveur.
     fn plan_ids(base: &str, ilvl: u32, ids: &[&str], saisie: &[(&str, f64)]) -> ResultatPlan {
+        let avec: Vec<(&str, Nature)> = ids.iter().map(|id| (*id, Nature::Indifferente)).collect();
+        plan_natures(base, ilvl, &avec, saisie)
+    }
+
+    fn plan_natures(
+        base: &str,
+        ilvl: u32,
+        ids: &[(&str, Nature)],
+        saisie: &[(&str, f64)],
+    ) -> ResultatPlan {
         let (_, pb) = pool(base, ilvl).unwrap();
         let voulus = ids
             .iter()
-            .map(|id| {
+            .map(|&(id, nature)| {
                 let a = pb.pool.affixes.iter().find(|a| a.id == *id).unwrap();
                 let pire = pb
                     .pool
@@ -1592,6 +1645,7 @@ mod tests {
                     group: a.group,
                     family: a.family_id,
                     max_tier: pire,
+                    nature,
                 }
             })
             .collect();
@@ -1622,6 +1676,155 @@ mod tests {
             mc.censored
         );
         r
+    }
+
+    /// Anneau : la vie voulue fracturée passe par une Fracturing Orb (ou un marquage) et coûte plus cher que
+    /// la vie « peu importe » ; le moteur exact (qui exige le mod fracturé) confirme le coût.
+    #[test]
+    fn plan_avec_mod_voulu_fracture() {
+        let base = "Metadata/Items/Rings/FourRing3";
+        let libre = plan_natures(
+            base,
+            82,
+            &[
+                ("IncreasedLife1", Nature::Indifferente),
+                ("FireResist1", Nature::Indifferente),
+            ],
+            &[],
+        );
+        let r = plan_natures(
+            base,
+            82,
+            &[
+                ("IncreasedLife1", Nature::Fracture),
+                ("FireResist1", Nature::Indifferente),
+            ],
+            &[],
+        );
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(
+            achats
+                .iter()
+                .any(|a| a.starts_with("fracture") || a.contains("iron") || a.contains("gold")),
+            "{achats:?}"
+        );
+        assert!(
+            r.plan.expected_cost > libre.plan.expected_cost,
+            "fracturé {} / libre {}",
+            r.plan.expected_cost,
+            libre.plan.expected_cost
+        );
+    }
+
+    /// Anneau : la résistance au feu voulue désacralisée passe par un os (révélation du Well of Souls).
+    #[test]
+    fn plan_avec_mod_voulu_desacralise() {
+        let r = plan_natures(
+            "Metadata/Items/Rings/FourRing3",
+            82,
+            &[
+                ("FireResist1", Nature::Desacralise),
+                ("IncreasedLife1", Nature::Indifferente),
+            ],
+            &[
+                ("preserved_collarbone", 1.0),
+                ("gnawed_collarbone", 0.2),
+                ("ancient_collarbone", 0.5),
+            ],
+        );
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(
+            achats.iter().any(|a| a.contains("collarbone")),
+            "{achats:?}"
+        );
+    }
+
+    /// Gants : la vie voulue « posée par Essence » passe par une Essence (relevé poe.ninja réel du 08/11).
+    #[test]
+    fn plan_avec_mod_voulu_d_essence() {
+        let chemin = format!(
+            "{}/tests/donnees/forge/ninja-essences.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let doc = serde_json::from_str(&std::fs::read_to_string(chemin).unwrap()).unwrap();
+        let releve = super::super::ninja::releve("L", 1, &[("Essences", doc)], None).unwrap();
+        let mut table = TablePrix::indicative();
+        table.appliquer_marche(releve);
+        let id = bases()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.nom == "Suede Bracers")
+            .unwrap()
+            .id;
+        let a = affixes(&id, 75).unwrap();
+        let g = a
+            .affixes
+            .iter()
+            .find(|g| !g.essence && g.libelle.contains("maximum Life"))
+            .unwrap();
+        assert!(g.natures.contains(&Nature::Essence), "{:?}", g.natures);
+        let demande = DemandePlan {
+            base_id: id,
+            ilvl: 75,
+            voulus: vec![WantedAffix {
+                group: g.group,
+                family: g.family,
+                max_tier: u8::MAX,
+                nature: Nature::Essence,
+            }],
+            exclues: vec![],
+            objet_depart: None,
+        };
+        let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
+        let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
+        assert!(achats.iter().any(|a| a.contains("essence")), "{achats:?}");
+        let mc = r.plan.mc.as_ref().unwrap();
+        assert!(
+            (mc.mean_cost - r.plan.expected_cost).abs() < 0.05 * r.plan.expected_cost,
+            "solveur {} / moteur {}",
+            r.plan.expected_cost,
+            mc.mean_cost
+        );
+    }
+
+    /// Deux voulus fracturés : refusé (un seul mod fracturé par objet).
+    #[test]
+    fn deux_voulus_fractures_refuses() {
+        let (_, pb) = pool("Metadata/Items/Rings/FourRing3", 82).unwrap();
+        let w = |id: &str| {
+            let a = pb.pool.affixes.iter().find(|a| a.id == id).unwrap();
+            WantedAffix {
+                group: a.group,
+                family: a.family_id,
+                max_tier: u8::MAX,
+                nature: Nature::Fracture,
+            }
+        };
+        assert!(Goal::new(&pb.pool, &[w("IncreasedLife1"), w("FireResist1")]).is_err());
+    }
+
+    /// Natures proposées : un mod normal d'anneau peut être fracturé ou désacralisé ; un mod de liche ou
+    /// « Conquerors » n'a pas de choix.
+    #[test]
+    fn natures_proposees() {
+        let a = affixes("Metadata/Items/Rings/FourRing3", 82).unwrap();
+        let vie = a
+            .affixes
+            .iter()
+            .find(|g| g.libelle.contains("maximum Life") && !g.desecre)
+            .unwrap();
+        assert!(vie.natures.contains(&Nature::Fracture), "{:?}", vie.natures);
+        assert!(
+            vie.natures.contains(&Nature::Desacralise),
+            "{:?}",
+            vie.natures
+        );
+        assert!(
+            a.affixes
+                .iter()
+                .filter(|g| g.desecre || g.conquerant)
+                .all(|g| g.natures.is_empty())
+        );
     }
 
     /// Anneau : l'infusion élémentaire de Breach ne sort que d'un Altered Collarbone.
@@ -2190,6 +2393,7 @@ mod tests {
                         group: g.group,
                         family: g.family,
                         max_tier: 4,
+                        nature: Default::default(),
                     }
                 })
                 .collect();
@@ -2238,6 +2442,7 @@ mod tests {
                 group: g.group,
                 family: g.family,
                 max_tier: u8::MAX,
+                nature: Default::default(),
             }
         };
         let demande = DemandePlan {
@@ -2309,6 +2514,7 @@ mod tests {
                 group: g.group,
                 family: g.family,
                 max_tier: u8::MAX,
+                nature: Default::default(),
             }
         };
         let demande = DemandePlan {
@@ -2525,6 +2731,7 @@ mod recoupement {
                         group: v.group,
                         family: v.family_id,
                         max_tier: pire,
+                        nature: Default::default(),
                     }],
                 )
                 .unwrap(),
@@ -2773,6 +2980,7 @@ mod recoupement {
                             group: vise.0,
                             family: vise.1,
                             max_tier: pire,
+                            nature: Default::default(),
                         }],
                     )
                     .unwrap(),

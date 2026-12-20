@@ -6,6 +6,7 @@ import type {
   ForgeBase,
   ForgeFluxStep,
   ForgeItemSummary,
+  ForgeNature,
   ForgePlan,
   ForgeSlot,
   ForgeTerminalNode,
@@ -82,6 +83,37 @@ export function peutAjouter(
     (w) => affixes.find((x) => cleAffixe(x) === cleAffixe(w))?.slot === a.slot,
   ).length;
   return memeCote < parCote;
+}
+
+/** Libellé d'une nature de mod voulu. */
+export const NATURE_LABEL: Record<ForgeNature, string> = {
+  fracture: nt("fracturé"),
+  desacralise: nt("désacralisé"),
+  essence: nt("par Essence"),
+};
+
+/** Libellé court d'un mod de l'objectif, avec sa nature exigée : « +# to maximum Life (fracturé) ». */
+export function libelleVoulu(g: {
+  label: string;
+  nature?: ForgeNature;
+}): string {
+  const court = libelleCourt(g.label);
+  return g.nature ? `${court} (${t(NATURE_LABEL[g.nature])})` : court;
+}
+
+/**
+ * Voulus après le choix de la nature `nature` pour l'affixe `a`. Un objet ne porte qu'un mod fracturé,
+ * qu'un mod désacralisé et qu'un mod d'Essence : la même nature quitte l'autre voulu qui l'avait.
+ */
+export function avecNature(
+  voulus: ForgeWanted[],
+  a: { group: number; family: number },
+  nature: ForgeNature | undefined,
+): ForgeWanted[] {
+  return voulus.map((w) => {
+    if (cleAffixe(w) === cleAffixe(a)) return { ...w, nature };
+    return nature && w.nature === nature ? { ...w, nature: undefined } : w;
+  });
 }
 
 /** Libellé d'un état abstrait : rareté, voulus présents, mauvais mods. */

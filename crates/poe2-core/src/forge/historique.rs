@@ -123,6 +123,7 @@ mod tests {
                 group: 1,
                 family: 0,
                 max_tier: 2,
+                nature: Default::default(),
             }],
             exclues: vec![],
             objet_depart: None,

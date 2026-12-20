@@ -514,6 +514,7 @@ pub fn proposer(
                         group: a.group,
                         family: a.family_id,
                         max_tier: a.tier,
+                        nature: Default::default(),
                     });
                 }
             }
@@ -666,6 +667,7 @@ fn wanted(pool: &AffixPool, c: &ModCible) -> WantedAffix {
         group: a.group,
         family: a.family_id,
         max_tier: c.max_tier,
+        nature: Default::default(),
     }
 }
 
