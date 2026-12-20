@@ -26,6 +26,20 @@ Code : `crates/poe2-core/src/cible.rs` (détail), `apps/desktop/src-tauri/src/ga
      que l'overlay), sinon « — ».
    - Si les deux builds n'utilisent pas la même compétence, la carte le dit : les
      DPS ne se comparent pas vraiment.
+   - **Chaque ligne se déroule** (clic) et dit avec quoi la faire monter : chaque
+     changement vers la cible est essayé **seul** sur le personnage actuel, puis
+     classé par ce qu'il rapporte à la ligne (5 au plus). Commande
+     `get_gap_levers`, calculée hors du fil de l'interface.
+     - PoE 2 (`comparaison::leviers`, moteur d'Augur, mêmes calculs que les
+       chiffres) : l'objet de la cible à chaque emplacement non atteint (avec les
+       mods qui manquent, filtrés selon la ligne : vie, bouclier, résistance), chaque
+       support de la cible absent de la compétence comparée, chaque passif de la
+       cible non alloué (ses lignes de stats ; le chemin pour l'atteindre n'est pas
+       compté). Défenses étalonnées sur les stats PoB du personnage actuel.
+     - PoE 1 : seuls les objets sont chiffrés, par Path of Building embarqué
+       (l'objet de la cible essayé à son emplacement) ; gemmes et passifs restent
+       listés plus bas sans chiffre.
+     - Les gains ne s'additionnent pas : chacun est mesuré seul.
 2. **Équipement**, emplacement par emplacement, les plus en retard d'abord :
    - unique de la cible : atteint si l'objet actuel est le même unique (les jets
      ne sont pas comparés), sinon « unique à obtenir » ;

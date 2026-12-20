@@ -53,6 +53,7 @@
     "allow-import-target-code",
     "allow-clear-target",
     "allow-get-gap",
+    "allow-get-gap-levers",
     "allow-propose-craft",
     "allow-rank-reforge-mods",
     "allow-get-forge-prices",

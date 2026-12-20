@@ -67,6 +67,7 @@ fn main() {
             "import_target_code",
             "clear_target",
             "get_gap",
+            "get_gap_levers",
             "propose_craft",
             "rank_reforge_mods",
             "get_target_progress",

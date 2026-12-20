@@ -79,6 +79,24 @@ pub fn prechauffer(app: &AppHandle) {
         });
 }
 
+/// Objet (texte PoB) essayé à l'emplacement `slot` du build PoE 1 importé :
+/// chiffres de PoB avant et après. Bloquant (carte « Écart »).
+pub fn essayer(app: &AppHandle, texte: &str, slot: &str) -> Result<(Resume, Resume), ErreurPob> {
+    assurer_build(app)?;
+    let c = app
+        .state::<Poe1Calc>()
+        .inner()
+        .moteur(app)
+        .comparer(texte)?;
+    let e = c
+        .slots
+        .iter()
+        .find(|e| e.slot == slot)
+        .or_else(|| c.slots.first())
+        .ok_or_else(|| ErreurPob::Calcul("objet non comparé".into()))?;
+    Ok((c.before.clone(), e.after.clone()))
+}
+
 /// Ce que l'overlay PoE 1 affiche sous la cote : le delta (même panneau que PoE 2)
 /// et les lignes de comparaison de PoB.
 #[derive(Debug, Clone, PartialEq, Serialize)]

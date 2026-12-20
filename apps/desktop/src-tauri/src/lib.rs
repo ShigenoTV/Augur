@@ -181,6 +181,7 @@ pub fn run() {
             commands::import_target_code,
             commands::clear_target,
             commands::get_gap,
+            commands::get_gap_levers,
             commands::propose_craft,
             commands::rank_reforge_mods,
             commands::get_target_progress,

@@ -477,6 +477,26 @@ export type BuildNumbers = {
   energyShield: number | null;
   resistances: GapResistance[];
 };
+/** Ce qu'un changement vers la cible fait gagner à chaque ligne (après − avant). */
+export type LeverGains = {
+  dps: number | null;
+  ehp: number | null;
+  life: number | null;
+  energyShield: number | null;
+  resistances: GapResistance[];
+};
+/** Changement vers la cible essayé seul sur le personnage actuel. */
+export type GapLever = (
+  | { kind: "item"; slot: string; item: string | null; mods: string[] }
+  | { kind: "support"; skill: string; support: string }
+  | { kind: "passive"; lines: string[] }
+) & { gains: LeverGains };
+export type GapLevers = {
+  source: "augur" | "pob";
+  /** PoE 1 : seuls les objets sont chiffrés (Path of Building). */
+  itemsOnly: boolean;
+  levers: GapLever[];
+};
 export type GapStatus = "reached" | "improve" | "otherItem" | "empty";
 export type GapItem = {
   /** Emplacement PoB (« Helmet », « Ring 1 »…). */
@@ -1146,6 +1166,7 @@ export const commands = {
     invoke<CharacterInfo>("import_target_code", { code }),
   clearTarget: () => invoke<void>("clear_target"),
   getGap: () => invoke<GapReport | null>("get_gap"),
+  getGapLevers: () => invoke<GapLevers | null>("get_gap_levers"),
   getTargetProgress: () => invoke<TargetProgress | null>("get_target_progress"),
   rankReforgeMods: () => invoke<ReforgeItem[]>("rank_reforge_mods"),
   proposeCraft: (slot: string, budget: number) =>
