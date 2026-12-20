@@ -46,18 +46,6 @@
    "decision": "qualité de catalyseur, que la Forge ne suit pas"
   },
   {
-   "nom": "Crimson Copper",
-   "decision": "Upgrading Forgemark (palier suivant d'un mod, objet de niveau 35 au plus) : le solveur ne suit pas le palier des mods hors objectif (16/12/2026)"
-  },
-  {
-   "nom": "Crimson Leather",
-   "decision": "Upgrading Forgemark (palier suivant d'un mod, objet de niveau 35 au plus) : le solveur ne suit pas le palier des mods hors objectif (16/12/2026)"
-  },
-  {
-   "nom": "Crimson Silver",
-   "decision": "Upgrading Forgemark (palier suivant d'un mod, objet de niveau 35 au plus) : le solveur ne suit pas le palier des mods hors objectif (16/12/2026)"
-  },
-  {
    "nom": "Divine Orb",
    "decision": "relance les valeurs des mods, pas les affixes : la Forge ne suit pas les valeurs"
   },
