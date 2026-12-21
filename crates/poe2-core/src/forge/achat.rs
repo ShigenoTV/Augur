@@ -59,7 +59,14 @@ fn nombre() -> &'static Regex {
 pub fn normaliser(ligne: &str) -> String {
     let t = plage().replace_all(ligne, "#");
     let t = nombre().replace_all(&t, "${1}#");
-    t.replace("+#", "#").trim().to_lowercase()
+    let t = t.replace("+#", "#");
+    // Mod sur plusieurs lignes : les espaces autour des retours à la ligne ne comptent pas.
+    t.split('\n')
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_lowercase()
 }
 
 fn valeur() -> &'static Regex {
@@ -279,8 +286,24 @@ pub fn filtre_objet_part(ligne: &str, poe1: bool, part: f64) -> Option<FiltreAch
     filtre_objet_dans(table, ligne, part)
 }
 
+/// La ligne (éventuellement sur plusieurs lignes, séparées par `\n`) a une stat de trade PoE 2.
+pub fn ligne_connue(ligne: &str) -> bool {
+    entree(table(), ligne).is_some()
+}
+
+/// Stat d'une ligne ; une valeur négative (« have -10% to all Elemental Resistances ») est aussi
+/// cherchée sous le texte du site, qui écrit « # » pour toute valeur.
+fn entree<'a>(table: &'a TableStats, ligne: &str) -> Option<&'a EntreeStat> {
+    let n = normaliser(ligne);
+    table.stats.get(&n).or_else(|| {
+        n.contains("-#")
+            .then(|| table.stats.get(&n.replace("-#", "#")))
+            .flatten()
+    })
+}
+
 fn filtre_objet_dans(table: &TableStats, ligne: &str, part: f64) -> Option<FiltreAchat> {
-    let e = table.stats.get(&normaliser(ligne))?;
+    let e = entree(table, ligne)?;
     let v = valeur_trade(&bornes_basses(ligne)).map(|v| arrondi(v * part));
     let (min, max) = match v {
         Some(v) if e.negate => (None, Some(-v)),
