@@ -128,6 +128,7 @@ fn equipement(objet: &Objet) -> bool {
 pub fn pages(objet: &Objet) -> Vec<&'static str> {
     if matches!(objet.rarete, Rarete::Rare | Rarete::Magique)
         || (!empilable(objet) && equipement(objet))
+        || est_wombgift(objet)
     {
         return Vec::new();
     }
@@ -141,6 +142,59 @@ pub fn pages(objet: &Objet) -> Vec<&'static str> {
         }
     }
     v
+}
+
+/// Wombgift (Breach, à faire pousser dans le Genesis Tree) : « Rarity: Currency » mais ni
+/// empilable ni sur l'échange de devises, et poe.ninja ne les cote pas (vérifié le 21/12/2026).
+/// Son niveau d'objet fixe celui de l'objet obtenu : il se cote sur le trade, par son type et
+/// son niveau d'objet.
+pub fn est_wombgift(objet: &Objet) -> bool {
+    matches!(objet.classe.as_deref(), Some("Wombgifts" | "Wombgift"))
+        || objet.base.trim().ends_with(" Wombgift")
+}
+
+/// Recherche trade d'un Wombgift : son type, et son niveau d'objet comme plancher.
+fn recherche_wombgift(objet: &Objet) -> Option<RechercheAchat> {
+    let base = objet.base.trim();
+    if base.is_empty() {
+        return None;
+    }
+    let mut types = serde_json::Map::new();
+    if let Some(ilvl) = objet.niveau_objet.filter(|n| *n > 0) {
+        types.insert("ilvl".into(), serde_json::json!({ "min": ilvl }));
+    }
+    Some(RechercheAchat {
+        base_nom: base.to_string(),
+        requete: serde_json::json!({
+            "query": {
+                "status": { "option": "online" },
+                "type": base,
+                "filters": { "type_filters": { "filters": types } },
+            },
+            "sort": { "price": "asc" },
+        }),
+        filtres: Vec::new(),
+        ignorees: Vec::new(),
+    })
+}
+
+/// Recherche trade d'une monnaie (ou d'un objet empilable) par son nom seul : le secours quand ni
+/// l'échange de devises ni poe.ninja ne la cotent (peu échangée, nouvelle…). Les annonces du trade
+/// donnent un prix par unité.
+fn recherche_devise(objet: &Objet) -> Option<RechercheAchat> {
+    let base = objet.base.trim();
+    if base.is_empty() {
+        return None;
+    }
+    Some(RechercheAchat {
+        base_nom: base.to_string(),
+        requete: serde_json::json!({
+            "query": { "status": { "option": "online" }, "type": base },
+            "sort": { "price": "asc" },
+        }),
+        filtres: Vec::new(),
+        ignorees: Vec::new(),
+    })
 }
 
 /// Niveau inscrit sur l'objet (« Level: 19 (Max) » → 19), pour les gemmes brutes.
@@ -294,6 +348,12 @@ pub fn recherche_trade_avec(objet: &Objet, part: f64) -> Option<RechercheAchat> 
 
 /// [`recherche_trade_avec`] sans les utilisations restantes d'une tablette.
 fn recherche_objet(objet: &Objet, part: f64) -> Option<RechercheAchat> {
+    if est_wombgift(objet) {
+        return recherche_wombgift(objet);
+    }
+    if objet.rarete == Rarete::Devise {
+        return recherche_devise(objet);
+    }
     match objet.rarete {
         Rarete::Normal => return recherche_base(objet, "normal"),
         Rarete::Rare if objet.non_identifie => return recherche_base(objet, "rare"),
@@ -1393,6 +1453,51 @@ mod tests {
         assert!((g.unite - 0.08158 * 500.25).abs() < 0.1, "{}", g.unite);
     }
 
+    /// Texte copié d'un Wombgift (Ctrl+C en jeu, rapporté chez Exiled Exchange 2, ticket 980).
+    const WOMBGIFT: &str = "Item Class: Wombgifts\nRarity: Currency\nBanded Wombgift\n--------\nItem Level: 65\nRequires 108 Hiveblood\n--------\nCan grow into a Belt on the Genesis Tree\n--------\nPlace this item into the belt womb on the Genesis Tree. Right click to retrieve from the Genesis Tree.\n";
+
+    #[test]
+    fn wombgift_cote_sur_le_trade_par_type_et_niveau() {
+        let o = parser(WOMBGIFT).unwrap();
+        assert!(est_wombgift(&o));
+        assert_eq!(o.niveau_objet, Some(65));
+        // Ni poe.ninja ni l'échange de devises : pas de page à consulter.
+        assert!(pages(&o).is_empty());
+        let r = recherche_trade(&o).expect("wombgift coté sur le trade");
+        assert_eq!(r.requete["query"]["type"], "Banded Wombgift");
+        assert_eq!(
+            r.requete["query"]["filters"]["type_filters"]["filters"]["ilvl"]["min"],
+            65
+        );
+        assert!(r.requete["query"]["filters"]["type_filters"]["filters"]["rarity"].is_null());
+        assert!(r.filtres.is_empty());
+        assert!(mods_trade(&o).is_empty());
+        assert_eq!(etapes_trade(&o, &r).len(), 1);
+        let choisie = recherche_choisie(&o, &[], false).unwrap();
+        assert_eq!(choisie.requete, r.requete);
+        // Les autres Wombgifts aussi, même sans la classe.
+        let lavish = parser(
+            &WOMBGIFT
+                .replace("Item Class: Wombgifts\n", "")
+                .replace("Banded", "Lavish"),
+        )
+        .unwrap();
+        assert!(est_wombgift(&lavish));
+        assert!(!est_wombgift(&devise("Breach Splinter", Some("12/300"))));
+    }
+
+    #[test]
+    fn monnaie_sans_cours_cherchee_sur_le_trade_par_son_nom() {
+        let o = devise("Omen of Answered Prayers", Some("2/10"));
+        let r = recherche_trade(&o).expect("monnaie cherchée sur le trade");
+        assert_eq!(r.requete["query"]["type"], "Omen of Answered Prayers");
+        assert!(r.requete["query"]["filters"].is_null());
+        assert!(mods_trade(&o).is_empty());
+        assert_eq!(etapes_trade(&o, &r).len(), 1);
+        // Une gemme n'est pas une monnaie : pas de secours trade.
+        assert!(recherche_trade(&corpus("gemme.txt")).is_none());
+    }
+
     const CEINTURE_NORMALE: &str = "Item Class: Belts\nRarity: Normal\nUtility Belt\n--------\nItem Level: 55\n--------\n20% of Flask Recovery applied Instantly (implicit)\nHas 1 Charm Slot (implicit)\n";
 
     #[test]
@@ -1453,7 +1558,9 @@ mod tests {
             bouclier.requete["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
             "normal"
         );
-        assert!(recherche_trade(&corpus("devise.txt")).is_none());
+        // Une monnaie : son nom seul, le secours quand le marché ne la cote pas.
+        let devise = recherche_trade(&corpus("devise.txt")).unwrap();
+        assert!(devise.requete["query"]["filters"].is_null());
     }
 
     #[test]

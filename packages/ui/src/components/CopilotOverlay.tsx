@@ -41,11 +41,14 @@ export interface CopilotOverlayProps {
 
 const defaultHotkeys = { close: "Échap", upgradeSearch: "Alt+U" };
 
-/** Équipement de toute rareté : coté sur le trade à la demande. */
+/** Équipement de toute rareté (et Wombgifts) : coté sur le trade à la demande. */
 function tradable(state: CopilotView): boolean {
   if (state.status !== "ready" && state.status !== "noCharacter") return false;
   const r = state.item.rarity;
-  return r === "unique" || r === "rare" || r === "magic" || r === "normal";
+  const wombgift = state.item.itemClass === "Wombgifts" || state.item.baseType.endsWith(" Wombgift");
+  // Monnaie que le marché ne cote pas : le trade en secours.
+  const secours = r === "currency" && state.pricing === "unpriced";
+  return r === "unique" || r === "rare" || r === "magic" || r === "normal" || wombgift || secours;
 }
 
 function Shell({
@@ -226,7 +229,15 @@ export function CopilotOverlay({
           <>
             <ItemHeader item={item} />
             <div className="mt-2">
-              <PriceTag pricing={pricing} price={price} rateLimit={rateLimit} note={priceNote} prominent now={now} />
+              <PriceTag
+                pricing={pricing}
+                price={price}
+                rateLimit={rateLimit}
+                note={priceNote}
+                priceCheckKey={coter}
+                prominent
+                now={now}
+              />
             </div>
           </>,
         );

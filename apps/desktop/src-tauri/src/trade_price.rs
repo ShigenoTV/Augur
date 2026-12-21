@@ -335,24 +335,31 @@ pub async fn coter(
         (_, Some(c)) => ("chaos", c),
         _ => ("exalted", 1.0),
     };
+    // Pile de monnaie (secours trade) : les annonces donnent le prix d'une unité, la cote vaut la
+    // pile, comme celle du marché.
+    let pile = objet
+        .taille_pile
+        .map(|(n, _)| n)
+        .filter(|n| *n > 1 && objet.rarete == poe2_core::parser::Rarete::Devise);
+    let n = f64::from(pile.unwrap_or(1));
     check.sell_fast = cote::fourchette(&prix).and_then(|(_, mediane, _)| {
-        let (_, t) = conversion(mediane);
-        cote::prix_vente_rapide(&prix).map(|v| cote::arrondi(v / t))
+        let (_, t) = conversion(mediane * n);
+        cote::prix_vente_rapide(&prix).map(|v| cote::arrondi(v * n / t))
     });
     check.price = cote::fourchette(&prix).map(|(bas, mediane, haut)| {
-        let (devise, t) = conversion(mediane);
+        let (devise, t) = conversion(mediane * n);
         PriceEstimate {
             currency: devise.into(),
-            low: cote::arrondi(bas / t),
-            median: cote::arrondi(mediane / t),
-            high: cote::arrondi(haut / t),
+            low: cote::arrondi(bas * n / t),
+            median: cote::arrondi(mediane * n / t),
+            high: cote::arrondi(haut * n / t),
             sample_size: prix.len() as u32,
             source: PriceSource::Trade,
             league: ligue.clone(),
             observed_at: crate::time::rfc3339_now(),
             stale: false,
-            quantity: None,
-            unit_price: None,
+            quantity: pile,
+            unit_price: pile.map(|_| cote::arrondi(mediane / t)),
             trend: None,
         }
     });

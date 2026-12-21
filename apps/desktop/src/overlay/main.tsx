@@ -17,7 +17,7 @@ import { TradeModsPanel } from "./TradeModsPanel";
 import { ItemEditor } from "./ItemEditor";
 import { UniquesPossibles } from "./UniquesPossibles";
 import { choices } from "./tradeMods";
-import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, quickPriceView, runCopilot, tradable } from "./copilot";
+import { EVALUATING_DELAY_MS, NOTE_BASE_NORMALE, quickPriceView, runCopilot, tradable, tradeFallback } from "./copilot";
 
 /** Taille de base de l'overlay, multipliée par le réglage « taille » (demande de Max du 13/12/2026). */
 const OVERLAY_BASE_SCALE = 1.1;
@@ -230,7 +230,10 @@ function Overlay() {
   };
   const priceCheck = (avecChoix = false, vue?: CopilotView) => {
     const v = vue ?? shown.current;
-    if ((v.status !== "ready" && v.status !== "noCharacter") || !tradable(v.item)) return;
+    if (v.status !== "ready" && v.status !== "noCharacter") return;
+    // Monnaie : le trade seulement quand le marché ne l'a pas cotée.
+    const secours = tradeFallback(v.item) && (v.pricing === "unpriced" || v.pricing === "unavailable" || v.price?.source === "trade");
+    if (!tradable(v.item) && !secours) return;
     if (tradeBusy.current) {
       // Cote seule pendant une autre cote : une recherche à la fois (limites GGG).
       if (vue) setView({ ...v, pricing: "unavailable", priceNote: t("Une cote est déjà en cours : rappuie dans un instant.") });
@@ -517,12 +520,15 @@ function Overlay() {
         const vue = quickPriceView(item);
         setView(vue);
         if (tradable(item)) return priceCheck(false, vue);
-        // Monnaies, gemmes… : la cote du marché, comme après un Ctrl+C.
+        // Monnaies, gemmes… : la cote du marché, comme après un Ctrl+C ; une monnaie qu'il ne
+        // cote pas passe ensuite par le trade.
         void runCopilot(
           item,
           { overlayState: commands.getOverlayState, evaluate: commands.evaluateItem, price: commands.estimatePrice },
           (v) => run.current === id && setView(v),
-        );
+        ).then((v) => {
+          if (run.current === id && tradeFallback(item) && v.status === "ready" && v.pricing === "unpriced") priceCheck(false, v);
+        });
         };
       }),
       on.itemUnrecognized((error) => {
