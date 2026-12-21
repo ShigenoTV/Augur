@@ -109,6 +109,13 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   fixe celui de l'objet qu'ils donnent dans le Genesis Tree : ils se cotent sur le trade, par leur
   type et leur niveau d'objet comme plancher, sans filtre de rareté ni élargissement. Ctrl+C
   affiche « Ctrl+D pour coter sur le trade », Ctrl+D lance la cote directement.
+- Monnaies sans cours (21/12/2026, « check toutes les currency » de Max) : les 759 objets
+  « Currency » de PoE 2 passés dans la cote. 602 ont un cours (échange officiel ou poe.ninja). Une
+  soixantaine de vraies monnaies n'en ont pas, car trop peu échangées sur les 3 dernières heures
+  (Omens d'Alchemy/Coronation, Answered Prayers, artefacts d'Expedition, Vision Runes, Legacy of…
+  d'Olroth, Thaumaturgic Flux de certains niveaux, Calamity Fragments…). En secours, Ctrl+D les
+  cherche sur le trade par leur nom seul ; le prix d'une annonce est celui d'une unité, la cote
+  vaut la pile copiée (prix unitaire affiché à côté). Le Ctrl+C affiche le raccourci.
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.

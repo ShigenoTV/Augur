@@ -46,7 +46,9 @@ function tradable(state: CopilotView): boolean {
   if (state.status !== "ready" && state.status !== "noCharacter") return false;
   const r = state.item.rarity;
   const wombgift = state.item.itemClass === "Wombgifts" || state.item.baseType.endsWith(" Wombgift");
-  return r === "unique" || r === "rare" || r === "magic" || r === "normal" || wombgift;
+  // Monnaie que le marché ne cote pas : le trade en secours.
+  const secours = r === "currency" && state.pricing === "unpriced";
+  return r === "unique" || r === "rare" || r === "magic" || r === "normal" || wombgift || secours;
 }
 
 function Shell({

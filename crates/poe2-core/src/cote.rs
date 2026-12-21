@@ -178,6 +178,25 @@ fn recherche_wombgift(objet: &Objet) -> Option<RechercheAchat> {
     })
 }
 
+/// Recherche trade d'une monnaie (ou d'un objet empilable) par son nom seul : le secours quand ni
+/// l'échange de devises ni poe.ninja ne la cotent (peu échangée, nouvelle…). Les annonces du trade
+/// donnent un prix par unité.
+fn recherche_devise(objet: &Objet) -> Option<RechercheAchat> {
+    let base = objet.base.trim();
+    if base.is_empty() {
+        return None;
+    }
+    Some(RechercheAchat {
+        base_nom: base.to_string(),
+        requete: serde_json::json!({
+            "query": { "status": { "option": "online" }, "type": base },
+            "sort": { "price": "asc" },
+        }),
+        filtres: Vec::new(),
+        ignorees: Vec::new(),
+    })
+}
+
 /// Niveau inscrit sur l'objet (« Level: 19 (Max) » → 19), pour les gemmes brutes.
 fn niveau(objet: &Objet) -> Option<u32> {
     objet
@@ -331,6 +350,9 @@ pub fn recherche_trade_avec(objet: &Objet, part: f64) -> Option<RechercheAchat> 
 fn recherche_objet(objet: &Objet, part: f64) -> Option<RechercheAchat> {
     if est_wombgift(objet) {
         return recherche_wombgift(objet);
+    }
+    if objet.rarete == Rarete::Devise {
+        return recherche_devise(objet);
     }
     match objet.rarete {
         Rarete::Normal => return recherche_base(objet, "normal"),
@@ -1464,6 +1486,18 @@ mod tests {
         assert!(!est_wombgift(&devise("Breach Splinter", Some("12/300"))));
     }
 
+    #[test]
+    fn monnaie_sans_cours_cherchee_sur_le_trade_par_son_nom() {
+        let o = devise("Omen of Answered Prayers", Some("2/10"));
+        let r = recherche_trade(&o).expect("monnaie cherchée sur le trade");
+        assert_eq!(r.requete["query"]["type"], "Omen of Answered Prayers");
+        assert!(r.requete["query"]["filters"].is_null());
+        assert!(mods_trade(&o).is_empty());
+        assert_eq!(etapes_trade(&o, &r).len(), 1);
+        // Une gemme n'est pas une monnaie : pas de secours trade.
+        assert!(recherche_trade(&corpus("gemme.txt")).is_none());
+    }
+
     const CEINTURE_NORMALE: &str = "Item Class: Belts\nRarity: Normal\nUtility Belt\n--------\nItem Level: 55\n--------\n20% of Flask Recovery applied Instantly (implicit)\nHas 1 Charm Slot (implicit)\n";
 
     #[test]
@@ -1524,7 +1558,9 @@ mod tests {
             bouclier.requete["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
             "normal"
         );
-        assert!(recherche_trade(&corpus("devise.txt")).is_none());
+        // Une monnaie : son nom seul, le secours quand le marché ne la cote pas.
+        let devise = recherche_trade(&corpus("devise.txt")).unwrap();
+        assert!(devise.requete["query"]["filters"].is_null());
     }
 
     #[test]

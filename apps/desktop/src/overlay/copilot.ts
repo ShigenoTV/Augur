@@ -20,6 +20,14 @@ export function wombgift(item: ParsedItem): boolean {
   return item.itemClass === "Wombgifts" || item.baseType.endsWith(" Wombgift");
 }
 
+/**
+ * Monnaie que ni l'échange de devises ni poe.ninja ne cotent (peu échangée, nouvelle…) : cote
+ * trade par son nom, en secours, sur le raccourci de cote.
+ */
+export function tradeFallback(item: ParsedItem): boolean {
+  return item.rarity === "currency";
+}
+
 /** Équipement de toute rareté (normal, magique, rare, unique) et Wombgifts : cote trade à la demande (raccourci du joueur). */
 export function tradable(item: ParsedItem): boolean {
   return item.rarity === "unique" || item.rarity === "rare" || item.rarity === "magic" || item.rarity === "normal" || wombgift(item);
@@ -47,7 +55,8 @@ async function estimate(item: ParsedItem, deps: CopilotDeps): Promise<Pricing> {
     if (!isAppError(err)) return { pricing: "unavailable" };
     if (err.code === "featureDisabled") return { pricing: "disabled" };
     // Pas de cote automatique : l'équipement se cote sur le trade (message du raccourci).
-    if (err.code === "unsupported") return { pricing: "unpriced", priceNote: tradable(item) ? undefined : err.message };
+    if (err.code === "unsupported")
+      return { pricing: "unpriced", priceNote: tradable(item) || tradeFallback(item) ? undefined : err.message };
     return { pricing: "unavailable", priceNote: err.message };
   }
 }
