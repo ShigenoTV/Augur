@@ -384,15 +384,15 @@ def regenerer(
 
 
 def _trade_stats(sources: Path, data: Path) -> int:
-    """`trade-stats.json` : stats du site de trade des lignes de mods de Forge et des tablettes
-    (`trade_stats.py`)."""
+    """`trade-stats.json` : stats du site de trade des lignes de mods de Forge et des tablettes, plus
+    toutes les autres stats explicites (`trade_stats.py --toutes`)."""
     with (sources / "stats.ndjson").open(encoding="utf-8") as f:
         table = trade_stats.table_trade(f)
     lignes = trade_stats.lignes_forge(data / "forge.json.gz")
     lignes |= trade_stats.lignes_tablettes(
         json.loads((sources / "mods.min.json").read_text(encoding="utf-8"))
     )
-    sortie = trade_stats.construire(lignes, table)
+    sortie = trade_stats.construire_toutes(lignes, table)
     (data / "trade-stats.json").write_text(
         json.dumps(sortie, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )

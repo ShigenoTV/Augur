@@ -5,8 +5,12 @@
 voulu y devient un filtre de stat (`explicit.stat_…`). Ce script relie chaque texte de mod de
 `forge.json.gz` (valeurs remplacées par `#`) à ses identifiants de trade, relevés dans les données
 d'Exiled Exchange 2 (`renderer/public/data/en/stats.ndjson`, licence MIT, © Alexander Drozdov et
-contributeurs). Seules les lignes utilisées par Forge sont gardées, plus celles des mods de tablettes
-(`--mods`, `mods.min.json` de RePoE, domaine `tablet`) pour la cote Ctrl+D des tablettes.
+contributeurs). Les lignes utilisées par Forge, celles des mods de tablettes (`--mods`, `mods.min.json`
+de RePoE, domaine `tablet`), et (`--toutes`, demande de Max du 21/12/2026 : « le check price price
+tous les mods ») toutes les stats explicites du site de trade, pour que la cote Ctrl+D cherche
+n'importe quel mod d'un objet (reliques, pierres de passage, joyaux, charmes, mods 1.0…). Les stats
+« à option » (« # to Level of all Arc Skills », valeur = une option du site) sont laissées de côté :
+le site les cherche par option, qu'Augur ne sait pas encore envoyer.
 
 Un texte peut avoir deux identifiants (stat globale et stat locale d'une pièce d'équipement : la
 recherche accepte l'un ou l'autre). `negate` : le site de trade range la stat sous sa forme inverse
@@ -19,7 +23,7 @@ Utilisation :
 
     curl -sSLO https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/en/stats.ndjson
     python tools/gamedata/trade_stats.py --forge crates/poe2-core/data/forge.json.gz \\
-        --stats stats.ndjson --mods mods.min.json --out crates/poe2-core/data/trade-stats.json
+        --stats stats.ndjson --mods mods.min.json --toutes --out crates/poe2-core/data/trade-stats.json
 
 Python 3.11+, bibliothèque standard seulement. Sortie déterministe.
 """
@@ -46,7 +50,9 @@ def normaliser(ligne: str) -> str:
     """Texte d'une ligne de mod, valeurs remplacées par `#`, signe « + » retiré, en minuscules."""
     t = _PLAGE.sub("#", ligne)
     t = _NOMBRE.sub("#", t)
-    return t.replace("+#", "#").strip().lower()
+    t = t.replace("+#", "#")
+    # Mod sur plusieurs lignes : les espaces autour des retours à la ligne ne comptent pas.
+    return "\n".join(l.strip() for l in t.split("\n")).strip().lower()
 
 
 def lignes_forge(chemin: Path) -> set[str]:
@@ -89,12 +95,16 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
         # identifiants, comme quand ils étaient sur une seule ligne.
         groupe: dict[str, dict] = {}
         for sous in stat["stats"] if "resolve" in stat else [stat]:
-            ids = ((sous.get("trade") or {}).get("ids") or {}).get("explicit")
+            # Mods de reliques (Sanctum) : identifiants `sanctum.` quand la stat n'a pas d'explicite.
+            ids_trade = (sous.get("trade") or {}).get("ids") or {}
+            ids = ids_trade.get("explicit") or ids_trade.get("sanctum")
             if not ids:
                 continue
             for m in sous.get("matchers", []):
                 cle = normaliser(m["string"])
                 entree = groupe.setdefault(cle, {"ids": []})
+                if "value" in m:
+                    entree["_option"] = True
                 entree["ids"] = sorted(set(entree["ids"]) | set(ids))
                 if m.get("negate"):
                     entree["negate"] = True
@@ -103,8 +113,14 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
     return table
 
 
+def lignes_toutes(table: dict[str, dict]) -> set[str]:
+    """Toutes les stats explicites du site de trade, sauf celles « à option »."""
+    return {cle for cle, e in table.items() if not e.get("_option")}
+
+
 def construire(lignes: set[str], table: dict[str, dict]) -> dict:
-    trouvees = {l: table[l] for l in sorted(lignes) if l in table}
+    propre = lambda e: {k: v for k, v in e.items() if not k.startswith("_")}  # noqa: E731
+    trouvees = {l: propre(table[l]) for l in sorted(lignes) if l in table}
     return {
         "schema": SCHEMA,
         "source": SOURCE,
@@ -113,19 +129,29 @@ def construire(lignes: set[str], table: dict[str, dict]) -> dict:
     }
 
 
+def construire_toutes(lignes: set[str], table: dict[str, dict]) -> dict:
+    """[`construire`] plus toutes les autres stats explicites du trade : les lignes de Forge sans
+    stat restent signalées dans `sans_stat`."""
+    sortie = construire(lignes, table)
+    autres = construire(lignes_toutes(table), table)["stats"]
+    sortie["stats"] = dict(sorted({**autres, **sortie["stats"]}.items()))
+    return sortie
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--forge", type=Path, required=True)
     p.add_argument("--stats", type=Path, required=True)
     p.add_argument("--mods", type=Path, help="mods.min.json de RePoE (mods de tablettes)")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--toutes", action="store_true", help="toutes les stats explicites du trade")
     a = p.parse_args()
     with a.stats.open(encoding="utf-8") as f:
         table = table_trade(f)
     lignes = lignes_forge(a.forge)
     if a.mods:
         lignes |= lignes_tablettes(json.loads(a.mods.read_text(encoding="utf-8")))
-    sortie = construire(lignes, table)
+    sortie = construire_toutes(lignes, table) if a.toutes else construire(lignes, table)
     a.out.write_text(
         json.dumps(sortie, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )

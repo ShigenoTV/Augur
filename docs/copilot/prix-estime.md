@@ -116,6 +116,19 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   d'Olroth, Thaumaturgic Flux de certains niveaux, Calamity Fragments…). En secours, Ctrl+D les
   cherche sur le trade par leur nom seul ; le prix d'une annonce est celui d'une unité, la cote
   vaut la pile copiée (prix unitaire affiché à côté). Le Ctrl+C affiche le raccourci.
+- Audit « tout coter » (21/12/2026, demande de Max : « assure-toi que le check price price tous les
+  items, mods et currency ») :
+  - objets : les 36 classes (armes, armures, bijoux, joyaux, charmes, flacons, reliques, pierres de
+    passage, pièges…) en normal, magique et rare, et les 900 uniques, ont une recherche. Il
+    manquait les pierres de passage magiques (base « Waystone (Tier N) » retrouvée dans le nom) et
+    l'« Incense Relic » ;
+  - mods : `trade-stats.json` ne connaissait que les lignes de Forge et des tablettes (694). Il
+    prend maintenant toutes les stats explicites du site (`trade_stats.py --toutes`, 3 259), plus
+    les stats `sanctum.` des reliques. Les mods sur plusieurs lignes sont réunis
+    (`cote::reunir_lignes`), et une valeur négative est aussi cherchée sous « # ». Restent sans
+    stat : les stats « à option » du site (« # to Level of all Arc Skills », « Legacy of … »), et
+    quelques mods que le site n'a pas encore (Puppet Master des Conquerors) ;
+  - monnaies : voir plus haut (secours trade).
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.

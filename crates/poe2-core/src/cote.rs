@@ -459,8 +459,17 @@ fn base_magique(objet: &Objet) -> Option<String> {
         .into_iter()
         .map(|b| b.nom)
         .chain(AUTRES_BASES.iter().map(|b| b.to_string()))
+        .chain(base_waystone(&objet.base))
         .filter(|n| objet.base.contains(n.as_str()))
         .max_by_key(String::len)
+}
+
+/// Base d'une pierre de passage magique (« Hale Waystone (Tier 15) of the Fox » → « Waystone
+/// (Tier 15) ») : une base par palier.
+fn base_waystone(nom: &str) -> Option<String> {
+    let debut = nom.find("Waystone (Tier ")?;
+    let fin = debut + nom[debut..].find(')')? + 1;
+    Some(nom[debut..fin].to_string())
 }
 
 /// Bases hors Forge (sans poids de craft) retrouvées dans le nom d'un objet magique : joyaux,
@@ -491,6 +500,7 @@ const AUTRES_BASES: &[&str] = &[
     "Overseer Precursor Tablet",
     "Abyss Precursor Tablet",
     "Urn Relic",
+    "Incense Relic",
     "Amphora Relic",
     "Vase Relic",
     "Seal Relic",
@@ -617,7 +627,7 @@ fn lignes_trade(objet: &Objet) -> Vec<String> {
     {
         return Vec::new();
     }
-    objet
+    let lignes: Vec<String> = objet
         .mods
         .iter()
         // Mode d'emploi d'une tablette, copié comme une ligne de mod.
@@ -628,7 +638,33 @@ fn lignes_trade(objet: &Objet) -> Vec<String> {
             _ => false,
         })
         .map(|m| m.texte.clone())
-        .collect()
+        .collect();
+    reunir_lignes(lignes)
+}
+
+/// Mods écrits sur plusieurs lignes (« Skills which can be boosted by Elemental Ground Surfaces
+/// can » / « also be Boosted by Blood Ground ») : réunis en une seule ligne quand le site de trade
+/// connaît leur texte entier et pas la première ligne seule (jusqu'à 3 lignes).
+fn reunir_lignes(lignes: Vec<String>) -> Vec<String> {
+    let mut sortie = Vec::with_capacity(lignes.len());
+    let mut i = 0;
+    while i < lignes.len() {
+        let mut pris = 1;
+        if !achat::ligne_connue(&lignes[i]) {
+            for n in 2..=3 {
+                if i + n > lignes.len() {
+                    break;
+                }
+                if achat::ligne_connue(&lignes[i..i + n].join("\n")) {
+                    pris = n;
+                    break;
+                }
+            }
+        }
+        sortie.push(lignes[i..i + pris].join("\n"));
+        i += pris;
+    }
+    sortie
 }
 
 /// Totaux du site de trade (« pseudo ») cherchés à la place d'un mod, comme Exiled Exchange 2 :
@@ -1487,6 +1523,27 @@ mod tests {
     }
 
     #[test]
+    fn mods_sur_deux_lignes_negatifs_et_de_reliques_cherches() {
+        // Mod 1.0 écrit sur deux lignes : une seule stat de trade.
+        let o = parser("Item Class: Amulets\nRarity: Rare\nDoom Song\nGold Amulet\n--------\nItem Level: 80\n--------\nSkills which can be boosted by Elemental Ground Surfaces can\nalso be Boosted by Blood Ground\n+25 to maximum Life\n").unwrap();
+        let r = recherche_trade(&o).unwrap();
+        assert_eq!(r.filtres.len(), 2, "{:?}", r.filtres);
+        assert!(
+            r.filtres
+                .iter()
+                .any(|f| f.ids == ["explicit.stat_1094683419"])
+        );
+        // Valeur négative : le site écrit « # ».
+        let s = parser("Item Class: Sceptres\nRarity: Rare\nDoom Song\nOmen Sceptre\n--------\nItem Level: 80\n--------\nEnemies in your Storms have -10% to all Elemental Resistances\n").unwrap();
+        assert_eq!(recherche_trade(&s).unwrap().filtres.len(), 1);
+        // Relique : stats « sanctum » du site.
+        let rel = parser("Item Class: Relics\nRarity: Magic\nVase Relic of Honour\n--------\nItem Level: 60\n--------\n15% increased maximum Honour\n").unwrap();
+        let r = recherche_trade(&rel).unwrap();
+        assert_eq!(r.filtres.len(), 1);
+        assert!(r.filtres[0].ids[0].starts_with("sanctum."));
+    }
+
+    #[test]
     fn monnaie_sans_cours_cherchee_sur_le_trade_par_son_nom() {
         let o = devise("Omen of Answered Prayers", Some("2/10"));
         let r = recherche_trade(&o).expect("monnaie cherchée sur le trade");
@@ -1852,6 +1909,14 @@ mod tests {
             (
                 "Item Class: Relics\nRarity: Magic\nVase Relic of Honour\n--------\nItem Level: 60\n--------\n+10% to Maximum Honour\n",
                 Some("Vase Relic"),
+            ),
+            (
+                "Item Class: Waystones\nRarity: Magic\nHale Waystone (Tier 15) of the Fox\n--------\nWaystone Tier: 15\n--------\nItem Level: 79\n--------\nArea has patches of Ignited Ground\n",
+                Some("Waystone (Tier 15)"),
+            ),
+            (
+                "Item Class: Relics\nRarity: Magic\nIncense Relic of Honour\n--------\nItem Level: 60\n--------\n+10% to Maximum Honour\n",
+                Some("Incense Relic"),
             ),
             (
                 "Item Class: Life Flasks\nRarity: Magic\nSurgeon's Ultimate Life Flask of the Distiller\n--------\nItem Level: 80\n",
