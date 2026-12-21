@@ -103,6 +103,12 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   Device… ») n'est ni cherché ni signalé. Requêtes vérifiées le 19/12 depuis le navigateur du PC
   (200 ; « Treasurer's Overseer Tablet of Shrines » : 0 annonce avec les deux mods, 191 avec au
   moins un).
+- Wombgifts (21/12/2026, retour de Max : « l'appli ne gère pas les wombgifts pour savoir combien ça
+  coûte ») : copiés en « Rarity: Currency » (classe `Wombgifts`), mais ni empilables, ni sur
+  l'échange de devises officiel, ni cotés par poe.ninja (vérifié le 21/12). Leur niveau d'objet
+  fixe celui de l'objet qu'ils donnent dans le Genesis Tree : ils se cotent sur le trade, par leur
+  type et leur niveau d'objet comme plancher, sans filtre de rareté ni élargissement. Ctrl+C
+  affiche « Ctrl+D pour coter sur le trade », Ctrl+D lance la cote directement.
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
 - Sous l'overlay, « N annonces comparables en ligne : voir sur le trade » ouvre les résultats.

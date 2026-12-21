@@ -70,6 +70,20 @@ describe("runCopilot", () => {
     expect(final.status === "ready" && final.priceNote).toBeUndefined();
   });
 
+  it("Wombgift : pas de cote du marché, cote trade proposée", async () => {
+    const wombgift = { ...fixtures.chaosStack, itemClass: "Wombgifts", name: null, baseType: "Banded Wombgift", itemLevel: 65 };
+    expect(tradable(wombgift)).toBe(true);
+    expect(tradable({ ...wombgift, itemClass: "" })).toBe(true);
+    expect(tradable(fixtures.chaosStack)).toBe(false);
+    const final = await runCopilot(
+      wombgift,
+      deps({ price: async () => Promise.reject({ code: "unsupported", message: "Pas de cote", retryAfterMs: null }) }),
+      () => {},
+    );
+    expect(final.status === "ready" && final.pricing).toBe("unpriced");
+    expect(final.status === "ready" && final.priceNote).toBeUndefined();
+  });
+
   it("objet normal sans cote automatique : cote trade proposée", async () => {
     const ceinture = { ...fixtures.rareBow, rarity: "normal" as const, name: null, baseType: "Utility Belt" };
     expect(tradable(ceinture)).toBe(true);
