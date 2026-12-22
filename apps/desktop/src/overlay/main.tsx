@@ -678,6 +678,7 @@ function Overlay() {
                 onRun={() => priceCheck(true)}
                 sellers={vendeurs}
                 onSellers={changeVendeurs}
+                onOpenTrade={trade ? () => void commands.openTradeListings(trade.url).catch(() => undefined) : undefined}
               />
               {editable && <ItemEditor editable={editable} edition={edition} busy={tradeRunning} onChange={changeEdition} />}
               </>

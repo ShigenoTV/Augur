@@ -33,6 +33,7 @@ export function TradeModsPanel({
   onRun,
   sellers,
   onSellers,
+  onOpenTrade,
 }: {
   mods: TradeMod[];
   base: { base: string; anyBase: boolean } | null;
@@ -44,6 +45,8 @@ export function TradeModsPanel({
   /** Vendeurs cherchés ; changer relance la cote (une recherche). */
   sellers?: PriceSellers;
   onSellers?: (v: PriceSellers) => void;
+  /** Ouvre la dernière recherche de la cote sur le site de trade (absent avant la première). */
+  onOpenTrade?: () => void;
 }) {
   const { enabled, searchable } = countEnabled(mods);
   const set = (i: number, over: Partial<TradeMod>) => onChange(mods.map((m, j) => (j === i ? { ...m, ...over } : m)));
@@ -128,9 +131,22 @@ export function TradeModsPanel({
           </li>
         ))}
       </ul>
-      <button type="button" disabled={busy} onClick={onRun} className="mt-1.5 text-left text-accent hover:underline disabled:opacity-50">
-        {busy ? t("Cote en cours…") : t("Relancer la cote avec ces mods ({raccourci})", { raccourci: hotkey })}
-      </button>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" disabled={busy} onClick={onRun} className="text-left text-accent hover:underline disabled:opacity-50">
+          {busy ? t("Cote en cours…") : t("Relancer la cote avec ces mods ({raccourci})", { raccourci: hotkey })}
+        </button>
+        {onOpenTrade && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onOpenTrade}
+            className="rounded border border-ink-600 px-2 py-0.5 text-text-muted hover:border-accent hover:text-text-primary disabled:opacity-50"
+            title={t("Ouvre dans le navigateur la recherche de la dernière cote")}
+          >
+            {t("Ouvrir la recherche sur le trade ↗")}
+          </button>
+        )}
+      </div>
       {enabled === 0 && <p className="text-text-subtle">{t("Aucun mod coché : seule la base sera cotée.")}</p>}
     </div>
   );
