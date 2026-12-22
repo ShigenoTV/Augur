@@ -243,3 +243,13 @@ refus inchangés, même User-Agent) :
 
 Seul effet de bord : quand la recherche ne trouve aucune annonce, les cours des devises sont
 quand même lus (une fois, puis gardés en mémoire comme avant).
+
+### Relance avec les mods choisis (22/12/2026)
+
+Retour de Max : après avoir coché, décoché ou changé une valeur, « Relancer la cote » donnait
+presque toujours « Aucune annonce comparable », même avec « Toutes les bases ». La relance
+n'envoyait que la recherche stricte (tous les mods cochés exigés), alors que la cote automatique
+s'élargit. Elle s'élargit maintenant de la même façon si rien n'est trouvé : au moins la moitié
+des mods cochés, puis toutes les bases (étape sautée si « Toutes les bases » est déjà coché).
+La note « recherche élargie : au moins N mods sur M » le signale. Un bouton « Ouvrir la recherche
+sur le trade ↗ » sous la liste des mods ouvre la dernière recherche dans le navigateur.

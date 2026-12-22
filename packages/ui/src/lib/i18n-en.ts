@@ -927,6 +927,8 @@ export const EN: Record<string, string> = {
   "Valeur demandée au trade (molette ou − / +)": "Value asked on trade (wheel or − / +)",
   "Cote en cours…": "Price check running…",
   "Relancer la cote avec ces mods ({raccourci})": "Price check again with these mods ({raccourci})",
+  "Ouvrir la recherche sur le trade ↗": "Open the search on the trade site ↗",
+  "Ouvre dans le navigateur la recherche de la dernière cote": "Opens the last price check's search in the browser",
   "Aucun mod coché : seule la base sera cotée.": "No mod checked: only the base will be priced.",
   "Aucune annonce comparable en ligne : décoche des mods, baisse leur valeur ou cherche toutes les bases.":
     "No comparable listing online: uncheck mods, lower their values or search every base.",

@@ -1195,6 +1195,17 @@ pub fn etapes_trade(objet: &Objet, stricte: &RechercheAchat) -> Vec<EtapeTrade> 
     etapes
 }
 
+/// Recherches d'une cote relancée avec les mods choisis par le joueur : sa recherche, puis, si
+/// elle ne trouve rien, le même élargissement que la cote automatique (au moins la moitié des
+/// mods cochés, puis toutes les bases). Sans lui, une relance d'un rare à 5 ou 6 mods cochés ne
+/// trouvait presque jamais d'annonce. « Toutes les bases » déjà coché : l'étape de la catégorie,
+/// identique à la précédente, n'est pas refaite.
+pub fn etapes_relance(objet: &Objet, choisie: &RechercheAchat) -> Vec<EtapeTrade> {
+    let mut etapes = etapes_trade(objet, choisie);
+    etapes.dedup_by(|b, a| b.requete == a.requete);
+    etapes
+}
+
 /// Valeur en Exalted de chaque devise de la page `Currency` de poe.ninja (identifiants communs au
 /// site de trade : `exalted`, `divine`, `chaos`, `alch`…).
 pub fn taux_devises(page_devises: &Value) -> BTreeMap<String, f64> {
@@ -1653,6 +1664,31 @@ mod tests {
         let r = recherche_choisie(&o, &choix, false).unwrap();
         let stats = r.requete["query"]["stats"].to_string();
         assert!(stats.contains("skill.purity_of_fire"), "{stats}");
+    }
+
+    #[test]
+    fn relance_elargie_si_rien_trouve() {
+        let o = parser("Item Class: Rings\nRarity: Rare\nDemon Knuckle\nBreach Ring\n--------\nItem Level: 79\n--------\n+20% to Maximum Quality (implicit)\n--------\nMinions deal 41% increased Damage\nMinions deal 36% increased Damage if you've Hit Recently\nMinions have 9% increased Attack and Cast Speed\nMinions have +35% to all Elemental Resistances\n16% increased Cast Speed\n").unwrap();
+        let mut choix: Vec<ChoixMod> = mods_trade(&o)
+            .iter()
+            .map(|m| ChoixMod {
+                enabled: m.enabled,
+                value: m.value,
+            })
+            .collect();
+        choix[0].value = Some(35.0);
+        choix[4].enabled = false;
+        let r = recherche_choisie(&o, &choix, false).unwrap();
+        let e = etapes_relance(&o, &r);
+        assert_eq!(e.len(), 3);
+        assert_eq!(e[1].mods_min, 2);
+        assert_eq!(e[1].mods_total, 4);
+        assert!(e[0].requete.to_string().contains("35"));
+        // Toutes les bases déjà cochées : pas deux fois la même recherche.
+        let r = recherche_choisie(&o, &choix, true).unwrap();
+        let e = etapes_relance(&o, &r);
+        assert_eq!(e.len(), 2);
+        assert_eq!(e[1].elargissement, Some(Elargissement::MoitieDesMods));
     }
 
     #[test]
