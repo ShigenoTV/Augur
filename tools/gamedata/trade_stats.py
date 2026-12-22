@@ -83,6 +83,10 @@ def lignes_tablettes(mods: dict) -> set[str]:
     return lignes
 
 
+# Genres de lignes du site de trade gardés en plus des explicites.
+GENRES = ("implicit", "enchant", "rune", "skill")
+
+
 def table_trade(lignes_ndjson) -> dict[str, dict]:
     """Texte normalisé -> {ids, negate} (première stat qui le reconnaît)."""
     table: dict[str, dict] = {}
@@ -98,8 +102,11 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
         for sous in stat["stats"] if "resolve" in stat else [stat]:
             # Mods de reliques (Sanctum) : identifiants `sanctum.` quand la stat n'a pas d'explicite.
             ids_trade = (sous.get("trade") or {}).get("ids") or {}
-            ids = ids_trade.get("explicit") or ids_trade.get("sanctum")
-            if not ids:
+            ids = ids_trade.get("explicit") or ids_trade.get("sanctum") or []
+            # Autres genres de lignes (implicites, enchantements de corruption, runes, compétences
+            # données par l'objet) : leurs propres identifiants, choisis selon le genre de la ligne.
+            autres = {g: ids_trade[g] for g in GENRES if ids_trade.get(g)}
+            if not ids and not autres:
                 continue
             option = bool((sous.get("trade") or {}).get("option"))
             for m in sous.get("matchers", []):
@@ -118,6 +125,8 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
                     # n'a pas de valeur à comparer, la stat se cherche sans borne.
                     entree["fixe"] = True
                 entree["ids"] = sorted(set(entree["ids"]) | set(ids))
+                for g, i in autres.items():
+                    entree[g] = sorted(set(entree.get(g, [])) | set(i))
                 if m.get("negate"):
                     entree["negate"] = True
         for cle, entree in groupe.items():

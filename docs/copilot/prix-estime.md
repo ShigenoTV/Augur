@@ -135,6 +135,17 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
     « Legacy of Gold », joyaux Timeless…) est cherchée par son option (`option`, `value.option` du
     site). On passe à 4 839 stats, et 99 % des lignes de mods des uniques PoE 2 (données PoB) sont
     reconnues ;
+  - 22/12, « vérifie s'il n'y en a pas d'autres » : la cote ne cherchait jamais les implicites, les
+    enchantements de corruption ni les runes. `trade-stats.json` garde maintenant aussi leurs
+    identifiants (`implicit`, `enchant`, `rune`, `skill` ; 5 596 textes). Les lignes de ces genres
+    sont proposées décochées avec leurs identifiants à elles (« (implicit) » dans le libellé),
+    comme dans Exiled Exchange 2, et les implicites comptent dans les totaux (résistances,
+    attributs…). Un « Grants Skill » est cherché par sa stat `skill.`. Une ligne que le site ne
+    cherche pas sous ce genre n'est pas proposée. Couverture : implicites des bases PoE 2 289/291,
+    enchantements de corruption 109/110, runes/Soul Cores/yeux abyssaux 478/490, lignes des
+    uniques PoE 2 (PoB) au-delà de 98 %. Ce qui reste n'existe pas sur le site : « Grants Skill:
+    Parry / Raise Shield » des bases, « Has # Augment Sockets » (propriété de l'objet), lignes
+    descriptives des runes (« Upgrades a socketed Rune »), noms internes de PoB ;
   - monnaies : voir plus haut (secours trade).
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.

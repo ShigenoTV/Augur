@@ -33,6 +33,42 @@ pub(crate) struct EntreeStat {
     /// Texte sans nombre qui vaut une valeur (« Curse Enemies with Enfeeble on Block » : 100).
     #[serde(default)]
     valeur: Option<f64>,
+    /// Identifiants des autres genres de lignes (implicite, enchantement de corruption, rune,
+    /// compétence donnée par l'objet).
+    #[serde(default)]
+    implicit: Vec<String>,
+    #[serde(default)]
+    enchant: Vec<String>,
+    #[serde(default)]
+    rune: Vec<String>,
+    #[serde(default)]
+    skill: Vec<String>,
+}
+
+/// Genre d'une ligne d'objet, pour choisir ses identifiants sur le site de trade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GenreTrade {
+    /// Mod explicite (fracturé, désacralisé compris).
+    Explicite,
+    Implicite,
+    /// Enchantement de corruption.
+    Enchantement,
+    Rune,
+}
+
+impl EntreeStat {
+    /// Identifiants de la stat pour une ligne de ce genre (vide : le site ne la cherche pas ainsi).
+    fn ids_pour(&self, genre: GenreTrade) -> &[String] {
+        match genre {
+            GenreTrade::Explicite if self.ids.is_empty() => &self.skill,
+            GenreTrade::Explicite => &self.ids,
+            // « Grants Skill: Level # Purity of Fire » en implicite : identifiant `skill.`.
+            GenreTrade::Implicite if self.implicit.is_empty() => &self.skill,
+            GenreTrade::Implicite => &self.implicit,
+            GenreTrade::Enchantement => &self.enchant,
+            GenreTrade::Rune => &self.rune,
+        }
+    }
 }
 
 /// Texte de mod normalisé → identifiants du site de trade (un fichier par jeu).
@@ -155,7 +191,10 @@ pub(crate) fn filtre_ligne_dans(
     rang: usize,
     paliers: &[&PalierAffixe],
 ) -> Option<FiltreAchat> {
-    let e = table.stats.get(&normaliser(ligne_ref))?;
+    let e = table
+        .stats
+        .get(&normaliser(ligne_ref))
+        .filter(|e| !e.ids.is_empty())?;
     let seuil = paliers
         .iter()
         .filter_map(|p| p.texte.split('\n').nth(rang))
@@ -309,6 +348,11 @@ pub fn ligne_connue(ligne: &str) -> bool {
     entree(table(), ligne).is_some()
 }
 
+/// [`filtre_objet_part`] (PoE 2) pour une ligne d'un genre donné : ses identifiants de ce genre.
+pub fn filtre_ligne_genre(ligne: &str, genre: GenreTrade, part: f64) -> Option<FiltreAchat> {
+    filtre_genre_dans(table(), ligne, genre, part)
+}
+
 /// Stat d'une ligne ; une valeur négative (« have -10% to all Elemental Resistances ») est aussi
 /// cherchée sous le texte du site, qui écrit « # » pour toute valeur.
 fn entree<'a>(table: &'a TableStats, ligne: &str) -> Option<&'a EntreeStat> {
@@ -321,7 +365,20 @@ fn entree<'a>(table: &'a TableStats, ligne: &str) -> Option<&'a EntreeStat> {
 }
 
 fn filtre_objet_dans(table: &TableStats, ligne: &str, part: f64) -> Option<FiltreAchat> {
+    filtre_genre_dans(table, ligne, GenreTrade::Explicite, part)
+}
+
+fn filtre_genre_dans(
+    table: &TableStats,
+    ligne: &str,
+    genre: GenreTrade,
+    part: f64,
+) -> Option<FiltreAchat> {
     let e = entree(table, ligne)?;
+    let ids = e.ids_pour(genre);
+    if ids.is_empty() {
+        return None;
+    }
     // Valeur fixe du site (texte sans nombre) : cherchée telle quelle, sans la marge.
     let v = valeur_trade(&bornes_basses(ligne))
         .map(|v| arrondi(v * part))
@@ -333,7 +390,7 @@ fn filtre_objet_dans(table: &TableStats, ligne: &str, part: f64) -> Option<Filtr
     };
     Some(FiltreAchat {
         libelle: ligne.to_string(),
-        ids: e.ids.clone(),
+        ids: ids.to_vec(),
         min,
         max,
         option: e.option,
