@@ -1229,4 +1229,15 @@ export const EN: Record<string, string> = {
   "actualiser": "refresh",
   "moins": "fewer",
   "toutes": "all",
+  // Comparaison de deux objets (overlay)
+  EHP: "EHP",
+  écart: "difference",
+  "Comparé à la référence": "Compared with the reference",
+  "Comparé à l'objet copié avant": "Compared with the previously copied item",
+  "Mêmes résistances": "Same resistances",
+  "Référence : {nom} (pas comparable : autre emplacement, compétence ou build)":
+    "Reference: {nom} (not comparable: other slot, skill or build)",
+  "Cet objet est la référence": "This item is the reference",
+  "Comparer les suivants à cet objet": "Compare the next items with this one",
+  "retirer la référence": "clear reference",
 };

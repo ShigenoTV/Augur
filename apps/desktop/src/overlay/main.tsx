@@ -9,6 +9,8 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
+import { ComparePanel } from "./ComparePanel";
+import { nextComparison, type CompareEntry } from "./compare";
 import { WaystonePanel } from "./WaystonePanel";
 import { isWaystone, normaliser, toggle as toggleWaystone } from "./waystone";
 import { COTE_PAR_DEFAUT, EDITION_VIDE, type Edition, type Editable, type PriceSellers, type WaystoneSettings, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
@@ -99,6 +101,19 @@ function Overlay() {
   const [target, setTarget] = useState<TargetProgress | null>(null);
   const targetShown = useRef<TargetProgress | null>(null);
   targetShown.current = target;
+  // Deux objets côte à côte : l'objet copié face au précédent du même emplacement,
+  // ou face à la référence fixée par le joueur.
+  const [compare, setCompare] = useState<{ reference: CompareEntry | null; current: CompareEntry } | null>(null);
+  const previousEntry = useRef<CompareEntry | null>(null);
+  const [locked, setLocked] = useState<CompareEntry | null>(null);
+  const lockedShown = useRef<CompareEntry | null>(null);
+  lockedShown.current = locked;
+  const recordEntry = (entry: CompareEntry, id: number) => {
+    if (run.current !== id) return;
+    const r = nextComparison(entry, previousEntry.current, lockedShown.current);
+    previousEntry.current = r.previous;
+    setCompare({ reference: r.reference, current: entry });
+  };
   // Alt+U vise l'objet de la cible (Réglages).
   const searchTarget = useRef(false);
   const openTargetSearch = (slot: string) => {
@@ -361,6 +376,7 @@ function Overlay() {
         editionShown.current = EDITION_VIDE;
         editableFor.current = null;
         setPoe1(null);
+        setCompare(null);
         // Les panneaux Forge restent affichés pendant le calcul : un nouvel essai met à jour le
         // même panneau au lieu d'en rouvrir un.
         setTarget(null);
@@ -388,6 +404,7 @@ function Overlay() {
         const startCopilot = () => {
           // L'état « analyse » n'apparaît que si le calcul dépasse 150 ms.
           const slow = setTimeout(() => emit({ status: "evaluating" }), EVALUATING_DELAY_MS);
+          let compared = false;
           void runCopilot(
             item,
             {
@@ -398,6 +415,11 @@ function Overlay() {
             (v) => {
               clearTimeout(slow);
               emit(v);
+              // Le delta arrive une fois ; le prix peut suivre dans d'autres vues.
+              if (!compared && v.status === "ready" && v.delta && !v.priceOnly) {
+                compared = true;
+                recordEntry({ key: item.rawText, name: item.name ?? item.baseType, game: "poe2", delta: v.delta }, id);
+              }
             },
           );
         };
@@ -410,7 +432,11 @@ function Overlay() {
           // Comparaison avec le build (Path of Building) en parallèle de la cote.
           void commands
             .evaluatePoe1Item()
-            .then((evaluation) => run.current === id && setPoe1Eval({ status: "ready", evaluation }))
+            .then((evaluation) => {
+              if (run.current !== id) return;
+              setPoe1Eval({ status: "ready", evaluation });
+              recordEntry({ key: item.rawText, name: item.name ?? item.baseType, game: "poe1", delta: evaluation.delta }, id);
+            })
             .catch((error: unknown) => {
               if (run.current !== id) return;
               if (!isAppError(error)) return setPoe1Eval({ status: "error", message: String(error) });
@@ -489,6 +515,7 @@ function Overlay() {
         setForge(null);
         setForgePoe1(null);
         setTarget(null);
+        setCompare(null);
         setWaystone(null);
         chercherUniques(item, id);
         const reglages = commands.getSettings().catch(() => null);
@@ -539,6 +566,7 @@ function Overlay() {
         setForge(null);
         setForgePoe1(null);
         setPoe1(null);
+        setCompare(null);
         setView({ status: "unrecognized", error });
       }),
       on.overlayHidden(() => {
@@ -549,6 +577,7 @@ function Overlay() {
         setForge(null);
         setForgePoe1(null);
         setPoe1(null);
+        setCompare(null);
         setView({ status: "hidden" });
       }),
       on.upgradeSearchRequested(() => openSearch()),
@@ -580,6 +609,9 @@ function Overlay() {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  const showCompare =
+    compare !== null && (compare.reference !== null || locked !== null) && !forge && !forgePoe1 && (poe1 !== null || view.status === "ready");
 
   return (
     <div ref={panel} className="relative inline-block">
@@ -685,10 +717,19 @@ function Overlay() {
           }
         />
       )}
-      {(target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden")) || (search && poe1 && !forgePoe1) ? (
+      {(target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden")) || (search && poe1 && !forgePoe1) || showCompare ? (
         <div style={{ zoom: "var(--augur-scale)" }}>
           {target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden") && (
             <TargetLine target={target} onSearch={() => openTargetSearch(target.slot)} />
+          )}
+          {showCompare && compare && (
+            <ComparePanel
+              reference={compare.reference}
+              current={compare.current}
+              locked={locked}
+              onLock={() => setLocked(compare.current)}
+              onUnlock={() => setLocked(null)}
+            />
           )}
           {search && poe1 && !forgePoe1 && (
             <p className={`mt-1 max-w-[360px] text-[11px] ${search.ok ? "text-text-subtle" : "text-signal-loss"}`}>{t(search.text)}</p>
