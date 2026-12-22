@@ -29,7 +29,8 @@ fn nombre(c: &[char], i: usize) -> Option<(f64, usize)> {
     s.parse().ok().map(|v| (v, j))
 }
 
-/// Lit une plage avancée `(4-9)` ou `(-9--4)` à partir de `i`.
+/// Lit une plage avancée `(4-9)` ou `(-9--4)` à partir de `i`, ou la valeur fixe d'un mod unique
+/// (`144(120)%` : une seule valeur possible, plage `(120-120)`).
 fn plage(c: &[char], i: usize) -> Option<((f64, f64), usize)> {
     if c.get(i) != Some(&'(') {
         return None;
@@ -40,6 +41,10 @@ fn plage(c: &[char], i: usize) -> Option<((f64, f64), usize)> {
         j += 1;
     }
     let (a, k) = nombre(c, j)?;
+    if c.get(k) == Some(&')') {
+        let a = if neg_a { -a } else { a };
+        return Some(((a, a), k + 1));
+    }
     if c.get(k) != Some(&'-') {
         return None;
     }
@@ -127,6 +132,20 @@ mod tests {
         assert_eq!(v.modele, "Adds # to # Fire Damage");
         assert_eq!(v.valeurs, vec![5.0, 9.0]);
         assert_eq!(v.plages, vec![Some((4.0, 6.0)), Some((8.0, 10.0))]);
+    }
+
+    #[test]
+    fn valeur_fixe_d_un_unique() {
+        let v = extraire_valeurs("144(120)% of Elemental Damage Converted to Chaos Damage");
+        assert_eq!(
+            v.texte,
+            "144% of Elemental Damage Converted to Chaos Damage"
+        );
+        assert_eq!(v.valeurs, vec![144.0]);
+        assert_eq!(v.plages, vec![Some((120.0, 120.0))]);
+        // Une parenthèse de texte après un nombre reste du texte.
+        let t = extraire_valeurs("Gain 1 (Unscalable) charge");
+        assert_eq!(t.texte, "Gain 1 (Unscalable) charge");
     }
 
     #[test]

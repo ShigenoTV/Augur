@@ -619,12 +619,7 @@ pub struct ChoixMod {
 /// Lignes de l'objet que la cote trade peut chercher : ses mods explicites (fracturés et
 /// désacralisés compris) pour un rare, un magique ou un unique identifiés.
 fn lignes_trade(objet: &Objet) -> Vec<String> {
-    if objet.non_identifie
-        || !matches!(
-            objet.rarete,
-            Rarete::Rare | Rarete::Magique | Rarete::Unique
-        )
-    {
+    if !lignes_trade_possibles(objet) {
         return Vec::new();
     }
     let lignes: Vec<String> = objet
@@ -642,16 +637,46 @@ fn lignes_trade(objet: &Objet) -> Vec<String> {
     reunir_lignes(lignes)
 }
 
+/// Objet dont les lignes se cherchent sur le trade : rare, magique ou unique identifié.
+fn lignes_trade_possibles(objet: &Objet) -> bool {
+    !objet.non_identifie
+        && matches!(
+            objet.rarete,
+            Rarete::Rare | Rarete::Magique | Rarete::Unique
+        )
+}
+
+/// Implicites, enchantements de corruption et runes de l'objet, avec leur genre sur le trade
+/// (mods sur plusieurs lignes réunis dans chaque genre).
+fn lignes_autres(objet: &Objet) -> Vec<(String, achat::GenreTrade)> {
+    [
+        (GenreMod::Implicite, achat::GenreTrade::Implicite),
+        (GenreMod::Enchantement, achat::GenreTrade::Enchantement),
+        (GenreMod::Rune, achat::GenreTrade::Rune),
+    ]
+    .into_iter()
+    .flat_map(|(g, t)| {
+        // Utilisations restantes d'une tablette : leur propre filtre (`ajouter_utilisations`).
+        let lignes: Vec<String> = objet
+            .mods_de_genre(g)
+            .filter(|m| !m.texte.ends_with("uses remaining"))
+            .map(|m| m.texte.clone())
+            .collect();
+        reunir_lignes(lignes).into_iter().map(move |l| (l, t))
+    })
+    .collect()
+}
+
 /// Mods écrits sur plusieurs lignes (« Skills which can be boosted by Elemental Ground Surfaces
 /// can » / « also be Boosted by Blood Ground ») : réunis en une seule ligne quand le site de trade
-/// connaît leur texte entier et pas la première ligne seule (jusqu'à 3 lignes).
+/// connaît leur texte entier et pas la première ligne seule (jusqu'à 4 lignes).
 fn reunir_lignes(lignes: Vec<String>) -> Vec<String> {
     let mut sortie = Vec::with_capacity(lignes.len());
     let mut i = 0;
     while i < lignes.len() {
         let mut pris = 1;
         if !achat::ligne_connue(&lignes[i]) {
-            for n in 2..=3 {
+            for n in 2..=4 {
                 if i + n > lignes.len() {
                     break;
                 }
@@ -717,6 +742,9 @@ struct LigneCote {
     texte: String,
     filtre: Option<achat::FiltreAchat>,
     defense: Option<(&'static str, f64)>,
+    /// Ligne cherchée par défaut (les mods explicites) ; implicites, enchantements et runes sont
+    /// proposés décochés, comme dans Exiled Exchange 2.
+    par_defaut: bool,
 }
 
 /// Défenses d'une pièce d'armure, avec la clé du filtre d'équipement du site de trade.
@@ -786,6 +814,7 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
                     texte: String::new(),
                     filtre: None,
                     defense: None,
+                    par_defaut: true,
                 });
             }
             continue;
@@ -799,6 +828,7 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
                         texte: format!("{nom}: {}", afficher(*v)),
                         filtre: None,
                         defense: Some((cle, arrondi_valeur(v * part))),
+                        par_defaut: true,
                     });
                 }
             }
@@ -809,30 +839,64 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
             texte,
             filtre,
             defense: None,
+            par_defaut: true,
         });
     }
-    // Runes (et runes ajoutées par l'éditeur de la cote) : comptées dans les totaux seulement,
-    // comme le site de trade, qui additionne toutes les sources d'un total.
-    if !lignes.is_empty() {
-        for m in objet.mods_de_genre(GenreMod::Rune) {
-            let norm = achat::normaliser(&m.texte);
-            let (Some((id, libelle, k)), Some(v)) = (pseudo(&norm), achat::valeur_ligne(&m.texte))
-            else {
+    // Implicites, runes (et runes ajoutées par l'éditeur de la cote) : comptées dans les totaux,
+    // comme le site de trade, qui additionne toutes les sources d'un total. Les autres lignes de
+    // ces genres, et les enchantements de corruption, sont proposées décochées avec leurs
+    // identifiants à elles (`implicit.`, `rune.`, `enchant.`). Les implicites et enchantements ne
+    // comptent que sur un objet dont les mods sont cherchés (rare, magique, unique identifié).
+    let explicites = !lignes.is_empty();
+    let autres = if lignes_trade_possibles(objet) {
+        lignes_autres(objet)
+    } else {
+        Vec::new()
+    };
+    for (texte, genre) in autres {
+        if genre == achat::GenreTrade::Rune && !explicites {
+            continue;
+        }
+        let norm = achat::normaliser(&texte);
+        let total = (genre != achat::GenreTrade::Enchantement)
+            .then(|| pseudo(&norm).zip(achat::valeur_ligne(&texte)))
+            .flatten();
+        let Some(((id, libelle, k), v)) = total else {
+            // Ligne que le site ne cherche pas sous ce genre : pas proposée (elle n'est jamais
+            // cherchée par défaut, inutile de la signaler).
+            let Some(filtre) = achat::filtre_ligne_genre(&texte, genre, part) else {
                 continue;
             };
-            if let Some(t) = totaux.iter_mut().find(|t| t.0 == id) {
-                t.2 += v * k;
-            } else {
-                totaux.push((id, lignes.len(), v * k, libelle));
-                lignes.push(LigneCote {
-                    texte: String::new(),
-                    filtre: None,
-                    defense: None,
-                });
-            }
+            let filtre = Some(filtre);
+            let marque = match genre {
+                achat::GenreTrade::Implicite => " (implicit)",
+                achat::GenreTrade::Enchantement => " (enchant)",
+                achat::GenreTrade::Rune => " (rune)",
+                achat::GenreTrade::Explicite => "",
+            };
+            lignes.push(LigneCote {
+                texte: format!("{texte}{marque}"),
+                filtre,
+                defense: None,
+                par_defaut: false,
+            });
+            continue;
+        };
+        if let Some(t) = totaux.iter_mut().find(|t| t.0 == id) {
+            t.2 += v * k;
+        } else {
+            totaux.push((id, lignes.len(), v * k, libelle));
+            // Total né d'un implicite seul : proposé décoché (une rune le cherche, comme avant).
+            lignes.push(LigneCote {
+                texte: String::new(),
+                filtre: None,
+                defense: None,
+                par_defaut: genre == achat::GenreTrade::Rune,
+            });
         }
     }
     for (id, i, total, libelle) in totaux {
+        let par_defaut = lignes[i].par_defaut;
         lignes[i] = LigneCote {
             texte: libelle.replace("{v}", &afficher(total)),
             filtre: Some(achat::FiltreAchat {
@@ -840,8 +904,10 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
                 ids: vec![id.to_string()],
                 min: Some(arrondi_valeur(total * part)),
                 max: None,
+                option: None,
             }),
             defense: None,
+            par_defaut,
         };
     }
     lignes
@@ -869,7 +935,7 @@ pub fn mods_trade_avec(objet: &Objet, part: f64) -> Vec<ModTrade> {
             let searchable = l.filtre.is_some() || l.defense.is_some();
             ModTrade {
                 searchable,
-                enabled: defaut && searchable,
+                enabled: defaut && l.par_defaut && searchable,
                 value: l
                     .defense
                     .map(|d| d.1)
@@ -1544,6 +1610,52 @@ mod tests {
     }
 
     #[test]
+    fn mods_d_uniques_valeur_fixe_option_et_texte_fixe() {
+        // Original Sin copié avec Ctrl+Alt+C : valeur fixe « 144(120)% », texte fixe « is 0 ».
+        let o = parser("Item Class: Rings\nRarity: Unique\nOriginal Sin\nAmethyst Ring\n--------\nItem Level: 80\n--------\n{ Unique Modifier — Elemental, Chaos }\n144(120)% of Elemental Damage Converted to Chaos Damage\n{ Unique Modifier — Chaos, Resistance }\n+21(17-23)% to Chaos Resistance\n{ Unique Modifier }\nChaos Resistance of Enemies in your Presence is 0\n--------\nCorrupted\n").unwrap();
+        let m = mods_trade(&o);
+        assert!(m.iter().all(|m| m.searchable), "{m:?}");
+        assert_eq!(
+            m[0].text,
+            "144% of Elemental Damage Converted to Chaos Damage"
+        );
+        assert_eq!(m[2].value, None);
+        // Stat à option : cherchée par son option.
+        let a = parser("Item Class: Amulets\nRarity: Rare\nDoom Song\nGold Amulet\n--------\nItem Level: 80\n--------\n+2 to Level of all Arc Skills\nCurse Enemies with Enfeeble on Block\n").unwrap();
+        let r = recherche_trade(&a).unwrap();
+        assert_eq!(r.filtres.len(), 2);
+        let stats = r.requete["query"]["stats"].to_string();
+        assert!(stats.contains(r#""option":98"#), "{stats}");
+        assert_eq!(r.filtres[1].min, Some(100.0));
+    }
+
+    #[test]
+    fn implicites_enchantements_et_competences_proposes_decoches() {
+        let o = parser("Item Class: Sceptres\nRarity: Unique\nGuiding Palm\nOmen Sceptre\n--------\nItem Level: 80\n--------\nGrants Skill: Level 15 Purity of Fire (implicit)\n+8% to Chaos Resistance (implicit)\n--------\n+20 to Strength\n--------\n25% increased Global Defences (enchant)\n--------\nCorrupted\n").unwrap();
+        let m = mods_trade(&o);
+        let textes: Vec<&str> = m.iter().map(|m| m.text.as_str()).collect();
+        assert!(
+            textes.contains(&"Grants Skill: Level 15 Purity of Fire (implicit)"),
+            "{textes:?}"
+        );
+        assert!(
+            textes.iter().any(|t| t.contains("Chaos Resistance")),
+            "{textes:?}"
+        );
+        assert!(m.iter().all(|m| !m.enabled), "unique : rien de coché");
+        let choix: Vec<ChoixMod> = m
+            .iter()
+            .map(|_| ChoixMod {
+                enabled: true,
+                value: None,
+            })
+            .collect();
+        let r = recherche_choisie(&o, &choix, false).unwrap();
+        let stats = r.requete["query"]["stats"].to_string();
+        assert!(stats.contains("skill.purity_of_fire"), "{stats}");
+    }
+
+    #[test]
     fn monnaie_sans_cours_cherchee_sur_le_trade_par_son_nom() {
         let o = devise("Omen of Answered Prayers", Some("2/10"));
         let r = recherche_trade(&o).expect("monnaie cherchée sur le trade");
@@ -1626,8 +1738,13 @@ mod tests {
         let rare = corpus("rare-bague-avance.txt");
         let mods = mods_trade(&rare);
         let textes: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
-        assert_eq!(mods.len(), 3, "{textes:?}");
-        assert!(textes.iter().all(|t| !t.contains("implicit")));
+        // Plus l'implicite de résistance, en total décoché (comme Exiled Exchange 2).
+        assert_eq!(mods.len(), 4, "{textes:?}");
+        let implicite = mods
+            .iter()
+            .find(|m| m.text.contains("Elemental Resistance"))
+            .unwrap();
+        assert!(implicite.searchable && !implicite.enabled);
         let auto = recherche_trade(&rare).unwrap();
         assert_eq!(
             mods.iter().filter(|m| m.enabled).count(),

@@ -24,6 +24,51 @@ pub(crate) struct EntreeStat {
     ids: Vec<String>,
     #[serde(default)]
     negate: bool,
+    /// Texte fixe sur le site (« … is 0 ») : cherché sans valeur.
+    #[serde(default)]
+    fixe: bool,
+    /// Stat « à option » du site (« # to Level of all Arc Skills » : option 98).
+    #[serde(default)]
+    option: Option<u32>,
+    /// Texte sans nombre qui vaut une valeur (« Curse Enemies with Enfeeble on Block » : 100).
+    #[serde(default)]
+    valeur: Option<f64>,
+    /// Identifiants des autres genres de lignes (implicite, enchantement de corruption, rune,
+    /// compétence donnée par l'objet).
+    #[serde(default)]
+    implicit: Vec<String>,
+    #[serde(default)]
+    enchant: Vec<String>,
+    #[serde(default)]
+    rune: Vec<String>,
+    #[serde(default)]
+    skill: Vec<String>,
+}
+
+/// Genre d'une ligne d'objet, pour choisir ses identifiants sur le site de trade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GenreTrade {
+    /// Mod explicite (fracturé, désacralisé compris).
+    Explicite,
+    Implicite,
+    /// Enchantement de corruption.
+    Enchantement,
+    Rune,
+}
+
+impl EntreeStat {
+    /// Identifiants de la stat pour une ligne de ce genre (vide : le site ne la cherche pas ainsi).
+    fn ids_pour(&self, genre: GenreTrade) -> &[String] {
+        match genre {
+            GenreTrade::Explicite if self.ids.is_empty() => &self.skill,
+            GenreTrade::Explicite => &self.ids,
+            // « Grants Skill: Level # Purity of Fire » en implicite : identifiant `skill.`.
+            GenreTrade::Implicite if self.implicit.is_empty() => &self.skill,
+            GenreTrade::Implicite => &self.implicit,
+            GenreTrade::Enchantement => &self.enchant,
+            GenreTrade::Rune => &self.rune,
+        }
+    }
 }
 
 /// Texte de mod normalisé → identifiants du site de trade (un fichier par jeu).
@@ -111,6 +156,9 @@ pub struct FiltreAchat {
     /// Valeur minimale (ou maximale si `negate`) du site de trade : la borne basse du tier visé.
     pub min: Option<f64>,
     pub max: Option<f64>,
+    /// Option du site pour une stat « à option » (cherchée par option, sans valeur).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<u32>,
 }
 
 /// Recherche de l'objet visé, prête à ouvrir.
@@ -143,13 +191,17 @@ pub(crate) fn filtre_ligne_dans(
     rang: usize,
     paliers: &[&PalierAffixe],
 ) -> Option<FiltreAchat> {
-    let e = table.stats.get(&normaliser(ligne_ref))?;
+    let e = table
+        .stats
+        .get(&normaliser(ligne_ref))
+        .filter(|e| !e.ids.is_empty())?;
     let seuil = paliers
         .iter()
         .filter_map(|p| p.texte.split('\n').nth(rang))
         .filter_map(|l| valeur_trade(&bornes_basses(l)))
         .reduce(f64::min)
-        .map(arrondi);
+        .map(arrondi)
+        .filter(|_| !e.fixe);
     // Stat rangée sous sa forme inverse (« reduced » en « increased » négatif) : au moins autant de
     // réduction, c'est au plus -seuil.
     let (min, max) = match seuil {
@@ -159,8 +211,9 @@ pub(crate) fn filtre_ligne_dans(
     Some(FiltreAchat {
         libelle: ligne_ref.to_string(),
         ids: e.ids.clone(),
-        min,
+        min: if e.option.is_some() { None } else { min },
         max,
+        option: e.option,
     })
 }
 
@@ -187,6 +240,10 @@ pub fn requete(base_nom: &str, filtres: &[FiltreAchat]) -> Value {
 pub fn groupes_stats(filtres: &[FiltreAchat]) -> Value {
     let valeur = |f: &FiltreAchat| {
         let mut v = serde_json::Map::new();
+        if let Some(o) = f.option {
+            v.insert("option".into(), json!(o));
+            return Value::Object(v);
+        }
         if let Some(m) = f.min {
             v.insert("min".into(), json!(m));
         }
@@ -291,6 +348,11 @@ pub fn ligne_connue(ligne: &str) -> bool {
     entree(table(), ligne).is_some()
 }
 
+/// [`filtre_objet_part`] (PoE 2) pour une ligne d'un genre donné : ses identifiants de ce genre.
+pub fn filtre_ligne_genre(ligne: &str, genre: GenreTrade, part: f64) -> Option<FiltreAchat> {
+    filtre_genre_dans(table(), ligne, genre, part)
+}
+
 /// Stat d'une ligne ; une valeur négative (« have -10% to all Elemental Resistances ») est aussi
 /// cherchée sous le texte du site, qui écrit « # » pour toute valeur.
 fn entree<'a>(table: &'a TableStats, ligne: &str) -> Option<&'a EntreeStat> {
@@ -303,17 +365,35 @@ fn entree<'a>(table: &'a TableStats, ligne: &str) -> Option<&'a EntreeStat> {
 }
 
 fn filtre_objet_dans(table: &TableStats, ligne: &str, part: f64) -> Option<FiltreAchat> {
+    filtre_genre_dans(table, ligne, GenreTrade::Explicite, part)
+}
+
+fn filtre_genre_dans(
+    table: &TableStats,
+    ligne: &str,
+    genre: GenreTrade,
+    part: f64,
+) -> Option<FiltreAchat> {
     let e = entree(table, ligne)?;
-    let v = valeur_trade(&bornes_basses(ligne)).map(|v| arrondi(v * part));
+    let ids = e.ids_pour(genre);
+    if ids.is_empty() {
+        return None;
+    }
+    // Valeur fixe du site (texte sans nombre) : cherchée telle quelle, sans la marge.
+    let v = valeur_trade(&bornes_basses(ligne))
+        .map(|v| arrondi(v * part))
+        .or(e.valeur)
+        .filter(|_| !e.fixe && e.option.is_none());
     let (min, max) = match v {
         Some(v) if e.negate => (None, Some(-v)),
         v => (v, None),
     };
     Some(FiltreAchat {
         libelle: ligne.to_string(),
-        ids: e.ids.clone(),
+        ids: ids.to_vec(),
         min,
         max,
+        option: e.option,
     })
 }
 
@@ -504,6 +584,7 @@ mod tests {
             ids: vec!["explicit.stat_a".into(), "explicit.stat_b".into()],
             min: Some(10.0),
             max: None,
+            option: None,
         };
         let q = requete("Base", &[f]);
         let g = &q["query"]["stats"][1];
