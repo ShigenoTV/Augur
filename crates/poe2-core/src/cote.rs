@@ -840,6 +840,7 @@ fn lignes_cote(objet: &Objet, part: f64) -> Vec<LigneCote> {
                 ids: vec![id.to_string()],
                 min: Some(arrondi_valeur(total * part)),
                 max: None,
+                option: None,
             }),
             defense: None,
         };
@@ -1541,6 +1542,26 @@ mod tests {
         let r = recherche_trade(&rel).unwrap();
         assert_eq!(r.filtres.len(), 1);
         assert!(r.filtres[0].ids[0].starts_with("sanctum."));
+    }
+
+    #[test]
+    fn mods_d_uniques_valeur_fixe_option_et_texte_fixe() {
+        // Original Sin copié avec Ctrl+Alt+C : valeur fixe « 144(120)% », texte fixe « is 0 ».
+        let o = parser("Item Class: Rings\nRarity: Unique\nOriginal Sin\nAmethyst Ring\n--------\nItem Level: 80\n--------\n{ Unique Modifier — Elemental, Chaos }\n144(120)% of Elemental Damage Converted to Chaos Damage\n{ Unique Modifier — Chaos, Resistance }\n+21(17-23)% to Chaos Resistance\n{ Unique Modifier }\nChaos Resistance of Enemies in your Presence is 0\n--------\nCorrupted\n").unwrap();
+        let m = mods_trade(&o);
+        assert!(m.iter().all(|m| m.searchable), "{m:?}");
+        assert_eq!(
+            m[0].text,
+            "144% of Elemental Damage Converted to Chaos Damage"
+        );
+        assert_eq!(m[2].value, None);
+        // Stat à option : cherchée par son option.
+        let a = parser("Item Class: Amulets\nRarity: Rare\nDoom Song\nGold Amulet\n--------\nItem Level: 80\n--------\n+2 to Level of all Arc Skills\nCurse Enemies with Enfeeble on Block\n").unwrap();
+        let r = recherche_trade(&a).unwrap();
+        assert_eq!(r.filtres.len(), 2);
+        let stats = r.requete["query"]["stats"].to_string();
+        assert!(stats.contains(r#""option":98"#), "{stats}");
+        assert_eq!(r.filtres[1].min, Some(100.0));
     }
 
     #[test]

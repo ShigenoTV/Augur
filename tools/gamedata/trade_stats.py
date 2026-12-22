@@ -8,9 +8,10 @@ d'Exiled Exchange 2 (`renderer/public/data/en/stats.ndjson`, licence MIT, © Ale
 contributeurs). Les lignes utilisées par Forge, celles des mods de tablettes (`--mods`, `mods.min.json`
 de RePoE, domaine `tablet`), et (`--toutes`, demande de Max du 21/12/2026 : « le check price price
 tous les mods ») toutes les stats explicites du site de trade, pour que la cote Ctrl+D cherche
-n'importe quel mod d'un objet (reliques, pierres de passage, joyaux, charmes, mods 1.0…). Les stats
-« à option » (« # to Level of all Arc Skills », valeur = une option du site) sont laissées de côté :
-le site les cherche par option, qu'Augur ne sait pas encore envoyer.
+n'importe quel mod d'un objet (reliques, pierres de passage, joyaux, charmes, uniques, mods 1.0…).
+Une stat « à option » (« # to Level of all Arc Skills », « Legacy of Gold ») garde son option
+(`option`), un texte sans nombre qui vaut une valeur sa valeur (`valeur`), un texte fixe aucune
+valeur (`fixe`).
 
 Un texte peut avoir deux identifiants (stat globale et stat locale d'une pièce d'équipement : la
 recherche accepte l'un ou l'autre). `negate` : le site de trade range la stat sous sa forme inverse
@@ -100,11 +101,22 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
             ids = ids_trade.get("explicit") or ids_trade.get("sanctum")
             if not ids:
                 continue
+            option = bool((sous.get("trade") or {}).get("option"))
             for m in sous.get("matchers", []):
                 cle = normaliser(m["string"])
                 entree = groupe.setdefault(cle, {"ids": []})
-                if "value" in m:
-                    entree["_option"] = True
+                if "value" in m and option:
+                    # Stat « à option » (« # to Level of all Arc Skills », « Legacy of Gold ») : le
+                    # site la cherche par son option, pas par une valeur.
+                    entree["option"] = m["value"]
+                elif "value" in m and "#" not in m["string"] and m["value"]:
+                    # Texte sans nombre qui vaut une valeur (« Curse Enemies with Enfeeble on
+                    # Block » = 100 % de chance) : la valeur cherchée est celle-ci.
+                    entree["valeur"] = m["value"]
+                elif "#" not in m["string"] and ("value" in m or re.search(r"\d", m["string"])):
+                    # Texte fixe (« Chaos Resistance of Enemies in your Presence is 0 ») : le site
+                    # n'a pas de valeur à comparer, la stat se cherche sans borne.
+                    entree["fixe"] = True
                 entree["ids"] = sorted(set(entree["ids"]) | set(ids))
                 if m.get("negate"):
                     entree["negate"] = True
@@ -114,13 +126,12 @@ def table_trade(lignes_ndjson) -> dict[str, dict]:
 
 
 def lignes_toutes(table: dict[str, dict]) -> set[str]:
-    """Toutes les stats explicites du site de trade, sauf celles « à option »."""
-    return {cle for cle, e in table.items() if not e.get("_option")}
+    """Toutes les stats explicites (et de reliques) du site de trade."""
+    return set(table)
 
 
 def construire(lignes: set[str], table: dict[str, dict]) -> dict:
-    propre = lambda e: {k: v for k, v in e.items() if not k.startswith("_")}  # noqa: E731
-    trouvees = {l: propre(table[l]) for l in sorted(lignes) if l in table}
+    trouvees = {l: table[l] for l in sorted(lignes) if l in table}
     return {
         "schema": SCHEMA,
         "source": SOURCE,

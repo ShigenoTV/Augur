@@ -125,9 +125,16 @@ Décision de Max du 18/11/2026 : « faire comme Awakened PoE Trade / Exiled Exch
   - mods : `trade-stats.json` ne connaissait que les lignes de Forge et des tablettes (694). Il
     prend maintenant toutes les stats explicites du site (`trade_stats.py --toutes`, 3 259), plus
     les stats `sanctum.` des reliques. Les mods sur plusieurs lignes sont réunis
-    (`cote::reunir_lignes`), et une valeur négative est aussi cherchée sous « # ». Restent sans
-    stat : les stats « à option » du site (« # to Level of all Arc Skills », « Legacy of … »), et
+    (`cote::reunir_lignes`), et une valeur négative est aussi cherchée sous « # ». Reste sans stat
     quelques mods que le site n'a pas encore (Puppet Master des Conquerors) ;
+  - 22/12, retour de Max sur l'Original Sin (« Exiled Exchange 2 connaît ces lignes ») : les mods
+    d'uniques passent aussi. La valeur fixe d'un unique en copie avancée (« 144(120)% ») est lue
+    comme une plage (120-120). Un texte fixe du site (« … is 0 ») se cherche sans valeur
+    (`fixe`). Un texte sans nombre qui vaut une valeur (« Curse Enemies with Enfeeble on Block » =
+    100) prend cette valeur (`valeur`). Une stat « à option » (« # to Level of all Arc Skills »,
+    « Legacy of Gold », joyaux Timeless…) est cherchée par son option (`option`, `value.option` du
+    site). On passe à 4 839 stats, et 99 % des lignes de mods des uniques PoE 2 (données PoB) sont
+    reconnues ;
   - monnaies : voir plus haut (secours trade).
 - Fourchette : bas, médiane, haut des annonces lues, la moins chère écartée dès 5 annonces (prix
   d'appel). Les devises sont converties avec la cote du marché.
