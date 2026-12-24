@@ -145,3 +145,18 @@ Banc refait sur PoB v0.27.0 (fe64d19) : 214 compétences concordantes (215 avant
   l'option choisie des passifs à choix multiple (`<VariantOverride>`, tatouages) : `arbre.json` a une
   entrée « nœud:effet » par option.
 
+
+### PoB PoE 2 v0.28.0 (24/12/2026, données du jeu 1.0.1)
+
+Banc refait sur PoB v0.28.0 (e149e23) et RePoE 1.0.1.2.2 : 216 compétences concordantes (212 avec
+PoB 0.27.0 sur les mêmes données). Cyclone et Fire Trap reviennent (PoB suit enfin le 1.0.1), Solar Orb
+et Twister entrent. Repris de PoB dans le moteur :
+
+- **Coups à intervalle fixe** (`hitTimeOverride`) : Geyser 0,15 s, Sand Disk 0,15 s, Voltaic Barrier
+  0,25 s, Batwing Brume 0,33 s, Solar Orb 1,4 s, Twister 1 s… Le DPS des coups vaut coup × 1 / intervalle,
+  pas coup × cadence (`intervalle_coups` de `gemmes.json`, lu dans `Data/Skills/*.lua` de PoB, seulement
+  quand la stat est dans le premier jeu de stats).
+- **Deux armes** : les deux armes frappent ensemble quand la compétence a
+  `display_skill_hits_with_both_weapons_when_dual_wielding` (Cyclone, Eviscerate, Earthshatter…), plus
+  quand elle a un « more » de dégâts à deux armes (Perforate, Haemorrhage alternent).
+- **Banc** : les bâtons de combat sont le type `Quarterstaff` dans PoB 0.28.0 (`plan.py`).

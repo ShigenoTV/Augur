@@ -218,7 +218,9 @@ VITESSE_JEU_DE_STATS = "supplementary_stat_container_attack_speed_+%_final"
 
 DEUX_ARMES_DEGATS = "active_skill_damage_+%_final_while_dual_wielding"
 DEUX_ARMES_VITESSE = "active_skill_attack_speed_+%_final_while_dual_wielding"
-DEUX_ARMES_COUPS = ("skill_double_hits_when_dual_wielding", DEUX_ARMES_DEGATS)
+# Les deux armes frappent à chaque attaque : stat du jeu repris par Path of Building PoE 2
+# v0.28.0 (`doubleHitsWhenDualWielding`) ; le « more » de dégâts à deux armes n'en dit rien.
+DEUX_ARMES_COUPS = ("display_skill_hits_with_both_weapons_when_dual_wielding",)
 
 
 def _ajouter_deux_armes(st: dict, out: dict) -> None:
@@ -743,6 +745,40 @@ def temps_coup_pob(chemins: list[Path] | None) -> dict:
     return out
 
 
+# Stats de PoB PoE 2 qui fixent l'intervalle entre deux coups (`hitTimeOverride`, v0.28.0).
+INTERVALLE_COUPS_POB = (
+    "twister_hit_interval_ms",
+    "solar_orb_base_pulse_frequency_ms",
+    "lightning_storm_hit_frequency_ms",
+    "blade_pillar_beam_frequency_ms",
+    "archon_of_chayula_tornado_attack_interval_ms",
+    "active_skill_damage_tick_interval_ms",
+    "world_cutter_sand_hit_frequency_ms",
+    "voltaic_barrier_damage_interval_ms",
+    "batwing_brume_batstorm_hit_interval_ms",
+    "sand_disk_hit_frequency_ms",
+)
+
+
+def intervalle_coups_pob(chemins: list[Path] | None) -> dict:
+    """Compétences qui frappent à intervalle fixe, en secondes (`hitTimeOverride` de Path of
+    Building PoE 2 v0.28.0) : seulement quand la stat est dans le premier jeu de stats, celui
+    que calcule Augur (Geyser 0,15 s, Voltaic Barrier 0,25 s)."""
+    out = {}
+    for chemin in chemins or []:
+        if not chemin.exists():
+            continue
+        texte = chemin.read_text(encoding="utf-8")
+        for bloc in re.split(r'^skills\["', texte, flags=re.M)[1:]:
+            premier = bloc.split("statSets", 1)[-1].split("\n\t\t[2] = {", 1)[0]
+            for stat in INTERVALLE_COUPS_POB:
+                v = re.search(r'\{ "%s", ([0-9.]+)' % re.escape(stat), premier)
+                if v and float(v.group(1)) > 0:
+                    out[bloc.split('"', 1)[0]] = float(v.group(1)) / 1000
+                    break
+    return out
+
+
 def recharge_sans_limite_pob(chemins: list[Path] | None) -> set[str]:
     """Compétences dont le temps de recharge ne limite pas la cadence (`flag("CooldownDoesNotLimitSkillSpeed")`
     de Path of Building, Data/Skills/*.lua ; 1.0 : Flame Breath du Wyvern, canalisé)."""
@@ -886,6 +922,9 @@ def main(argv: list[str] | None = None) -> int:
         for sid, t in temps_coup_pob(a.pob_competences).items():
             if sid in calculees:
                 calculees[sid]["temps_coup"] = t
+        for sid, t in intervalle_coups_pob(a.pob_competences).items():
+            if sid in calculees:
+                calculees[sid]["intervalle_coups"] = t
         for sid in recharge_sans_limite_pob(a.pob_competences):
             if sid in calculees:
                 calculees[sid].pop("temps_recharge", None)

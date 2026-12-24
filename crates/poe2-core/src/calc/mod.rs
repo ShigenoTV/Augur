@@ -137,6 +137,11 @@ pub struct Competence {
     /// Gathering Storm 0,85). La cadence affichée n'en dépend pas, le DPS si.
     #[serde(default = "un")]
     pub temps_coup: f64,
+    /// Intervalle fixe entre deux coups, en secondes (Geyser 0,15 s, Voltaic Barrier
+    /// 0,25 s ; `hitTimeOverride` de Path of Building PoE 2 v0.28.0) : le DPS des coups
+    /// en dépend, pas de la cadence d'utilisation.
+    #[serde(default)]
+    pub intervalle_coups: Option<f64>,
     /// Dégâts dans le temps de base de la compétence, par seconde et par type
     /// (RePoE `base_<type>_damage_to_deal_per_minute` / 60). Un seul effet
     /// actif à la fois est supposé : ils ne dépendent pas de la cadence.

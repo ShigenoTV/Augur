@@ -471,6 +471,7 @@ fn modeliser(
             munitions: None,
             coups_par_attaque: 1.0,
             temps_coup: 1.0,
+            intervalle_coups: None,
             dot: Default::default(),
             dot_sort: false,
         }
@@ -544,6 +545,7 @@ fn modeliser(
             },
             coups_par_attaque: if deux_coups { 2.0 } else { 1.0 },
             temps_coup: active.temps_coup,
+            intervalle_coups: active.intervalle_coups,
             dot,
             dot_sort: active.dot_sort,
         }
@@ -573,6 +575,7 @@ fn modeliser(
             munitions: None,
             coups_par_attaque: 1.0,
             temps_coup: active.temps_coup,
+            intervalle_coups: active.intervalle_coups,
             dot,
             dot_sort: active.dot_sort,
         }

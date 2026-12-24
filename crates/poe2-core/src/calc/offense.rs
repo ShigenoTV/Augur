@@ -526,15 +526,26 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
     } else {
         1.0
     };
-    let dps_coups =
-        net * mult_crit * cadence_affichee * comp.coups_par_attaque.max(0.0) / temps_coup;
+    let intervalle = comp.intervalle_coups.filter(|i| *i > 0.0);
+    let coups_par_seconde = match intervalle {
+        Some(i) => 1.0 / i,
+        None => cadence_affichee / temps_coup,
+    };
+    let dps_coups = net * mult_crit * coups_par_seconde * comp.coups_par_attaque.max(0.0);
     let dps_dot = dps_dot(db, comp, cible);
     let mut dps = Trace::feuille(
         format!("DPS de {}", comp.nom),
         dps_coups + dps_dot.as_ref().map_or(0.0, |t| t.valeur),
     )
     .avec_formule({
-        let coups = if temps_coup == 1.0 {
+        let coups = if let Some(i) = intervalle {
+            format!(
+                "{} × {} × 1 / {} s (coups à intervalle fixe)",
+                nombre(net),
+                nombre(mult_crit),
+                nombre(i)
+            )
+        } else if temps_coup == 1.0 {
             format!(
                 "{} × {} × {}",
                 nombre(net),

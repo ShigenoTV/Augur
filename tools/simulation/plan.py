@@ -20,7 +20,7 @@ OBJETS = [
     "12% increased Attack Speed\n+60 to maximum Life",
 ]
 PREFERENCE = [
-    "Two Hand Mace", "Bow", "Crossbow", "Spear", "Staff", "Two Hand Sword", "Two Hand Axe",
+    "Two Hand Mace", "Bow", "Crossbow", "Spear", "Quarterstaff", "Staff", "Two Hand Sword", "Two Hand Axe",
     "One Hand Mace", "One Hand Sword", "Dagger", "Claw", "Flail", "One Hand Axe", "Talisman",
 ]
 UNE_MAIN = {
