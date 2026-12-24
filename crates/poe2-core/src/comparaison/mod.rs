@@ -368,7 +368,7 @@ fn modeliser(
         .as_deref()
         .is_some_and(|v| v != arbre.version);
     for id in &build.passifs {
-        match arbre.passifs.get(&id.to_string()) {
+        match arbre.passifs.get(&build.cle_passif(*id)) {
             Some(lignes) => {
                 let source = format!("Passif {id}");
                 for l in lignes {
@@ -470,6 +470,7 @@ fn modeliser(
             recharge_non_arrondie: false,
             munitions: None,
             coups_par_attaque: 1.0,
+            temps_coup: 1.0,
             dot: Default::default(),
             dot_sort: false,
         }
@@ -542,6 +543,7 @@ fn modeliser(
                 _ => None,
             },
             coups_par_attaque: if deux_coups { 2.0 } else { 1.0 },
+            temps_coup: active.temps_coup,
             dot,
             dot_sort: active.dot_sort,
         }
@@ -570,6 +572,7 @@ fn modeliser(
             recharge_non_arrondie: active.utilisations_stockees.is_some_and(|u| u > 1),
             munitions: None,
             coups_par_attaque: 1.0,
+            temps_coup: active.temps_coup,
             dot,
             dot_sort: active.dot_sort,
         }
@@ -624,7 +627,7 @@ fn bilan_defense(
     }
     let arbre = donnees::arbre();
     for id in &build.passifs {
-        if let Some(lignes) = arbre.passifs.get(&id.to_string()) {
+        if let Some(lignes) = arbre.passifs.get(&build.cle_passif(*id)) {
             for l in lignes {
                 b.ligne(l, false);
             }
@@ -1604,6 +1607,28 @@ Implicits: 0
         let feu = |x: &defense::Defenses| x.resistance(TypeDegats::Feu).unwrap().valeur();
         assert_eq!((feu(&d.avant), feu(&d.apres)), (-30.0, -50.0));
         assert!(d.apres.ehp() > 0.0);
+    }
+
+    /// Tatouage de quête (passif à choix multiple, sur l'arbre depuis PoB PoE 2
+    /// v0.27.0) : seule l'option choisie compte.
+    #[test]
+    fn tatouage_de_quete_option_choisie() {
+        let feu = |b: &BuildPob| {
+            let bilan = bilan_defense(b, &[], None);
+            defense::comparer(b, &bilan, &bilan)
+                .avant
+                .resistance(TypeDegats::Feu)
+                .unwrap()
+                .valeur()
+        };
+        let sans = build(ARMURE, "", "");
+        // 7855 : Tattoo of Ngamahu ; 47471 = +5 % feu, 28411 = +5 force.
+        let mut feu_choisi = build(ARMURE, "", "7855");
+        feu_choisi.variantes.insert(7855, 47471);
+        let mut force_choisie = build(ARMURE, "", "7855");
+        force_choisie.variantes.insert(7855, 28411);
+        assert_eq!(feu(&feu_choisi) - feu(&sans), 5.0);
+        assert_eq!(feu(&force_choisie), feu(&sans));
     }
 
     #[test]

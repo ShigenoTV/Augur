@@ -725,6 +725,24 @@ def temps_attaque_pob(chemins: list[Path] | None) -> dict:
     return out
 
 
+def temps_coup_pob(chemins: list[Path] | None) -> dict:
+    """Canalisations à relâchement : temps entre deux coups en multiple du temps
+    d'utilisation (`hitTimeMultiplier = channelPercentOfAttackTime` de Path of Building
+    PoE 2 v0.27.0, valeur de `channel_end_duration_as_%_of_use_time` ; Snipe 133 %)."""
+    out = {}
+    for chemin in chemins or []:
+        if not chemin.exists():
+            continue
+        texte = chemin.read_text(encoding="utf-8")
+        for bloc in re.split(r'^skills\["', texte, flags=re.M)[1:]:
+            if "hitTimeMultiplier = activeSkill.skillData.channelPercentOfAttackTime" not in bloc:
+                continue
+            v = re.search(r'"channel_end_duration_as_%_of_use_time", ([0-9.]+)', bloc)
+            if v:
+                out[bloc.split('"', 1)[0]] = float(v.group(1)) / 100
+    return out
+
+
 def recharge_sans_limite_pob(chemins: list[Path] | None) -> set[str]:
     """Compétences dont le temps de recharge ne limite pas la cadence (`flag("CooldownDoesNotLimitSkillSpeed")`
     de Path of Building, Data/Skills/*.lua ; 1.0 : Flame Breath du Wyvern, canalisé)."""
@@ -817,10 +835,18 @@ def tree(data: dict) -> dict:
         raise DonneesError("tree.json : « nodes » absent")
     out = {}
     for node_id, n in nodes.items():
-        stats = n.get("stats") if isinstance(n, dict) else None
+        if not isinstance(n, dict):
+            continue
+        stats = n.get("stats")
         if stats:
             out[node_id] = [clean(s) for s in stats]
-    return dict(sorted(out.items(), key=lambda kv: int(kv[0])))
+        # Passif à choix multiple (tatouages et récompenses de quête, sur l'arbre
+        # depuis PoB PoE 2 v0.27.0) : une entrée « nœud:effet » par option, l'option
+        # choisie étant notée dans le build (<VariantOverride>).
+        for option in n.get("options") or []:
+            if isinstance(option, dict) and option.get("effectId") is not None and option.get("stats"):
+                out[f"{node_id}:{option['effectId']}"] = [clean(s) for s in option["stats"]]
+    return dict(sorted(out.items(), key=lambda kv: tuple(int(x) for x in kv[0].split(":"))))
 
 
 def write(path: Path, obj) -> None:
@@ -857,6 +883,9 @@ def main(argv: list[str] | None = None) -> int:
         for sid, t in temps_attaque_pob(a.pob_competences).items():
             if sid in calculees and calculees[sid].get("genre") == "attaque":
                 calculees[sid]["temps_attaque_additionnel"] = t
+        for sid, t in temps_coup_pob(a.pob_competences).items():
+            if sid in calculees:
+                calculees[sid]["temps_coup"] = t
         for sid in recharge_sans_limite_pob(a.pob_competences):
             if sid in calculees:
                 calculees[sid].pop("temps_recharge", None)

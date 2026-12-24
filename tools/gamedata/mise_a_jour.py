@@ -66,7 +66,9 @@ import trade_stats
 sys.path.insert(0, str(THEORYCRAFT))
 
 REPOE = "https://repoe-fork.github.io/poe2/"
-POB = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/dev/src/"
+POB_BRUT = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/{ref}/src/"
+# Branche, tag ou commit de PoB PoE 2 lu (`--pob-ref`) : le même que le PoB embarqué.
+POB = POB_BRUT.format(ref="dev")
 COE = "https://beta.craftofexile.com/"
 EE2_STATS = (
     "https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/en/stats.ndjson"
@@ -811,6 +813,11 @@ def principal(argv: list[str] | None = None, lire=lire_url, racine: Path = RACIN
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--essai", action="store_true", help="écrire le rapport sans toucher au dépôt")
     p.add_argument("--arbre", default="auto", help="version d'arbre PoB (ex. 0_5) ; auto = la dernière")
+    p.add_argument(
+        "--pob-ref",
+        default="dev",
+        help="branche, tag ou commit de PoB PoE 2 à lire (ex. v0.27.0, celui du PoB embarqué) ; dev par défaut",
+    )
     p.add_argument("--coe", action="store_true", help="rafraîchir aussi les poids et Essences Craft of Exile")
     p.add_argument("--poe2db", action="store_true", help="refaire aussi le relevé poe2db (lent)")
     p.add_argument(
@@ -825,6 +832,8 @@ def principal(argv: list[str] | None = None, lire=lire_url, racine: Path = RACIN
     p.add_argument("--rapport", type=Path)
     p.add_argument("--date", help="date du jour (AAAA-MM-JJ), pour les relevés et le rapport")
     a = p.parse_args(argv)
+    global POB
+    POB = POB_BRUT.format(ref=a.pob_ref)
     a.rapport = (
         a.rapport
         or racine

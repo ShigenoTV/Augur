@@ -37,7 +37,8 @@ Règles :
 python tools/gamedata/mise_a_jour.py --coe --poe2db-controle   # --essai d'abord pour voir le rapport
 ```
 
-La commande télécharge RePoE, l'arbre et les compétences de PoB (`dev`), les données de l'émulateur de
+La commande télécharge RePoE, l'arbre et les compétences de PoB (`dev`, ou `--pob-ref vX.Y.Z` pour lire
+le même PoB que celui embarqué), les données de l'émulateur de
 Craft of Exile, régénère `gemmes.json`, `arbre.json`, `forge.json.gz`, `trade-stats.json`, `poids-coe.json`,
 `essences-coe.json` et `flux-coe.json` (résistances équivalentes des Fluxes), puis écrit le rapport `var/mise-a-jour/rapport-AAAA-MM-JJ.md`. Avec `--coe`, le
 rapport se termine par le **contrôle des sources** (`tools/gamedata/controle_sources.py`) ;

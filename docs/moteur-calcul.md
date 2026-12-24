@@ -88,7 +88,7 @@ upstream au commit 2460b3ff (20/07/2026) ou plus récent. La CI (`simulation-pob
 banc sur toute PR qui touche le moteur ou ses données.
 
 Résultats (12/12/2026, PoB PoE 2 v0.25.0, données 1.0 ; refait le 14/12 avec PoB 0.25.0+5fcafad puis
-0.26.0+3d6df1a et RePoE 1.0.0.2.8, toujours 215 concordantes ; le 16/12, PoB 0.26.0+bad4982 et RePoE 1.0.0.4.3) : 230 gemmes seules à moins de 3 %, 215
+0.26.0+3d6df1a et RePoE 1.0.0.2.8, toujours 215 concordantes ; le 16/12, PoB 0.26.0+bad4982 et RePoE 1.0.0.4.3 ; le 24/12, PoB v0.27.0+fe64d19 : 214 concordantes, voir plus bas) : 230 gemmes seules à moins de 3 %, 215
 compétences concordantes dans tous leurs cas ; supports : 1 920 cas sur 1 974. Corrections tirées
 du banc : dégâts cachés des bases d'armes, temps de recharge (tick serveur de 33 ms), arbalètes
 (carreaux et rechargement), deux armes (alternance ou double coup, more de la compétence), bonus
@@ -119,3 +119,23 @@ cargo test -p poe2-core --test formules -- --nocapture # rapport des cas de form
 AUGUR_RAPPORT_GOLDEN=rapport.md cargo test -p poe2-core --test golden   # rapport pour la CI
 cargo run -p poe2-core --example trace -- tests/golden/moteur/sort-feu-nominal-001.yaml
 ```
+
+### PoB PoE 2 v0.27.0 (24/12/2026)
+
+Banc refait sur PoB v0.27.0 (fe64d19) : 214 compétences concordantes (215 avant).
+
+- **Canalisations à relâchement** : PoB lit désormais `channel_end_duration_as_%_of_use_time` ; le
+  temps entre deux coups vaut ce pourcentage du temps d'utilisation (Snipe 133 %, Perfect Strike 35 %,
+  Gathering Storm 85 %). Repris dans le moteur (`temps_coup` de `gemmes.json`, lu dans
+  `Data/Skills/*.lua` de PoB par `extract_build_data.py`) : les trois concordent de nouveau.
+- **Sortis de la liste** (PoB a changé, pas le moteur d'Augur) : Herald of Blood, Herald of the Royal Queen,
+  Bonespear Field, Conduit of the Stormy Seas, Tempest of the Snowy Peaks et Forge of the Molten One n'ont
+  plus de DPS dans PoB (drapeaux déduits des données du jeu, compétences déclenchées) ; Infernal Step
+  (Sacrificial Flames, 3 par défaut), Graven Stakes et Grasp of Darkness sont désormais des compétences
+  d'objet modélisées à part par PoB.
+- **Entrés dans la liste** : Abyssal Pact, Arohongui's Bloodmoon, Blazing Glare, Bunkerbuster, Molten Effusion, Geyser,
+  Shard of Winter, Spiritfire.
+- **Récompenses de quête** : elles sont sur l'arbre (plus dans la page Config). Le moteur d'Augur lit
+  l'option choisie des passifs à choix multiple (`<VariantOverride>`, tatouages) : `arbre.json` a une
+  entrée « nœud:effet » par option.
+
