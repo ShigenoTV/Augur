@@ -232,49 +232,6 @@ impl ForgePoe1State {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entree(id: u64, ilvl: u32) -> EntreePoe1 {
-        EntreePoe1 {
-            id,
-            at: id,
-            base_nom: "Two-Stone Ring".into(),
-            ilvl,
-            influence: None,
-            labels: vec![],
-            cout_moyen: 10.0,
-            demande: DemandePoe1 {
-                base_id: "b".into(),
-                ilvl,
-                influence: None,
-                voulus: vec![],
-                prix: Default::default(),
-                objet_depart: None,
-                eldritch: None,
-                sans_influence: false,
-                brins: 0,
-            },
-        }
-    }
-
-    #[test]
-    fn historique_sans_doublon_et_suivi() {
-        let mut h = HistoriquePoe1::default();
-        h.ajouter(entree(1, 84));
-        h.ajouter(entree(2, 75));
-        h.ajouter(entree(3, 84));
-        let ids: Vec<u64> = h.entrees.iter().map(|e| e.id).collect();
-        assert_eq!(ids, [3, 2]);
-        assert_eq!(h.suivi, Some(3));
-        assert_eq!(h.suivie().unwrap().ilvl, 84);
-        h.supprimer(3);
-        assert_eq!(h.suivi, None);
-        assert!(h.suivie().is_none());
-    }
-}
-
 /// Prix en Chaos des monnaies et Essences, pour la ligue PoE 1 des réglages.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -325,4 +282,47 @@ pub async fn prix(app: &AppHandle) -> Result<PrixPoe1, AppError> {
         erreur,
         releve_a: maintenant_ms() / 1000,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entree(id: u64, ilvl: u32) -> EntreePoe1 {
+        EntreePoe1 {
+            id,
+            at: id,
+            base_nom: "Two-Stone Ring".into(),
+            ilvl,
+            influence: None,
+            labels: vec![],
+            cout_moyen: 10.0,
+            demande: DemandePoe1 {
+                base_id: "b".into(),
+                ilvl,
+                influence: None,
+                voulus: vec![],
+                prix: Default::default(),
+                objet_depart: None,
+                eldritch: None,
+                sans_influence: false,
+                brins: 0,
+            },
+        }
+    }
+
+    #[test]
+    fn historique_sans_doublon_et_suivi() {
+        let mut h = HistoriquePoe1::default();
+        h.ajouter(entree(1, 84));
+        h.ajouter(entree(2, 75));
+        h.ajouter(entree(3, 84));
+        let ids: Vec<u64> = h.entrees.iter().map(|e| e.id).collect();
+        assert_eq!(ids, [3, 2]);
+        assert_eq!(h.suivi, Some(3));
+        assert_eq!(h.suivie().unwrap().ilvl, 84);
+        h.supprimer(3);
+        assert_eq!(h.suivi, None);
+        assert!(h.suivie().is_none());
+    }
 }

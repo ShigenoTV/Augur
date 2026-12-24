@@ -251,7 +251,7 @@ impl SuiviSession {
 
         let total = temps.total();
         let maps_par_heure =
-            (total >= DUREE_MIN_RYTHME).then(|| maps.len() as f64 * 3_600.0 / total as f64);
+            (total >= DUREE_MIN_RYTHME).then_some(maps.len() as f64 * 3_600.0 / total as f64);
         let duree_moyenne_map = (!maps.is_empty())
             .then(|| maps.iter().map(|m| m.duree_active).sum::<i64>() / maps.len() as i64);
 
