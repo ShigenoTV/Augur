@@ -112,6 +112,9 @@ pub struct GemmeActive {
     /// d'utilisation (Path of Building PoE 2, `hitTimeMultiplier`).
     #[serde(default = "un")]
     pub temps_coup: f64,
+    /// Intervalle fixe entre deux coups, en secondes (`hitTimeOverride` de PoB PoE 2).
+    #[serde(default)]
+    pub intervalle_coups: Option<f64>,
     /// Conversion propre à la compétence, en % : `{ physique: { foudre: 80 } }`.
     #[serde(default)]
     pub conversion: BTreeMap<String, BTreeMap<String, f64>>,

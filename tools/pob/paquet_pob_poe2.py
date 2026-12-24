@@ -15,7 +15,7 @@ présentes dans le LuaJIT de mlua (luajit-src 210.7.4, septembre 2026).
 
 Usage : python tools/pob/paquet_pob_poe2.py [--ref <tag ou commit>]
 
-La version par défaut est la v0.27.0 du 20/12/2026 (fe64d19).
+La version par défaut est la v0.28.0 du 24/12/2026 (e149e23).
 Sortie : crates/pob-poe2/paquet/pob-poe2.tar.gz et crates/pob-poe2/paquet/VERSION
 """
 
@@ -32,8 +32,8 @@ import tempfile
 from pathlib import Path
 
 DEPOT = "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git"
-# v0.27.0 du 20/12/2026 : nœuds de quête sur l'arbre, 6 charms, mods Bloodmarked, uniques 1.0.
-REF_PAR_DEFAUT = "fe64d19f40608af7595d4a737441c7651aa33e2f"
+# v0.28.0 du 24/12/2026 : nœuds 1.0.1 de l'arbre, Exposure, Infernal Step, Full DPS.
+REF_PAR_DEFAUT = "e149e23ace8f0af29a50b385d0703c28b3b74701"
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / "crates" / "pob-poe2" / "paquet"
 

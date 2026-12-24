@@ -244,6 +244,7 @@ fn competence(nom: &str) -> Competence {
         munitions: None,
         coups_par_attaque: 1.0,
         temps_coup: 1.0,
+        intervalle_coups: None,
         dot: Default::default(),
         dot_sort: false,
         infusion: None,

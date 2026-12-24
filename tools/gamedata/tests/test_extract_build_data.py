@@ -442,3 +442,18 @@ def test_arbre_options_des_passifs_a_choix_multiple():
     assert list(arbre) == ["100", "7855:28411", "7855:47471"]
     assert arbre["7855:47471"] == ["+5% to Fire Resistance"]
     assert "7855" not in arbre
+
+
+def test_intervalle_coups_pob(tmp_path):
+    """Coups à intervalle fixe (PoB PoE 2 v0.28.0) : seulement dans le premier jeu de stats."""
+    lua = tmp_path / "act_int.lua"
+    lua.write_text(
+        'skills["GeyserPlayer"] = {\n\tstatSets = {\n\t\t[1] = {\n'
+        '\t\t\tconstantStats = {\n\t\t\t\t{ "solar_orb_base_pulse_frequency_ms", 150 },\n\t\t\t},\n'
+        '\t\t},\n\t},\n}\n'
+        'skills["CyclonePlayer"] = {\n\tstatSets = {\n\t\t[1] = {\n\t\t},\n\t\t[2] = {\n'
+        '\t\t\tconstantStats = {\n\t\t\t\t{ "sand_disk_hit_frequency_ms", 150 },\n\t\t\t},\n'
+        '\t\t},\n\t},\n}\n',
+        encoding="utf-8",
+    )
+    assert eb.intervalle_coups_pob([lua]) == {"GeyserPlayer": 0.15}
