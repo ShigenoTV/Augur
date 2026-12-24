@@ -12,9 +12,13 @@
   "#% to fire damage over time multiplier",
   "#% to physical damage over time multiplier",
   "additional elemental infusion of the same type",
+  "allies in your presence regenerate # rage per second if you have gained rage recently",
   "also be boosted by blood ground",
+  "critical hits with this weapon inflicts corrupted blood on",
+  "empowered spells inflict corrupted blood on",
   "enemies in your storms have -#% to all elemental resistances",
   "eternal iron hook",
+  "hit equal to #% of damage dealt",
   "legacy of legacy of &lt;utility flask&gt;",
   "skills which can be boosted by elemental ground surfaces can",
   "totemic wood lure"

@@ -3335,11 +3335,6 @@
     "explicit.stat_2572042788"
    ]
   },
-  "attacks with axes or swords grant # rage on hit": {
-   "ids": [
-    "explicit.stat_326480871"
-   ]
-  },
   "attacks with this weapon penetrate #% chaos resistance": {
    "ids": [
     "explicit.stat_3762412853"
@@ -3753,6 +3748,11 @@
   "gain # mana per enemy killed with melee weapons": {
    "ids": [
     "explicit.stat_2230910022"
+   ]
+  },
+  "gain # rage on hit with axes or swords": {
+   "ids": [
+    "explicit.stat_326480871"
    ]
   },
   "gain #% of cold damage as extra chaos damage": {

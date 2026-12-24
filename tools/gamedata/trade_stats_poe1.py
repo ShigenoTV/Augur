@@ -65,11 +65,21 @@ def lua_du_paquet(paquet: Path) -> str:
         return f.read().decode("utf-8")
 
 
+# Textes de mods reformulés par le jeu alors que le site de trade garde l'ancien texte
+# (nouveau texte RePoE → texte du site de trade).
+EQUIVALENCES = {
+    # RePoE PoE 1 3.30.0.9.2 (24/12/2026) : mod voilé de joyau abyssal « Zorath's ».
+    "gain # rage on hit with axes or swords": "attacks with axes or swords grant # rage on hit",
+}
+
+
 def chercher(ligne: str, table: dict[str, dict]) -> dict | None:
     """Entrée du site de trade pour une ligne de mod. Une stat « reduced » (ou un « -# ») est rangée
     par le site sous sa forme « increased » (ou « # ») négative : `negate`."""
     if ligne in table:
         return table[ligne]
+    if (ancien := EQUIVALENCES.get(ligne)) and ancien in table:
+        return table[ancien]
     for avant, apres in (("reduced", "increased"), ("less", "more")):
         if avant in ligne and (e := table.get(ligne.replace(avant, apres))):
             return {**e, "negate": True}

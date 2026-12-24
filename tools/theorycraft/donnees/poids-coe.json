@@ -1,7 +1,67 @@
 {
- "communs_identiques": 5858,
- "date_releve": "2026-12-20",
+ "communs_identiques": 5817,
+ "date_releve": "2026-12-24",
  "differents_poe2db_garde": [
+  [
+   "Amulets",
+   "LifeRegeneration1",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration10__",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration2",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration3",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration4",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration5",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration6",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration7",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration8_",
+   1000,
+   800
+  ],
+  [
+   "Amulets",
+   "LifeRegeneration9",
+   1000,
+   800
+  ],
   [
    "Daggers",
    "GlobalMeleeSkillGemLevelWeapon2",
@@ -199,18 +259,204 @@
    "LocalAddedLightningDamage9",
    275,
    250
+  ],
+  [
+   "Rings",
+   "ChaosDamagePercent1",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ChaosDamagePercent2",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ChaosDamagePercent3",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ChaosDamagePercent4",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ChaosDamagePercent5",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ChaosDamagePercent6",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ColdDamagePercent1",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ColdDamagePercent2",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ColdDamagePercent3",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ColdDamagePercent4",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ColdDamagePercent5",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "ColdDamagePercent6",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "FireDamagePercent1",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "FireDamagePercent2",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "FireDamagePercent3",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "FireDamagePercent4",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "FireDamagePercent5",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "FireDamagePercent6",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "LifeRegeneration1",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LifeRegeneration2",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LifeRegeneration3",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LifeRegeneration4",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LifeRegeneration5",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LifeRegeneration6",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LifeRegeneration7",
+   1000,
+   800
+  ],
+  [
+   "Rings",
+   "LightningDamagePercent1",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "LightningDamagePercent2",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "LightningDamagePercent3",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "LightningDamagePercent4",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "LightningDamagePercent5",
+   500,
+   750
+  ],
+  [
+   "Rings",
+   "LightningDamagePercent6",
+   500,
+   750
   ]
  ],
  "licence": "données tierces, voir LICENCE-poids-coe.md",
  "pages": {
   "Amulets": {
    "poids": {
-    "CastSpeedJewellery1": 800,
-    "CastSpeedJewellery2": 800,
-    "CastSpeedJewellery3": 800,
-    "CastSpeedJewellery4": 800,
-    "CastSpeedJewellery5": 800,
-    "CastSpeedJewellery6": 800,
+    "CastSpeedJewellery1": 1000,
+    "CastSpeedJewellery2": 1000,
+    "CastSpeedJewellery3": 1000,
+    "CastSpeedJewellery4": 1000,
+    "CastSpeedJewellery5": 1000,
+    "CastSpeedJewellery6": 1000,
     "GenesisTreeAdditionalMaximumSeals": 1000,
     "GenesisTreeAmuletAnaemiaOnHit": 1000,
     "GenesisTreeAmuletColdDamageAsPortionOfDamage": 1000,
@@ -3189,7 +3435,9 @@
     "GlobalMinionSpellSkillGemLevelWeaponPrefix1": 750,
     "GlobalMinionSpellSkillGemLevelWeaponPrefix2": 500,
     "GlobalMinionSpellSkillGemLevelWeaponPrefix3": 250,
-    "GlobalMinionSpellSkillGemLevelWeaponPrefix4": 100
+    "GlobalMinionSpellSkillGemLevelWeaponPrefix4": 100,
+    "PuppetMasterChance1": 500,
+    "PuppetMasterChance2": 500
    }
   },
   "Shields_str": {
@@ -4468,5 +4716,5 @@
   }
  },
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",
- "version_donnees": "1.0.0.5.2"
+ "version_donnees": "1.0.1.1"
 }
