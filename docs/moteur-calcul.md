@@ -120,6 +120,12 @@ AUGUR_RAPPORT_GOLDEN=rapport.md cargo test -p poe2-core --test golden   # rappor
 cargo run -p poe2-core --example trace -- tests/golden/moteur/sort-feu-nominal-001.yaml
 ```
 
+### RePoE 1.0.1.2.2 avec PoB v0.27.0 (24/12/2026)
+
+212 compétences concordantes. Cyclone (~28 % de dégâts de base en plus) et Fire Trap (160-449 % au lieu de
+158-398 %) suivent les notes du patch 1.0.1 dans les données RePoE, alors que PoB v0.27.0 a encore les valeurs
+1.0.0 : elles sortent de la liste en attendant PoB v0.28.0 (export des compétences 1.0.1), qui les y remet.
+
 ### PoB PoE 2 v0.27.0 (24/12/2026)
 
 Banc refait sur PoB v0.27.0 (fe64d19) : 214 compétences concordantes (215 avant).
