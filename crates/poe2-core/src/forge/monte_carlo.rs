@@ -126,9 +126,9 @@ pub fn simulate(
         p_hat: k / n,
         ci95: wilson95(k, n),
         mean_orbs_all: acc.orbs_all as f64 / n,
-        mean_orbs_on_success: (acc.successes > 0).then(|| acc.orbs_succ as f64 / k),
+        mean_orbs_on_success: (acc.successes > 0).then_some(acc.orbs_succ as f64 / k),
         cost_per_success: (acc.successes > 0)
-            .then(|| (acc.orbs_all as f64 * unit + n * spec.base_cost) / k),
+            .then_some((acc.orbs_all as f64 * unit + n * spec.base_cost) / k),
     })
 }
 
