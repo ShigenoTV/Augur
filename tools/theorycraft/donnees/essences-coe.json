@@ -1,5 +1,5 @@
 {
- "date_releve": "2026-12-20",
+ "date_releve": "2026-12-24",
  "essences": [
   {
    "cibles": {
@@ -19,6 +19,55 @@
    "id": "adaptive-alloy",
    "nom": "Adaptive Alloy",
    "type": "alloy"
+  },
+  {
+   "cibles": {
+    "Bow": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Crossbow": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Dagger": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Flail": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "One Hand Axe": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "One Hand Mace": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "One Hand Sword": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Spear": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Talisman": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "TrapTool": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Two Hand Axe": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Two Hand Mace": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Two Hand Sword": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ],
+    "Warstaff": [
+     "EssenceVampireCorruptedBloodWithCriticalHits1"
+    ]
+   },
+   "id": "bloodbound-essence",
+   "nom": "Bloodbound Essence",
+   "type": "corrupted"
   },
   {
    "cibles": {
@@ -1157,6 +1206,19 @@
    "id": "essence-of-the-mind",
    "nom": "Essence of the Mind",
    "type": "normal"
+  },
+  {
+   "cibles": {
+    "Staff": [
+     "EssenceVampireCorruptedBloodWithEmpoweredSpells1"
+    ],
+    "Wand": [
+     "EssenceVampireCorruptedBloodWithEmpoweredSpells1"
+    ]
+   },
+   "id": "essence-of-the-sanguar",
+   "nom": "Essence of the Sanguar",
+   "type": "corrupted"
   },
   {
    "cibles": {
@@ -3744,5 +3806,5 @@
   }
  ],
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",
- "version_donnees": "1.0.0.5.2"
+ "version_donnees": "1.0.1.1"
 }

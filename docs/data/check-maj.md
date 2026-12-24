@@ -100,3 +100,13 @@ PoE 1 se recoupent avec l'émulateur (`tools/theorycraft/coe_emulateur.js`).
   (Tower Shields, Crest Shields, Targes), Essences des talismans et des pièges, 48 mods de Désécration 1.0
   sans étiquette de liche écartés par la Forge. À proposer à Max : Fluxes, Recombinators, Marking,
   Preserved Vertebrae, mods « Conquerors ».
+- 24/12/2026 : RePoE PoE 2 1.0.0.5.3 → 1.0.1.2.2 (patch 1.0.1 : 6 mods ajoutés dont les Bloodvials de boucliers/foyers
+  et 2 mods d'Essence Sanguar, 85 mods modifiés dont les anneaux/amulettes revus, 29 bases dont 2 amulettes Enriched,
+  Essence of the Sanguar et Bloodbound Essence, supports Toxic Residue et Scattered Fragments) ; RePoE PoE 1
+  3.30.0.6 → 3.30.0.9.2 ; Craft of Exile 1.0.1.1. poe2db relu : pas encore à jour du 1.0.1 (poids identiques au
+  relevé du 20/12). PoB PoE 2 v0.28.0 (arbre 1.0.1) sorti le même jour : traité dans la PR suivante, après RePoE 1.0.1.
+  Corrigé : un mod voilé PoE 1 reformulé (« Gain # Rage on Hit with Axes or Swords ») relié à l'ancien texte du site
+  de trade (`EQUIVALENCES` de `trade_stats_poe1.py`). Poids : poe2db n'ayant pas suivi le 1.0.1, les 41 poids dont
+  les notes officielles confirment le changement (dégâts élémentaires/chaos des anneaux +50 %, régénération de vie
+  des anneaux et amulettes −20 %) viennent de Craft of Exile (`MAJ_CONFIRMEES` de `coe_poids.py`, à retirer quand
+  poe2db aura suivi) ; les 33 écarts de dagues sans mention dans les notes gardent poe2db. Rust 1.101 : nouveaux lints clippy corrigés (PR #268).

@@ -1,6 +1,6 @@
 {
- "communs_identiques": 5858,
- "date_releve": "2026-12-20",
+ "communs_identiques": 5817,
+ "date_releve": "2026-12-24",
  "differents_poe2db_garde": [
   [
    "Daggers",
@@ -205,12 +205,12 @@
  "pages": {
   "Amulets": {
    "poids": {
-    "CastSpeedJewellery1": 800,
-    "CastSpeedJewellery2": 800,
-    "CastSpeedJewellery3": 800,
-    "CastSpeedJewellery4": 800,
-    "CastSpeedJewellery5": 800,
-    "CastSpeedJewellery6": 800,
+    "CastSpeedJewellery1": 1000,
+    "CastSpeedJewellery2": 1000,
+    "CastSpeedJewellery3": 1000,
+    "CastSpeedJewellery4": 1000,
+    "CastSpeedJewellery5": 1000,
+    "CastSpeedJewellery6": 1000,
     "GenesisTreeAdditionalMaximumSeals": 1000,
     "GenesisTreeAmuletAnaemiaOnHit": 1000,
     "GenesisTreeAmuletColdDamageAsPortionOfDamage": 1000,
@@ -3189,7 +3189,9 @@
     "GlobalMinionSpellSkillGemLevelWeaponPrefix1": 750,
     "GlobalMinionSpellSkillGemLevelWeaponPrefix2": 500,
     "GlobalMinionSpellSkillGemLevelWeaponPrefix3": 250,
-    "GlobalMinionSpellSkillGemLevelWeaponPrefix4": 100
+    "GlobalMinionSpellSkillGemLevelWeaponPrefix4": 100,
+    "PuppetMasterChance1": 500,
+    "PuppetMasterChance2": 500
    }
   },
   "Shields_str": {
@@ -4467,6 +4469,53 @@
    }
   }
  },
+ "remplace_poe2db": {
+  "Amulets": {
+   "LifeRegeneration1": 800,
+   "LifeRegeneration10__": 800,
+   "LifeRegeneration2": 800,
+   "LifeRegeneration3": 800,
+   "LifeRegeneration4": 800,
+   "LifeRegeneration5": 800,
+   "LifeRegeneration6": 800,
+   "LifeRegeneration7": 800,
+   "LifeRegeneration8_": 800,
+   "LifeRegeneration9": 800
+  },
+  "Rings": {
+   "ChaosDamagePercent1": 750,
+   "ChaosDamagePercent2": 750,
+   "ChaosDamagePercent3": 750,
+   "ChaosDamagePercent4": 750,
+   "ChaosDamagePercent5": 750,
+   "ChaosDamagePercent6": 750,
+   "ColdDamagePercent1": 750,
+   "ColdDamagePercent2": 750,
+   "ColdDamagePercent3": 750,
+   "ColdDamagePercent4": 750,
+   "ColdDamagePercent5": 750,
+   "ColdDamagePercent6": 750,
+   "FireDamagePercent1": 750,
+   "FireDamagePercent2": 750,
+   "FireDamagePercent3": 750,
+   "FireDamagePercent4": 750,
+   "FireDamagePercent5": 750,
+   "FireDamagePercent6": 750,
+   "LifeRegeneration1": 800,
+   "LifeRegeneration2": 800,
+   "LifeRegeneration3": 800,
+   "LifeRegeneration4": 800,
+   "LifeRegeneration5": 800,
+   "LifeRegeneration6": 800,
+   "LifeRegeneration7": 800,
+   "LightningDamagePercent1": 750,
+   "LightningDamagePercent2": 750,
+   "LightningDamagePercent3": 750,
+   "LightningDamagePercent4": 750,
+   "LightningDamagePercent5": 750,
+   "LightningDamagePercent6": 750
+  }
+ },
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",
- "version_donnees": "1.0.0.5.2"
+ "version_donnees": "1.0.1.1"
 }

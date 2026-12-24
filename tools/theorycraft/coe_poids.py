@@ -22,6 +22,11 @@ Si un poids connu des deux sources diffère, le poids poe2db est gardé (décisi
 20/12/2026 : RePoE d'abord, puis poe2db, puis Craft of Exile en complément) ; les écarts
 sont listés dans le fichier de sortie (`differents`) et dans le message final.
 
+Exception : quand les notes officielles d'un patch confirment un changement de fréquence que poe2db
+n'a pas encore suivi, le poids de Craft of Exile remplace celui de poe2db (`MAJ_CONFIRMEES`, sortie
+`remplace_poe2db`, appliquée par `tools/gamedata/forge_data.py`). On retire l'entrée dès que poe2db
+publie les nouveaux poids.
+
 Python 3.11+, bibliothèque standard seulement.
 """
 
@@ -74,6 +79,36 @@ def page_de(classe: str) -> str | None:
     return classe.replace(" ", "_")
 
 
+# Changements de fréquence confirmés par les notes officielles, que poe2db n'a pas encore suivis :
+# page poe2db -> préfixes d'identifiants de mods RePoE.
+MAJ_CONFIRMEES = {
+    # Notes du patch 1.0.1 (https://pathofexile2.com/community/post/24252, 23/12/2026) :
+    # dégâts de feu/froid/foudre/chaos des anneaux « roughly 50% more often », régénération de vie
+    # des anneaux et amulettes « 20% less often ».
+    "Rings": (
+        "FireDamagePercent",
+        "ColdDamagePercent",
+        "LightningDamagePercent",
+        "ChaosDamagePercent",
+        "LifeRegeneration",
+    ),
+    "Amulets": ("LifeRegeneration",),
+}
+
+
+def separer(differents: list) -> tuple[dict, list]:
+    """Écarts confirmés par des notes officielles (`{page: {mod: poids Craft of Exile}}`, le poids
+    de Craft of Exile remplace celui de poe2db) et écarts restants (le poids poe2db est gardé)."""
+    remplace: dict[str, dict] = {}
+    restants = []
+    for page, mod, w_poe2db, w_coe in differents:
+        if mod.startswith(MAJ_CONFIRMEES.get(page, ())):
+            remplace.setdefault(page, {})[mod] = w_coe
+        else:
+            restants.append([page, mod, w_poe2db, w_coe])
+    return dict(sorted(remplace.items())), restants
+
+
 def completer(coe: dict, langue: list, poe2db: dict) -> tuple[dict, int, list]:
     """Pages `{page: {"poids": {mod: poids}}}` des poids que poe2db n'a pas, le nombre de poids
     identiques dans les deux sources, et les écarts `[page, mod, poids poe2db, poids Craft of Exile]`
@@ -116,6 +151,7 @@ def principal(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     poe2db = json.loads(a.poe2db.read_text(encoding="utf-8"))
     pages, communs, differents = completer(lire_js(a.data), lire_js(a.langue), poe2db)
+    remplace, differents = separer(differents)
     sortie = {
         "source": SOURCE,
         "licence": "données tierces, voir LICENCE-poids-coe.md",
@@ -123,6 +159,7 @@ def principal(argv: list[str] | None = None) -> int:
         "version_donnees": a.version,
         "communs_identiques": communs,
         "differents_poe2db_garde": differents,
+        "remplace_poe2db": remplace,
         "pages": pages,
     }
     a.out.write_text(
@@ -131,7 +168,8 @@ def principal(argv: list[str] | None = None) -> int:
     total = sum(len(v["poids"]) for v in pages.values())
     print(
         f"{a.out} : {total} poids ajoutés sur {len(pages)} pages ; {communs} poids communs identiques ; "
-        f"{len(differents)} différents (poids poe2db gardé)"
+        f"{len(differents)} différents (poids poe2db gardé) ; "
+        f"{sum(len(v) for v in remplace.values())} remplacés (notes officielles)"
     )
     return 0
 
