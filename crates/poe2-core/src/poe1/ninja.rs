@@ -150,7 +150,7 @@ pub struct Cote {
 /// donne des Divines par Chaos).
 pub fn cours_divine(page_echange: &Value) -> Option<f64> {
     let taux = page_echange["core"]["rates"]["divine"].as_f64()?;
-    (taux > 0.0).then(|| 1.0 / taux)
+    (taux > 0.0).then_some(1.0 / taux)
 }
 
 fn arrondi(v: f64) -> f64 {
