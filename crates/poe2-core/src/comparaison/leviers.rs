@@ -110,7 +110,7 @@ pub fn leviers(actuel: &BuildPob, cible: &BuildPob, emplacements: &[String]) -> 
         if alloues.contains(id) || !vus.insert(*id) {
             continue;
         }
-        let Some(lignes) = arbre.passifs.get(&id.to_string()) else {
+        let Some(lignes) = arbre.passifs.get(&cible.cle_passif(*id)) else {
             continue;
         };
         if lignes.is_empty() {
@@ -118,6 +118,9 @@ pub fn leviers(actuel: &BuildPob, cible: &BuildPob, emplacements: &[String]) -> 
         }
         let mut m = actuel.clone();
         m.passifs.push(*id);
+        if let Some(effet) = cible.variantes.get(id) {
+            m.variantes.insert(*id, *effet);
+        }
         leviers.push(Levier {
             changement: Changement::Passif {
                 id: *id,

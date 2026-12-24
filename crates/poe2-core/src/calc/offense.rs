@@ -521,26 +521,39 @@ pub fn calculer(db: &ModDb, comp: &Competence, cible: &Cible) -> Offense {
     let t_cadence_affichee = Trace::feuille("incantations par seconde (panneau)", cadence_affichee)
         .avec_formule(format!("arrondi à 2 décimales de {}", nombre(cadence)))
         .avec_enfant(incantations_par_seconde.clone());
-    let dps_coups = net * mult_crit * cadence_affichee * comp.coups_par_attaque.max(0.0);
+    let temps_coup = if comp.temps_coup > 0.0 {
+        comp.temps_coup
+    } else {
+        1.0
+    };
+    let dps_coups =
+        net * mult_crit * cadence_affichee * comp.coups_par_attaque.max(0.0) / temps_coup;
     let dps_dot = dps_dot(db, comp, cible);
     let mut dps = Trace::feuille(
         format!("DPS de {}", comp.nom),
         dps_coups + dps_dot.as_ref().map_or(0.0, |t| t.valeur),
     )
-    .avec_formule(match &dps_dot {
-        None => format!(
-            "{} × {} × {}",
-            nombre(net),
-            nombre(mult_crit),
-            nombre(cadence_affichee)
-        ),
-        Some(d) => format!(
-            "{} × {} × {} + {} (dégâts dans le temps)",
-            nombre(net),
-            nombre(mult_crit),
-            nombre(cadence_affichee),
-            nombre(d.valeur)
-        ),
+    .avec_formule({
+        let coups = if temps_coup == 1.0 {
+            format!(
+                "{} × {} × {}",
+                nombre(net),
+                nombre(mult_crit),
+                nombre(cadence_affichee)
+            )
+        } else {
+            format!(
+                "{} × {} × {} / {} (temps de canalisation)",
+                nombre(net),
+                nombre(mult_crit),
+                nombre(cadence_affichee),
+                nombre(temps_coup)
+            )
+        };
+        match &dps_dot {
+            None => coups,
+            Some(d) => format!("{coups} + {} (dégâts dans le temps)", nombre(d.valeur)),
+        }
     })
     .avec_enfants([coup_moyen.clone(), t_crit, t_cadence_affichee]);
     if let Some(d) = &dps_dot {

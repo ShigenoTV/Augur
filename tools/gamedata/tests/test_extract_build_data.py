@@ -420,3 +420,25 @@ def test_recharge_sans_limite_pob(tmp_path):
     )
     assert eb.recharge_sans_limite_pob([lua, tmp_path / "absent.lua"]) == {"WyvernFlameBreathPlayer"}
     assert eb.recharge_sans_limite_pob(None) == set()
+
+
+def test_arbre_options_des_passifs_a_choix_multiple():
+    """Tatouages de quête (PoB PoE 2 v0.27.0) : une entrée « nœud:effet » par option."""
+    arbre = eb.tree(
+        {
+            "nodes": {
+                "7855": {
+                    "isMultipleChoiceVariant": True,
+                    "stats": [],
+                    "options": [
+                        {"effectId": 47471, "stats": ["+5% to Fire Resistance"]},
+                        {"effectId": 28411, "stats": ["+5 to Strength"]},
+                    ],
+                },
+                "100": {"stats": ["+10 to Spirit"]},
+            }
+        }
+    )
+    assert list(arbre) == ["100", "7855:28411", "7855:47471"]
+    assert arbre["7855:47471"] == ["+5% to Fire Resistance"]
+    assert "7855" not in arbre

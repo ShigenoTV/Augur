@@ -131,6 +131,12 @@ pub struct Competence {
     /// Coups par attaque (2 quand les deux armes frappent ensemble).
     #[serde(default = "un")]
     pub coups_par_attaque: f64,
+    /// Temps entre deux coups, en multiple du temps d'utilisation : canalisations
+    /// à relâchement (`channel_end_duration_as_%_of_use_time` du jeu, repris par
+    /// Path of Building PoE 2 v0.27.0 : Snipe 1,33, Perfect Strike 0,35,
+    /// Gathering Storm 0,85). La cadence affichée n'en dépend pas, le DPS si.
+    #[serde(default = "un")]
+    pub temps_coup: f64,
     /// Dégâts dans le temps de base de la compétence, par seconde et par type
     /// (RePoE `base_<type>_damage_to_deal_per_minute` / 60). Un seul effet
     /// actif à la fois est supposé : ils ne dépendent pas de la cadence.

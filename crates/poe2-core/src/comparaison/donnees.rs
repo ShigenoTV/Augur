@@ -108,6 +108,10 @@ pub struct GemmeActive {
     /// vitesse de la gemme (`AdditionalAttackTime` du jeu, 1.0 : Boneshatter +0,45 s).
     #[serde(default)]
     pub temps_attaque_additionnel: f64,
+    /// Canalisation à relâchement : temps entre deux coups en multiple du temps
+    /// d'utilisation (Path of Building PoE 2, `hitTimeMultiplier`).
+    #[serde(default = "un")]
+    pub temps_coup: f64,
     /// Conversion propre à la compétence, en % : `{ physique: { foudre: 80 } }`.
     #[serde(default)]
     pub conversion: BTreeMap<String, BTreeMap<String, f64>>,
@@ -115,6 +119,10 @@ pub struct GemmeActive {
 
 fn cent() -> f64 {
     100.0
+}
+
+fn un() -> f64 {
+    1.0
 }
 
 /// Attaque à deux armes : règles propres à la compétence (données du jeu).

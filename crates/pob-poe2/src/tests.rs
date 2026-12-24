@@ -164,3 +164,110 @@ fn dps_des_minions_et_niveaux_de_competences() {
     assert!(c.before.dps() > 0.0, "{c:?}");
     assert!(e.after.dps() > c.before.dps() * 1.05, "{c:?}");
 }
+
+// --- PoB PoE 2 v0.27.0 : nouveautés vérifiées par simulation ----------------
+
+/// Depuis PoB PoE 2 v0.27.0, les récompenses de quête sont des nœuds de l'arbre
+/// (plus des cases de la page Config) : un build qui les alloue les compte.
+#[test]
+fn noeuds_de_quete_sur_l_arbre() {
+    // 34570 : Head of the Winter Wolf (+10 % froid) ; 17386 : Candlemass' Essence
+    // (+20 vie) ; nœuds détachés, alloués sans chemin.
+    let avec = BUILD.replacen(r#"nodes="50459""#, r#"nodes="50459,34570,17386""#, 1);
+    assert_ne!(avec, BUILD);
+    let dir = tempfile::tempdir().unwrap();
+    let m = Moteur::demarrer(dir.path().to_path_buf());
+    let sans = m.charger(BUILD, None).unwrap();
+    let froid_sans = m.comparer(ANNEAU).unwrap().before.resistances.cold.value;
+    let info = m.charger(&avec, None).unwrap();
+    let froid_avec = m.comparer(ANNEAU).unwrap().before.resistances.cold.value;
+    assert!(
+        (froid_avec - froid_sans - 10.0).abs() < 0.01,
+        "{froid_sans} → {froid_avec}"
+    );
+    assert!(
+        info.life > sans.life + 19.0,
+        "{} → {}",
+        sans.life,
+        info.life
+    );
+}
+
+/// Jusqu'à 6 charms (v0.27.0) : un build qui en porte six se charge et se calcule.
+#[test]
+fn six_charms() {
+    let mut objets = String::from(
+        "<Item id=\"20\">\nRarity: MAGIC\nHeavy Belt\nImplicits: 1\nHas 3 Charm Slot\n+3 Charm Slot\n</Item>\n",
+    );
+    let mut emplacements = String::from("<Slot itemId=\"20\" itemPbURL=\"\" name=\"Belt\"/>\n");
+    for i in 1..=6 {
+        objets.push_str(&format!(
+            "<Item id=\"{}\">\nRarity: NORMAL\nThawing Charm\nImplicits: 0\n</Item>\n",
+            20 + i
+        ));
+        emplacements.push_str(&format!(
+            "<Slot itemId=\"{}\" itemPbURL=\"\" name=\"Charm {i}\" active=\"true\"/>\n",
+            20 + i
+        ));
+    }
+    let xml = BUILD
+        .replacen("<ItemSet ", &format!("{objets}<ItemSet "), 1)
+        .replacen("<Slot ", &format!("{emplacements}<Slot "), 1);
+    let dir = tempfile::tempdir().unwrap();
+    let m = Moteur::demarrer(dir.path().to_path_buf());
+    let base = m.charger(BUILD, None).unwrap();
+    let info = m.charger(&xml, None).unwrap();
+    assert_eq!(info.main_skill.as_deref(), Some("Lightning Arrow"));
+    assert!(
+        (info.combined_dps - base.combined_dps).abs() < 1.0,
+        "{info:?}"
+    );
+    // Un charm copié n'est pas comparé.
+    let e = m
+        .comparer("Item Class: Charms\nRarity: Normal\nThawing Charm\n")
+        .unwrap_err();
+    assert!(matches!(e, ErreurPob::Calcul(_)), "{e:?}");
+}
+
+/// Mods Bloodmarked (Conquerors, 1.0) reconnus sur un anneau.
+#[test]
+fn mods_bloodmarked() {
+    let anneau = "Item Class: Rings
+Rarity: Rare
+Blood Loop
+Gold Ring
+--------
+Item Level: 80
+--------
++30% to Cold Resistance
+(5-10)% increased Reservation Efficiency of Skills
++1 to Level of all Wind Skill Gems
+";
+    let c = moteur().comparer(anneau).unwrap();
+    let libre = &c.slots[1];
+    assert!(
+        libre.after.resistances.cold.value > c.before.resistances.cold.value,
+        "{c:?}"
+    );
+}
+
+/// Unique ajouté en 1.0 (Conquerors of Wraeclast) : reconnu et comparé.
+#[test]
+fn unique_1_0() {
+    let dague = "Item Class: Daggers
+Rarity: Unique
+Belmund's Bane
+Winged Dagger
+--------
+Item Level: 82
+--------
+Grants Skill: Level 20 Batwing Brume
+Projectile Attacks Chain an additional time
+250% increased Physical Damage
++6% to Critical Hit Chance
+Hits with this Weapon Impale 5 times
+";
+    let c = moteur().comparer(dague).unwrap();
+    assert!(!c.slots.is_empty(), "{c:?}");
+    assert!(c.slots[0].slot.starts_with("Weapon"));
+}

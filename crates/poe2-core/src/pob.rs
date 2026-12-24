@@ -118,6 +118,10 @@ pub struct BuildPob {
     pub objets: Vec<ObjetPob>,
     /// Passifs alloués (identifiants de nœuds de l'arbre).
     pub passifs: Vec<u32>,
+    /// Option choisie des passifs à choix multiple (nœud → `effectId`), lue dans
+    /// `<Overrides><VariantOverride>` : tatouages et autres récompenses de quête,
+    /// qui sont sur l'arbre depuis Path of Building PoE 2 v0.27.0.
+    pub variantes: BTreeMap<u32, u32>,
     /// Version de l'arbre passif (« 0_4 »).
     pub version_arbre: Option<String>,
     /// Stats calculées par Path of Building (`<PlayerStat stat="Life"
@@ -133,6 +137,15 @@ pub struct BuildPob {
 }
 
 impl BuildPob {
+    /// Clé d'un passif dans `data/arbre.json` : « nœud:effet » pour l'option
+    /// choisie d'un passif à choix multiple, le nœud seul sinon.
+    pub fn cle_passif(&self, id: u32) -> String {
+        match self.variantes.get(&id) {
+            Some(effet) => format!("{id}:{effet}"),
+            None => id.to_string(),
+        }
+    }
+
     /// Gemme principale du build (celle que PoB affiche dans le panneau de calcul).
     pub fn competence_principale(&self) -> Option<&GemmePob> {
         let groupe = self.groupes.get(self.groupe_principal?)?;
@@ -319,7 +332,7 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         .and_then(|i| gemme_principale.get(i).copied())
         .unwrap_or(0);
 
-    let (passifs, version_arbre) = lire_arbre(racine);
+    let (passifs, version_arbre, variantes) = lire_arbre(racine);
     // Stats des minions (`<MinionStat>`) rangées sous « Minion: » : pour une
     // compétence de minions, PoB y met le DPS et laisse celui du personnage à 0.
     let stats = enfants(build, "PlayerStat")
@@ -363,6 +376,7 @@ fn lire_xml_racine(xml: &str, attendue: Racine) -> Result<BuildPob, ErreurPob> {
         gemme_principale,
         objets,
         passifs,
+        variantes,
         version_arbre,
         stats,
         jeu_armes,
@@ -528,18 +542,27 @@ fn spec_actif<'a, 'i>(racine: roxmltree::Node<'a, 'i>) -> Option<roxmltree::Node
         .or_else(|| enfants(tree, "Spec").next())
 }
 
-/// Passifs du spec actif.
-fn lire_arbre(racine: roxmltree::Node) -> (Vec<u32>, Option<String>) {
+/// Passifs du spec actif, sa version d'arbre et les options choisies des
+/// passifs à choix multiple.
+fn lire_arbre(racine: roxmltree::Node) -> (Vec<u32>, Option<String>, BTreeMap<u32, u32>) {
     let Some(spec) = spec_actif(racine) else {
-        return (Vec::new(), None);
+        return (Vec::new(), None, BTreeMap::new());
     };
+    let variantes = enfants(spec, "Overrides")
+        .flat_map(|o| enfants(o, "VariantOverride"))
+        .filter_map(|v| Some((attr_u32(v, "nodeId")?, attr_u32(v, "effectId")?)))
+        .collect();
     let passifs = spec
         .attribute("nodes")
         .unwrap_or("")
         .split(',')
         .filter_map(|n| n.trim().parse().ok())
         .collect();
-    (passifs, spec.attribute("treeVersion").map(str::to_string))
+    (
+        passifs,
+        spec.attribute("treeVersion").map(str::to_string),
+        variantes,
+    )
 }
 
 /// Texte d'un <Item> : le premier nœud texte ; les <ModRange> suivent.
@@ -637,6 +660,7 @@ mod tests {
     <Spec nodes="1,2,3" treeVersion="0_3"/>
     <Spec nodes="47359, 18348,29240" treeVersion="0_4">
       <Sockets><Socket nodeId="18348" itemId="3"/><Socket nodeId="999" itemId="2"/></Sockets>
+      <Overrides><VariantOverride nodeId="29240" effectId="47471"/><AttributeOverride strNodes="" dexNodes="" intNodes=""/></Overrides>
     </Spec>
   </Tree>
   <Skills activeSkillSet="1">
@@ -698,6 +722,9 @@ Implicits: 0
         assert_eq!(b.niveau, 92);
         assert_eq!(b.classe_affichee(), "Infernalist");
         assert_eq!(b.passifs, vec![47359, 18348, 29240]);
+        assert_eq!(b.variantes, BTreeMap::from([(29240, 47471)]));
+        assert_eq!(b.cle_passif(29240), "29240:47471");
+        assert_eq!(b.cle_passif(47359), "47359");
         assert_eq!(b.version_arbre.as_deref(), Some("0_4"));
         assert_eq!(b.stats.get("TotalDPS"), Some(&1234.0));
         assert_eq!(b.stats.get("Minion:CombinedDPS"), Some(&56.0));
