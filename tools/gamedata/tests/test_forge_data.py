@@ -84,6 +84,17 @@ def test_complement_dans_le_releve():
     assert "complement" not in sans["releve"]
 
 
+def test_complement_remplace_les_poids_confirmes():
+    mods = {"schema": 1, "mods": [_mod("A"), _mod("B")]}
+    bases = {"schema": 1, "bases": []}
+    releve = {"pages": {"Rings": {"poids": {"A": 500, "B": 100}}}}
+    complement = {"pages": {}, "remplace_poe2db": {"Rings": {"A": 750}}}
+    d = fd.construire(mods, bases, releve, {"version_repoe": "x"}, complement)
+    assert d["releve"]["pages"]["Rings"]["poids"] == {"A": 750, "B": 100}
+    assert "remplace_poe2db" not in d["releve"]["complement"]
+    assert releve["pages"]["Rings"]["poids"]["A"] == 500  # entrée non modifiée
+
+
 def test_essences_et_leurs_mods_garantis():
     mods = {"schema": 1, "mods": [_mod("A"), _mod("Reserve", poids=0), _mod("Autre", poids=0)]}
     bases = {"schema": 1, "bases": []}

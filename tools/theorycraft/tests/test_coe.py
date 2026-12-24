@@ -75,6 +75,18 @@ def test_completer_garde_le_poids_poe2db_en_cas_d_ecart():
     assert "Life1" not in pages["Rings"]["poids"]
 
 
+def test_separer_les_ecarts_confirmes_par_les_notes():
+    differents = [
+        ["Rings", "FireDamagePercent2", 500, 750],
+        ["Amulets", "LifeRegeneration10__", 1000, 800],
+        ["Daggers", "LocalAddedColdDamage1", 800, 1000],
+        ["Amulets", "FireDamagePercent2", 500, 750],
+    ]
+    remplace, restants = c.separer(differents)
+    assert remplace == {"Amulets": {"LifeRegeneration10__": 800}, "Rings": {"FireDamagePercent2": 750}}
+    assert restants == [["Daggers", "LocalAddedColdDamage1", 800, 1000], ["Amulets", "FireDamagePercent2", 500, 750]]
+
+
 def test_controle_identique_et_ecart():
     ok = {"nom": "Gold Ring", "ilvl": 10, "mods": [["Life1", "Prefix", 1000], ["Cast1", "Suffix", 500]]}
     assert k.controler(COE, LANGUE, [ok]) == []

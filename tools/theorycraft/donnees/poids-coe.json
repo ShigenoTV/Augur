@@ -3,66 +3,6 @@
  "date_releve": "2026-12-24",
  "differents_poe2db_garde": [
   [
-   "Amulets",
-   "LifeRegeneration1",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration10__",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration2",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration3",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration4",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration5",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration6",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration7",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration8_",
-   1000,
-   800
-  ],
-  [
-   "Amulets",
-   "LifeRegeneration9",
-   1000,
-   800
-  ],
-  [
    "Daggers",
    "GlobalMeleeSkillGemLevelWeapon2",
    375,
@@ -259,192 +199,6 @@
    "LocalAddedLightningDamage9",
    275,
    250
-  ],
-  [
-   "Rings",
-   "ChaosDamagePercent1",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ChaosDamagePercent2",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ChaosDamagePercent3",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ChaosDamagePercent4",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ChaosDamagePercent5",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ChaosDamagePercent6",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ColdDamagePercent1",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ColdDamagePercent2",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ColdDamagePercent3",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ColdDamagePercent4",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ColdDamagePercent5",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "ColdDamagePercent6",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "FireDamagePercent1",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "FireDamagePercent2",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "FireDamagePercent3",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "FireDamagePercent4",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "FireDamagePercent5",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "FireDamagePercent6",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "LifeRegeneration1",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LifeRegeneration2",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LifeRegeneration3",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LifeRegeneration4",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LifeRegeneration5",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LifeRegeneration6",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LifeRegeneration7",
-   1000,
-   800
-  ],
-  [
-   "Rings",
-   "LightningDamagePercent1",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "LightningDamagePercent2",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "LightningDamagePercent3",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "LightningDamagePercent4",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "LightningDamagePercent5",
-   500,
-   750
-  ],
-  [
-   "Rings",
-   "LightningDamagePercent6",
-   500,
-   750
   ]
  ],
  "licence": "données tierces, voir LICENCE-poids-coe.md",
@@ -4713,6 +4467,53 @@
     "WitherEffect1": 500,
     "WitherEffect2": 500
    }
+  }
+ },
+ "remplace_poe2db": {
+  "Amulets": {
+   "LifeRegeneration1": 800,
+   "LifeRegeneration10__": 800,
+   "LifeRegeneration2": 800,
+   "LifeRegeneration3": 800,
+   "LifeRegeneration4": 800,
+   "LifeRegeneration5": 800,
+   "LifeRegeneration6": 800,
+   "LifeRegeneration7": 800,
+   "LifeRegeneration8_": 800,
+   "LifeRegeneration9": 800
+  },
+  "Rings": {
+   "ChaosDamagePercent1": 750,
+   "ChaosDamagePercent2": 750,
+   "ChaosDamagePercent3": 750,
+   "ChaosDamagePercent4": 750,
+   "ChaosDamagePercent5": 750,
+   "ChaosDamagePercent6": 750,
+   "ColdDamagePercent1": 750,
+   "ColdDamagePercent2": 750,
+   "ColdDamagePercent3": 750,
+   "ColdDamagePercent4": 750,
+   "ColdDamagePercent5": 750,
+   "ColdDamagePercent6": 750,
+   "FireDamagePercent1": 750,
+   "FireDamagePercent2": 750,
+   "FireDamagePercent3": 750,
+   "FireDamagePercent4": 750,
+   "FireDamagePercent5": 750,
+   "FireDamagePercent6": 750,
+   "LifeRegeneration1": 800,
+   "LifeRegeneration2": 800,
+   "LifeRegeneration3": 800,
+   "LifeRegeneration4": 800,
+   "LifeRegeneration5": 800,
+   "LifeRegeneration6": 800,
+   "LifeRegeneration7": 800,
+   "LightningDamagePercent1": 750,
+   "LightningDamagePercent2": 750,
+   "LightningDamagePercent3": 750,
+   "LightningDamagePercent4": 750,
+   "LightningDamagePercent5": 750,
+   "LightningDamagePercent6": 750
   }
  },
  "source": "Craft of Exile (https://www.craftofexile.com/?game=poe2), données de l'émulateur PoE 2 ; poids estimés par Krakenbul (Prohibited Library)",

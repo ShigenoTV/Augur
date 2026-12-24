@@ -106,4 +106,7 @@ PoE 1 se recoupent avec l'émulateur (`tools/theorycraft/coe_emulateur.js`).
   3.30.0.6 → 3.30.0.9.2 ; Craft of Exile 1.0.1.1. poe2db relu : pas encore à jour du 1.0.1 (poids identiques au
   relevé du 20/12). PoB PoE 2 v0.28.0 (arbre 1.0.1) sorti le même jour : traité dans la PR suivante, après RePoE 1.0.1.
   Corrigé : un mod voilé PoE 1 reformulé (« Gain # Rage on Hit with Axes or Swords ») relié à l'ancien texte du site
-  de trade (`EQUIVALENCES` de `trade_stats_poe1.py`). Rust 1.101 : nouveaux lints clippy corrigés (PR #268).
+  de trade (`EQUIVALENCES` de `trade_stats_poe1.py`). Poids : poe2db n'ayant pas suivi le 1.0.1, les 41 poids dont
+  les notes officielles confirment le changement (dégâts élémentaires/chaos des anneaux +50 %, régénération de vie
+  des anneaux et amulettes −20 %) viennent de Craft of Exile (`MAJ_CONFIRMEES` de `coe_poids.py`, à retirer quand
+  poe2db aura suivi) ; les 33 écarts de dagues sans mention dans les notes gardent poe2db. Rust 1.101 : nouveaux lints clippy corrigés (PR #268).

@@ -151,6 +151,14 @@ def construire(
             and any(s["weight"] > 0 for s in m["spawn"])
         )
     ]
+    if complement and (remplace := complement.get("remplace_poe2db")):
+        # Poids confirmés par des notes officielles que poe2db n'a pas encore suivis
+        # (`MAJ_CONFIRMEES` de tools/theorycraft/coe_poids.py).
+        pages = {p: {**v, "poids": dict(v.get("poids", {}))} for p, v in releve["pages"].items()}
+        for page, poids in remplace.items():
+            pages.setdefault(page, {"poids": {}})["poids"].update(poids)
+        releve = {**releve, "pages": pages}
+        complement = {k: v for k, v in complement.items() if k != "remplace_poe2db"}
     sortie = {
         "schema": SCHEMA,
         "repoe_version": source.get("version_repoe", ""),

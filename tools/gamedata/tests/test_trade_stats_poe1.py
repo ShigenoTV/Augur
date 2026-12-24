@@ -71,6 +71,13 @@ def test_forme_inverse():
     assert sortie["sans_stat"] == ["inconnue"]
 
 
+def test_texte_reformule_relie_a_l_ancien_texte_du_trade():
+    table = {"attacks with axes or swords grant # rage on hit": {"ids": ["explicit.stat_326480871"]}}
+    assert ts1.chercher("gain # rage on hit with axes or swords", table) == {
+        "ids": ["explicit.stat_326480871"]
+    }
+
+
 def test_paquet_et_donnees_du_depot():
     if not ts1.PAQUET.exists():
         return
