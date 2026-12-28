@@ -1,0 +1,16 @@
+Item Class: Maps
+Rarity: Magic
+Fecund Strand Map of Toughness
+--------
+Map Tier: 6
+Item Quantity: +28% (augmented)
+Monster Pack Size: +9% (augmented)
+--------
+Item Level: 73
+--------
+{ Prefix Modifier "Fecund" }
+Monsters have 40% increased maximum Life
+{ Suffix Modifier "of Toughness" }
+Monsters take 25% reduced Extra Damage from Critical Strikes
+--------
+Travel to this Map by using it in a personal Map Device. Maps can only be used once.

@@ -396,6 +396,37 @@ mod poe1 {
         assert_eq!(bague.mods_de_genre(GenreMod::Fracture).count(), 1);
     }
 
+    /// Cartes (contrôle des cartes de l'overlay) : propriétés de zone à part, mode d'emploi écarté.
+    #[test]
+    fn cartes_proprietes_et_mods() {
+        let o = objet("carte-rare-corrompue.txt");
+        assert_eq!(o.classe.as_deref(), Some("Maps"));
+        assert_eq!(o.base, "Cemetery Map");
+        assert!(o.corrompu);
+        for nom in [
+            "Map Tier",
+            "More Maps",
+            "More Divination Cards",
+            "Monster Level",
+        ] {
+            assert!(o.propriete(nom).is_some(), "{nom}");
+        }
+        assert_eq!(o.mods.len(), 8);
+        assert!(o.mods.iter().all(|m| !m.texte.starts_with("Travel")));
+        assert_eq!(o.mods[1].modele, "Monsters reflect #% of Elemental Damage");
+        let m = objet("carte-magique-avance.txt");
+        assert_eq!(m.base, "Fecund Strand Map of Toughness");
+        assert_eq!(m.mods.len(), 2);
+        assert_eq!(
+            m.mods
+                .iter()
+                .filter_map(|x| x.entete.as_ref())
+                .map(|e| e.affixe)
+                .collect::<Vec<_>>(),
+            vec![Affixe::Prefixe, Affixe::Suffixe]
+        );
+    }
+
     /// PoE 1 : même marque « — 20% Increased » dans l'en-tête d'une copie Ctrl+Alt+C.
     #[test]
     fn catalyseur_applique_en_copie_avancee() {

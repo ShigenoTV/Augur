@@ -46,6 +46,9 @@ pub struct Settings {
     pub chat_commands: Vec<ChatCommand>,
     /// Contrôle des Waystones (PoE 2) : mods surlignés par profil.
     pub waystones: WaystoneSettings,
+    /// Contrôle des cartes (PoE 1) : mêmes marques et profils que les Waystones,
+    /// gardés à part (les mods des cartes de PoE 1 ne sont pas ceux de PoE 2).
+    pub maps: WaystoneSettings,
 }
 
 /// Nombre de profils du contrôle des Waystones.
@@ -161,6 +164,7 @@ impl Default for Settings {
             price_check: PriceCheckSettings::default(),
             chat_commands: chat_commands_par_defaut(),
             waystones: WaystoneSettings::default(),
+            maps: WaystoneSettings::default(),
         }
     }
 }
@@ -534,6 +538,23 @@ mod tests {
             w.profiles[0].get("area has patches of ignited ground"),
             Some(&WaystoneDecision::Danger)
         );
+    }
+
+    #[test]
+    fn cartes_poe1_a_part_des_waystones() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.maps.profiles.len(), WAYSTONE_PROFILES);
+        let s: Settings = serde_json::from_str(
+            r#"{"maps":{"profile":1,"profiles":[{},{"monsters reflect #% of elemental damage":"danger"}]}}"#,
+        )
+        .unwrap();
+        let m = s.maps.borner();
+        assert_eq!(m.profile, 1);
+        assert_eq!(
+            m.profiles[1].get("monsters reflect #% of elemental damage"),
+            Some(&WaystoneDecision::Danger)
+        );
+        assert!(s.waystones.profiles.iter().all(|p| p.is_empty()));
     }
 
     #[test]

@@ -198,7 +198,7 @@ const INFLUENCES: [&str; 10] = [
 
 /// Propriétés connues des blocs de propriétés (armes, armures, gemmes…),
 /// celles de PoE 2 puis celles propres à PoE 1.
-const PROPRIETES: [&str; 37] = [
+const PROPRIETES: [&str; 40] = [
     "Quality",
     "Physical Damage",
     "Elemental Damage",
@@ -233,6 +233,9 @@ const PROPRIETES: [&str; 37] = [
     "Monster Pack Size",
     "More Scarabs",
     "More Currency",
+    "More Maps",
+    "More Divination Cards",
+    "Monster Level",
     "Mana Cost",
     "Mana Reserved",
     "Cooldown Time",
@@ -485,6 +488,13 @@ fn est_ligne_propriete(l: &str) -> bool {
     }
 }
 
+/// Mode d'emploi des cartes (PoE 1) et des Waystones (PoE 2), sous les mods.
+fn est_texte_d_usage(l: &str) -> bool {
+    l.starts_with("Travel to this Map by using it in")
+        || l.starts_with("Can be used in a Map Device")
+        || l.starts_with("Can be used in a personal Map Device")
+}
+
 /// Parse le texte d'un objet copié en jeu.
 pub fn parser(texte: &str) -> Result<Objet, ErreurParse> {
     if texte.len() > TAILLE_MAX {
@@ -594,6 +604,8 @@ pub fn parser(texte: &str) -> Result<Objet, ErreurParse> {
                     _ => {}
                 }
             }
+        } else if est_texte_d_usage(premiere) {
+            // « Travel to this Map… » (PoE 1), « Can be used in a Map Device… » : mode d'emploi, pas un mod.
         } else if est_ligne_propriete(premiere)
             || (s.len() > 1 && !premiere.contains(':') && est_ligne_propriete(s[1].trim()))
         {
