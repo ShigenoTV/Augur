@@ -9,6 +9,7 @@ import { ForgePoe1TipPanel, type ForgePoe1View } from "./ForgePoe1TipPanel";
 import { ForgeTipPanel, type ForgeView } from "./ForgeTipPanel";
 import { Poe1Panel, type Poe1EvalView, type Poe1View } from "./Poe1Panel";
 import { TargetLine } from "./TargetLine";
+import { CraftProposalPoe1Panel } from "./CraftProposalPoe1Panel";
 import { ComparePanel } from "./ComparePanel";
 import { nextComparison, type CompareEntry } from "./compare";
 import { WaystonePanel } from "./WaystonePanel";
@@ -722,6 +723,9 @@ function Overlay() {
         <div style={{ zoom: "var(--augur-scale)" }}>
           {target && !forge && !forgePoe1 && (poe1 || view.status !== "hidden") && (
             <TargetLine target={target} onSearch={() => openTargetSearch(target.slot)} />
+          )}
+          {target && poe1 && !forgePoe1 && target.status !== "reached" && !target.targetUnique && (
+            <CraftProposalPoe1Panel reset={target} />
           )}
           {showCompare && compare && (
             <ComparePanel

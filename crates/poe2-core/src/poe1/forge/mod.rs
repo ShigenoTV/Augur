@@ -15,6 +15,7 @@ pub mod achat;
 pub mod calcul;
 pub mod depart;
 pub mod donnees;
+pub mod proposition;
 pub mod solveur;
 pub mod suivi;
 
