@@ -789,6 +789,7 @@ pub async fn propose_craft(
     prices: State<'_, crate::forge_prices::ForgePrices>,
     slot: String,
     budget: f64,
+    target: Option<bool>,
 ) -> Result<poe2_core::forge::proposition::Proposition, AppError> {
     if crate::game::active() != crate::game::Game::Poe2 {
         return Err(app_error(
@@ -802,24 +803,35 @@ pub async fn propose_craft(
             "Indique un budget en Exalted.",
         ));
     }
-    let (actuel, cible) = state
-        .with_pair(crate::game::Game::Poe2, |a, c| (a.clone(), c.clone()))
-        .ok_or_else(|| {
+    // Sans cible (lot 2) : les mods de la base qui rapportent le plus au personnage actuel.
+    let (actuel, cible) = if target.unwrap_or(true) {
+        state
+            .with_pair(crate::game::Game::Poe2, |a, c| (a.clone(), Some(c.clone())))
+            .ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::NoCharacter,
+                    "Importe ton personnage actuel et un personnage cible dans Copilot.",
+                )
+            })?
+    } else {
+        state.with_build(|a| (a.clone(), None)).ok_or_else(|| {
             app_error(
                 crate::contracts::ErrorCode::NoCharacter,
-                "Importe ton personnage actuel et un personnage cible dans Copilot.",
+                "Importe ton personnage dans Copilot.",
             )
-        })?;
+        })?
+    };
     let table = prices.get();
     let res = tauri::async_runtime::spawn_blocking(move || {
-        poe2_core::forge::proposition::proposer(
-            &actuel,
-            &cible,
-            &slot,
-            budget,
-            &table,
-            &std::sync::atomic::AtomicBool::new(false),
-        )
+        let annuler = std::sync::atomic::AtomicBool::new(false);
+        match &cible {
+            Some(c) => {
+                poe2_core::forge::proposition::proposer(&actuel, c, &slot, budget, &table, &annuler)
+            }
+            None => poe2_core::forge::proposition::proposer_sans_cible(
+                &actuel, &slot, budget, &table, &annuler,
+            ),
+        }
     })
     .await
     .map_err(|e| {
@@ -1029,6 +1041,57 @@ pub fn get_build_craft_progress() -> BuildCraftProgress {
 #[tauri::command]
 pub fn cancel_build_craft() {
     PLAN_BUILD_ANNULER.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Objets portés (PoE 2) que le craft proposé sans cible sait reprendre.
+#[tauri::command]
+pub fn get_craft_slots(
+    state: State<'_, crate::character::CharacterState>,
+) -> Vec<poe2_core::forge::proposition::EmplacementCraftable> {
+    if crate::game::active() != crate::game::Game::Poe2 {
+        return Vec::new();
+    }
+    state
+        .with_build(poe2_core::forge::proposition::emplacements_craftables)
+        .unwrap_or_default()
+}
+
+/// « Ou acheter » du craft proposé sans cible : la recherche d'upgrades (Alt+U) de
+/// l'emplacement `slot`, avec `budget` Exalted comme prix maximal.
+#[tauri::command]
+pub fn open_slot_upgrade_search(
+    character: State<'_, crate::character::CharacterState>,
+    store: State<'_, crate::settings::SettingsStore>,
+    slot: String,
+    budget: Option<f64>,
+) -> Result<crate::upgrade_search::UpgradeSearch, AppError> {
+    let settings = store.get();
+    let budget = budget
+        .filter(|b| b.is_finite() && *b > 0.0)
+        .map(|b| b.ceil().min(f64::from(u32::MAX)) as u32)
+        .or(settings.upgrade_budget);
+    let recherche = character
+        .with_build(|b| {
+            let classe = poe2_core::forge::proposition::emplacements_craftables(b)
+                .into_iter()
+                .find(|e| e.emplacement == slot)
+                .map(|e| e.classe)
+                .ok_or_else(|| {
+                    app_error(
+                        crate::contracts::ErrorCode::Unsupported,
+                        "Rien de craftable à cet emplacement.",
+                    )
+                })?;
+            crate::upgrade_search::preparer(Some(b), &classe, settings.league(), budget)
+        })
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage dans Copilot.",
+            )
+        })??;
+    crate::upgrade_search::ouvrir(&recherche.url)?;
+    Ok(recherche)
 }
 
 /// L'objet copié en dernier face à l'objet de la cible pour son emplacement

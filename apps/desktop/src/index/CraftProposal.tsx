@@ -1,6 +1,6 @@
 import { t } from "@augur/ui";
 import { useEffect, useState } from "react";
-import { commands, isAppError, isTauri, type CraftProposal as Proposal, type CraftProposed, type GapItem } from "../bridge";
+import { commands, isAppError, isTauri, on, type CraftProposal as Proposal, type CraftProposed, type CraftSlot, type GapItem } from "../bridge";
 import { useCout } from "./devise";
 import { formatChanceBudget } from "./forge";
 import { craftSlots, formatGain, pobSlotLabel, readBudget } from "./gap";
@@ -12,13 +12,69 @@ const champ =
   "min-w-0 rounded-chip border border-ink-700 bg-ink-950 px-2 py-1.5 text-sm text-text-primary placeholder:text-text-subtle";
 const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
+/** Emplacement proposé dans la liste. */
+type Choix = { slot: string; label: string };
+
 /**
  * Craft proposé selon budget (PoE 2) : pour un emplacement et un budget en
  * Exalted, les crafts qui rapprochent l'objet porté de celui de la cible,
  * classés par gain espéré.
  */
 export function CraftProposal({ items }: { items: GapItem[] }) {
-  const slots = craftSlots(items);
+  const slots = craftSlots(items).map((s) => ({ slot: s.slot, label: pobSlotLabel(s.slot) }));
+  return (
+    <div className="border-t border-ink-800 pt-3">
+      <h3 className="mb-3 font-semibold text-text-primary">{t("Craft proposé selon budget")}</h3>
+      <Formulaire
+        slots={slots}
+        target
+        intro={t("Augur part de l'objet porté et cherche les crafts qui le rapprochent de l'objet de la cible, avec la chance de finir dans ton budget et le gain de DPS et d'EHP.")}
+      />
+    </div>
+  );
+}
+
+/**
+ * Craft proposé sans personnage cible (lot 2) : les mods de la base qui
+ * rapportent le plus de DPS et d'EHP au personnage actuel, et « Ou acheter »
+ * ouvre la recherche d'upgrades de l'emplacement avec le même budget.
+ */
+export function CraftProposalFree() {
+  const [slots, setSlots] = useState<CraftSlot[] | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) {
+      setSlots([]);
+      return;
+    }
+    const charger = () =>
+      void commands
+        .getCraftSlots()
+        .then(setSlots)
+        .catch(() => setSlots([]));
+    charger();
+    const unlisten = on.characterChanged(charger);
+    return () => void unlisten.then((f) => f());
+  }, []);
+
+  if (slots === null) return null;
+  if (slots.length === 0) {
+    return (
+      <p className="text-sm text-text-subtle">
+        {t("Importe ton personnage : Augur proposera des crafts pour ses objets, sans personnage cible.")}
+      </p>
+    );
+  }
+  return (
+    <Formulaire
+      slots={slots.map((s) => ({ slot: s.emplacement, label: `${pobSlotLabel(s.emplacement)} · ${s.objet}` }))}
+      target={false}
+      intro={t("Sans personnage cible : Augur essaie les mods de la base de l'objet porté, garde ceux qui rapportent le plus de DPS et d'EHP, et donne la chance de finir le craft dans ton budget.")}
+    />
+  );
+}
+
+function Formulaire({ slots, target, intro }: { slots: Choix[]; target: boolean; intro: string }) {
   const [slot, setSlot] = useState<string>(slots[0]?.slot ?? "");
   const [saisie, setSaisie] = useState("50");
   const [busy, setBusy] = useState(false);
@@ -50,7 +106,7 @@ export function CraftProposal({ items }: { items: GapItem[] }) {
     setInfo(null);
     setResult(null);
     try {
-      setResult(await commands.proposeCraft(slot, budget));
+      setResult(await commands.proposeCraft(slot, budget, target));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -72,23 +128,21 @@ export function CraftProposal({ items }: { items: GapItem[] }) {
   async function acheter() {
     setError(null);
     try {
-      await commands.openTargetSearch(slot);
+      if (target) await commands.openTargetSearch(slot);
+      else await commands.openSlotUpgradeSearch(slot, budget);
     } catch (err) {
       setError(message(err));
     }
   }
 
   return (
-    <div className="space-y-3 border-t border-ink-800 pt-3">
-      <h3 className="font-semibold text-text-primary">{t("Craft proposé selon budget")}</h3>
-      <p className="text-xs text-text-subtle">
-        {t("Augur part de l'objet porté et cherche les crafts qui le rapprochent de l'objet de la cible, avec la chance de finir dans ton budget et le gain de DPS et d'EHP.")}
-      </p>
+    <div className="space-y-3">
+      <p className="text-xs text-text-subtle">{intro}</p>
       <div className="flex flex-wrap items-center gap-2">
         <select value={slot} onChange={(e) => setSlot(e.target.value)} aria-label={t("Emplacement")} className={champ}>
           {slots.map((s) => (
             <option key={s.slot} value={s.slot}>
-              {pobSlotLabel(s.slot)}
+              {s.label}
             </option>
           ))}
         </select>

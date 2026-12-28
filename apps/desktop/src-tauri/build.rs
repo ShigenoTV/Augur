@@ -74,6 +74,8 @@ fn main() {
             "plan_build_craft",
             "get_build_craft_progress",
             "cancel_build_craft",
+            "get_craft_slots",
+            "open_slot_upgrade_search",
             "rank_reforge_mods",
             "get_target_progress",
             "open_target_search",

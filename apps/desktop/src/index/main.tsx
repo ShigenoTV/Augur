@@ -19,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import { commands, isAppError, isTauri, on, suivreLangue, type ClientLogStatus, type Game, type Settings } from "../bridge";
 import { JEUX, jeuActif } from "./game";
 import { CharacterCard } from "./CharacterCard";
+import { CraftProposalFree } from "./CraftProposal";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
@@ -368,6 +369,11 @@ function App() {
             <Card title={t("Écart actuel → cible")}>
               <GapCard key={game} game={game} />
             </Card>
+            {!poe1 && (
+              <Card title={t("Craft proposé selon budget, sans cible")}>
+                <CraftProposalFree key={game} />
+              </Card>
+            )}
             <Card title={t("Quel mod reforger ?")}>
               <ReforgeCard
                 key={game}
