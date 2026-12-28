@@ -1,4 +1,4 @@
-# Craft proposé selon budget (lot 3 : PoE 1)
+# Craft proposé selon budget en PoE 1 (lots 3 et 4)
 
 Même carte que pour PoE 2 ([craft-propose.md](craft-propose.md)), dans Copilot en mode POE 1 :
 on choisit un emplacement et un budget (en Chaos, ou en Divine si les coûts sont affichés en
@@ -27,6 +27,16 @@ le personnage cible. Code : `crates/poe2-core/src/poe1/forge/proposition.rs`, co
 
 « Suivre dans la Forge » calcule le plan dans la Forge PoE 1 (historique) et le suit : Ctrl+Alt+C
 en jeu donne l'étape suivante dans l'overlay. « Ou acheter » ouvre la recherche de l'objet cible.
+
+## Dans l'overlay (lot 4)
+
+Sous la ligne « vers la cible » de l'overlay PoE 1 (objet copié avec Ctrl+Alt+C, cible importée,
+objet de la cible pas encore atteint) : « Crafts proposés selon budget ». Même calcul, mais depuis
+l'objet copié et non l'objet porté (commande `propose_craft_copied_poe1`) : le plan repart de la
+copie telle quelle, l'objet obtenu est réécrit au format PoB et comparé par PoB à l'objet porté.
+Le budget saisi est retenu pour la fois suivante. « Suivre » calcule et suit le plan dans la Forge
+PoE 1 (`follow_proposed_craft_poe1`) : la copie suivante de l'objet affiche l'étape conseillée et
+le bilan de l'essai (essais enchaînés).
 
 ## Limites connues
 

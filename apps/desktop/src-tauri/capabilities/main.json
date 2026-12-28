@@ -76,6 +76,7 @@
     "allow-analyze-forge-poe1-item",
     "allow-get-forge-poe1-prices",
     "allow-propose-craft-poe1",
+    "allow-follow-proposed-craft-poe1",
     "allow-analyze-forge-item",
     "allow-open-forge-buy-search",
     "allow-get-forge-history",

@@ -1227,6 +1227,10 @@ export const commands = {
   getForgePoe1Prices: () => invoke<ForgePoe1Prices>("get_forge_poe1_prices"),
   proposeCraftPoe1: (slot: string, budget: number) =>
     invoke<CraftProposalPoe1>("propose_craft_poe1", { slot, budget }),
+  proposeCraftCopiedPoe1: (budget: number) =>
+    invoke<CraftProposalPoe1>("propose_craft_copied_poe1", { budget }),
+  followProposedCraftPoe1: (demande: ForgePoe1Request) =>
+    invoke<ForgePoe1History>("follow_proposed_craft_poe1", { demande }),
   getForgePoe1Advice: () =>
     invoke<ForgePoe1Tip | null>("get_forge_poe1_advice"),
   getForgePoe1History: () => invoke<ForgePoe1History>("get_forge_poe1_history"),

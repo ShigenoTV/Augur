@@ -56,6 +56,8 @@ pub enum ErreurPropositionPoe1 {
     RienACrafter,
     #[error("prix des monnaies indisponibles : réessaie quand la cote du marché répond")]
     SansPrix,
+    #[error("objet copié illisible ({0})")]
+    Copie(String),
     #[error("calcul interrompu")]
     Interrompu,
     #[error(transparent)]
@@ -391,9 +393,9 @@ struct Planifie {
     texte_apres: String,
 }
 
-/// Calcule les crafts proposés pour `emplacement` avec `budget` Chaos. `prix` : prix des monnaies en
-/// Chaos (cote du marché). `essayer` : gain de l'objet obtenu (texte PoB) à cet emplacement, par Path
-/// of Building PoE 1 ; `None` si PoB n'a pas pu le calculer.
+/// Calcule les crafts proposés pour `emplacement` avec `budget` Chaos, depuis l'objet porté. `prix` :
+/// prix des monnaies en Chaos (cote du marché). `essayer` : gain de l'objet obtenu (texte PoB) à cet
+/// emplacement, par Path of Building PoE 1 ; `None` si PoB n'a pas pu le calculer.
 pub fn proposer(
     actuel: &BuildPob,
     cible: &BuildPob,
@@ -401,11 +403,117 @@ pub fn proposer(
     budget: f64,
     prix: &BTreeMap<String, f64>,
     annuler: &AtomicBool,
-    mut essayer: impl FnMut(&str) -> Option<GainPoe1>,
+    essayer: impl FnMut(&str) -> Option<GainPoe1>,
 ) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
     let o = actuel
         .objet(emplacement)
         .ok_or(ErreurPropositionPoe1::RienEquipe)?;
+    proposer_objet(o, None, cible, emplacement, budget, prix, annuler, essayer)
+}
+
+/// Même calcul depuis l'objet copié en jeu (Ctrl+Alt+C, overlay) au lieu de l'objet porté : le plan
+/// repart de la copie telle quelle, le gain compare l'objet obtenu à celui porté.
+pub fn proposer_copie(
+    texte: &str,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    prix: &BTreeMap<String, f64>,
+    annuler: &AtomicBool,
+    essayer: impl FnMut(&str) -> Option<GainPoe1>,
+) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
+    let o = objet_pob_copie(texte, emplacement)?;
+    proposer_objet(
+        &o,
+        Some(texte),
+        cible,
+        emplacement,
+        budget,
+        prix,
+        annuler,
+        essayer,
+    )
+}
+
+/// Objet copié en jeu (copie avancée) réécrit au format de Path of Building : rareté, nom, base,
+/// influences, niveau d'objet, implicites puis explicites (balises `{fractured}` / `{crafted}`).
+pub fn objet_pob_copie(texte: &str, emplacement: &str) -> Result<ObjetPob, ErreurPropositionPoe1> {
+    use crate::parser::{GenreMod, Rarete, parser};
+    let objet = parser(texte).map_err(|e| ErreurPropositionPoe1::Copie(e.to_string()))?;
+    if !objet.avance {
+        return Err(ErreurPropositionPoe1::Copie(
+            "copie simple : copie l'objet avec Ctrl+Alt+C".into(),
+        ));
+    }
+    if objet.non_identifie {
+        return Err(ErreurPropositionPoe1::NonCraftable("non identifié".into()));
+    }
+    let rarete = match objet.rarete {
+        Rarete::Normal => "NORMAL",
+        Rarete::Magique => "MAGIC",
+        Rarete::Rare => "RARE",
+        Rarete::Unique => "UNIQUE",
+        _ => {
+            return Err(ErreurPropositionPoe1::NonCraftable(
+                "ce n'est pas un équipement".into(),
+            ));
+        }
+    };
+    let mut t = format!("Rarity: {rarete}\n");
+    if let Some(n) = &objet.nom {
+        t.push_str(&format!("{n}\n"));
+    }
+    t.push_str(&format!("{}\n", objet.base));
+    for i in &objet.influences {
+        t.push_str(&format!("{i}\n"));
+    }
+    if let Some(n) = objet.niveau_objet {
+        t.push_str(&format!("Item Level: {n}\n"));
+    }
+    let implicites: Vec<&str> = objet
+        .mods_de_genre(GenreMod::Implicite)
+        .map(|m| m.texte.as_str())
+        .collect();
+    t.push_str(&format!("Implicits: {}\n", implicites.len()));
+    for l in implicites {
+        t.push_str(&format!("{l}\n"));
+    }
+    for m in &objet.mods {
+        let balise = match m.genre {
+            GenreMod::Explicite => "",
+            GenreMod::Fracture => "{fractured}",
+            GenreMod::Artisanal => "{crafted}",
+            _ => continue,
+        };
+        t.push_str(&format!("{balise}{}\n", m.texte));
+    }
+    if objet.corrompu {
+        t.push_str("Corrupted\n");
+    }
+    if objet.miroir {
+        t.push_str("Mirrored\n");
+    }
+    let base = (objet.rarete != Rarete::Magique || objet.nom.is_some()).then(|| objet.base.clone());
+    Ok(ObjetPob {
+        emplacement: emplacement.to_string(),
+        rarete: Some(rarete.to_string()),
+        nom: objet.nom.clone().or_else(|| Some(objet.base.clone())),
+        base,
+        texte: t,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn proposer_objet(
+    o: &ObjetPob,
+    copie: Option<&str>,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    prix: &BTreeMap<String, f64>,
+    annuler: &AtomicBool,
+    mut essayer: impl FnMut(&str) -> Option<GainPoe1>,
+) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
     let objet_cible =
         crate::cible::objet_cible(cible, emplacement).ok_or(ErreurPropositionPoe1::PasDeCible)?;
     if let Some(nom) = objet_cible.unique {
@@ -518,17 +626,20 @@ pub fn proposer(
     }
 
     let imp = implicites(o);
-    let depart = texte_depart(
-        &base,
-        rarete,
-        ilvl,
-        influence.as_deref(),
-        &imp,
-        pool,
-        &reconnus,
-        &lignes,
-        &inconnues,
-    );
+    let depart = match copie {
+        Some(t) => t.to_string(),
+        None => texte_depart(
+            &base,
+            rarete,
+            ilvl,
+            influence.as_deref(),
+            &imp,
+            pool,
+            &reconnus,
+            &lignes,
+            &inconnues,
+        ),
+    };
     let gardes: Vec<WantedAffix> = mods_cible
         .iter()
         .filter(|c| c.atteint)
@@ -852,6 +963,81 @@ mod tests {
                 .windows(2)
                 .all(|w| w[0].gain_espere >= w[1].gain_espere)
         );
+    }
+
+    const COPIE: &str = r#"Item Class: Helmets
+Rarity: Rare
+Grim Veil
+Eternal Burgonet
+--------
+Armour: 400
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Robust" (Tier: 5) — Life }
++75(70-84) to maximum Life
+{ Suffix Modifier "of the Furnace" (Tier: 5) — Elemental, Fire, Resistance }
++32(30-35)% to Fire Resistance (fractured)
+--------
+Shaper Item
+"#;
+
+    #[test]
+    fn depuis_la_copie_en_jeu() {
+        let o = objet_pob_copie(COPIE, "Helmet").unwrap();
+        assert_eq!(o.base.as_deref(), Some("Eternal Burgonet"));
+        assert!(
+            o.texte
+                .contains("Shaper Item\nItem Level: 84\nImplicits: 0\n"),
+            "{}",
+            o.texte
+        );
+        assert!(
+            o.texte.contains("{fractured}+32% to Fire Resistance"),
+            "{}",
+            o.texte
+        );
+        let mut essais = 0;
+        let p = proposer_copie(
+            COPIE,
+            &build(CIBLE),
+            "Helmet",
+            300.0,
+            &prix(),
+            &AtomicBool::new(false),
+            |t| {
+                essais += 1;
+                assert!(t.contains("{fractured}+32% to Fire Resistance"), "{t}");
+                Some(GainPoe1 {
+                    dps: None,
+                    ehp: 1.0,
+                })
+            },
+        )
+        .unwrap();
+        assert_eq!(p.influence.as_deref(), Some("Shaper"));
+        assert!(p.candidats > 0 && essais == p.candidats);
+        // Le feu, fracturé, ne se remplace pas : aucun craft ne le vise.
+        for c in &p.crafts {
+            assert!(
+                c.mods.iter().all(|m| !m.cible.contains("Fire")),
+                "{:?}",
+                c.mods
+            );
+            assert_eq!(c.demande.objet_depart.as_deref(), Some(COPIE));
+        }
+        assert!(matches!(
+            proposer_copie(
+                "Rarity: Rare\nX\nEternal Burgonet\n--------\n+75 to maximum Life\n",
+                &build(CIBLE),
+                "Helmet",
+                300.0,
+                &prix(),
+                &AtomicBool::new(false),
+                |_| None
+            ),
+            Err(ErreurPropositionPoe1::Copie(_))
+        ));
     }
 
     #[test]

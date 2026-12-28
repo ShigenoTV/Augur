@@ -1065,6 +1065,12 @@ export const EN: Record<string, string> = {
     "One Forge plan per candidate, then each item tried in Path of Building: a few seconds.",
   "Path of Building n'a pas pu essayer certains objets : leur gain est compté nul.":
     "Path of Building couldn't try some items: their gain counts as zero.",
+  "Crafts proposés selon budget":
+    "Suggested crafts for a budget",
+  "Plan suivi : fais l'étape, puis recopie l'objet (Ctrl+Alt+C) pour la suivante.":
+    "Plan tracked: do the step, then copy the item again (Ctrl+Alt+C) for the next one.",
+  "Suivre : {etape}":
+    "Track: {etape}",
   "Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante.":
     "Plan tracked in the Forge: copy the item in game (Ctrl+Alt+C) and the overlay gives the next step.",
   "Depuis {objet} ({base}, niveau d'objet {ilvl}), budget {budget}.":

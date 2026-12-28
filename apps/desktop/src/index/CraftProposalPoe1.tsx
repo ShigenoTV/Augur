@@ -76,10 +76,7 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
     setError(null);
     setInfo(null);
     try {
-      await commands.planForgePoe1(c.demande);
-      const h = await commands.getForgePoe1History();
-      const dernier = h.entrees.reduce<number | null>((m, e) => (m === null || e.id > m ? e.id : m), null);
-      if (dernier !== null) await commands.followForgePoe1Entry(dernier);
+      await commands.followProposedCraftPoe1(c.demande);
       setInfo(t("Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante."));
     } catch (err) {
       setError(message(err));

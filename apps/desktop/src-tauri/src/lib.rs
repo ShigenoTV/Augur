@@ -203,6 +203,8 @@ pub fn run() {
             commands::analyze_forge_poe1_item,
             commands::get_forge_poe1_prices,
             commands::propose_craft_poe1,
+            commands::propose_craft_copied_poe1,
+            commands::follow_proposed_craft_poe1,
             commands::get_forge_affixes,
             commands::analyze_forge_item,
             commands::open_forge_buy_search,
