@@ -1,0 +1,30 @@
+Item Class: Maps
+Rarity: Rare
+Doom Spell
+Cemetery Map
+--------
+Map Tier: 16
+Item Quantity: +82% (augmented)
+Item Rarity: +47% (augmented)
+Monster Pack Size: +31% (augmented)
+More Scarabs: +40% (augmented)
+More Currency: +44% (augmented)
+More Maps: +45% (augmented)
+More Divination Cards: +40% (augmented)
+--------
+Item Level: 83
+--------
+Monster Level: 83
+--------
+Monsters deal 102% extra Physical Damage as Fire
+Monsters reflect 18% of Elemental Damage
+Players have 40% less Recovery Rate of Life and Energy Shield
+Area has patches of Burning Ground
+Monsters are Hexproof
+Monsters have +50% chance to Suppress Spell Damage
+Monsters' skills Chain 2 additional times
+Players cannot Regenerate Life, Mana or Energy Shield
+--------
+Travel to this Map by using it in a personal Map Device. Maps can only be used once.
+--------
+Corrupted

@@ -1,16 +1,29 @@
 /**
- * Contrôle des Waystones (PoE 2), comme le « map check » d'Exiled Exchange 2 : chaque mod d'une
- * Waystone copiée est surligné selon la marque choisie par le joueur (à éviter, gênant, voulu).
- * Un clic sur un mod fait tourner sa marque ; elle vaut pour toutes les Waystones suivantes du
- * même profil. Trois profils (par exemple : farm, boss, rapide).
+ * Contrôle des Waystones (PoE 2) et des cartes (PoE 1), comme le « map check » d'Exiled Exchange 2 :
+ * chaque mod d'une Waystone ou d'une carte copiée est surligné selon la marque choisie par le joueur
+ * (à éviter, gênant, voulu). Un clic sur un mod fait tourner sa marque ; elle vaut pour toutes les
+ * Waystones (ou cartes) suivantes du même profil. Trois profils (par exemple : farm, boss, rapide).
+ * Les marques des cartes de PoE 1 sont gardées à part (réglage `maps`).
  */
 import type { ItemMod, ParsedItem } from "@augur/ui";
 import { WAYSTONES_PAR_DEFAUT, type WaystoneDecision, type WaystoneSettings } from "../bridge";
 
 export const WAYSTONE_CLASS = "Waystones";
 
+/** Classe des cartes de PoE 1 (cartes rouges, T17, Blighted et Blight-ravaged comprises). */
+export const MAP_CLASS = "Maps";
+
 export function isWaystone(item: Pick<ParsedItem, "itemClass">): boolean {
   return item.itemClass === WAYSTONE_CLASS;
+}
+
+export function isMap(item: Pick<ParsedItem, "itemClass">): boolean {
+  return item.itemClass === MAP_CLASS;
+}
+
+/** Objet à contrôler selon le jeu : Waystone en PoE 2, carte en PoE 1. */
+export function isAreaItem(item: Pick<ParsedItem, "itemClass">, game: "poe1" | "poe2"): boolean {
+  return game === "poe1" ? isMap(item) : isWaystone(item);
 }
 
 /** Clé d'un mod : chiffres remplacés par « # », espaces réduits, minuscules. */

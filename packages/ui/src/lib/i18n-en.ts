@@ -1184,6 +1184,8 @@ export const EN: Record<string, string> = {
   "{n} voulus": "{n} wanted",
   Profil: "Profile",
   "Aucun mod sur cette Waystone.": "No mod on this Waystone.",
+  "Aucun mod sur cette carte.": "No mod on this map.",
+  "Carte non identifiée : mods inconnus.": "Unidentified map: mods unknown.",
   "Clic sur un mod : à éviter, gênant, voulu, puis sans marque.": "Click a mod: avoid, annoying, wanted, then unmarked.",
   "Éditer l'objet avant la cote": "Edit the item before pricing",
   "Qualité du catalyseur": "Catalyst quality",

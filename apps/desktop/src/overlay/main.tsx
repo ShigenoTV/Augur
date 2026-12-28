@@ -13,8 +13,8 @@ import { CraftProposalPoe1Panel } from "./CraftProposalPoe1Panel";
 import { ComparePanel } from "./ComparePanel";
 import { nextComparison, type CompareEntry } from "./compare";
 import { WaystonePanel } from "./WaystonePanel";
-import { isWaystone, normaliser, toggle as toggleWaystone } from "./waystone";
-import { COTE_PAR_DEFAUT, EDITION_VIDE, type Edition, type Editable, type PriceSellers, type WaystoneSettings, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
+import { isAreaItem, normaliser, toggle as toggleWaystone } from "./waystone";
+import { COTE_PAR_DEFAUT, EDITION_VIDE, type Edition, type Editable, type Game, type PriceSellers, type WaystoneSettings, type TargetProgress, type TradeListing, type TradeMod, type TradePriceCheck } from "../bridge";
 import { QuickPriceDetails } from "./QuickPriceDetails";
 import { TradeModsPanel } from "./TradeModsPanel";
 import { ItemEditor } from "./ItemEditor";
@@ -81,15 +81,16 @@ function Overlay() {
   const shown = useRef<CopilotView>(view);
   shown.current = view;
   const [search, setSearch] = useState<{ ok: boolean; text: string } | null>(null);
-  // Contrôle des Waystones (PoE 2) : la Waystone copiée et les marques du joueur.
   // Unique non identifié : uniques possibles pour sa base, et celui choisi pour la cote.
   const [uniques, setUniques] = useState<{ item: ParsedItem; names: string[]; chosen: string | null } | null>(null);
-  const [waystone, setWaystone] = useState<{ item: ParsedItem; settings: WaystoneSettings } | null>(null);
+  // Contrôle des Waystones (PoE 2) et des cartes (PoE 1) : l'objet copié et les marques du joueur,
+  // gardées à part pour chaque jeu.
+  const [waystone, setWaystone] = useState<{ item: ParsedItem; settings: WaystoneSettings; game: Game } | null>(null);
   const changeWaystone = (change: (s: WaystoneSettings) => WaystoneSettings) => {
     if (!waystone) return;
     const settings = change(waystone.settings);
     setWaystone({ ...waystone, settings });
-    if (isTauri()) void commands.setWaystoneCheck(settings).catch(() => undefined);
+    if (isTauri()) void commands.setWaystoneCheck(settings, waystone.game).catch(() => undefined);
   };
   // PoE 1 : objet copié, cote poe.ninja et recherche de trade.
   const [poe1, setPoe1] = useState<Poe1View | null>(null);
@@ -385,8 +386,9 @@ function Overlay() {
         chercherUniques(item, id);
         const settings = commands.getSettings().catch(() => null);
         void settings.then((s) => {
-          if (run.current === id && s?.game !== "poe1" && isWaystone(item)) {
-            setWaystone({ item, settings: normaliser(s?.waystones) });
+          const game: Game = s?.game === "poe1" ? "poe1" : "poe2";
+          if (run.current === id && isAreaItem(item, game)) {
+            setWaystone({ item, game, settings: normaliser(game === "poe1" ? s?.maps : s?.waystones) });
           }
           if (!s) return;
           setRaccourcis({ ...SHORTCUTS_PAR_DEFAUT, ...s.shortcuts });
@@ -643,10 +645,11 @@ function Overlay() {
       {uniques && !forge && !forgePoe1 && !poe1 && (
         <UniquesPossibles base={uniques.item.baseType} names={uniques.names} chosen={uniques.chosen} busy={tradeRunning} onPick={choisirUnique} />
       )}
-      {waystone && !forge && !forgePoe1 && !poe1 && (
+      {waystone && !forge && !forgePoe1 && (waystone.game === "poe1" || !poe1) && (
         <WaystonePanel
           item={waystone.item}
           settings={waystone.settings}
+          game={waystone.game}
           onToggle={(text) => changeWaystone((s) => toggleWaystone(s, text))}
           onProfile={(profile) => changeWaystone((s) => ({ ...s, profile }))}
         />
