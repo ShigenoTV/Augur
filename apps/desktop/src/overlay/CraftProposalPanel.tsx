@@ -1,37 +1,44 @@
 import { t } from "@augur/ui";
 import { useEffect, useState } from "react";
-import { commands, isAppError, type CraftProposalPoe1, type CraftProposedPoe1 } from "../bridge";
+import { commands, isAppError, type CraftProposal, type CraftProposalPoe1, type ForgePlanRequest, type ForgePoe1Request } from "../bridge";
+import { formatCout, useAffichage } from "../index/devise";
 import { deviseSaisiePoe1, formatPoe1, useAffichagePoe1, versChaos } from "../index/devisePoe1";
 import { formatChanceBudget } from "../index/forge";
 import { formatGain, readBudget } from "../index/gap";
 
-/** Dernier budget saisi dans l'overlay (dans la monnaie d'affichage). */
-const CLE_BUDGET = "augur.craftBudgetPoe1";
+/** Dernier budget saisi dans l'overlay, par jeu (PoE 1 : monnaie d'affichage ; PoE 2 : Exalted). */
+const CLE_BUDGET = { poe1: "augur.craftBudgetPoe1", poe2: "augur.craftBudgetPoe2" } as const;
 
-function budgetRetenu(): string {
+function budgetRetenu(game: Jeu): string {
+  const defaut = game === "poe1" ? "100" : "50";
   try {
-    return localStorage.getItem(CLE_BUDGET) ?? "100";
+    return localStorage.getItem(CLE_BUDGET[game]) ?? defaut;
   } catch {
-    return "100";
+    return defaut;
   }
 }
+
+type Jeu = "poe1" | "poe2";
+type Resultat = CraftProposal | CraftProposalPoe1;
 
 const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
 /**
- * Overlay PoE 1, sous « vers la cible » : crafts proposés depuis l'objet copié (Ctrl+Alt+C) vers
- * l'objet de la cible, pour un budget. « Suivre » lance le plan dans la Forge : la copie suivante de
- * l'objet affiche l'étape conseillée et le bilan de l'essai (essais enchaînés).
+ * Overlay, sous « vers la cible » : crafts proposés depuis l'objet copié (Ctrl+Alt+C) vers l'objet de
+ * la cible, pour un budget (PoE 1 : Chaos ou Divine selon l'affichage ; PoE 2 : Exalted). « Suivre »
+ * lance le plan dans la Forge : la copie suivante de l'objet affiche l'étape conseillée et le bilan
+ * de l'essai (essais enchaînés).
  */
-export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
+export function CraftProposalPanel({ game, reset }: { game: Jeu; reset: unknown }) {
   const { affichage } = useAffichagePoe1();
+  const { affichage: affichagePoe2 } = useAffichage();
   const [ouvert, setOuvert] = useState(false);
-  const [saisie, setSaisie] = useState(budgetRetenu);
+  const [saisie, setSaisie] = useState(() => budgetRetenu(game));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [result, setResult] = useState<CraftProposalPoe1 | null>(null);
-  const cout = (v: number | null | undefined) => formatPoe1(v, affichage);
+  const [result, setResult] = useState<Resultat | null>(null);
+  const cout = (v: number | null | undefined) => (game === "poe1" ? formatPoe1(v, affichage) : formatCout(v, affichagePoe2));
 
   // Nouvel objet copié : on repart de zéro.
   useEffect(() => {
@@ -46,7 +53,7 @@ export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
   async function proposer() {
     if (saisi === null) return;
     try {
-      localStorage.setItem(CLE_BUDGET, saisie);
+      localStorage.setItem(CLE_BUDGET[game], saisie);
     } catch {
       // Stockage indisponible : le budget vaut pour cette fois.
     }
@@ -55,7 +62,11 @@ export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
     setInfo(null);
     setResult(null);
     try {
-      setResult(await commands.proposeCraftCopiedPoe1(versChaos(saisi, affichage)));
+      setResult(
+        game === "poe1"
+          ? await commands.proposeCraftCopiedPoe1(versChaos(saisi, affichage))
+          : await commands.proposeCraftCopied(saisi),
+      );
     } catch (err) {
       setError(message(err));
     } finally {
@@ -63,10 +74,11 @@ export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
     }
   }
 
-  async function suivre(c: CraftProposedPoe1) {
+  async function suivre(demande: ForgePlanRequest | ForgePoe1Request) {
     setError(null);
     try {
-      await commands.followProposedCraftPoe1(c.demande);
+      if (game === "poe1") await commands.followProposedCraftPoe1(demande as ForgePoe1Request);
+      else await commands.followProposedCraft(demande as ForgePlanRequest);
       setResult(null);
       setInfo(t("Plan suivi : fais l'étape, puis recopie l'objet (Ctrl+Alt+C) pour la suivante."));
     } catch (err) {
@@ -94,7 +106,7 @@ export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
           aria-label={t("Budget")}
           className="w-16 rounded-chip border border-ink-700 bg-ink-950 px-1.5 py-0.5 text-text-primary"
         />
-        <span className="text-text-muted">{deviseSaisiePoe1(affichage)}</span>
+        <span className="text-text-muted">{game === "poe1" ? deviseSaisiePoe1(affichage) : "ex"}</span>
         <button
           type="button"
           onClick={() => void proposer()}
@@ -132,14 +144,14 @@ export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
                 {c.peutAbimer && (
                   <p className="text-signal-warn">{t("Le plan peut retirer des mods de l'objet ou repartir d'une base neuve s'il rate.")}</p>
                 )}
-                <button type="button" onClick={() => void suivre(c)} className="text-accent hover:underline">
+                <button type="button" onClick={() => void suivre(c.demande)} className="text-accent hover:underline">
                   {c.premiereEtape ? t("Suivre : {etape}", { etape: c.premiereEtape }) : t("Suivre dans la Forge")}
                 </button>
               </li>
             ))}
           </ol>
         ))}
-      {result?.gainInconnu && <p className="text-text-subtle">{t("Path of Building n'a pas pu essayer certains objets : leur gain est compté nul.")}</p>}
+      {result && "gainInconnu" in result && result.gainInconnu && <p className="text-text-subtle">{t("Path of Building n'a pas pu essayer certains objets : leur gain est compté nul.")}</p>}
     </div>
   );
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-follow-proposed-craft"
+description = "Enables the follow_proposed_craft command without any pre-configured scope."
+commands.allow = ["follow_proposed_craft"]
+
+[[permission]]
+identifier = "deny-follow-proposed-craft"
+description = "Denies the follow_proposed_craft command without any pre-configured scope."
+commands.deny = ["follow_proposed_craft"]
