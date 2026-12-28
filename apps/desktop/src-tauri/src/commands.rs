@@ -447,16 +447,21 @@ pub fn set_chat_commands(
     Ok(settings)
 }
 
-/// Contrôle des Waystones (PoE 2) : profil actif et mods marqués.
+/// Contrôle des Waystones (PoE 2) ou des cartes (PoE 1, `game` = poe1) :
+/// profil actif et mods marqués.
 #[tauri::command]
 pub fn set_waystone_check(
     app: AppHandle,
     store: State<'_, crate::settings::SettingsStore>,
     waystones: crate::settings::WaystoneSettings,
+    game: Option<crate::game::Game>,
 ) -> Result<crate::settings::Settings, AppError> {
     let waystones = waystones.borner();
     store
-        .update(&app, |s| s.waystones = waystones)
+        .update(&app, |s| match game {
+            Some(crate::game::Game::Poe1) => s.maps = waystones,
+            _ => s.waystones = waystones,
+        })
         .map_err(|e| {
             app_error(
                 crate::contracts::ErrorCode::Internal,

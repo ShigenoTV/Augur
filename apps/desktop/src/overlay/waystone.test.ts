@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemMod } from "@augur/ui";
-import { bilan, decisionOf, isWaystone, modKey, nextDecision, normaliser, toggle, waystoneMods } from "./waystone";
+import { bilan, decisionOf, isAreaItem, isMap, isWaystone, modKey, nextDecision, normaliser, toggle, waystoneMods } from "./waystone";
 
 const mod = (text: string, kind: ItemMod["kind"] = "explicit"): ItemMod => ({ text, kind, affix: null, tier: null, statIds: [], values: [] });
 
@@ -8,6 +8,14 @@ describe("contrôle des Waystones", () => {
   it("reconnaît une Waystone", () => {
     expect(isWaystone({ itemClass: "Waystones" })).toBe(true);
     expect(isWaystone({ itemClass: "Bows" })).toBe(false);
+  });
+
+  it("reconnaît une carte de PoE 1, pas en PoE 2", () => {
+    expect(isMap({ itemClass: "Maps" })).toBe(true);
+    expect(isAreaItem({ itemClass: "Maps" }, "poe1")).toBe(true);
+    expect(isAreaItem({ itemClass: "Maps" }, "poe2")).toBe(false);
+    expect(isAreaItem({ itemClass: "Waystones" }, "poe1")).toBe(false);
+    expect(isAreaItem({ itemClass: "Waystones" }, "poe2")).toBe(true);
   });
 
   it("une même clé quelles que soient les valeurs", () => {

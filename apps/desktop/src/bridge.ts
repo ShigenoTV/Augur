@@ -297,6 +297,8 @@ export type Settings = {
   chatCommands?: ChatCommand[];
   /** Contrôle des Waystones (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
   waystones?: WaystoneSettings;
+  /** Contrôle des cartes de PoE 1 (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
+  maps?: WaystoneSettings;
 };
 
 /** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
@@ -1140,8 +1142,9 @@ export const commands = {
   setXpLevel: (level: number) => invoke<XpStatus>("set_xp_level", { level }),
   setChatCommands: (commands: ChatCommand[]) =>
     invoke<Settings>("set_chat_commands", { commands }),
-  setWaystoneCheck: (waystones: WaystoneSettings) =>
-    invoke<Settings>("set_waystone_check", { waystones }),
+  /** Marques des mods : Waystones (PoE 2) ou cartes (`game` = poe1). */
+  setWaystoneCheck: (waystones: WaystoneSettings, game: Game = "poe2") =>
+    invoke<Settings>("set_waystone_check", { waystones, game }),
   getMeasureStatus: () => invoke<MeasureStatus>("get_measure_status"),
   startMeasureSession: () => invoke<MeasureStatus>("start_measure_session"),
   stopMeasureSession: () => invoke<MeasureStatus>("stop_measure_session"),

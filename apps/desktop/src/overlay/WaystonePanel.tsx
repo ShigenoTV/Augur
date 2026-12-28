@@ -8,15 +8,17 @@ const COULEUR: Record<WaystoneDecision, string> = {
   desirable: "border-signal-gain text-signal-gain",
 };
 
-/** Contrôle d'une Waystone copiée : mods surlignés, clic pour marquer, trois profils. */
+/** Contrôle d'une Waystone (PoE 2) ou d'une carte (PoE 1) copiée : mods surlignés, clic pour marquer, trois profils. */
 export function WaystonePanel({
   item,
   settings,
+  game = "poe2",
   onToggle,
   onProfile,
 }: {
   item: ParsedItem;
   settings: WaystoneSettings;
+  game?: "poe1" | "poe2";
   onToggle: (text: string) => void;
   onProfile: (profile: number) => void;
 }) {
@@ -52,7 +54,13 @@ export function WaystonePanel({
         </div>
       </div>
       {mods.length === 0 ? (
-        <p className="text-text-subtle">{t("Aucun mod sur cette Waystone.")}</p>
+        <p className="text-text-subtle">
+          {game === "poe1"
+            ? item.unidentified
+              ? t("Carte non identifiée : mods inconnus.")
+              : t("Aucun mod sur cette carte.")
+            : t("Aucun mod sur cette Waystone.")}
+        </p>
       ) : (
         <ul className="space-y-0.5">
           {mods.map((m, i) => {
