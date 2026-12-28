@@ -1,6 +1,7 @@
 import { elementLabel, nt, t, tn } from "@augur/ui";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { commands, isTauri, on, type BuildNumbers, type Game, type GapLever, type GapLevers, type GapReport } from "../bridge";
+import { BuildCraftPlan } from "./BuildCraftPlan";
 import { CraftGeneration } from "./CraftGeneration";
 import { CraftProposal } from "./CraftProposal";
 import {
@@ -134,6 +135,7 @@ export function GapCard({ game }: { game: Game }) {
 
       {game === "poe2" && <CraftProposal items={report.items} />}
       {game === "poe2" && <CraftGeneration items={report.items} />}
+      {game === "poe2" && <BuildCraftPlan />}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

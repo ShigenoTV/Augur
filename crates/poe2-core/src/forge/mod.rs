@@ -31,6 +31,7 @@ pub mod monte_carlo;
 pub mod moteur;
 pub mod ninja;
 pub mod objectif;
+pub mod plan_build;
 pub mod prix;
 pub mod proposition;
 pub mod reforge;

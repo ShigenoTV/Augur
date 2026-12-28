@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cancel-build-craft"
+description = "Enables the cancel_build_craft command without any pre-configured scope."
+commands.allow = ["cancel_build_craft"]
+
+[[permission]]
+identifier = "deny-cancel-build-craft"
+description = "Denies the cancel_build_craft command without any pre-configured scope."
+commands.deny = ["cancel_build_craft"]

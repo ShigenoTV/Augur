@@ -619,6 +619,35 @@ export type CraftGeneration = {
   approximatif: boolean;
 };
 
+/** Plan de craft du build entier (crates/poe2-core/src/forge/plan_build.rs). */
+export type BuildCraftAction =
+  | { type: "atteint" }
+  | { type: "acheterUnique"; nom: string }
+  | { type: "ameliorer"; craft: CraftProposed }
+  | { type: "crafterNeuf"; base: string; baseId: string; ilvl: number; variante: GeneratedVariant; realiste: boolean }
+  | { type: "impossible"; raison: string };
+export type BuildCraftPiece = {
+  emplacement: string;
+  cible: string | null;
+  porte: string | null;
+  action: BuildCraftAction;
+  cout: number | null;
+  gain: number | null;
+  rang: number | null;
+  dansBudget: boolean;
+  autreCout: number | null;
+  autreGain: number | null;
+};
+export type BuildCraftPlan = {
+  budget: number;
+  pieces: BuildCraftPiece[];
+  coutDansBudget: number;
+  coutTotal: number;
+  gainDansBudget: number;
+  uniquesAAcheter: number;
+};
+export type BuildCraftProgress = { done: number; total: number; slot: string };
+
 /** Quel mod reforger : un mod d'un rare porté et ce que coûterait sa perte (en %). */
 export type ReforgeMod = {
   texte: string;
@@ -1236,6 +1265,9 @@ export const commands = {
   generateCraft: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
     invoke<CraftGeneration>("generate_craft", { slot, budget, ...options }),
   openBaseTrade: (baseId: string, ilvl: number) => invoke<string>("open_base_trade", { baseId, ilvl }),
+  planBuildCraft: (budget: number) => invoke<BuildCraftPlan>("plan_build_craft", { budget }),
+  getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
+  cancelBuildCraft: () => invoke<void>("cancel_build_craft"),
   openTargetSearch: (slot: string | null) =>
     invoke<TargetSearch>("open_target_search", { slot }),
   setUpgradeSearchTarget: (enabled: boolean) =>

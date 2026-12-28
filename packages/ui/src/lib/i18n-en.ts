@@ -1298,4 +1298,48 @@ export const EN: Record<string, string> = {
     "{minimum} or better",
   "Écarté : {mod} ({raison})":
     "Dropped: {mod} ({raison})",
+  "Acheter l'unique {nom}":
+    "Buy the unique {nom}",
+  "Améliorer l'objet porté : {cout}, gain {gain}":
+    "Improve the worn item: {cout}, gain {gain}",
+  "Améliorer l'objet porté : {mods}":
+    "Improve the worn item: {mods}",
+  "Arrêter":
+    "Stop",
+  "Budget total en exalts":
+    "Total budget in exalts",
+  "Chercher sur le trade":
+    "Search on trade",
+  "Crafter l'objet entier : {cout}, gain {gain}":
+    "Craft the whole item: {cout}, gain {gain}",
+  "Crafter l'objet entier sur une base {base} neuve":
+    "Craft the whole item on a fresh {base} base",
+  "Crafter la version faisable sur une base {base} neuve":
+    "Craft the feasible version on a fresh {base} base",
+  "Dans le budget : {cout} sur {budget}, gain cumulé {gain}.":
+    "Within budget: {cout} of {budget}, combined gain {gain}.",
+  "Deux voies par pièce, plusieurs plans de Forge chacune : une à quelques minutes.":
+    "Two options per piece, several Forge plans each: one to a few minutes.",
+  "Déjà atteint":
+    "Already reached",
+  "Emplacement {n} sur {total} : {slot}":
+    "Slot {n} of {total}: {slot}",
+  "Gain cumulé approximatif : les gains de chaque pièce ne s'additionnent pas exactement.":
+    "Approximate combined gain: each piece's gains don't add up exactly.",
+  "Pas de craft calculable : {raison}":
+    "No craft can be computed: {raison}",
+  "Plan de craft du build":
+    "Build craft plan",
+  "Planifier le build":
+    "Plan the build",
+  "Pour chaque pièce de la cible, Augur compare « améliorer l'objet porté » et « crafter l'objet entier », garde le plus rentable et classe tout par gain par exalt dans ton budget total. Les uniques s'achètent.":
+    "For each piece of the target, Augur compares “improve the worn item” and “craft the whole item”, keeps the most cost-effective and ranks everything by gain per exalt within your total budget. Uniques are bought.",
+  "Tout crafter : environ {cout}.":
+    "Crafting everything: about {cout}.",
+  "emplacement vide, à combler en premier":
+    "empty slot, fill it first",
+  "exalts au total":
+    "exalts in total",
+  "hors budget":
+    "over budget",
 };

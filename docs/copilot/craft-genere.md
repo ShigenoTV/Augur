@@ -45,4 +45,30 @@ de l'objet de la cible, comme Alt+U vers la cible.
 - Base différente de l'objet porté : les défenses locales de l'objet porté servent au calcul, gain
   approximatif (signalé).
 - Les mods écartés le sont dans l'ordre de l'objet de la cible, pas selon leur gain.
-- Plan pour tout le build (lot B) et PoE 1 (lot D) : pas encore faits.
+- PoE 1 (lot D) : pas encore fait.
+
+# Plan de craft du build (lot B : PoE 2)
+
+Bloc « Plan de craft du build », sous le craft généré : un budget total en Exalted, et Augur passe
+sur chaque emplacement de la cible. Code : `crates/poe2-core/src/forge/plan_build.rs`, commandes
+`plan_build_craft`, `get_build_craft_progress` (avancement, interrogé chaque seconde) et
+`cancel_build_craft`, interface `apps/desktop/src/index/BuildCraftPlan.tsx`.
+
+Pour chaque emplacement :
+
+- objet atteint (même unique, ou tous les mods) : rien à faire ;
+- unique : « Acheter l'unique », avec la recherche trade de l'objet cible ;
+- sinon deux voies, calculées avec le budget total : **améliorer l'objet porté** (le meilleur craft
+  du [craft proposé selon budget](craft-propose.md)) et **crafter l'objet entier** depuis une base
+  neuve (lot A). La voie au meilleur gain par Exalted est gardée ; l'autre reste affichée pour
+  comparer. Un emplacement vide n'a que la seconde voie.
+
+Liste de courses : les emplacements vides d'abord (pas de gain calculable, mais une pièce entière
+manque), du moins cher au plus cher, puis les autres par gain par Exalted. Le budget est rempli dans
+cet ordre ; une pièce trop chère est marquée « hors budget » et les suivantes moins chères peuvent
+encore passer. Le gain cumulé est la somme des gains de chaque pièce : approximatif, les gains ne
+s'additionnent pas exactement.
+
+Limites : une à quelques minutes (deux voies par emplacement, chacune plusieurs plans de Forge) ;
+« Arrêter » finit l'emplacement en cours. Seule la base de la cible est essayée pour la voie
+« crafter l'objet entier » (le choix de la base reste dans le bloc du lot A).
