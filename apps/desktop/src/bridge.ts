@@ -562,6 +562,8 @@ export type CraftProposal = {
   ilvl: number;
   ilvlSuppose: boolean;
   budget: number;
+  /** Sans personnage cible : les mods de la base qui rapportent le plus. */
+  sansCible: boolean;
   crafts: CraftProposed[];
   candidats: number;
   moinsCher: number | null;
@@ -570,6 +572,15 @@ export type CraftProposal = {
   nonReconnus: string[];
   dpsCalcule: boolean;
   approximatif: boolean;
+};
+
+/** Objet porté que le craft proposé sans cible sait reprendre. */
+export type CraftSlot = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  /** Classe d'objet du jeu (« Helmets »). */
+  classe: string;
 };
 
 /** Craft proposé selon budget, PoE 1 (poe1::forge::proposition) : montants en Chaos. */
@@ -1205,8 +1216,11 @@ export const commands = {
   getGapLevers: () => invoke<GapLevers | null>("get_gap_levers"),
   getTargetProgress: () => invoke<TargetProgress | null>("get_target_progress"),
   rankReforgeMods: () => invoke<ReforgeItem[]>("rank_reforge_mods"),
-  proposeCraft: (slot: string, budget: number) =>
-    invoke<CraftProposal>("propose_craft", { slot, budget }),
+  proposeCraft: (slot: string, budget: number, target = true) =>
+    invoke<CraftProposal>("propose_craft", { slot, budget, target }),
+  getCraftSlots: () => invoke<CraftSlot[]>("get_craft_slots"),
+  openSlotUpgradeSearch: (slot: string, budget: number | null) =>
+    invoke<UpgradeSearch>("open_slot_upgrade_search", { slot, budget }),
   openTargetSearch: (slot: string | null) =>
     invoke<TargetSearch>("open_target_search", { slot }),
   setUpgradeSearchTarget: (enabled: boolean) =>

@@ -183,6 +183,8 @@ pub fn run() {
             commands::get_gap,
             commands::get_gap_levers,
             commands::propose_craft,
+            commands::get_craft_slots,
+            commands::open_slot_upgrade_search,
             commands::rank_reforge_mods,
             commands::get_target_progress,
             commands::open_target_search,

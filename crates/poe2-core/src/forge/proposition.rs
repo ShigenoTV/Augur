@@ -61,6 +61,8 @@ pub enum ErreurProposition {
     DejaAtteint,
     #[error("aucun mod de la cible ne se crafte sur cette base")]
     RienACrafter,
+    #[error("aucun mod de cette base n'améliore le personnage selon Augur")]
+    RienAGagner,
     #[error("calcul interrompu")]
     Interrompu,
     #[error(transparent)]
@@ -116,6 +118,8 @@ pub struct Proposition {
     /// Niveau d'objet absent de l'export : [`ILVL_SUPPOSE`].
     pub ilvl_suppose: bool,
     pub budget: f64,
+    /// Sans personnage cible : les mods de la base qui rapportent le plus (DPS + EHP).
+    pub sans_cible: bool,
     pub crafts: Vec<CraftPropose>,
     /// Candidats calculés.
     pub candidats: usize,
@@ -366,23 +370,31 @@ pub(super) fn texte_depart(
     t
 }
 
-/// Calcule les crafts proposés pour l'emplacement `emplacement` avec `budget` Exalted.
-pub fn proposer(
-    actuel: &BuildPob,
-    cible: &BuildPob,
-    emplacement: &str,
-    budget: f64,
-    table: &TablePrix,
-    annuler: &AtomicBool,
-) -> Result<Proposition, ErreurProposition> {
+/// Objet porté, rapproché du pool de la Forge de sa base.
+struct Porte {
+    nom: String,
+    base: atelier::BaseForge,
+    ilvl: u32,
+    ilvl_suppose: bool,
+    pb: super::donnees::PoolBase,
+    gabarits: Vec<Vec<String>>,
+    /// Lignes explicites (rang dans `raw`, texte).
+    expl: Vec<(usize, String)>,
+    lignes: Vec<String>,
+    /// Lignes de l'objet après « Implicits: » (telles que le moteur les lit).
+    raw: Vec<String>,
+    /// Ligne fracturée (rang dans `expl`).
+    fracturees: Vec<bool>,
+    reconnus: Vec<Reconnu>,
+    inconnues: Vec<usize>,
+    /// Copie avancée reconstruite (objet de départ de la Forge).
+    depart: String,
+}
+
+fn preparer(actuel: &BuildPob, emplacement: &str) -> Result<Porte, ErreurProposition> {
     let o = actuel
         .objet(emplacement)
         .ok_or(ErreurProposition::RienEquipe)?;
-    let objet_cible =
-        crate::cible::objet_cible(cible, emplacement).ok_or(ErreurProposition::PasDeCible)?;
-    if let Some(nom) = objet_cible.unique {
-        return Err(ErreurProposition::CibleUnique(nom));
-    }
     let rarete = rarete(o).ok_or_else(|| {
         ErreurProposition::NonCraftable(
             o.rarete
@@ -395,32 +407,222 @@ pub fn proposer(
         return Err(ErreurProposition::NonCraftable("corrompu".into()));
     }
     let nom_base = o.base.clone().or_else(|| o.nom.clone()).unwrap_or_default();
-    let base = atelier::bases()?
-        .into_iter()
-        .filter(|b| {
-            b.nom == nom_base || (rarete == Rarity::Magic && nom_base.contains(b.nom.as_str()))
-        })
-        .max_by_key(|b| b.nom.len())
+    let base = base_forge(&nom_base, rarete)?
         .ok_or_else(|| ErreurProposition::BaseInconnue(nom_base.clone()))?;
     let (ilvl, ilvl_suppose) = match ilvl(o) {
         Some(n) => (n, false),
         None => (ILVL_SUPPOSE, true),
     };
     let (_, pb) = atelier::pool(&base.id, ilvl)?;
-    let pool = &pb.pool;
-    let gabarits: Vec<Vec<String>> = pool
+    let gabarits: Vec<Vec<String>> = pb
+        .pool
         .affixes
         .iter()
         .map(|a| a.text.lines().map(gabarit).collect())
         .collect();
-
-    // Objet porté.
     let expl: Vec<(usize, String)> = explicites(o);
     let lignes: Vec<String> = expl.iter().map(|(_, l)| l.clone()).collect();
-    let (reconnus, inconnues) = reconnaitre(pool, &gabarits, &lignes);
+    let (reconnus, inconnues) = reconnaitre(&pb.pool, &gabarits, &lignes);
+    let raw: Vec<String> = lignes_objet(o).iter().map(|l| (*l).to_string()).collect();
+    let fracturees: Vec<bool> = expl
+        .iter()
+        .map(|(i, _)| raw.get(*i).is_some_and(|r| r.contains("{fractured}")))
+        .collect();
+    let marquees: Vec<(String, bool)> = lignes
+        .iter()
+        .cloned()
+        .zip(fracturees.iter().copied())
+        .collect();
+    let depart = texte_depart(
+        &base, rarete, ilvl, &pb.pool, &reconnus, &marquees, &inconnues,
+    );
+    Ok(Porte {
+        nom: o.nom.clone().unwrap_or_else(|| nom_base.clone()),
+        base,
+        ilvl,
+        ilvl_suppose,
+        pb,
+        gabarits,
+        expl,
+        lignes,
+        raw,
+        fracturees,
+        reconnus,
+        inconnues,
+        depart,
+    })
+}
+
+/// Base de la Forge d'un objet porté (une magique porte son nom de base dans son nom).
+fn base_forge(
+    nom_base: &str,
+    rarete: Rarity,
+) -> Result<Option<atelier::BaseForge>, ErreurProposition> {
+    Ok(atelier::bases()?
+        .into_iter()
+        .filter(|b| {
+            b.nom == nom_base || (rarete == Rarity::Magic && nom_base.contains(b.nom.as_str()))
+        })
+        .max_by_key(|b| b.nom.len()))
+}
+
+/// Un craft à évaluer : mods visés, objectif Forge et lignes de l'objet obtenu.
+struct Candidat {
+    mods: Vec<ModVise>,
+    voulus: Vec<WantedAffix>,
+    apres: Vec<String>,
+}
+
+/// Résultat de l'évaluation des candidats.
+struct Evalues {
+    crafts: Vec<CraftPropose>,
+    candidats: usize,
+    moins_cher: Option<f64>,
+    approximatif: bool,
+}
+
+/// Un plan Forge par candidat (en parallèle), gain recalculé par le moteur, puis classement.
+#[allow(clippy::too_many_arguments)]
+fn evaluer(
+    actuel: &BuildPob,
+    emplacement: &str,
+    p: &Porte,
+    candidats: Vec<Candidat>,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Evalues, ErreurProposition> {
+    // Un plan Forge par candidat, en parallèle (le solveur est mono-fil, sa vérification déjà parallèle).
+    let resultats: Vec<Option<(CraftPropose, bool)>> = candidats
+        .into_par_iter()
+        .map(|c| {
+            if annuler.load(Ordering::Relaxed) || c.voulus.is_empty() || c.voulus.len() > MAX_WANTED
+            {
+                return None;
+            }
+            let demande = DemandePlan {
+                base_id: p.base.id.clone(),
+                ilvl: p.ilvl,
+                voulus: c.voulus,
+                exclues: vec![],
+                objet_depart: Some(p.depart.clone()),
+            };
+            // Objectif inatteignable (trop de mods d'un côté…) : candidat écarté.
+            let Ok((r, _)) = atelier::planifier_avec(&demande, table, annuler, ESSAIS) else {
+                return None;
+            };
+            if !r.plan.expected_cost.is_finite() {
+                return None;
+            }
+            let gain = comparaison::amelioration(actuel, emplacement, &c.apres).ok();
+            let gain_approximatif = gain.as_ref().is_some_and(|g| g.approximatif);
+            let mc = r.plan.mc.as_ref();
+            let chance_budget = mc.map(|m| m.success_probability(budget));
+            let (gain_dps, gain_ehp, total) = gain
+                .as_ref()
+                .map_or((None, 0.0, 0.0), |g| (g.gain_dps(), g.gain_ehp(), g.gain()));
+            let chance = chance_budget.unwrap_or(if r.plan.expected_cost <= budget {
+                0.5
+            } else {
+                0.0
+            });
+            let premiere_etape = match r.plan.nodes.get(&r.plan.root_id) {
+                Some(CraftNode::Action(n)) => Some(n.action.label.clone()),
+                _ => None,
+            };
+            let peut_abimer = r.plan.nodes.values().any(|n| match n {
+                CraftNode::Action(n) => {
+                    n.action.is_abandon
+                        || n.action
+                            .id
+                            .split('+')
+                            .any(|id| id.starts_with("chaos") || id == "annul")
+                }
+                CraftNode::Terminal(_) => false,
+            });
+            Some((
+                CraftPropose {
+                    mods: c.mods,
+                    cout_moyen: r.plan.expected_cost,
+                    cout_median: mc.map(|m| m.median_cost),
+                    cout_p90: mc.map(|m| m.p90_cost),
+                    chance_budget,
+                    gain_dps,
+                    gain_ehp,
+                    gain: total,
+                    gain_espere: chance * total,
+                    premiere_etape,
+                    peut_abimer,
+                    demande,
+                },
+                gain_approximatif,
+            ))
+        })
+        .collect();
+    if annuler.load(Ordering::Relaxed) {
+        return Err(ErreurProposition::Interrompu);
+    }
+    let mut approximatif = false;
+    let mut tous: Vec<CraftPropose> = Vec::new();
+    for (c, approx) in resultats.into_iter().flatten() {
+        approximatif |= approx;
+        tous.push(c);
+    }
+    let candidats = tous.len();
+    let moins_cher = tous
+        .iter()
+        .map(|c| c.cout_median.unwrap_or(c.cout_moyen))
+        .min_by(f64::total_cmp);
+    let chance = |c: &CraftPropose| {
+        c.chance_budget.unwrap_or(if c.cout_moyen <= budget {
+            CHANCE_MINIMALE
+        } else {
+            0.0
+        })
+    };
+    let mut crafts: Vec<CraftPropose> = tous
+        .into_iter()
+        .filter(|c| chance(c) >= CHANCE_MINIMALE && c.gain > 0.0)
+        .collect();
+    crafts.sort_by(|a, b| {
+        b.gain_espere
+            .total_cmp(&a.gain_espere)
+            .then(b.mods.len().cmp(&a.mods.len()))
+            .then(a.cout_moyen.total_cmp(&b.cout_moyen))
+    });
+    crafts.truncate(PROPOSES);
+    Ok(Evalues {
+        crafts,
+        candidats,
+        moins_cher,
+        approximatif,
+    })
+}
+
+/// Calcule les crafts proposés pour l'emplacement `emplacement` avec `budget` Exalted.
+pub fn proposer(
+    actuel: &BuildPob,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
+    actuel
+        .objet(emplacement)
+        .ok_or(ErreurProposition::RienEquipe)?;
+    let objet_cible =
+        crate::cible::objet_cible(cible, emplacement).ok_or(ErreurProposition::PasDeCible)?;
+    if let Some(nom) = objet_cible.unique {
+        return Err(ErreurProposition::CibleUnique(nom));
+    }
+    let p = preparer(actuel, emplacement)?;
+    let pool = &p.pb.pool;
+    let ilvl = p.ilvl;
+    let reconnus = &p.reconnus;
 
     // Objet cible, rapproché du pool de la base portée.
-    let (rc, inconnues_cible) = reconnaitre(pool, &gabarits, &objet_cible.lignes);
+    let (rc, inconnues_cible) = reconnaitre(pool, &p.gabarits, &objet_cible.lignes);
     let mut hors_base: Vec<String> = inconnues_cible
         .iter()
         .map(|&i| objet_cible.lignes[i].clone())
@@ -471,16 +673,6 @@ pub fn proposer(
             ErreurProposition::DejaAtteint
         });
     }
-
-    let raw: Vec<&str> = lignes_objet(o);
-    let marquees: Vec<(String, bool)> = expl
-        .iter()
-        .map(|(i, l)| {
-            let f = raw.get(*i).is_some_and(|r| r.contains("{fractured}"));
-            (l.clone(), f)
-        })
-        .collect();
-    let depart = texte_depart(&base, rarete, ilvl, pool, &reconnus, &marquees, &inconnues);
     let gardes: Vec<WantedAffix> = mods_cible
         .iter()
         .filter(|c| c.atteint)
@@ -494,48 +686,18 @@ pub fn proposer(
             ensembles.push(vec![a, b]);
         }
     }
-
-    let dps_calcule = comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
-    let mut approximatif = !inconnues.is_empty() || ilvl_suppose;
-    // Un plan Forge par candidat, en parallèle (le solveur est mono-fil, sa vérification déjà parallèle).
-    let resultats: Vec<Option<(CraftPropose, bool)>> = ensembles
-        .par_iter()
+    let candidats: Vec<Candidat> = ensembles
+        .iter()
         .map(|s| {
-            if annuler.load(Ordering::Relaxed) {
-                return None;
-            }
-            // Mods à garder : ceux déjà atteints, et les plus faibles non visés à leur palier actuel
-            // (le plan ne doit pas les perdre).
+            // Mods à garder : ceux déjà atteints, et les plus faibles non visés à leur palier
+            // actuel (le plan ne doit pas les perdre).
             let mut voulus = gardes.clone();
             for &k in a_faire.iter().filter(|k| !s.contains(k)) {
                 if let Some(j) = mods_cible[k].actuel {
-                    let a = &pool.affixes[reconnus[j].idx];
-                    voulus.push(WantedAffix {
-                        group: a.group,
-                        family: a.family_id,
-                        max_tier: a.tier,
-                        nature: Default::default(),
-                    });
+                    voulus.push(a_garder(pool, reconnus[j].idx));
                 }
             }
             voulus.extend(s.iter().map(|&k| wanted(pool, &mods_cible[k])));
-            if voulus.len() > MAX_WANTED {
-                return None;
-            }
-            let demande = DemandePlan {
-                base_id: base.id.clone(),
-                ilvl,
-                voulus,
-                exclues: vec![],
-                objet_depart: Some(depart.clone()),
-            };
-            // Objectif inatteignable (trop de mods d'un côté…) : candidat écarté.
-            let Ok((r, _)) = atelier::planifier_avec(&demande, table, annuler, ESSAIS) else {
-                return None;
-            };
-            if !r.plan.expected_cost.is_finite() {
-                return None;
-            }
             // Mods visés et lignes de l'objet obtenu.
             let mut retirees: Vec<usize> = Vec::new();
             let mut ajoutees: Vec<String> = Vec::new();
@@ -549,8 +711,8 @@ pub fn proposer(
                 let min: Vec<String> = palier.text.lines().map(minimum).collect();
                 let remplace = c.actuel.map(|j| {
                     let rec = &reconnus[j];
-                    retirees.extend(rec.lignes.clone().map(|i| expl[i].0));
-                    lignes[rec.lignes.clone()].join(" / ")
+                    retirees.extend(rec.lignes.clone().map(|i| p.expl[i].0));
+                    p.lignes[rec.lignes.clone()].join(" / ")
                 });
                 mods.push(ModVise {
                     cible: c.texte.clone(),
@@ -559,106 +721,455 @@ pub fn proposer(
                 });
                 ajoutees.extend(min);
             }
-            let apres: Vec<String> = raw
+            Candidat {
+                mods,
+                voulus,
+                apres: apres(&p.raw, &retirees, ajoutees),
+            }
+        })
+        .collect();
+
+    let dps_calcule = comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
+    let e = evaluer(actuel, emplacement, &p, candidats, budget, table, annuler)?;
+    Ok(Proposition {
+        emplacement: emplacement.to_string(),
+        objet: p.nom.clone(),
+        base: p.base.nom.clone(),
+        ilvl,
+        ilvl_suppose: p.ilvl_suppose,
+        budget,
+        sans_cible: false,
+        crafts: e.crafts,
+        candidats: e.candidats,
+        moins_cher: e.moins_cher,
+        atteints,
+        hors_base,
+        non_reconnus: p.inconnues.iter().map(|&i| p.lignes[i].clone()).collect(),
+        dps_calcule,
+        approximatif: e.approximatif || !p.inconnues.is_empty() || p.ilvl_suppose,
+    })
+}
+
+/// Lignes de l'objet obtenu : celles de `raw` sauf les rangs `retirees`, plus `ajoutees`.
+fn apres(raw: &[String], retirees: &[usize], ajoutees: Vec<String>) -> Vec<String> {
+    raw.iter()
+        .enumerate()
+        .filter(|(i, _)| !retirees.contains(i))
+        .map(|(_, l)| l.clone())
+        .chain(ajoutees)
+        .collect()
+}
+
+/// Mod de l'objet porté à garder à son palier actuel (ou mieux).
+fn a_garder(pool: &AffixPool, idx: usize) -> WantedAffix {
+    let a = &pool.affixes[idx];
+    WantedAffix {
+        group: a.group,
+        family: a.family_id,
+        max_tier: a.tier,
+        nature: Default::default(),
+    }
+}
+
+// ───────────────────────── Sans personnage cible (lot 2) ─────────────────────────
+
+/// Familles de mods (les plus rentables) gardées pour les candidats sans cible : chacune seule à deux
+/// paliers (haut et petit budget), puis deux par deux au palier petit budget, soit 20 plans au plus,
+/// comme avec une cible.
+pub const FAMILLES: usize = 5;
+/// Gain minimal (en %, DPS + EHP) pour qu'un mod compte : en dessous, un mod porté peut être
+/// remplacé et un mod du pool n'est pas proposé (même seuil que la recherche d'upgrades).
+pub const GAIN_MIN: f64 = 0.1;
+/// Palier « petit budget » d'une famille : au moins 60 % de la valeur du meilleur palier.
+pub const SEUIL_PETIT_BUDGET: f64 = 0.6;
+
+/// Un mod de l'objet porté (bloc de lignes) et ce que coûterait sa perte.
+struct Existant {
+    /// Rangs dans `Porte::expl`.
+    lignes: Vec<usize>,
+    cote: Slot,
+    affixe: Option<usize>,
+    perte: f64,
+    fracture: bool,
+}
+
+/// Une famille de mods du pool, au palier visé.
+struct Famille {
+    /// Affixe du palier visé (90 % du meilleur palier permis).
+    affixe: usize,
+    /// Palier « petit budget » : le plus faible qui donne encore [`SEUIL_PETIT_BUDGET`] du
+    /// meilleur ; égal à `affixe` s'il n'y en a pas de plus faible.
+    moyen: usize,
+    /// Mod porté du même groupe d'exclusion (rang dans les existants) : il est remplacé.
+    remplace: Option<usize>,
+}
+
+/// Craft proposé sans personnage cible : Augur essaie chaque famille de mods de la base (au palier qui
+/// donne 90 % du meilleur permis par le niveau d'objet), mesure son gain de DPS et d'EHP avec le
+/// moteur, garde les [`FAMILLES`] plus rentables, puis planifie chacune seule (à ce palier et au
+/// palier petit budget, [`SEUIL_PETIT_BUDGET`]) et deux par deux (palier petit budget). Les
+/// mods portés qui rapportent au moins [`GAIN_MIN`] sont gardés ; s'il n'y a plus de place d'un côté,
+/// le craft remplace le mod porté le moins utile de ce côté.
+pub fn proposer_sans_cible(
+    actuel: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
+    let p = preparer(actuel, emplacement)?;
+    let pool = &p.pb.pool;
+    let ilvl = p.ilvl;
+    let cap = usize::from(p.base.max_par_cote.max(1));
+
+    // Mods portés : côté (lignes non reconnues réparties comme dans la copie reconstruite) et perte.
+    let mut existants: Vec<Existant> = p
+        .reconnus
+        .iter()
+        .map(|r| Existant {
+            lignes: r.lignes.clone().collect(),
+            cote: pool.affixes[r.idx].slot,
+            affixe: Some(r.idx),
+            perte: 0.0,
+            fracture: false,
+        })
+        .collect();
+    let prefixes = existants.iter().filter(|e| e.cote == Slot::Prefix).count();
+    let mut cotes = (prefixes, existants.len() - prefixes);
+    for &i in &p.inconnues {
+        let cote = if cotes.0 <= cotes.1 {
+            cotes.0 += 1;
+            Slot::Prefix
+        } else {
+            cotes.1 += 1;
+            Slot::Suffix
+        };
+        existants.push(Existant {
+            lignes: vec![i],
+            cote,
+            affixe: None,
+            perte: 0.0,
+            fracture: false,
+        });
+    }
+    let pertes: Vec<f64> = existants
+        .par_iter()
+        .map(|e| {
+            let retirees: Vec<usize> = e.lignes.iter().map(|&i| p.expl[i].0).collect();
+            comparaison::amelioration(actuel, emplacement, &apres(&p.raw, &retirees, vec![]))
+                .map_or(0.0, |g| -g.gain())
+        })
+        .collect();
+    for (e, perte) in existants.iter_mut().zip(pertes) {
+        e.perte = perte;
+        e.fracture = e.lignes.iter().any(|&i| p.fracturees[i]);
+    }
+    let garde = |e: &Existant| e.fracture || e.perte >= GAIN_MIN;
+
+    // Familles du pool tirables par une monnaie normale, au palier visé.
+    let mut familles: Vec<Famille> = Vec::new();
+    let mut vues: Vec<(super::moteur::GroupId, u16)> = Vec::new();
+    for a in &pool.affixes {
+        let tirable = |b: &Affix| !b.desecrated && !b.conqueror && !b.breach && b.weight > 0;
+        if !tirable(a) || u32::from(a.req_ilvl) > ilvl || vues.contains(&(a.group, a.family_id)) {
+            continue;
+        }
+        vues.push((a.group, a.family_id));
+        let tiers: Vec<(usize, &Affix)> = pool
+            .affixes
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| {
+                b.group == a.group
+                    && b.family_id == a.family_id
+                    && tirable(b)
+                    && u32::from(b.req_ilvl) <= ilvl
+            })
+            .collect();
+        let Some(meilleur) = tiers.iter().map(|(_, b)| *b).min_by_key(|b| b.tier) else {
+            continue;
+        };
+        let lo = meilleur
+            .text
+            .lines()
+            .flat_map(bornes)
+            .next()
+            .map_or(0.0, |(lo, _)| lo);
+        let hi = |b: &Affix| {
+            b.text
+                .lines()
+                .flat_map(bornes)
+                .next()
+                .map_or(0.0, |(_, hi)| hi)
+        };
+        let palier = |seuil: f64| {
+            tiers
                 .iter()
-                .enumerate()
-                .filter(|(i, _)| !retirees.contains(i))
-                .map(|(_, l)| (*l).to_string())
-                .chain(ajoutees)
-                .collect();
-            let gain = comparaison::amelioration(actuel, emplacement, &apres).ok();
-            let gain_approximatif = gain.as_ref().is_some_and(|g| g.approximatif);
-            let mc = r.plan.mc.as_ref();
-            let chance_budget = mc.map(|m| m.success_probability(budget));
-            let (gain_dps, gain_ehp, total) = gain
-                .as_ref()
-                .map_or((None, 0.0, 0.0), |g| (g.gain_dps(), g.gain_ehp(), g.gain()));
-            let chance = chance_budget.unwrap_or(if r.plan.expected_cost <= budget {
-                0.5
-            } else {
-                0.0
-            });
-            let premiere_etape = match r.plan.nodes.get(&r.plan.root_id) {
-                Some(CraftNode::Action(n)) => Some(n.action.label.clone()),
-                _ => None,
-            };
-            let peut_abimer = r.plan.nodes.values().any(|n| match n {
-                CraftNode::Action(n) => {
-                    n.action.is_abandon
-                        || n.action
-                            .id
-                            .split('+')
-                            .any(|id| id.starts_with("chaos") || id == "annul")
+                .filter(|(_, b)| lo <= 0.0 || hi(b) >= seuil * lo)
+                .max_by_key(|(_, b)| b.tier)
+                .copied()
+        };
+        let (Some((vise, va)), Some((moyen, _))) =
+            (palier(SEUIL_ATTEINT), palier(SEUIL_PETIT_BUDGET))
+        else {
+            continue;
+        };
+        // Mod porté du même groupe : déjà aussi bon (rien à faire), sinon remplacé.
+        let remplace = existants.iter().position(|e| {
+            e.affixe.is_some_and(|i| {
+                let b = &pool.affixes[i];
+                b.group == va.group || va.extra_groups.contains(&b.group)
+            })
+        });
+        if let Some(k) = remplace {
+            let e = &existants[k];
+            let b = &pool.affixes[e.affixe.unwrap_or_default()];
+            if e.fracture || (b.family_id == va.family_id && b.tier <= va.tier) {
+                continue;
+            }
+        }
+        // Le palier petit budget ne doit pas être déjà atteint par le mod porté.
+        let moyen = match remplace.and_then(|k| existants[k].affixe) {
+            Some(i)
+                if pool.affixes[i].family_id == va.family_id
+                    && pool.affixes[i].tier <= pool.affixes[moyen].tier =>
+            {
+                vise
+            }
+            _ => moyen,
+        };
+        familles.push(Famille {
+            affixe: vise,
+            moyen,
+            remplace,
+        });
+    }
+
+    // Candidat pour un ensemble de familles : `None` si la place manque sans perdre un mod utile.
+    // `s` : familles et palier (affixe) choisi pour chacune.
+    let construire = |s: &[(&Famille, usize)]| -> Option<Candidat> {
+        let mut retires: Vec<usize> = s.iter().filter_map(|(f, _)| f.remplace).collect();
+        let mut mods: Vec<ModVise> = Vec::new();
+        let mut ajoutees: Vec<String> = Vec::new();
+        for &(f, idx) in s {
+            let a = &pool.affixes[idx];
+            let remplace = match f.remplace {
+                Some(k) => Some(k),
+                None => {
+                    // Place libre de ce côté ? Sinon le mod porté le moins utile cède la sienne.
+                    let occupes = existants
+                        .iter()
+                        .enumerate()
+                        .filter(|(k, e)| e.cote == a.slot && !retires.contains(k))
+                        .count()
+                        + mods_ajoutes_du_cote(pool, s, a.slot, &mods);
+                    if occupes < cap {
+                        None
+                    } else {
+                        let k = existants
+                            .iter()
+                            .enumerate()
+                            .filter(|(k, e)| e.cote == a.slot && !retires.contains(k) && !garde(e))
+                            .min_by(|x, y| x.1.perte.total_cmp(&y.1.perte))
+                            .map(|(k, _)| k)?;
+                        retires.push(k);
+                        Some(k)
+                    }
                 }
-                CraftNode::Terminal(_) => false,
+            };
+            let min: Vec<String> = a.text.lines().map(minimum).collect();
+            mods.push(ModVise {
+                cible: a.text.replace('\n', " / "),
+                minimum: min.join(" / "),
+                remplace: remplace.map(|k| {
+                    existants[k]
+                        .lignes
+                        .iter()
+                        .map(|&i| p.lignes[i].as_str())
+                        .collect::<Vec<_>>()
+                        .join(" / ")
+                }),
             });
-            Some((
-                CraftPropose {
-                    mods,
-                    cout_moyen: r.plan.expected_cost,
-                    cout_median: mc.map(|m| m.median_cost),
-                    cout_p90: mc.map(|m| m.p90_cost),
-                    chance_budget,
-                    gain_dps,
-                    gain_ehp,
-                    gain: total,
-                    gain_espere: chance * total,
-                    premiere_etape,
-                    peut_abimer,
-                    demande,
-                },
-                gain_approximatif,
-            ))
+            ajoutees.extend(min);
+        }
+        // Objectif : les nouveaux mods, puis les mods portés utiles (les plus coûteux à perdre).
+        let mut voulus: Vec<WantedAffix> = s.iter().map(|&(_, i)| a_garder(pool, i)).collect();
+        let mut gardes: Vec<&Existant> = existants
+            .iter()
+            .enumerate()
+            .filter(|(k, e)| !retires.contains(k) && !e.fracture && e.perte >= GAIN_MIN)
+            .map(|(_, e)| e)
+            .filter(|e| e.affixe.is_some())
+            .collect();
+        gardes.sort_by(|x, y| y.perte.total_cmp(&x.perte));
+        voulus.extend(
+            gardes
+                .iter()
+                .filter_map(|e| e.affixe)
+                .map(|i| a_garder(pool, i))
+                .take(MAX_WANTED.saturating_sub(s.len())),
+        );
+        let lignes_retirees: Vec<usize> = retires
+            .iter()
+            .flat_map(|&k| existants[k].lignes.iter().map(|&i| p.expl[i].0))
+            .collect();
+        Some(Candidat {
+            mods,
+            voulus,
+            apres: apres(&p.raw, &lignes_retirees, ajoutees),
+        })
+    };
+
+    // Gain de chaque famille seule (moteur), puis les plus rentables.
+    let mut classees: Vec<(&Famille, f64)> = familles
+        .par_iter()
+        .filter_map(|f| {
+            if annuler.load(Ordering::Relaxed) {
+                return None;
+            }
+            let c = construire(&[(f, f.affixe)])?;
+            let g = comparaison::amelioration(actuel, emplacement, &c.apres).ok()?;
+            (g.gain() >= GAIN_MIN).then_some((f, g.gain()))
         })
         .collect();
     if annuler.load(Ordering::Relaxed) {
         return Err(ErreurProposition::Interrompu);
     }
-    let mut tous: Vec<CraftPropose> = Vec::new();
-    for (c, approx) in resultats.into_iter().flatten() {
-        approximatif |= approx;
-        tous.push(c);
+    if classees.is_empty() {
+        return Err(ErreurProposition::RienAGagner);
     }
-    let candidats = tous.len();
-    let moins_cher = tous
-        .iter()
-        .map(|c| c.cout_median.unwrap_or(c.cout_moyen))
-        .min_by(f64::total_cmp);
-    let chance = |c: &CraftPropose| {
-        c.chance_budget.unwrap_or(if c.cout_moyen <= budget {
-            CHANCE_MINIMALE
-        } else {
-            0.0
-        })
-    };
-    let mut crafts: Vec<CraftPropose> = tous
-        .into_iter()
-        .filter(|c| chance(c) >= CHANCE_MINIMALE)
-        .collect();
-    crafts.sort_by(|a, b| {
-        b.gain_espere
-            .total_cmp(&a.gain_espere)
-            .then(b.mods.len().cmp(&a.mods.len()))
-            .then(a.cout_moyen.total_cmp(&b.cout_moyen))
-    });
-    crafts.truncate(PROPOSES);
+    classees.sort_by(|a, b| b.1.total_cmp(&a.1));
+    classees.truncate(FAMILLES);
+    let retenues: Vec<&Famille> = classees.iter().map(|(f, _)| *f).collect();
+    let mut candidats: Vec<Candidat> = Vec::new();
+    for f in &retenues {
+        candidats.extend(construire(&[(f, f.affixe)]));
+        if f.moyen != f.affixe {
+            candidats.extend(construire(&[(f, f.moyen)]));
+        }
+    }
+    for (i, a) in retenues.iter().enumerate() {
+        for b in &retenues[i + 1..] {
+            let (x, y) = (&pool.affixes[a.affixe], &pool.affixes[b.affixe]);
+            let exclus = x.group == y.group
+                || x.extra_groups.contains(&y.group)
+                || y.extra_groups.contains(&x.group)
+                || (a.remplace.is_some() && a.remplace == b.remplace);
+            if !exclus {
+                candidats.extend(construire(&[(a, a.moyen), (b, b.moyen)]));
+            }
+        }
+    }
 
+    let dps_calcule = comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
+    let e = evaluer(actuel, emplacement, &p, candidats, budget, table, annuler)?;
     Ok(Proposition {
         emplacement: emplacement.to_string(),
-        objet: o.nom.clone().unwrap_or_else(|| nom_base.clone()),
-        base: base.nom,
+        objet: p.nom.clone(),
+        base: p.base.nom.clone(),
         ilvl,
-        ilvl_suppose,
+        ilvl_suppose: p.ilvl_suppose,
         budget,
-        crafts,
-        candidats,
-        moins_cher,
-        atteints,
-        hors_base,
-        non_reconnus: inconnues.iter().map(|&i| lignes[i].clone()).collect(),
+        sans_cible: true,
+        crafts: e.crafts,
+        candidats: e.candidats,
+        moins_cher: e.moins_cher,
+        atteints: vec![],
+        hors_base: vec![],
+        non_reconnus: p.inconnues.iter().map(|&i| p.lignes[i].clone()).collect(),
         dps_calcule,
-        approximatif,
+        approximatif: e.approximatif || !p.inconnues.is_empty() || p.ilvl_suppose,
     })
+}
+
+/// Mods déjà ajoutés de ce côté par le candidat en construction (un mod qui en remplace un autre
+/// prend sa place, retirée du décompte des mods portés : il compte aussi).
+fn mods_ajoutes_du_cote(
+    pool: &AffixPool,
+    s: &[(&Famille, usize)],
+    cote: Slot,
+    faits: &[ModVise],
+) -> usize {
+    s.iter()
+        .take(faits.len())
+        .filter(|(_, i)| pool.affixes[*i].slot == cote)
+        .count()
+}
+
+/// Un emplacement de l'objet porté que le craft proposé sait reprendre.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmplacementCraftable {
+    pub emplacement: String,
+    pub objet: String,
+    pub base: String,
+    /// Classe d'objet du jeu (« Helmets ») : recherche d'upgrades de l'emplacement.
+    pub classe: String,
+}
+
+/// Classe d'objet affichée par le jeu (« Item Class: Helmets ») pour une classe de la Forge
+/// (« Helmet », tables du jeu). `None` hors équipement.
+pub fn classe_jeu(classe: &str) -> Option<&'static str> {
+    Some(match classe {
+        "Amulet" => "Amulets",
+        "Belt" => "Belts",
+        "Body Armour" => "Body Armours",
+        "Boots" => "Boots",
+        "Bow" => "Bows",
+        "Buckler" => "Bucklers",
+        "Claw" => "Claws",
+        "Crossbow" => "Crossbows",
+        "Dagger" => "Daggers",
+        "Flail" => "Flails",
+        "Focus" => "Foci",
+        "Gloves" => "Gloves",
+        "Helmet" => "Helmets",
+        "One Hand Axe" => "One Hand Axes",
+        "One Hand Mace" => "One Hand Maces",
+        "One Hand Sword" => "One Hand Swords",
+        "Quiver" => "Quivers",
+        "Ring" => "Rings",
+        "Sceptre" => "Sceptres",
+        "Shield" => "Shields",
+        "TowerShield" => "Tower Shields",
+        "CrestShield" => "Crest Shields",
+        "Targe" => "Targes",
+        "Spear" => "Spears",
+        "Staff" => "Staves",
+        "Two Hand Axe" => "Two Hand Axes",
+        "Two Hand Mace" => "Two Hand Maces",
+        "Two Hand Sword" => "Two Hand Swords",
+        "Wand" => "Wands",
+        "Warstaff" => "Quarterstaves",
+        _ => return None,
+    })
+}
+
+/// Objets portés (normaux, magiques ou rares, non corrompus) dont la base est dans la Forge.
+pub fn emplacements_craftables(actuel: &BuildPob) -> Vec<EmplacementCraftable> {
+    let mut v: Vec<EmplacementCraftable> = actuel
+        .objets
+        .iter()
+        .filter(|o| !o.texte.lines().any(|l| l.trim() == "Corrupted"))
+        .filter_map(|o| {
+            let r = rarete(o)?;
+            let nom_base = o.base.clone().or_else(|| o.nom.clone())?;
+            let base = base_forge(&nom_base, r).ok().flatten()?;
+            Some(EmplacementCraftable {
+                emplacement: o.emplacement.clone(),
+                objet: o.nom.clone().unwrap_or_else(|| base.nom.clone()),
+                classe: classe_jeu(&base.classe)?.to_string(),
+                base: base.nom,
+            })
+        })
+        .collect();
+    v.sort_by_key(|e| {
+        super::reforge::ORDRE
+            .iter()
+            .position(|x| *x == e.emplacement)
+            .unwrap_or(usize::MAX)
+    });
+    v
 }
 
 fn wanted(pool: &AffixPool, c: &ModCible) -> WantedAffix {
@@ -821,6 +1332,89 @@ Implicits: 0
                 .windows(2)
                 .all(|w| w[0].gain_espere >= w[1].gain_espere)
         );
+    }
+
+    #[test]
+    fn propose_sans_cible_les_mods_les_plus_rentables() {
+        let t0 = std::time::Instant::now();
+        let p = proposer_sans_cible(
+            &build(ACTUEL),
+            "Helmet",
+            200.0,
+            &TablePrix::indicative(),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        eprintln!(
+            "{:.1} s, {} candidats",
+            t0.elapsed().as_secs_f64(),
+            p.candidats
+        );
+        for c in &p.crafts {
+            eprintln!(
+                "{:?} coût {:.1} chance {:?} gain {:.2} (dps {:?}, ehp {:.2}) {:?}",
+                c.mods
+                    .iter()
+                    .map(|m| (&m.minimum, &m.remplace))
+                    .collect::<Vec<_>>(),
+                c.cout_moyen,
+                c.chance_budget,
+                c.gain,
+                c.gain_dps,
+                c.gain_ehp,
+                c.premiere_etape,
+            );
+        }
+        assert!(p.sans_cible);
+        assert_eq!(p.base, "Twig Circlet");
+        assert!(p.candidats > 0 && p.candidats <= 2 * FAMILLES + FAMILLES * (FAMILLES - 1) / 2);
+        assert!(!p.crafts.is_empty() && p.crafts.len() <= PROPOSES);
+        for c in &p.crafts {
+            assert!(c.chance_budget.unwrap() >= CHANCE_MINIMALE);
+            assert!(c.gain > 0.0);
+            // Les deux mods portés (vie, feu) comptent : l'objectif les garde.
+            assert!(
+                c.demande.voulus.len() > c.mods.len(),
+                "{:?}",
+                c.demande.voulus
+            );
+        }
+        assert!(
+            p.crafts
+                .windows(2)
+                .all(|w| w[0].gain_espere >= w[1].gain_espere)
+        );
+    }
+
+    #[test]
+    fn sans_cible_un_cote_plein_remplace_le_mod_inutile() {
+        // Trois préfixes (vie, bouclier, armure) et un suffixe : un nouveau préfixe ne prend jamais
+        // la place de la vie (le mod qui rapporte le plus), seul un mod de vie meilleur la remplace.
+        let casque = "Rarity: RARE\nGrim Veil\nTwig Circlet\nItem Level: 82\nImplicits: 0\n+90 to maximum Life\n+40 to maximum Energy Shield\n+30 to Armour\n+32% to Fire Resistance\n";
+        let p = proposer_sans_cible(
+            &build(casque),
+            "Helmet",
+            500.0,
+            &TablePrix::indicative(),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        for c in &p.crafts {
+            eprintln!("{:?} gain {:.2}", c.mods, c.gain);
+            for m in &c.mods {
+                if m.remplace.as_deref() == Some("+90 to maximum Life") {
+                    assert!(m.minimum.contains("to maximum Life"), "{:?}", c.mods);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn emplacements_craftables_du_personnage() {
+        let e = emplacements_craftables(&build(ACTUEL));
+        let noms: Vec<&str> = e.iter().map(|e| e.emplacement.as_str()).collect();
+        assert_eq!(noms, vec!["Weapon 1", "Helmet"]);
+        assert_eq!(e[1].classe, "Helmets");
     }
 
     #[test]
