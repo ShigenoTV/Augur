@@ -851,6 +851,198 @@ pub async fn propose_craft(
     })
 }
 
+/// Craft généré depuis la cible (PoE 2) : l'objet de la cible à `slot` en entier, depuis une base
+/// neuve (celle de la cible, ou `base_id` de la même classe) ou depuis le dernier objet copié
+/// (`from_copied`), avec `budget` Exalted. Le personnage actuel, s'il est importé, sert au gain.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn generate_craft(
+    app: AppHandle,
+    state: State<'_, crate::character::CharacterState>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    slot: String,
+    budget: f64,
+    ilvl: Option<u32>,
+    base_id: Option<String>,
+    from_copied: bool,
+) -> Result<poe2_core::forge::generation::Generation, AppError> {
+    use poe2_core::forge::generation::{Depart, ErreurGeneration, generer};
+    if crate::game::active() != crate::game::Game::Poe2 {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Le craft généré n'existe que pour PoE 2 pour l'instant.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Exalted.",
+        ));
+    }
+    let depart = if from_copied {
+        let texte = app
+            .state::<crate::AppState>()
+            .last_text()
+            .filter(|t| !t.trim().is_empty())
+            .ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::Unsupported,
+                    "Copie d'abord ton objet de départ en jeu (Ctrl+Alt+C).",
+                )
+            })?;
+        Depart::Objet(texte)
+    } else {
+        base_id.map_or(Depart::BaseCible, Depart::Base)
+    };
+    let (actuel, cible) = state
+        .with_target(crate::game::Game::Poe2, |a, c| (a.cloned(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe un personnage cible dans Copilot.",
+            )
+        })?;
+    let table = prices.get();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        generer(
+            actuel.as_ref(),
+            &cible,
+            &slot,
+            budget,
+            ilvl,
+            &depart,
+            &table,
+            &std::sync::atomic::AtomicBool::new(false),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| {
+        let code = match e {
+            ErreurGeneration::Atelier(_) => crate::contracts::ErrorCode::Internal,
+            _ => crate::contracts::ErrorCode::Unsupported,
+        };
+        app_error(code, e.to_string())
+    })
+}
+
+/// Ouvre le site de trade sur une base neuve (objets normaux, niveau d'objet `ilvl` ou plus), dans la
+/// ligue des Réglages. Renvoie l'adresse ouverte.
+#[tauri::command]
+pub fn open_base_trade(
+    store: State<'_, crate::settings::SettingsStore>,
+    base_id: String,
+    ilvl: u32,
+) -> Result<String, AppError> {
+    let base = poe2_core::forge::atelier::bases()
+        .map_err(crate::forge::error)?
+        .into_iter()
+        .find(|b| b.id == base_id)
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::Unsupported,
+                format!("Base « {base_id} » inconnue de Forge."),
+            )
+        })?;
+    let requete = poe2_core::forge::achat::requete_base(&base.nom, ilvl);
+    let url = crate::upgrade_search::adresse_requete(store.get().league(), &requete);
+    crate::upgrade_search::ouvrir(&url)?;
+    Ok(url)
+}
+
+/// Avancement du plan du build entier : (emplacements faits, total, emplacement en cours).
+static PLAN_BUILD_AVANCEMENT: std::sync::Mutex<(usize, usize, String)> =
+    std::sync::Mutex::new((0, 0, String::new()));
+/// Demande d'arrêt du plan du build entier en cours.
+static PLAN_BUILD_ANNULER: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Avancement du plan du build entier, pour la barre de progression.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildCraftProgress {
+    pub done: usize,
+    pub total: usize,
+    pub slot: String,
+}
+
+/// Plan de craft du build entier (PoE 2) : pour chaque emplacement de la cible, améliorer l'objet
+/// porté, crafter l'objet de la cible depuis une base neuve, ou acheter l'unique ; liste de courses
+/// classée par gain par Exalted dans `budget` Exalted au total. Calcul d'une à quelques minutes,
+/// hors du fil de l'interface ; avancement par `get_build_craft_progress`.
+#[tauri::command]
+pub async fn plan_build_craft(
+    state: State<'_, crate::character::CharacterState>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    budget: f64,
+) -> Result<poe2_core::forge::plan_build::PlanBuild, AppError> {
+    if crate::game::active() != crate::game::Game::Poe2 {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Le plan du build n'existe que pour PoE 2 pour l'instant.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Exalted.",
+        ));
+    }
+    let (actuel, cible) = state
+        .with_pair(crate::game::Game::Poe2, |a, c| (a.clone(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage actuel et un personnage cible dans Copilot.",
+            )
+        })?;
+    let table = prices.get();
+    PLAN_BUILD_ANNULER.store(false, std::sync::atomic::Ordering::Relaxed);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::forge::plan_build::planifier(
+            &actuel,
+            &cible,
+            budget,
+            &table,
+            &PLAN_BUILD_ANNULER,
+            &|fait, total, slot| {
+                *PLAN_BUILD_AVANCEMENT
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
+            },
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| app_error(crate::contracts::ErrorCode::Unsupported, e.to_string()))
+}
+
+/// Avancement du plan du build entier en cours.
+#[tauri::command]
+pub fn get_build_craft_progress() -> BuildCraftProgress {
+    let (done, total, slot) = PLAN_BUILD_AVANCEMENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    BuildCraftProgress { done, total, slot }
+}
+
+/// Arrête le plan du build entier en cours (il finit l'emplacement en cours).
+#[tauri::command]
+pub fn cancel_build_craft() {
+    PLAN_BUILD_ANNULER.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Objets portés (PoE 2) que le craft proposé sans cible sait reprendre.
 #[tauri::command]
 pub fn get_craft_slots(

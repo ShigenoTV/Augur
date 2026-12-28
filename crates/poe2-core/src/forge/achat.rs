@@ -322,6 +322,26 @@ pub fn recherche_objet_cible(o: &crate::cible::ObjetCible, poe1: bool) -> Recher
     }
 }
 
+/// Recherche d'une base neuve (craft généré depuis la cible) : objets normaux de cette base, au moins
+/// de ce niveau d'objet, non corrompus, en ligne, du moins cher au plus cher.
+pub fn requete_base(base_nom: &str, ilvl: u32) -> Value {
+    json!({
+        "query": {
+            "status": { "option": "online" },
+            "type": base_nom,
+            "stats": [{ "type": "and", "filters": [] }],
+            "filters": {
+                "type_filters": { "filters": { "rarity": { "option": "normal" } } },
+                "misc_filters": { "filters": {
+                    "ilvl": { "min": ilvl },
+                    "corrupted": { "option": "false" },
+                } },
+            },
+        },
+        "sort": { "price": "asc" },
+    })
+}
+
 /// Valeur que le site de trade donne à une ligne de mod (moyenne de « Adds # to # »).
 pub fn valeur_ligne(ligne: &str) -> Option<f64> {
     valeur_trade(&bornes_basses(ligne))
@@ -446,6 +466,21 @@ pub(crate) fn filtres_voulus(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recherche_d_une_base_neuve() {
+        let r = requete_base("Twig Circlet", 82);
+        assert_eq!(r["query"]["type"], "Twig Circlet");
+        assert_eq!(
+            r["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            "normal"
+        );
+        assert_eq!(
+            r["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"],
+            82
+        );
+        assert_eq!(r["sort"]["price"], "asc");
+    }
     use crate::forge::WantedAffix;
 
     #[test]

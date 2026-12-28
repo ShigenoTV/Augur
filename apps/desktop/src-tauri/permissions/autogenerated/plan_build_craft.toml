@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-build-craft"
+description = "Enables the plan_build_craft command without any pre-configured scope."
+commands.allow = ["plan_build_craft"]
+
+[[permission]]
+identifier = "deny-plan-build-craft"
+description = "Denies the plan_build_craft command without any pre-configured scope."
+commands.deny = ["plan_build_craft"]

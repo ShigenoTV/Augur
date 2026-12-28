@@ -242,7 +242,11 @@ pub(crate) fn reconnaitre(
 }
 
 /// Paliers de la même famille d'affixe, permis par le niveau d'objet.
-fn paliers<'a>(pool: &'a AffixPool, a: &Affix, ilvl: u32) -> impl Iterator<Item = &'a Affix> {
+pub(super) fn paliers<'a>(
+    pool: &'a AffixPool,
+    a: &Affix,
+    ilvl: u32,
+) -> impl Iterator<Item = &'a Affix> {
     let (g, f) = (a.group, a.family_id);
     pool.affixes.iter().filter(move |b| {
         b.group == g && b.family_id == f && u32::from(b.req_ilvl) <= ilvl && !b.desecrated
@@ -251,7 +255,12 @@ fn paliers<'a>(pool: &'a AffixPool, a: &Affix, ilvl: u32) -> impl Iterator<Item 
 
 /// Palier le plus faible accepté pour un mod de la cible : celui qui atteint encore
 /// [`SEUIL_ATTEINT`] de la valeur de la cible ; si aucun palier permis ne l'atteint, le meilleur.
-fn palier_vise(pool: &AffixPool, a: &Affix, valeurs_cible: &[f64], ilvl: u32) -> Option<u8> {
+pub(super) fn palier_vise(
+    pool: &AffixPool,
+    a: &Affix,
+    valeurs_cible: &[f64],
+    ilvl: u32,
+) -> Option<u8> {
     let v = valeurs_cible.first().copied().unwrap_or(0.0);
     let accepte = |b: &Affix| {
         if v <= 0.0 {

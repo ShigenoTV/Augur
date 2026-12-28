@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GapItem, GapLever, GapReport } from "../bridge";
 import {
   craftSlots,
+  generationSlots,
   formatGain,
   formatLeverGain,
   formatStat,
@@ -79,6 +80,16 @@ describe("écart actuel → cible", () => {
       item({ slot: "Belt", weakerMods: [{ target: "x", current: "y" }], missingMods: ["a", "b"] }),
     ];
     expect(craftSlots(items).map((i) => i.slot)).toEqual(["Belt", "Helmet"]);
+  });
+
+  it("garde pour le craft généré tout objet non unique de la cible, porté ou non", () => {
+    const items = [
+      item({ slot: "Helmet", status: "reached" }),
+      item({ slot: "Amulet", targetUnique: true, target: "Astramentis" }),
+      item({ slot: "Boots", status: "empty", current: null }),
+      item({ slot: "Belt", target: null }),
+    ];
+    expect(generationSlots(items).map((i) => i.slot).sort()).toEqual(["Boots", "Helmet"]);
   });
 
   it("formate le gain et lit le budget", () => {

@@ -574,6 +574,84 @@ export type CraftProposal = {
   approximatif: boolean;
 };
 
+/** Craft généré depuis la cible (crates/poe2-core/src/forge/generation.rs). */
+export type GeneratedMod = {
+  cible: string;
+  minimum: string;
+  prefixe: boolean;
+  /** Le niveau d'objet ne permet pas d'atteindre 90 % de la cible. */
+  plafonne: boolean;
+};
+export type GeneratedModDropped = {
+  cible: string;
+  raison:
+    | "horsBase"
+    | { exclusion: { avec: string } }
+    | { tropDeMods: { prefixe: boolean; maximum: number } };
+};
+export type GeneratedVariant = {
+  /** Rangs dans `mods` des mods visés. */
+  mods: number[];
+  sans: string[];
+  coutMoyen: number;
+  coutMedian: number | null;
+  coutP90: number | null;
+  chanceBudget: number | null;
+  gainDps: number | null;
+  gainEhp: number | null;
+  gain: number | null;
+  premiereEtape: string | null;
+  demande: ForgePlanRequest;
+};
+export type CraftGeneration = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  baseId: string;
+  classe: string;
+  depuisObjet: boolean;
+  ilvl: number;
+  ilvlSuppose: boolean;
+  budget: number;
+  mods: GeneratedMod[];
+  ecartes: GeneratedModDropped[];
+  realiste: boolean;
+  complet: GeneratedVariant | null;
+  allegees: GeneratedVariant[];
+  porte: string | null;
+  dpsCalcule: boolean;
+  approximatif: boolean;
+};
+
+/** Plan de craft du build entier (crates/poe2-core/src/forge/plan_build.rs). */
+export type BuildCraftAction =
+  | { type: "atteint" }
+  | { type: "acheterUnique"; nom: string }
+  | { type: "ameliorer"; craft: CraftProposed }
+  | { type: "crafterNeuf"; base: string; baseId: string; ilvl: number; variante: GeneratedVariant; realiste: boolean }
+  | { type: "impossible"; raison: string };
+export type BuildCraftPiece = {
+  emplacement: string;
+  cible: string | null;
+  porte: string | null;
+  action: BuildCraftAction;
+  cout: number | null;
+  gain: number | null;
+  rang: number | null;
+  dansBudget: boolean;
+  autreCout: number | null;
+  autreGain: number | null;
+};
+export type BuildCraftPlan = {
+  budget: number;
+  pieces: BuildCraftPiece[];
+  coutDansBudget: number;
+  coutTotal: number;
+  gainDansBudget: number;
+  uniquesAAcheter: number;
+};
+export type BuildCraftProgress = { done: number; total: number; slot: string };
+
 /** Objet porté que le craft proposé sans cible sait reprendre. */
 export type CraftSlot = {
   emplacement: string;
@@ -1221,6 +1299,12 @@ export const commands = {
   getCraftSlots: () => invoke<CraftSlot[]>("get_craft_slots"),
   openSlotUpgradeSearch: (slot: string, budget: number | null) =>
     invoke<UpgradeSearch>("open_slot_upgrade_search", { slot, budget }),
+  generateCraft: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
+    invoke<CraftGeneration>("generate_craft", { slot, budget, ...options }),
+  openBaseTrade: (baseId: string, ilvl: number) => invoke<string>("open_base_trade", { baseId, ilvl }),
+  planBuildCraft: (budget: number) => invoke<BuildCraftPlan>("plan_build_craft", { budget }),
+  getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
+  cancelBuildCraft: () => invoke<void>("cancel_build_craft"),
   openTargetSearch: (slot: string | null) =>
     invoke<TargetSearch>("open_target_search", { slot }),
   setUpgradeSearchTarget: (enabled: boolean) =>

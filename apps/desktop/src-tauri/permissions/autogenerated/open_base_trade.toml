@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-base-trade"
+description = "Enables the open_base_trade command without any pre-configured scope."
+commands.allow = ["open_base_trade"]
+
+[[permission]]
+identifier = "deny-open-base-trade"
+description = "Denies the open_base_trade command without any pre-configured scope."
+commands.deny = ["open_base_trade"]

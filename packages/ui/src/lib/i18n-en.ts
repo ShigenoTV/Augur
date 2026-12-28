@@ -1260,4 +1260,104 @@ export const EN: Record<string, string> = {
   "Cet objet est la référence": "This item is the reference",
   "Comparer les suivants à cet objet": "Compare the next items with this one",
   "retirer la référence": "clear reference",
+  "9 fois sur 10 au plus {cout}":
+    "9 times out of 10 at most {cout}",
+  "Acheter la base":
+    "Buy the base",
+  "Aucune version à un mod de moins n'a une chance sur deux de finir avec ce budget.":
+    "No version with one mod less has an even chance of finishing within this budget.",
+  "Augur génère l'objet de la cible en entier, depuis une base neuve ou ton objet copié : plan de Forge, coût, chance de finir dans ton budget. Une cible impossible est ramenée à la version faisable la plus proche.":
+    "Augur generates the whole target item, from a fresh base or your copied item: Forge plan, cost, chance of finishing within your budget. An impossible target is brought back to the closest feasible version.",
+  "Base de la cible":
+    "Target's base",
+  "Cible irréaliste : Augur vise la version faisable la plus proche.":
+    "Unrealistic target: Augur aims for the closest feasible version.",
+  "Coût ou gain approximatif (poids estimés, autre base que l'objet porté, build en partie traduit).":
+    "Approximate cost or gain (estimated weights, base differs from the worn item, build partly translated).",
+  "Craft généré depuis la cible":
+    "Craft generated from the target",
+  "Dans ton budget, avec un mod de moins :":
+    "Within your budget, with one mod less:",
+  "Depuis ton objet copié ({base}, niveau d'objet {ilvl}), budget {budget}.":
+    "From your copied item ({base}, item level {ilvl}), budget {budget}.",
+  "Depuis une base {base} neuve, niveau d'objet {ilvl}, budget {budget}.":
+    "From a fresh {base} base, item level {ilvl}, budget {budget}.",
+  "Départ":
+    "Start",
+  "Forge ne trouve pas de chemin vers l'objet complet sur cette base.":
+    "Forge finds no path to the full item on this base.",
+  "Générer":
+    "Generate",
+  "Mon objet copié (Ctrl+Alt+C)":
+    "My copied item (Ctrl+Alt+C)",
+  "Objet complet":
+    "Full item",
+  "Ou acheter l'objet":
+    "Or buy the item",
+  "Plafonné par le niveau d'objet : {mod}, au mieux {minimum}":
+    "Capped by item level: {mod}, at best {minimum}",
+  "Rien d'équipé à cet emplacement dans le personnage actuel : pas de gain calculé.":
+    "Nothing equipped in this slot on the current character: no gain computed.",
+  "Sans {mods}":
+    "Without {mods}",
+  "Un plan de Forge pour l'objet complet et ses versions allégées : quelques secondes.":
+    "One Forge plan for the full item and its lighter versions: a few seconds.",
+  "ilvl auto":
+    "auto ilvl",
+  "impossible sur cette base":
+    "impossible on this base",
+  "plus de {n} préfixes : la base n'en porte pas plus":
+    "more than {n} prefixes: the base can't hold more",
+  "plus de {n} suffixes : la base n'en porte pas plus":
+    "more than {n} suffixes: the base can't hold more",
+  "s'exclut avec « {mod} »":
+    "excludes “{mod}”",
+  "{minimum} ou mieux":
+    "{minimum} or better",
+  "Écarté : {mod} ({raison})":
+    "Dropped: {mod} ({raison})",
+  "Acheter l'unique {nom}":
+    "Buy the unique {nom}",
+  "Améliorer l'objet porté : {cout}, gain {gain}":
+    "Improve the worn item: {cout}, gain {gain}",
+  "Améliorer l'objet porté : {mods}":
+    "Improve the worn item: {mods}",
+  "Arrêter":
+    "Stop",
+  "Budget total en exalts":
+    "Total budget in exalts",
+  "Chercher sur le trade":
+    "Search on trade",
+  "Crafter l'objet entier : {cout}, gain {gain}":
+    "Craft the whole item: {cout}, gain {gain}",
+  "Crafter l'objet entier sur une base {base} neuve":
+    "Craft the whole item on a fresh {base} base",
+  "Crafter la version faisable sur une base {base} neuve":
+    "Craft the feasible version on a fresh {base} base",
+  "Dans le budget : {cout} sur {budget}, gain cumulé {gain}.":
+    "Within budget: {cout} of {budget}, combined gain {gain}.",
+  "Deux voies par pièce, plusieurs plans de Forge chacune : une à quelques minutes.":
+    "Two options per piece, several Forge plans each: one to a few minutes.",
+  "Déjà atteint":
+    "Already reached",
+  "Emplacement {n} sur {total} : {slot}":
+    "Slot {n} of {total}: {slot}",
+  "Gain cumulé approximatif : les gains de chaque pièce ne s'additionnent pas exactement.":
+    "Approximate combined gain: each piece's gains don't add up exactly.",
+  "Pas de craft calculable : {raison}":
+    "No craft can be computed: {raison}",
+  "Plan de craft du build":
+    "Build craft plan",
+  "Planifier le build":
+    "Plan the build",
+  "Pour chaque pièce de la cible, Augur compare « améliorer l'objet porté » et « crafter l'objet entier », garde le plus rentable et classe tout par gain par exalt dans ton budget total. Les uniques s'achètent.":
+    "For each piece of the target, Augur compares “improve the worn item” and “craft the whole item”, keeps the most cost-effective and ranks everything by gain per exalt within your total budget. Uniques are bought.",
+  "Tout crafter : environ {cout}.":
+    "Crafting everything: about {cout}.",
+  "emplacement vide, à combler en premier":
+    "empty slot, fill it first",
+  "exalts au total":
+    "exalts in total",
+  "hors budget":
+    "over budget",
 };
