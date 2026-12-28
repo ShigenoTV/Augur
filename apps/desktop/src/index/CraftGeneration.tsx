@@ -4,13 +4,12 @@ import {
   commands,
   isAppError,
   isTauri,
-  type CraftGeneration as Generation,
-  type ForgeBase,
   type GapItem,
   type GeneratedModDropped,
   type GeneratedVariant,
+  type GeneratedVariantPoe1,
 } from "../bridge";
-import { useCout } from "./devise";
+import { useOutilsCraft, type Generation, type JeuCraft, type OutilsCraft } from "./craftJeu";
 import { formatChanceBudget } from "./forge";
 import { formatGain, generationSlots, pobSlotLabel, readBudget } from "./gap";
 
@@ -24,6 +23,8 @@ const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 /** Départ choisi : base de la cible, autre base de la même classe, ou dernier objet copié. */
 const CIBLE = "";
 const COPIE = "__copie__";
+
+type Variante = GeneratedVariant | GeneratedVariantPoe1;
 
 /** Pourquoi un mod de la cible n'est pas dans l'objet généré. */
 export function raisonEcart(e: GeneratedModDropped): string {
@@ -41,13 +42,14 @@ export function raisonEcart(e: GeneratedModDropped): string {
  * de finir dans le budget. La cible irréaliste est ramenée à la variante
  * faisable la plus proche.
  */
-export function CraftGeneration({ items }: { items: GapItem[] }) {
+export function CraftGeneration({ items, game = "poe2" }: { items: GapItem[]; game?: JeuCraft }) {
+  const outils = useOutilsCraft(game);
   const slots = generationSlots(items);
   const [slot, setSlot] = useState<string>(slots[0]?.slot ?? "");
-  const [saisie, setSaisie] = useState("50");
+  const [saisie, setSaisie] = useState(outils.budgetParDefaut);
   const [ilvl, setIlvl] = useState("");
   const [depart, setDepart] = useState<string>(CIBLE);
-  const [bases, setBases] = useState<ForgeBase[]>([]);
+  const [bases, setBases] = useState<{ id: string; nom: string; classe: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -55,24 +57,28 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
 
   useEffect(() => {
     if (!isTauri()) return;
-    void commands
-      .getSettings()
-      .then((s) => {
-        if (s.upgradeBudget && s.upgradeBudget > 0) setSaisie(String(s.upgradeBudget));
-      })
-      .catch(() => undefined);
-    void commands
-      .getForgeBases()
+    if (game === "poe2")
+      void commands
+        .getSettings()
+        .then((s) => {
+          if (s.upgradeBudget && s.upgradeBudget > 0) setSaisie(String(s.upgradeBudget));
+        })
+        .catch(() => undefined);
+    void outils
+      .bases()
       .then(setBases)
       .catch(() => undefined);
-  }, []);
+    // Lu une fois par jeu : la saisie appartient ensuite au joueur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game]);
 
   useEffect(() => {
     if (!slots.some((s) => s.slot === slot)) setSlot(slots[0]?.slot ?? "");
   }, [slots, slot]);
 
   if (slots.length === 0) return null;
-  const budget = readBudget(saisie);
+  const saisi = readBudget(saisie);
+  const budget = saisi === null ? null : outils.versCalcul(saisi);
   const niveau = ilvl.trim() === "" ? null : Number.parseInt(ilvl, 10);
   const niveauValide = niveau === null || (Number.isInteger(niveau) && niveau >= 1 && niveau <= 100);
   // Bases de la même classe, connues une fois la classe de la cible lue (premier calcul).
@@ -91,7 +97,7 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
     setInfo(null);
     try {
       setResult(
-        await commands.generateCraft(slot, budget, {
+        await outils.generer(slot, budget, {
           ilvl: niveau,
           baseId: depart === CIBLE || depart === COPIE ? null : depart,
           fromCopied: depart === COPIE,
@@ -105,11 +111,11 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
     }
   }
 
-  async function suivre(v: GeneratedVariant) {
+  async function suivre(v: Variante) {
     setError(null);
     setInfo(null);
     try {
-      await commands.planForgeCraft(v.demande);
+      await outils.suivre(v.demande);
       setInfo(t("Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante."));
     } catch (err) {
       setError(message(err));
@@ -120,7 +126,7 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
     if (!result) return;
     setError(null);
     try {
-      await commands.openBaseTrade(result.baseId, result.ilvl);
+      await outils.acheterBase(result.baseId, result.ilvl);
     } catch (err) {
       setError(message(err));
     }
@@ -174,7 +180,7 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
           aria-label={t("Budget en exalts")}
           className={`${champ} w-24`}
         />
-        <span className="text-text-muted">exalts</span>
+        <span className="text-text-muted">{outils.unite}</span>
         <button type="button" onClick={() => void generer()} disabled={busy || budget === null || !niveauValide} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Générer")}
         </button>
@@ -186,7 +192,7 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
       {error && <p className="text-xs text-signal-loss">{error}</p>}
       {info && <p className="text-xs text-signal-gain">{info}</p>}
       {result && (
-        <Resultat g={result} onSuivre={(v) => void suivre(v)} onAcheterBase={() => void acheterBase()} />
+        <Resultat g={result} outils={outils} onSuivre={(v) => void suivre(v)} onAcheterBase={() => void acheterBase()} />
       )}
     </div>
   );
@@ -194,14 +200,19 @@ export function CraftGeneration({ items }: { items: GapItem[] }) {
 
 function Resultat({
   g,
+  outils,
   onSuivre,
   onAcheterBase,
 }: {
   g: Generation;
-  onSuivre: (v: GeneratedVariant) => void;
+  outils: OutilsCraft;
+  onSuivre: (v: Variante) => void;
   onAcheterBase: () => void;
 }) {
-  const formatEx = useCout();
+  const formatEx = outils.format;
+  const dpsCalcule = "dpsCalcule" in g ? g.dpsCalcule : true;
+  const approximatif = "approximatif" in g ? g.approximatif : false;
+  const gainInconnu = "gainInconnu" in g ? g.gainInconnu : false;
   const tient = g.complet !== null && g.allegees.length === 0 && (g.complet.chanceBudget ?? 0) >= 0.5;
   return (
     <div className="space-y-2">
@@ -246,7 +257,7 @@ function Resultat({
       </ul>
 
       {g.complet ? (
-        <Plan v={g.complet} titre={t("Objet complet")} onSuivre={onSuivre} />
+        <Plan v={g.complet} titre={t("Objet complet")} format={formatEx} onSuivre={onSuivre} />
       ) : (
         <p className="text-signal-warn">{t("Forge ne trouve pas de chemin vers l'objet complet sur cette base.")}</p>
       )}
@@ -255,7 +266,7 @@ function Resultat({
         <div className="space-y-2">
           <p className="text-xs font-semibold text-text-muted">{t("Dans ton budget, avec un mod de moins :")}</p>
           {g.allegees.map((v) => (
-            <Plan key={v.mods.join("-")} v={v} titre={t("Sans {mods}", { mods: v.sans.join(", ") })} onSuivre={onSuivre} />
+            <Plan key={v.mods.join("-")} v={v} titre={t("Sans {mods}", { mods: v.sans.join(", ") })} format={formatEx} onSuivre={onSuivre} />
           ))}
         </div>
       )}
@@ -266,15 +277,26 @@ function Resultat({
       <div className="space-y-0.5 text-xs text-text-subtle">
         {g.porte === null && <p>{t("Rien d'équipé à cet emplacement dans le personnage actuel : pas de gain calculé.")}</p>}
         {g.ilvlSuppose && <p>{t("Niveau d'objet absent de l'export : {ilvl} supposé.", { ilvl: g.ilvl })}</p>}
-        {g.porte !== null && !g.dpsCalcule && <p>{t("Augur ne calcule pas le DPS de cette compétence : seul l'EHP compte.")}</p>}
-        {g.approximatif && <p>{t("Coût ou gain approximatif (poids estimés, autre base que l'objet porté, build en partie traduit).")}</p>}
+        {"influence" in g && g.influence && <p>{t("Influence de la cible reprise : {influence}", { influence: g.influence })}</p>}
+        {gainInconnu && <p>{t("Path of Building n'a pas pu essayer certains objets : gain inconnu.")}</p>}
+        {g.porte !== null && !dpsCalcule && <p>{t("Augur ne calcule pas le DPS de cette compétence : seul l'EHP compte.")}</p>}
+        {approximatif && <p>{t("Coût ou gain approximatif (poids estimés, autre base que l'objet porté, build en partie traduit).")}</p>}
       </div>
     </div>
   );
 }
 
-function Plan({ v, titre, onSuivre }: { v: GeneratedVariant; titre: string; onSuivre: (v: GeneratedVariant) => void }) {
-  const formatEx = useCout();
+function Plan({
+  v,
+  titre,
+  format: formatEx,
+  onSuivre,
+}: {
+  v: Variante;
+  titre: string;
+  format: (v: number | null | undefined) => string;
+  onSuivre: (v: Variante) => void;
+}) {
   return (
     <div className="space-y-1 rounded-panel border border-ink-800 bg-ink-950 px-3 py-2">
       <p className="text-sm font-semibold text-text-primary">{titre}</p>

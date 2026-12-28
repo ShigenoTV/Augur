@@ -163,14 +163,14 @@ pub struct Generation {
 }
 
 /// Mod de la cible rapproché du pool de sa base.
-struct Retenu {
-    affixe: usize,
-    max_tier: u8,
-    texte: String,
+pub(crate) struct Retenu {
+    pub(crate) affixe: usize,
+    pub(crate) max_tier: u8,
+    pub(crate) texte: String,
 }
 
 /// Contrôle de la cible (lot C) : garde, dans l'ordre de l'objet, les mods qui peuvent coexister.
-fn controler(
+pub(crate) fn controler(
     pool: &AffixPool,
     candidats: Vec<Retenu>,
     ecartes: &mut Vec<ModEcarte>,

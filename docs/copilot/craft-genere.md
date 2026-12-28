@@ -45,7 +45,7 @@ de l'objet de la cible, comme Alt+U vers la cible.
 - Base différente de l'objet porté : les défenses locales de l'objet porté servent au calcul, gain
   approximatif (signalé).
 - Les mods écartés le sont dans l'ordre de l'objet de la cible, pas selon leur gain.
-- PoE 1 (lot D) : pas encore fait.
+- PoE 1 : voir plus bas (lot D).
 
 # Plan de craft du build (lot B : PoE 2)
 
@@ -72,3 +72,19 @@ s'additionnent pas exactement.
 Limites : une à quelques minutes (deux voies par emplacement, chacune plusieurs plans de Forge) ;
 « Arrêter » finit l'emplacement en cours. Seule la base de la cible est essayée pour la voie
 « crafter l'objet entier » (le choix de la base reste dans le bloc du lot A).
+
+# PoE 1 (lot D)
+
+Les deux blocs existent aussi en mode POE 1, dans la carte Écart de Copilot. Code :
+`crates/poe2-core/src/poe1/forge/generation.rs` et `plan_build.rs`, commandes `generate_craft_poe1`,
+`plan_build_craft_poe1`, `open_base_trade_poe1` (le plan partage l'avancement et l'arrêt de PoE 2).
+Interface : les mêmes composants, avec `game="poe1"` (`apps/desktop/src/index/craftJeu.ts`).
+
+Différences avec PoE 2 :
+
+- coûts et budget en Chaos (ou Divine, selon la monnaie d'affichage) ; prix des monnaies de la cote
+  du marché PoE 1 ;
+- l'influence de l'objet de la cible est reprise si la base choisie la connaît ;
+- tiers d'Essence et d'établi écartés (sans poids), comme dans le craft proposé PoE 1 ;
+- gain par Path of Building PoE 1, objet par objet, seulement si un objet est porté ;
+- base PoE 1 ouverte sur le site de trade PoE 1.

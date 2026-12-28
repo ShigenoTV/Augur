@@ -138,6 +138,8 @@ export function GapCard({ game }: { game: Game }) {
       {game === "poe2" && <CraftGeneration items={report.items} />}
       {game === "poe2" && <BuildCraftPlan />}
       {game === "poe1" && <CraftProposalPoe1 items={report.items} />}
+      {game === "poe1" && <CraftGeneration items={report.items} game="poe1" />}
+      {game === "poe1" && <BuildCraftPlan game="poe1" />}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

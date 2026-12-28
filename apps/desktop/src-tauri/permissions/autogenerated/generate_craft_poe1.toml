@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-generate-craft-poe1"
+description = "Enables the generate_craft_poe1 command without any pre-configured scope."
+commands.allow = ["generate_craft_poe1"]
+
+[[permission]]
+identifier = "deny-generate-craft-poe1"
+description = "Denies the generate_craft_poe1 command without any pre-configured scope."
+commands.deny = ["generate_craft_poe1"]

@@ -5,11 +5,12 @@ import {
   isAppError,
   isTauri,
   type BuildCraftPiece,
-  type BuildCraftPlan as Plan,
+  type BuildCraftPiecePoe1,
   type BuildCraftProgress,
   type ForgePlanRequest,
+  type ForgePoe1Request,
 } from "../bridge";
-import { useCout } from "./devise";
+import { useOutilsCraft, type JeuCraft, type OutilsCraft, type PlanBuild as Plan } from "./craftJeu";
 import { formatGain, pobSlotLabel, readBudget } from "./gap";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
@@ -20,7 +21,9 @@ const champ =
 const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
 /** Demande Forge d'une pièce à crafter (null : rien à suivre dans la Forge). */
-export function demandePiece(p: BuildCraftPiece): ForgePlanRequest | null {
+type Piece = BuildCraftPiece | BuildCraftPiecePoe1;
+
+export function demandePiece(p: Piece): ForgePlanRequest | ForgePoe1Request | null {
   if (p.action.type === "ameliorer") return p.action.craft.demande;
   if (p.action.type === "crafterNeuf") return p.action.variante.demande;
   return null;
@@ -31,8 +34,9 @@ export function demandePiece(p: BuildCraftPiece): ForgePlanRequest | null {
  * améliorer l'objet porté, crafter l'objet de la cible depuis une base neuve ou
  * acheter l'unique ; liste de courses dans un budget global.
  */
-export function BuildCraftPlan() {
-  const [saisie, setSaisie] = useState("500");
+export function BuildCraftPlan({ game = "poe2" }: { game?: JeuCraft }) {
+  const outils = useOutilsCraft(game);
+  const [saisie, setSaisie] = useState(game === "poe1" ? "1000" : "500");
   const [busy, setBusy] = useState(false);
   const [progres, setProgres] = useState<BuildCraftProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +48,8 @@ export function BuildCraftPlan() {
     if (minuteur.current) clearInterval(minuteur.current);
   }, []);
 
-  const budget = readBudget(saisie);
+  const saisi = readBudget(saisie);
+  const budget = saisi === null ? null : outils.versCalcul(saisi);
 
   async function calculer() {
     if (budget === null) return;
@@ -62,7 +67,7 @@ export function BuildCraftPlan() {
       }, 1000);
     }
     try {
-      setPlan(await commands.planBuildCraft(budget));
+      setPlan(await outils.planifier(budget));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -72,23 +77,23 @@ export function BuildCraftPlan() {
     }
   }
 
-  async function suivre(p: BuildCraftPiece) {
+  async function suivre(p: Piece) {
     const d = demandePiece(p);
     if (!d) return;
     setError(null);
     setInfo(null);
     try {
-      await commands.planForgeCraft(d);
+      await outils.suivre(d);
       setInfo(t("Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante."));
     } catch (err) {
       setError(message(err));
     }
   }
 
-  async function acheter(p: BuildCraftPiece) {
+  async function acheter(p: Piece) {
     setError(null);
     try {
-      if (p.action.type === "crafterNeuf") await commands.openBaseTrade(p.action.baseId, p.action.ilvl);
+      if (p.action.type === "crafterNeuf") await outils.acheterBase(p.action.baseId, p.action.ilvl);
       else await commands.openTargetSearch(p.emplacement);
     } catch (err) {
       setError(message(err));
@@ -107,10 +112,10 @@ export function BuildCraftPlan() {
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !busy && void calculer()}
-          aria-label={t("Budget total en exalts")}
+          aria-label={t("Budget total")}
           className={`${champ} w-28`}
         />
-        <span className="text-text-muted">{t("exalts au total")}</span>
+        <span className="text-text-muted">{t("{unite} au total", { unite: outils.unite })}</span>
         <button type="button" onClick={() => void calculer()} disabled={busy || budget === null} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Planifier le build")}
         </button>
@@ -129,12 +134,12 @@ export function BuildCraftPlan() {
       )}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
       {info && <p className="text-xs text-signal-gain">{info}</p>}
-      {plan && <Resultat plan={plan} onSuivre={(p) => void suivre(p)} onAcheter={(p) => void acheter(p)} />}
+      {plan && <Resultat plan={plan} outils={outils} onSuivre={(p) => void suivre(p)} onAcheter={(p) => void acheter(p)} />}
     </div>
   );
 }
 
-function libelleAction(p: BuildCraftPiece): string {
+function libelleAction(p: Piece): string {
   switch (p.action.type) {
     case "atteint":
       return t("Déjà atteint");
@@ -153,14 +158,16 @@ function libelleAction(p: BuildCraftPiece): string {
 
 function Resultat({
   plan,
+  outils,
   onSuivre,
   onAcheter,
 }: {
   plan: Plan;
-  onSuivre: (p: BuildCraftPiece) => void;
-  onAcheter: (p: BuildCraftPiece) => void;
+  outils: OutilsCraft;
+  onSuivre: (p: Piece) => void;
+  onAcheter: (p: Piece) => void;
 }) {
-  const formatEx = useCout();
+  const formatEx = outils.format;
   return (
     <div className="space-y-2">
       <p className="text-sm text-text-primary">
@@ -174,7 +181,7 @@ function Resultat({
         )}
       </p>
       <ol className="space-y-1.5">
-        {plan.pieces.map((p) => (
+        {(plan.pieces as Piece[]).map((p) => (
           <li
             key={p.emplacement}
             className={`space-y-0.5 rounded-panel border px-3 py-2 ${p.dansBudget ? "border-accent/40 bg-ink-950" : "border-ink-800 bg-ink-950"}`}

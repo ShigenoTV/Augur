@@ -15,6 +15,8 @@ pub mod achat;
 pub mod calcul;
 pub mod depart;
 pub mod donnees;
+pub mod generation;
+pub mod plan_build;
 pub mod proposition;
 pub mod solveur;
 pub mod suivi;

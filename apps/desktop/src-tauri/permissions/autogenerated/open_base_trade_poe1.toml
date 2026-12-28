@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-base-trade-poe1"
+description = "Enables the open_base_trade_poe1 command without any pre-configured scope."
+commands.allow = ["open_base_trade_poe1"]
+
+[[permission]]
+identifier = "deny-open-base-trade-poe1"
+description = "Denies the open_base_trade_poe1 command without any pre-configured scope."
+commands.deny = ["open_base_trade_poe1"]

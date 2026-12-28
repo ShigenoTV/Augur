@@ -652,6 +652,23 @@ export type BuildCraftPlan = {
 };
 export type BuildCraftProgress = { done: number; total: number; slot: string };
 
+/** Craft généré et plan du build pour PoE 1 (crates/poe2-core/src/poe1/forge/generation.rs, plan_build.rs) : coûts en Chaos. */
+export type GeneratedVariantPoe1 = Omit<GeneratedVariant, "demande"> & { demande: ForgePoe1Request };
+export type CraftGenerationPoe1 = Omit<CraftGeneration, "complet" | "allegees" | "dpsCalcule" | "approximatif"> & {
+  complet: GeneratedVariantPoe1 | null;
+  allegees: GeneratedVariantPoe1[];
+  influence: string | null;
+  gainInconnu: boolean;
+};
+export type BuildCraftActionPoe1 =
+  | { type: "atteint" }
+  | { type: "acheterUnique"; nom: string }
+  | { type: "ameliorer"; craft: CraftProposedPoe1 }
+  | { type: "crafterNeuf"; base: string; baseId: string; ilvl: number; variante: GeneratedVariantPoe1; realiste: boolean }
+  | { type: "impossible"; raison: string };
+export type BuildCraftPiecePoe1 = Omit<BuildCraftPiece, "action"> & { action: BuildCraftActionPoe1 };
+export type BuildCraftPlanPoe1 = Omit<BuildCraftPlan, "pieces"> & { pieces: BuildCraftPiecePoe1[] };
+
 /** Objet porté que le craft proposé sans cible sait reprendre. */
 export type CraftSlot = {
   emplacement: string;
@@ -1305,6 +1322,10 @@ export const commands = {
   planBuildCraft: (budget: number) => invoke<BuildCraftPlan>("plan_build_craft", { budget }),
   getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
   cancelBuildCraft: () => invoke<void>("cancel_build_craft"),
+  generateCraftPoe1: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
+    invoke<CraftGenerationPoe1>("generate_craft_poe1", { slot, budget, ...options }),
+  planBuildCraftPoe1: (budget: number) => invoke<BuildCraftPlanPoe1>("plan_build_craft_poe1", { budget }),
+  openBaseTradePoe1: (baseId: string, ilvl: number) => invoke<string>("open_base_trade_poe1", { baseId, ilvl }),
   openTargetSearch: (slot: string | null) =>
     invoke<TargetSearch>("open_target_search", { slot }),
   setUpgradeSearchTarget: (enabled: boolean) =>
