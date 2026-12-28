@@ -1061,6 +1061,10 @@ export const EN: Record<string, string> = {
     "Or buy",
   "Un plan de Forge par candidat : quelques secondes.":
     "One Forge plan per candidate: a few seconds.",
+  "Un plan de Forge par candidat, puis chaque objet essayé par Path of Building : quelques secondes.":
+    "One Forge plan per candidate, then each item tried in Path of Building: a few seconds.",
+  "Path of Building n'a pas pu essayer certains objets : leur gain est compté nul.":
+    "Path of Building couldn't try some items: their gain counts as zero.",
   "Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante.":
     "Plan tracked in the Forge: copy the item in game (Ctrl+Alt+C) and the overlay gives the next step.",
   "Depuis {objet} ({base}, niveau d'objet {ilvl}), budget {budget}.":

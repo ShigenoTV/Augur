@@ -1156,6 +1156,76 @@ pub async fn get_forge_poe1_prices(
     crate::forge_poe1::prix(&app).await
 }
 
+/// Craft proposé selon budget (PoE 1) : depuis l'objet porté à `slot` vers l'objet de la cible,
+/// avec `budget` en Chaos. Un plan de la Forge PoE 1 par
+/// candidat (en parallèle), puis chaque objet obtenu essayé par Path of Building PoE 1.
+#[tauri::command]
+pub async fn propose_craft_poe1(
+    app: AppHandle,
+    state: State<'_, crate::character::CharacterState>,
+    slot: String,
+    budget: f64,
+) -> Result<poe2_core::poe1::forge::proposition::PropositionPoe1, AppError> {
+    use poe2_core::poe1::forge::proposition::{ErreurPropositionPoe1, GainPoe1, proposer};
+    if crate::game::active() != crate::game::Game::Poe1 {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Passe Augur en mode POE 1 pour ce craft proposé.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Chaos.",
+        ));
+    }
+    let (actuel, cible) = state
+        .with_pair(crate::game::Game::Poe1, |a, c| (a.clone(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage actuel et un personnage cible dans Copilot.",
+            )
+        })?;
+    let prix = crate::forge_poe1::prix(&app).await?.prix;
+    let h = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let emplacement = slot.clone();
+        proposer(
+            &actuel,
+            &cible,
+            &slot,
+            budget,
+            &prix,
+            &std::sync::atomic::AtomicBool::new(false),
+            |texte| match crate::poe1_calc::essayer(&h, texte, &emplacement) {
+                Ok((avant, apres)) => Some(GainPoe1::depuis(
+                    (avant.dps(), apres.dps()),
+                    (avant.ehp, apres.ehp),
+                )),
+                Err(e) => {
+                    log::warn!("craft proposé PoE 1 : objet non essayé par PoB ({e})");
+                    None
+                }
+            },
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| {
+        let code = match e {
+            ErreurPropositionPoe1::Forge(_) => crate::contracts::ErrorCode::Internal,
+            _ => crate::contracts::ErrorCode::Unsupported,
+        };
+        app_error(code, e.to_string())
+    })
+}
+
 #[tauri::command]
 pub fn get_forge_bases() -> Result<Vec<poe2_core::forge::atelier::BaseForge>, AppError> {
     poe2_core::forge::atelier::bases().map_err(crate::forge::error)

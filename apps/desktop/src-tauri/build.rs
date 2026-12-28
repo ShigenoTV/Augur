@@ -94,6 +94,7 @@ fn main() {
             "open_forge_poe1_buy_search",
             "analyze_forge_poe1_item",
             "get_forge_poe1_prices",
+            "propose_craft_poe1",
             "analyze_forge_item",
             "open_forge_buy_search",
             "get_forge_history",

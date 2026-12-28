@@ -570,6 +570,26 @@ export type CraftProposal = {
   approximatif: boolean;
 };
 
+/** Craft proposé selon budget, PoE 1 (poe1::forge::proposition) : montants en Chaos. */
+export type CraftProposedPoe1 = Omit<CraftProposed, "demande"> & { demande: ForgePoe1Request };
+export type CraftProposalPoe1 = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  ilvl: number;
+  ilvlSuppose: boolean;
+  influence: string | null;
+  budget: number;
+  crafts: CraftProposedPoe1[];
+  candidats: number;
+  moinsCher: number | null;
+  atteints: string[];
+  horsBase: string[];
+  nonReconnus: string[];
+  /** Path of Building n'a pas pu essayer certains objets : gain compté nul. */
+  gainInconnu: boolean;
+};
+
 /** Quel mod reforger : un mod d'un rare porté et ce que coûterait sa perte (en %). */
 export type ReforgeMod = {
   texte: string;
@@ -1205,6 +1225,8 @@ export const commands = {
   analyzeForgePoe1Item: (texte: string) =>
     invoke<ForgePoe1StartItem>("analyze_forge_poe1_item", { texte }),
   getForgePoe1Prices: () => invoke<ForgePoe1Prices>("get_forge_poe1_prices"),
+  proposeCraftPoe1: (slot: string, budget: number) =>
+    invoke<CraftProposalPoe1>("propose_craft_poe1", { slot, budget }),
   getForgePoe1Advice: () =>
     invoke<ForgePoe1Tip | null>("get_forge_poe1_advice"),
   getForgePoe1History: () => invoke<ForgePoe1History>("get_forge_poe1_history"),
