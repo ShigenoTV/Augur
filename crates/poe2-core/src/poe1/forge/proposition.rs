@@ -144,7 +144,7 @@ pub fn chance_budget(sim: &SimulationPoe1, budget: f64) -> f64 {
 }
 
 /// Influences de l'objet PoB (lignes « Shaper Item »…) que la classe connaît, jointes par `+`.
-fn influence(o: &ObjetPob, base: &BaseVue) -> Option<String> {
+pub(super) fn influence(o: &ObjetPob, base: &BaseVue) -> Option<String> {
     let mut lues: Vec<String> = o
         .texte
         .lines()
@@ -159,7 +159,7 @@ fn influence(o: &ObjetPob, base: &BaseVue) -> Option<String> {
 }
 
 /// Implicites de l'objet PoB (les `n` lignes qui suivent « Implicits: n »).
-fn implicites(o: &ObjetPob) -> Vec<String> {
+pub(super) fn implicites(o: &ObjetPob) -> Vec<String> {
     let lignes: Vec<&str> = o.texte.lines().collect();
     let Some(i) = lignes.iter().position(|l| l.starts_with("Implicits:")) else {
         return Vec::new();
@@ -184,7 +184,7 @@ fn sans_balises(l: &str) -> &str {
 
 /// Base de la Forge PoE 1 : nom exact (Magique : le nom de base le plus long contenu dans le nom) ;
 /// entre bases homonymes, celle dont les implicites sont sur l'objet.
-fn base_de(o: &ObjetPob, rarete: Rarity) -> Result<BaseVue, ErreurPropositionPoe1> {
+pub(super) fn base_de(o: &ObjetPob, rarete: Rarity) -> Result<BaseVue, ErreurPropositionPoe1> {
     let nom = o.base.clone().or_else(|| o.nom.clone()).unwrap_or_default();
     let mut c: Vec<BaseVue> = bases()?
         .into_iter()
@@ -322,7 +322,7 @@ fn paliers<'a>(pool: &'a AffixPool, a: &Affix, ilvl: u32) -> Vec<&'a Affix> {
 
 /// Tier le plus faible accepté pour un mod de la cible : celui qui atteint encore [`SEUIL_ATTEINT`]
 /// de la valeur de la cible ; sinon le meilleur permis par le niveau d'objet.
-fn palier_vise<'a>(
+pub(super) fn palier_vise<'a>(
     pool: &'a AffixPool,
     a: &Affix,
     valeurs_cible: &[f64],
@@ -360,7 +360,7 @@ struct ModCible {
     atteint: bool,
 }
 
-fn voulu(a: &Affix, max_tier: u8) -> WantedAffix {
+pub(super) fn voulu(a: &Affix, max_tier: u8) -> WantedAffix {
     WantedAffix {
         group: a.group,
         family: a.family_id,

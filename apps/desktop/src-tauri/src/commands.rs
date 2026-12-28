@@ -1543,6 +1543,192 @@ async fn proposer_craft_poe1(
     })
 }
 
+/// Gain d'un objet (texte PoB) essayé par Path of Building PoE 1 à `emplacement`.
+fn essai_poe1(
+    app: &AppHandle,
+    texte: &str,
+    emplacement: &str,
+) -> Option<poe2_core::poe1::forge::proposition::GainPoe1> {
+    match crate::poe1_calc::essayer(app, texte, emplacement) {
+        Ok((avant, apres)) => Some(poe2_core::poe1::forge::proposition::GainPoe1::depuis(
+            (avant.dps(), apres.dps()),
+            (avant.ehp, apres.ehp),
+        )),
+        Err(e) => {
+            log::warn!("craft généré PoE 1 : objet non essayé par PoB ({e})");
+            None
+        }
+    }
+}
+
+fn erreur_poe1(e: poe2_core::poe1::forge::proposition::ErreurPropositionPoe1) -> AppError {
+    let code = match e {
+        poe2_core::poe1::forge::proposition::ErreurPropositionPoe1::Forge(_) => {
+            crate::contracts::ErrorCode::Internal
+        }
+        _ => crate::contracts::ErrorCode::Unsupported,
+    };
+    app_error(code, e.to_string())
+}
+
+/// Craft généré depuis la cible (PoE 1) : comme `generate_craft`, coûts en Chaos, gain par Path
+/// of Building PoE 1.
+#[tauri::command]
+pub async fn generate_craft_poe1(
+    app: AppHandle,
+    slot: String,
+    budget: f64,
+    ilvl: Option<u32>,
+    base_id: Option<String>,
+    from_copied: bool,
+) -> Result<poe2_core::poe1::forge::generation::GenerationPoe1, AppError> {
+    use poe2_core::forge::generation::Depart;
+    let game = crate::game::Game::Poe1;
+    if crate::game::active() != game {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Passe Augur en mode POE 1 pour ce craft généré.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Chaos.",
+        ));
+    }
+    let depart = if from_copied {
+        let texte = app
+            .state::<crate::AppState>()
+            .last_text()
+            .filter(|t| !t.trim().is_empty())
+            .ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::Unsupported,
+                    "Copie d'abord ton objet de départ en jeu (Ctrl+Alt+C).",
+                )
+            })?;
+        Depart::Objet(texte)
+    } else {
+        base_id.map_or(Depart::BaseCible, Depart::Base)
+    };
+    let (actuel, cible) = app
+        .state::<crate::character::CharacterState>()
+        .with_target(game, |a, c| (a.cloned(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe un personnage cible dans Copilot.",
+            )
+        })?;
+    let prix = crate::forge_poe1::prix(&app).await?.prix;
+    let h = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::poe1::forge::generation::generer(
+            actuel.as_ref(),
+            &cible,
+            &slot,
+            budget,
+            ilvl,
+            &depart,
+            &prix,
+            &std::sync::atomic::AtomicBool::new(false),
+            |texte| essai_poe1(&h, texte, &slot),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(erreur_poe1)
+}
+
+/// Plan de craft du build entier (PoE 1) : comme `plan_build_craft`, coûts en Chaos. Même
+/// avancement et même arrêt (`get_build_craft_progress`, `cancel_build_craft`).
+#[tauri::command]
+pub async fn plan_build_craft_poe1(
+    app: AppHandle,
+    budget: f64,
+) -> Result<poe2_core::poe1::forge::plan_build::PlanBuildPoe1, AppError> {
+    let game = crate::game::Game::Poe1;
+    if crate::game::active() != game {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Passe Augur en mode POE 1 pour le plan du build.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Chaos.",
+        ));
+    }
+    let (actuel, cible) = app
+        .state::<crate::character::CharacterState>()
+        .with_pair(game, |a, c| (a.clone(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage actuel et un personnage cible dans Copilot.",
+            )
+        })?;
+    let prix = crate::forge_poe1::prix(&app).await?.prix;
+    let h = app.clone();
+    PLAN_BUILD_ANNULER.store(false, std::sync::atomic::Ordering::Relaxed);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::poe1::forge::plan_build::planifier(
+            &actuel,
+            &cible,
+            budget,
+            &prix,
+            &PLAN_BUILD_ANNULER,
+            &|fait, total, slot| {
+                *PLAN_BUILD_AVANCEMENT
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
+            },
+            |texte, slot| essai_poe1(&h, texte, slot),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(erreur_poe1)
+}
+
+/// Ouvre le site de trade PoE 1 sur une base neuve (objets normaux, niveau d'objet `ilvl` ou plus).
+#[tauri::command]
+pub fn open_base_trade_poe1(
+    store: State<'_, crate::settings::SettingsStore>,
+    base_id: String,
+    ilvl: u32,
+) -> Result<String, AppError> {
+    let base = poe2_core::poe1::forge::donnees::bases()
+        .map_err(|e| app_error(crate::contracts::ErrorCode::Internal, e.to_string()))?
+        .into_iter()
+        .find(|b| b.id == base_id)
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::Unsupported,
+                format!("Base « {base_id} » inconnue de la Forge PoE 1."),
+            )
+        })?;
+    let requete = poe2_core::forge::achat::requete_base(&base.nom, ilvl);
+    let settings = store.get();
+    let url = crate::upgrade_search::adresse_requete_poe1(
+        settings.league_for(crate::game::Game::Poe1),
+        &requete,
+    );
+    crate::upgrade_search::ouvrir(&url)?;
+    Ok(url)
+}
+
 /// « Suivre dans la Forge » d'un craft proposé (PoE 1) : calcule le plan (il entre dans
 /// l'historique) et le suit ; Ctrl+Alt+C en jeu donne ensuite l'étape suivante dans l'overlay.
 #[tauri::command]

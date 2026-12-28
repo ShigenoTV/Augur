@@ -1360,4 +1360,12 @@ export const EN: Record<string, string> = {
     "exalts in total",
   "hors budget":
     "over budget",
+  "Influence de la cible reprise : {influence}":
+    "Target's influence kept: {influence}",
+  "Path of Building n'a pas pu essayer certains objets : gain inconnu.":
+    "Path of Building could not try some items: gain unknown.",
+  "{unite} au total":
+    "{unite} in total",
+  "Budget total":
+    "Total budget",
 };
