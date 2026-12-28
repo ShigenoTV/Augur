@@ -1047,6 +1047,12 @@ export const EN: Record<string, string> = {
   Gain: "Profit",
   "Craft proposé selon budget":
     "Suggested craft for a budget",
+  "Craft proposé selon budget, sans cible":
+    "Suggested craft for a budget, without a target",
+  "Importe ton personnage : Augur proposera des crafts pour ses objets, sans personnage cible.":
+    "Import your character: Augur will suggest crafts for its items, without a target character.",
+  "Sans personnage cible : Augur essaie les mods de la base de l'objet porté, garde ceux qui rapportent le plus de DPS et d'EHP, et donne la chance de finir le craft dans ton budget.":
+    "Without a target character: Augur tries the mods of the equipped item's base, keeps those that bring the most DPS and EHP, and gives the chance to finish the craft within your budget.",
   "Augur part de l'objet porté et cherche les crafts qui le rapprochent de l'objet de la cible, avec la chance de finir dans ton budget et le gain de DPS et d'EHP.":
     "Augur starts from the equipped item and looks for crafts that bring it closer to the target's item, with the chance to finish within your budget and the DPS and EHP gain.",
   "Emplacement":
