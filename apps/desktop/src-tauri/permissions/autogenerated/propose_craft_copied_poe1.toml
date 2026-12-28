@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-propose-craft-copied-poe1"
+description = "Enables the propose_craft_copied_poe1 command without any pre-configured scope."
+commands.allow = ["propose_craft_copied_poe1"]
+
+[[permission]]
+identifier = "deny-propose-craft-copied-poe1"
+description = "Denies the propose_craft_copied_poe1 command without any pre-configured scope."
+commands.deny = ["propose_craft_copied_poe1"]

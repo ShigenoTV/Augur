@@ -447,16 +447,21 @@ pub fn set_chat_commands(
     Ok(settings)
 }
 
-/// Contrôle des Waystones (PoE 2) : profil actif et mods marqués.
+/// Contrôle des Waystones (PoE 2) ou des cartes (PoE 1, `game` = poe1) :
+/// profil actif et mods marqués.
 #[tauri::command]
 pub fn set_waystone_check(
     app: AppHandle,
     store: State<'_, crate::settings::SettingsStore>,
     waystones: crate::settings::WaystoneSettings,
+    game: Option<crate::game::Game>,
 ) -> Result<crate::settings::Settings, AppError> {
     let waystones = waystones.borner();
     store
-        .update(&app, |s| s.waystones = waystones)
+        .update(&app, |s| match game {
+            Some(crate::game::Game::Poe1) => s.maps = waystones,
+            _ => s.waystones = waystones,
+        })
         .map_err(|e| {
             app_error(
                 crate::contracts::ErrorCode::Internal,
@@ -1346,6 +1351,152 @@ pub async fn get_forge_poe1_prices(
     app: AppHandle,
 ) -> Result<crate::forge_poe1::PrixPoe1, AppError> {
     crate::forge_poe1::prix(&app).await
+}
+
+/// Craft proposé selon budget (PoE 1) : depuis l'objet porté à `slot` vers l'objet de la cible,
+/// avec `budget` en Chaos. Un plan de la Forge PoE 1 par candidat (en parallèle), puis chaque objet
+/// obtenu essayé par Path of Building PoE 1.
+#[tauri::command]
+pub async fn propose_craft_poe1(
+    app: AppHandle,
+    slot: String,
+    budget: f64,
+) -> Result<poe2_core::poe1::forge::proposition::PropositionPoe1, AppError> {
+    proposer_craft_poe1(app, Some(slot), budget).await
+}
+
+/// Overlay : même calcul depuis l'objet copié en dernier (Ctrl+Alt+C), pour son emplacement.
+#[tauri::command]
+pub async fn propose_craft_copied_poe1(
+    app: AppHandle,
+    budget: f64,
+) -> Result<poe2_core::poe1::forge::proposition::PropositionPoe1, AppError> {
+    proposer_craft_poe1(app, None, budget).await
+}
+
+/// `slot` donné : depuis l'objet porté ; sinon depuis l'objet copié en dernier.
+async fn proposer_craft_poe1(
+    app: AppHandle,
+    slot: Option<String>,
+    budget: f64,
+) -> Result<poe2_core::poe1::forge::proposition::PropositionPoe1, AppError> {
+    use poe2_core::poe1::forge::proposition::{
+        ErreurPropositionPoe1, GainPoe1, proposer, proposer_copie,
+    };
+    let game = crate::game::Game::Poe1;
+    if crate::game::active() != game {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Passe Augur en mode POE 1 pour ce craft proposé.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Chaos.",
+        ));
+    }
+    let manque = || {
+        app_error(
+            crate::contracts::ErrorCode::NoCharacter,
+            "Importe ton personnage actuel et un personnage cible dans Copilot.",
+        )
+    };
+    let state = app.state::<crate::character::CharacterState>();
+    let (actuel, cible) = state
+        .with_pair(game, |a, c| (a.clone(), c.clone()))
+        .ok_or_else(manque)?;
+    // Objet copié : son texte et l'emplacement de la cible qu'il occupe.
+    let copie = match &slot {
+        Some(_) => None,
+        None => {
+            let texte = app.state::<crate::AppState>().last_text().ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::Unsupported,
+                    "Copie d'abord l'objet en jeu (Ctrl+Alt+C).",
+                )
+            })?;
+            let p = crate::gap::progress(Some(&actuel), &cible, &texte).ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::Unsupported,
+                    "Ta cible n'a pas d'objet pour cet emplacement.",
+                )
+            })?;
+            Some((texte, p.slot))
+        }
+    };
+    let emplacement = slot
+        .clone()
+        .or_else(|| copie.as_ref().map(|(_, s)| s.clone()))
+        .unwrap_or_default();
+    let prix = crate::forge_poe1::prix(&app).await?.prix;
+    let h = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let annuler = std::sync::atomic::AtomicBool::new(false);
+        let essayer = |texte: &str| match crate::poe1_calc::essayer(&h, texte, &emplacement) {
+            Ok((avant, apres)) => Some(GainPoe1::depuis(
+                (avant.dps(), apres.dps()),
+                (avant.ehp, apres.ehp),
+            )),
+            Err(e) => {
+                log::warn!("craft proposé PoE 1 : objet non essayé par PoB ({e})");
+                None
+            }
+        };
+        match &copie {
+            Some((texte, _)) => proposer_copie(
+                texte,
+                &cible,
+                &emplacement,
+                budget,
+                &prix,
+                &annuler,
+                essayer,
+            ),
+            None => proposer(
+                &actuel,
+                &cible,
+                &emplacement,
+                budget,
+                &prix,
+                &annuler,
+                essayer,
+            ),
+        }
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| {
+        let code = match e {
+            ErreurPropositionPoe1::Forge(_) => crate::contracts::ErrorCode::Internal,
+            _ => crate::contracts::ErrorCode::Unsupported,
+        };
+        app_error(code, e.to_string())
+    })
+}
+
+/// « Suivre dans la Forge » d'un craft proposé (PoE 1) : calcule le plan (il entre dans
+/// l'historique) et le suit ; Ctrl+Alt+C en jeu donne ensuite l'étape suivante dans l'overlay.
+#[tauri::command]
+pub async fn follow_proposed_craft_poe1(
+    app: AppHandle,
+    demande: poe2_core::poe1::forge::DemandePoe1,
+) -> Result<crate::forge_poe1::HistoriquePoe1, AppError> {
+    let r = crate::forge_poe1::planifier(&app, demande).await?;
+    if r.plan.is_none() {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Plan indisponible (prix des monnaies manquants).",
+        ));
+    }
+    let forge = app.state::<crate::forge_poe1::ForgePoe1State>();
+    let dernier = forge.historique().entrees.iter().map(|e| e.id).max();
+    Ok(forge.suivre(&app, dernier))
 }
 
 #[tauri::command]

@@ -4,6 +4,7 @@ import { commands, isTauri, on, type BuildNumbers, type Game, type GapLever, typ
 import { BuildCraftPlan } from "./BuildCraftPlan";
 import { CraftGeneration } from "./CraftGeneration";
 import { CraftProposal } from "./CraftProposal";
+import { CraftProposalPoe1 } from "./CraftProposalPoe1";
 import {
   formatLeverGain,
   formatStat,
@@ -136,6 +137,7 @@ export function GapCard({ game }: { game: Game }) {
       {game === "poe2" && <CraftProposal items={report.items} />}
       {game === "poe2" && <CraftGeneration items={report.items} />}
       {game === "poe2" && <BuildCraftPlan />}
+      {game === "poe1" && <CraftProposalPoe1 items={report.items} />}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

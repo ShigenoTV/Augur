@@ -147,7 +147,7 @@ fn re_valeur() -> &'static Regex {
 }
 
 /// Bornes de chaque nombre d'une ligne d'affixe (« +(40-49) to maximum Life » → [(40, 49)]).
-pub(super) fn bornes(texte: &str) -> Vec<(f64, f64)> {
+pub(crate) fn bornes(texte: &str) -> Vec<(f64, f64)> {
     let n = |m: Option<regex::Match>| m.and_then(|m| m.as_str().parse::<f64>().ok());
     re_bornes()
         .captures_iter(texte)
@@ -159,7 +159,7 @@ pub(super) fn bornes(texte: &str) -> Vec<(f64, f64)> {
         .collect()
 }
 
-pub(super) fn valeurs(ligne: &str) -> Vec<f64> {
+pub(crate) fn valeurs(ligne: &str) -> Vec<f64> {
     re_valeur()
         .find_iter(ligne)
         .filter_map(|m| m.as_str().parse().ok())
@@ -167,7 +167,7 @@ pub(super) fn valeurs(ligne: &str) -> Vec<f64> {
 }
 
 /// Ligne d'affixe à sa borne basse (« +(40-49) to maximum Life » → « +40 to maximum Life »).
-pub(super) fn minimum(texte: &str) -> String {
+pub(crate) fn minimum(texte: &str) -> String {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)").expect("regex"))
         .replace_all(texte, "$1")
@@ -176,16 +176,16 @@ pub(super) fn minimum(texte: &str) -> String {
 
 /// Un mod de l'objet rapproché d'un affixe du pool.
 #[derive(Clone, Debug)]
-pub(super) struct Reconnu {
-    pub(super) idx: usize,
+pub(crate) struct Reconnu {
+    pub(crate) idx: usize,
     /// Rangs des lignes dans la liste des explicites.
-    pub(super) lignes: std::ops::Range<usize>,
+    pub(crate) lignes: std::ops::Range<usize>,
 }
 
 /// Rapproche les lignes explicites d'un objet des affixes du pool : texte sans nombres identique
 /// (mods sur plusieurs lignes d'abord), puis palier dont les plages contiennent les valeurs (le plus
 /// proche sinon). Renvoie les mods reconnus et les rangs des lignes non reconnues.
-pub(super) fn reconnaitre(
+pub(crate) fn reconnaitre(
     pool: &AffixPool,
     gabarits: &[Vec<String>],
     lignes: &[String],
@@ -289,7 +289,7 @@ struct ModCible {
     atteint: bool,
 }
 
-pub(super) fn rarete(o: &ObjetPob) -> Option<Rarity> {
+pub(crate) fn rarete(o: &ObjetPob) -> Option<Rarity> {
     match o.rarete.as_deref()? {
         "NORMAL" => Some(Rarity::Normal),
         "MAGIC" => Some(Rarity::Magic),
@@ -298,7 +298,7 @@ pub(super) fn rarete(o: &ObjetPob) -> Option<Rarity> {
     }
 }
 
-pub(super) fn ilvl(o: &ObjetPob) -> Option<u32> {
+pub(crate) fn ilvl(o: &ObjetPob) -> Option<u32> {
     o.texte
         .lines()
         .find_map(|l| l.trim().strip_prefix("Item Level:"))

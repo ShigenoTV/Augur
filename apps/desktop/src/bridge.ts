@@ -297,6 +297,8 @@ export type Settings = {
   chatCommands?: ChatCommand[];
   /** Contrôle des Waystones (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
   waystones?: WaystoneSettings;
+  /** Contrôle des cartes de PoE 1 (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
+  maps?: WaystoneSettings;
 };
 
 /** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
@@ -647,6 +649,26 @@ export type BuildCraftPlan = {
   uniquesAAcheter: number;
 };
 export type BuildCraftProgress = { done: number; total: number; slot: string };
+
+/** Craft proposé selon budget, PoE 1 (poe1::forge::proposition) : montants en Chaos. */
+export type CraftProposedPoe1 = Omit<CraftProposed, "demande"> & { demande: ForgePoe1Request };
+export type CraftProposalPoe1 = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  ilvl: number;
+  ilvlSuppose: boolean;
+  influence: string | null;
+  budget: number;
+  crafts: CraftProposedPoe1[];
+  candidats: number;
+  moinsCher: number | null;
+  atteints: string[];
+  horsBase: string[];
+  nonReconnus: string[];
+  /** Path of Building n'a pas pu essayer certains objets : gain compté nul. */
+  gainInconnu: boolean;
+};
 
 /** Quel mod reforger : un mod d'un rare porté et ce que coûterait sa perte (en %). */
 export type ReforgeMod = {
@@ -1218,8 +1240,9 @@ export const commands = {
   setXpLevel: (level: number) => invoke<XpStatus>("set_xp_level", { level }),
   setChatCommands: (commands: ChatCommand[]) =>
     invoke<Settings>("set_chat_commands", { commands }),
-  setWaystoneCheck: (waystones: WaystoneSettings) =>
-    invoke<Settings>("set_waystone_check", { waystones }),
+  /** Marques des mods : Waystones (PoE 2) ou cartes (`game` = poe1). */
+  setWaystoneCheck: (waystones: WaystoneSettings, game: Game = "poe2") =>
+    invoke<Settings>("set_waystone_check", { waystones, game }),
   getMeasureStatus: () => invoke<MeasureStatus>("get_measure_status"),
   startMeasureSession: () => invoke<MeasureStatus>("start_measure_session"),
   stopMeasureSession: () => invoke<MeasureStatus>("stop_measure_session"),
@@ -1289,6 +1312,12 @@ export const commands = {
   analyzeForgePoe1Item: (texte: string) =>
     invoke<ForgePoe1StartItem>("analyze_forge_poe1_item", { texte }),
   getForgePoe1Prices: () => invoke<ForgePoe1Prices>("get_forge_poe1_prices"),
+  proposeCraftPoe1: (slot: string, budget: number) =>
+    invoke<CraftProposalPoe1>("propose_craft_poe1", { slot, budget }),
+  proposeCraftCopiedPoe1: (budget: number) =>
+    invoke<CraftProposalPoe1>("propose_craft_copied_poe1", { budget }),
+  followProposedCraftPoe1: (demande: ForgePoe1Request) =>
+    invoke<ForgePoe1History>("follow_proposed_craft_poe1", { demande }),
   getForgePoe1Advice: () =>
     invoke<ForgePoe1Tip | null>("get_forge_poe1_advice"),
   getForgePoe1History: () => invoke<ForgePoe1History>("get_forge_poe1_history"),

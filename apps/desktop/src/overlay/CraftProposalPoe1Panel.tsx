@@ -1,0 +1,145 @@
+import { t } from "@augur/ui";
+import { useEffect, useState } from "react";
+import { commands, isAppError, type CraftProposalPoe1, type CraftProposedPoe1 } from "../bridge";
+import { deviseSaisiePoe1, formatPoe1, useAffichagePoe1, versChaos } from "../index/devisePoe1";
+import { formatChanceBudget } from "../index/forge";
+import { formatGain, readBudget } from "../index/gap";
+
+/** Dernier budget saisi dans l'overlay (dans la monnaie d'affichage). */
+const CLE_BUDGET = "augur.craftBudgetPoe1";
+
+function budgetRetenu(): string {
+  try {
+    return localStorage.getItem(CLE_BUDGET) ?? "100";
+  } catch {
+    return "100";
+  }
+}
+
+const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
+
+/**
+ * Overlay PoE 1, sous « vers la cible » : crafts proposés depuis l'objet copié (Ctrl+Alt+C) vers
+ * l'objet de la cible, pour un budget. « Suivre » lance le plan dans la Forge : la copie suivante de
+ * l'objet affiche l'étape conseillée et le bilan de l'essai (essais enchaînés).
+ */
+export function CraftProposalPoe1Panel({ reset }: { reset: unknown }) {
+  const { affichage } = useAffichagePoe1();
+  const [ouvert, setOuvert] = useState(false);
+  const [saisie, setSaisie] = useState(budgetRetenu);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [result, setResult] = useState<CraftProposalPoe1 | null>(null);
+  const cout = (v: number | null | undefined) => formatPoe1(v, affichage);
+
+  // Nouvel objet copié : on repart de zéro.
+  useEffect(() => {
+    setOuvert(false);
+    setResult(null);
+    setError(null);
+    setInfo(null);
+  }, [reset]);
+
+  const saisi = readBudget(saisie);
+
+  async function proposer() {
+    if (saisi === null) return;
+    try {
+      localStorage.setItem(CLE_BUDGET, saisie);
+    } catch {
+      // Stockage indisponible : le budget vaut pour cette fois.
+    }
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    setResult(null);
+    try {
+      setResult(await commands.proposeCraftCopiedPoe1(versChaos(saisi, affichage)));
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function suivre(c: CraftProposedPoe1) {
+    setError(null);
+    try {
+      await commands.followProposedCraftPoe1(c.demande);
+      setResult(null);
+      setInfo(t("Plan suivi : fais l'étape, puis recopie l'objet (Ctrl+Alt+C) pour la suivante."));
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+
+  if (!ouvert) {
+    return (
+      <button type="button" onClick={() => setOuvert(true)} className="mt-1 text-[11px] text-accent hover:underline">
+        {t("Crafts proposés selon budget")}
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-1 max-w-[360px] space-y-1.5 rounded-panel border border-ink-700 bg-ink-900 px-3 py-2 text-[11px]">
+      <div className="flex items-center gap-1.5">
+        <span className="font-semibold text-text-primary">{t("Budget")}</span>
+        <input
+          inputMode="decimal"
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void proposer()}
+          aria-label={t("Budget")}
+          className="w-16 rounded-chip border border-ink-700 bg-ink-950 px-1.5 py-0.5 text-text-primary"
+        />
+        <span className="text-text-muted">{deviseSaisiePoe1(affichage)}</span>
+        <button
+          type="button"
+          onClick={() => void proposer()}
+          disabled={busy || saisi === null}
+          className="rounded-chip bg-accent px-2 py-0.5 font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50"
+        >
+          {busy ? t("Calcul…") : t("Proposer")}
+        </button>
+      </div>
+      {error && <p className="text-signal-loss">{error}</p>}
+      {info && <p className="text-signal-gain">{info}</p>}
+      {result &&
+        (result.crafts.length === 0 ? (
+          <p className="text-signal-warn">
+            {t("Aucun craft n'a une chance sur deux de finir avec ce budget.")}
+            {result.moinsCher !== null && ` ${t("Le moins cher demande environ {cout}.", { cout: cout(result.moinsCher) })}`}
+          </p>
+        ) : (
+          <ol className="space-y-1.5">
+            {result.crafts.map((c, i) => (
+              <li key={i} className="space-y-0.5 border-t border-ink-800 pt-1 first:border-t-0 first:pt-0">
+                {c.mods.map((m) => (
+                  <p key={m.cible} className="text-text-primary">
+                    {m.remplace
+                      ? t("{actuel} → {minimum} ou mieux", { actuel: m.remplace, minimum: m.minimum })
+                      : t("Ajouter {minimum} ou mieux", { minimum: m.minimum })}
+                  </p>
+                ))}
+                <p className="text-text-muted">
+                  {t("Coût moyen {cout}", { cout: cout(c.coutMoyen) })}
+                  {c.chanceBudget !== null && ` · ${t("{chance} de finir dans le budget", { chance: formatChanceBudget(c.chanceBudget) })}`}
+                  {" · "}
+                  <span className="font-semibold text-signal-gain">{t("Gain {gain}", { gain: formatGain(c.gain) })}</span>
+                </p>
+                {c.peutAbimer && (
+                  <p className="text-signal-warn">{t("Le plan peut retirer des mods de l'objet ou repartir d'une base neuve s'il rate.")}</p>
+                )}
+                <button type="button" onClick={() => void suivre(c)} className="text-accent hover:underline">
+                  {c.premiereEtape ? t("Suivre : {etape}", { etape: c.premiereEtape }) : t("Suivre dans la Forge")}
+                </button>
+              </li>
+            ))}
+          </ol>
+        ))}
+      {result?.gainInconnu && <p className="text-text-subtle">{t("Path of Building n'a pas pu essayer certains objets : leur gain est compté nul.")}</p>}
+    </div>
+  );
+}
