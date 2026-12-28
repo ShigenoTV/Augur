@@ -25,6 +25,7 @@ pub mod atelier;
 pub mod catalogue;
 pub mod donnees;
 pub mod enchainement;
+pub mod generation;
 pub mod historique;
 pub mod monte_carlo;
 pub mod moteur;

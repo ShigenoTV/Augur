@@ -834,6 +834,110 @@ pub async fn propose_craft(
     })
 }
 
+/// Craft généré depuis la cible (PoE 2) : l'objet de la cible à `slot` en entier, depuis une base
+/// neuve (celle de la cible, ou `base_id` de la même classe) ou depuis le dernier objet copié
+/// (`from_copied`), avec `budget` Exalted. Le personnage actuel, s'il est importé, sert au gain.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn generate_craft(
+    app: AppHandle,
+    state: State<'_, crate::character::CharacterState>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    slot: String,
+    budget: f64,
+    ilvl: Option<u32>,
+    base_id: Option<String>,
+    from_copied: bool,
+) -> Result<poe2_core::forge::generation::Generation, AppError> {
+    use poe2_core::forge::generation::{Depart, ErreurGeneration, generer};
+    if crate::game::active() != crate::game::Game::Poe2 {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Le craft généré n'existe que pour PoE 2 pour l'instant.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Exalted.",
+        ));
+    }
+    let depart = if from_copied {
+        let texte = app
+            .state::<crate::AppState>()
+            .last_text()
+            .filter(|t| !t.trim().is_empty())
+            .ok_or_else(|| {
+                app_error(
+                    crate::contracts::ErrorCode::Unsupported,
+                    "Copie d'abord ton objet de départ en jeu (Ctrl+Alt+C).",
+                )
+            })?;
+        Depart::Objet(texte)
+    } else {
+        base_id.map_or(Depart::BaseCible, Depart::Base)
+    };
+    let (actuel, cible) = state
+        .with_target(crate::game::Game::Poe2, |a, c| (a.cloned(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe un personnage cible dans Copilot.",
+            )
+        })?;
+    let table = prices.get();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        generer(
+            actuel.as_ref(),
+            &cible,
+            &slot,
+            budget,
+            ilvl,
+            &depart,
+            &table,
+            &std::sync::atomic::AtomicBool::new(false),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| {
+        let code = match e {
+            ErreurGeneration::Atelier(_) => crate::contracts::ErrorCode::Internal,
+            _ => crate::contracts::ErrorCode::Unsupported,
+        };
+        app_error(code, e.to_string())
+    })
+}
+
+/// Ouvre le site de trade sur une base neuve (objets normaux, niveau d'objet `ilvl` ou plus), dans la
+/// ligue des Réglages. Renvoie l'adresse ouverte.
+#[tauri::command]
+pub fn open_base_trade(
+    store: State<'_, crate::settings::SettingsStore>,
+    base_id: String,
+    ilvl: u32,
+) -> Result<String, AppError> {
+    let base = poe2_core::forge::atelier::bases()
+        .map_err(crate::forge::error)?
+        .into_iter()
+        .find(|b| b.id == base_id)
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::Unsupported,
+                format!("Base « {base_id} » inconnue de Forge."),
+            )
+        })?;
+    let requete = poe2_core::forge::achat::requete_base(&base.nom, ilvl);
+    let url = crate::upgrade_search::adresse_requete(store.get().league(), &requete);
+    crate::upgrade_search::ouvrir(&url)?;
+    Ok(url)
+}
+
 /// L'objet copié en dernier face à l'objet de la cible pour son emplacement
 /// (ligne « vers la cible » de l'overlay). `None` sans cible ou sans objet cible.
 #[tauri::command]

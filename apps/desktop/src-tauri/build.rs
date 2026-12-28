@@ -69,6 +69,8 @@ fn main() {
             "get_gap",
             "get_gap_levers",
             "propose_craft",
+            "generate_craft",
+            "open_base_trade",
             "rank_reforge_mods",
             "get_target_progress",
             "open_target_search",

@@ -92,6 +92,11 @@ export function craftSlots(items: GapItem[]): GapItem[] {
   );
 }
 
+/** Emplacements dont l'objet de la cible peut être généré par un craft : tout objet non unique. */
+export function generationSlots(items: GapItem[]): GapItem[] {
+  return sortItems(items).filter((i) => i.target !== null && !i.targetUnique);
+}
+
 /** Gain en % lisible : « +4,5 % », « +0,1 % », « = » sous 0,05 %. */
 export function formatGain(p: number | null): string {
   if (p === null || !Number.isFinite(p)) return "—";

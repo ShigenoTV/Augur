@@ -570,6 +570,55 @@ export type CraftProposal = {
   approximatif: boolean;
 };
 
+/** Craft généré depuis la cible (crates/poe2-core/src/forge/generation.rs). */
+export type GeneratedMod = {
+  cible: string;
+  minimum: string;
+  prefixe: boolean;
+  /** Le niveau d'objet ne permet pas d'atteindre 90 % de la cible. */
+  plafonne: boolean;
+};
+export type GeneratedModDropped = {
+  cible: string;
+  raison:
+    | "horsBase"
+    | { exclusion: { avec: string } }
+    | { tropDeMods: { prefixe: boolean; maximum: number } };
+};
+export type GeneratedVariant = {
+  /** Rangs dans `mods` des mods visés. */
+  mods: number[];
+  sans: string[];
+  coutMoyen: number;
+  coutMedian: number | null;
+  coutP90: number | null;
+  chanceBudget: number | null;
+  gainDps: number | null;
+  gainEhp: number | null;
+  gain: number | null;
+  premiereEtape: string | null;
+  demande: ForgePlanRequest;
+};
+export type CraftGeneration = {
+  emplacement: string;
+  objet: string;
+  base: string;
+  baseId: string;
+  classe: string;
+  depuisObjet: boolean;
+  ilvl: number;
+  ilvlSuppose: boolean;
+  budget: number;
+  mods: GeneratedMod[];
+  ecartes: GeneratedModDropped[];
+  realiste: boolean;
+  complet: GeneratedVariant | null;
+  allegees: GeneratedVariant[];
+  porte: string | null;
+  dpsCalcule: boolean;
+  approximatif: boolean;
+};
+
 /** Quel mod reforger : un mod d'un rare porté et ce que coûterait sa perte (en %). */
 export type ReforgeMod = {
   texte: string;
@@ -1184,6 +1233,9 @@ export const commands = {
   rankReforgeMods: () => invoke<ReforgeItem[]>("rank_reforge_mods"),
   proposeCraft: (slot: string, budget: number) =>
     invoke<CraftProposal>("propose_craft", { slot, budget }),
+  generateCraft: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
+    invoke<CraftGeneration>("generate_craft", { slot, budget, ...options }),
+  openBaseTrade: (baseId: string, ilvl: number) => invoke<string>("open_base_trade", { baseId, ilvl }),
   openTargetSearch: (slot: string | null) =>
     invoke<TargetSearch>("open_target_search", { slot }),
   setUpgradeSearchTarget: (enabled: boolean) =>

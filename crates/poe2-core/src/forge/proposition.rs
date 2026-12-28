@@ -147,7 +147,7 @@ fn re_valeur() -> &'static Regex {
 }
 
 /// Bornes de chaque nombre d'une ligne d'affixe (« +(40-49) to maximum Life » → [(40, 49)]).
-fn bornes(texte: &str) -> Vec<(f64, f64)> {
+pub(super) fn bornes(texte: &str) -> Vec<(f64, f64)> {
     let n = |m: Option<regex::Match>| m.and_then(|m| m.as_str().parse::<f64>().ok());
     re_bornes()
         .captures_iter(texte)
@@ -159,7 +159,7 @@ fn bornes(texte: &str) -> Vec<(f64, f64)> {
         .collect()
 }
 
-fn valeurs(ligne: &str) -> Vec<f64> {
+pub(super) fn valeurs(ligne: &str) -> Vec<f64> {
     re_valeur()
         .find_iter(ligne)
         .filter_map(|m| m.as_str().parse().ok())
@@ -167,7 +167,7 @@ fn valeurs(ligne: &str) -> Vec<f64> {
 }
 
 /// Ligne d'affixe à sa borne basse (« +(40-49) to maximum Life » → « +40 to maximum Life »).
-fn minimum(texte: &str) -> String {
+pub(super) fn minimum(texte: &str) -> String {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)").expect("regex"))
         .replace_all(texte, "$1")
@@ -238,7 +238,11 @@ pub(super) fn reconnaitre(
 }
 
 /// Paliers de la même famille d'affixe, permis par le niveau d'objet.
-fn paliers<'a>(pool: &'a AffixPool, a: &Affix, ilvl: u32) -> impl Iterator<Item = &'a Affix> {
+pub(super) fn paliers<'a>(
+    pool: &'a AffixPool,
+    a: &Affix,
+    ilvl: u32,
+) -> impl Iterator<Item = &'a Affix> {
     let (g, f) = (a.group, a.family_id);
     pool.affixes.iter().filter(move |b| {
         b.group == g && b.family_id == f && u32::from(b.req_ilvl) <= ilvl && !b.desecrated
@@ -247,7 +251,12 @@ fn paliers<'a>(pool: &'a AffixPool, a: &Affix, ilvl: u32) -> impl Iterator<Item 
 
 /// Palier le plus faible accepté pour un mod de la cible : celui qui atteint encore
 /// [`SEUIL_ATTEINT`] de la valeur de la cible ; si aucun palier permis ne l'atteint, le meilleur.
-fn palier_vise(pool: &AffixPool, a: &Affix, valeurs_cible: &[f64], ilvl: u32) -> Option<u8> {
+pub(super) fn palier_vise(
+    pool: &AffixPool,
+    a: &Affix,
+    valeurs_cible: &[f64],
+    ilvl: u32,
+) -> Option<u8> {
     let v = valeurs_cible.first().copied().unwrap_or(0.0);
     let accepte = |b: &Affix| {
         if v <= 0.0 {

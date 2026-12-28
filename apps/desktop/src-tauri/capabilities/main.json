@@ -55,6 +55,8 @@
     "allow-get-gap",
     "allow-get-gap-levers",
     "allow-propose-craft",
+    "allow-generate-craft",
+    "allow-open-base-trade",
     "allow-rank-reforge-mods",
     "allow-get-forge-prices",
     "allow-set-forge-prices",
