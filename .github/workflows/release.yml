@@ -95,7 +95,11 @@ jobs:
             else
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git commit -qam "Version $version"
+              # « [skip ci] » dans le corps (le titre reste « Version X.Y.Z », lu plus haut) :
+              # la PR de report ne lance ni CI ni audit, qui sortaient rouges en 1 s
+              # (exécutions à approuver puis expirées). Le code publié a déjà passé
+              # « Prêt à fusionner » sur main.
+              git commit -qam "Version $version" -m "[skip ci]"
               commit_version=true
             fi
             git tag "$tag"
@@ -192,6 +196,9 @@ jobs:
           pr=$(gh api "$R/pulls" -f title="Version $VERSION" -f head="$branche" -f base=main \
                 -f body="Report automatique sur main du numéro de version publié dans $TAG par le workflow Release." --jq .number) \
             || avertir "GitHub refuse que le workflow ouvre une PR (Settings > Actions > General > « Allow GitHub Actions to create and approve pull requests »)."
-          gh api -X PUT "$R/pulls/$pr/merge" -f merge_method=squash >/dev/null || avertir "PR #$pr ouverte mais non fusionnable automatiquement."
+          # Message de fusion explicite : le « [skip ci] » du commit de version ne doit pas
+          # arriver sur main, où la CI du push doit tourner (la release suivante l'attend).
+          gh api -X PUT "$R/pulls/$pr/merge" -f merge_method=squash \
+                -f commit_title="Version $VERSION (#$pr)" -f commit_message="Report du numéro de version publié dans $TAG." >/dev/null || avertir "PR #$pr ouverte mais non fusionnable automatiquement."
           gh api -X DELETE "$R/git/refs/heads/$branche" >/dev/null 2>&1 || true
           echo "Version $VERSION reportée sur main (PR #$pr)."
