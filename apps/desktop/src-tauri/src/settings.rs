@@ -49,6 +49,8 @@ pub struct Settings {
     /// Contrôle des cartes (PoE 1) : mêmes marques et profils que les Waystones,
     /// gardés à part (les mods des cartes de PoE 1 ne sont pas ceux de PoE 2).
     pub maps: WaystoneSettings,
+    /// Démarrage automatique : coupé, avec Windows, ou au lancement du jeu.
+    pub autostart: crate::autostart::AutoStart,
 }
 
 /// Nombre de profils du contrôle des Waystones.
@@ -165,6 +167,7 @@ impl Default for Settings {
             chat_commands: chat_commands_par_defaut(),
             waystones: WaystoneSettings::default(),
             maps: WaystoneSettings::default(),
+            autostart: Default::default(),
         }
     }
 }

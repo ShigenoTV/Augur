@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, WindowEvent};
 
 #[cfg(test)]
 mod acl_tests;
+mod autostart;
 mod bug_report;
 mod calculator;
 mod character;
@@ -82,9 +83,14 @@ pub fn show_main_window(app: &AppHandle) {
 }
 
 /// Crée les fenêtres déclarées dans tauri.conf.json (toutes en `"create": false`).
-fn creer_fenetres(app: &AppHandle) -> tauri::Result<()> {
+/// `principale_cachee` : démarrage automatique, seule l'icône de notification apparaît.
+fn creer_fenetres(app: &AppHandle, principale_cachee: bool) -> tauri::Result<()> {
     for config in &app.config().app.windows {
-        tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
+        let mut builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
+        if principale_cachee && config.label == MAIN_WINDOW {
+            builder = builder.visible(false);
+        }
+        builder.build()?;
     }
     Ok(())
 }
@@ -94,8 +100,11 @@ pub fn run() {
     diag_log::init();
     tauri::Builder::default()
         // En premier : une seconde instance réveille la première au lieu de démarrer.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main_window(app)
+        // Un second lancement par Windows (démarrage automatique) ne montre rien.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !autostart::lance_par_windows(&args) {
+                show_main_window(app)
+            }
         }))
         .plugin(shortcuts::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -129,6 +138,7 @@ pub fn run() {
             commands::set_calculator_keyboard,
             commands::get_calculator_rates,
             commands::set_ledger_banner,
+            commands::set_autostart,
             commands::get_language,
             commands::set_language,
             commands::open_main_window,
@@ -240,12 +250,28 @@ pub fn run() {
             log::info!("démarrage d'Augur v{}", handle.package_info().version);
             app.manage(settings::SettingsStore::load(handle));
             // Avant le Ledger et le suivi de Client.txt, qui dépendent du jeu actif.
-            game::set_active(handle.state::<settings::SettingsStore>().get().game);
+            let reglages = handle.state::<settings::SettingsStore>().get();
+            game::set_active(reglages.game);
             app.manage(character::CharacterState::load(handle));
+            let lancement = autostart::lancement(
+                reglages.autostart,
+                autostart::lance_par_windows(std::env::args()),
+            );
+            autostart::synchroniser(reglages.autostart);
             // Path of Building met quelques secondes à démarrer : prêt avant le premier Ctrl+C.
-            match game::active() {
-                game::Game::Poe1 => poe1_calc::prechauffer(handle),
-                game::Game::Poe2 => poe2_calc::prechauffer(handle),
+            // En veille (démarrage « au lancement du jeu ») : seulement quand le jeu s'ouvre.
+            let prechauffer = |h: &AppHandle| match game::active() {
+                game::Game::Poe1 => poe1_calc::prechauffer(h),
+                game::Game::Poe2 => poe2_calc::prechauffer(h),
+            };
+            if lancement.veille {
+                log::info!("démarrage automatique : Augur en veille jusqu'au lancement du jeu");
+                autostart::attendre_le_jeu(handle.clone(), prechauffer);
+            } else {
+                prechauffer(handle);
+            }
+            if lancement.fenetre_cachee {
+                log::info!("démarrage automatique : fenêtre principale réduite dans la zone de notification");
             }
             app.manage(ledger::LedgerState::open(handle));
             app.manage(forge_prices::ForgePrices::load(handle));
@@ -255,7 +281,7 @@ pub fn run() {
             // appelle une commande dès son chargement ne doit jamais tomber sur
             // un état absent (`state() called before manage()`, crash de la
             // v0.1.36). D'où `"create": false` dans tauri.conf.json.
-            creer_fenetres(handle)?;
+            creer_fenetres(handle, lancement.fenetre_cachee)?;
             // plan suivi avant la fermeture : recalculé en arrière-plan, aux prix du moment
             let h = handle.clone();
             tauri::async_runtime::spawn(async move {

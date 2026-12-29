@@ -299,7 +299,13 @@ export type Settings = {
   waystones?: WaystoneSettings;
   /** Contrôle des cartes de PoE 1 (absent des anciennes versions du cœur : WAYSTONES_PAR_DEFAUT). */
   maps?: WaystoneSettings;
+  /** Démarrage automatique (absent des anciennes versions du cœur : "off"). */
+  autostart?: AutoStart;
 };
+
+/** Démarrage automatique : coupé, avec Windows (réduit), ou au lancement du jeu (veille). */
+export type AutoStart = "off" | "windows" | "game";
+export const DEMARRAGES: readonly AutoStart[] = ["off", "windows", "game"];
 
 /** Réglages de la cote trade Alt+D (PoE 2), comme Exiled Exchange 2. */
 export type PriceCheckSettings = {
@@ -1235,6 +1241,7 @@ export const commands = {
     invoke<Settings>("set_overlay_pinned", { pinned }),
   setLedgerBanner: (enabled: boolean) =>
     invoke<Settings>("set_ledger_banner", { enabled }),
+  setAutostart: (mode: AutoStart) => invoke<Settings>("set_autostart", { mode }),
   openMainWindow: () => invoke<void>("open_main_window"),
   checkForUpdate: () => invoke<UpdateInfo | null>("check_for_update"),
   installUpdate: () => invoke<void>("install_update"),

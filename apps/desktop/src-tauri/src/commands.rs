@@ -132,6 +132,29 @@ pub fn set_ledger_banner(
     })
 }
 
+/// Démarrage automatique (Réglages) : la clé `Run` de Windows est écrite ou
+/// effacée d'abord, le réglage n'est enregistré que si Windows l'a accepté.
+#[tauri::command]
+pub fn set_autostart(
+    app: AppHandle,
+    store: State<'_, crate::settings::SettingsStore>,
+    mode: crate::autostart::AutoStart,
+) -> Result<crate::settings::Settings, AppError> {
+    crate::autostart::appliquer(mode).map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Windows a refusé le démarrage automatique ({e})."),
+        )
+    })?;
+    log::info!("démarrage automatique : {mode:?}");
+    store.update(&app, |s| s.autostart = mode).map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Réglage non enregistré ({e})."),
+        )
+    })
+}
+
 /// Langue de l'interface, lue par chaque fenêtre à son ouverture.
 #[tauri::command]
 pub fn get_language(store: State<'_, crate::settings::SettingsStore>) -> crate::settings::Language {
