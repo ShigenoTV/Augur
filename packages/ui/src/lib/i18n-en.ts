@@ -1432,4 +1432,28 @@ export const EN: Record<string, string> = {
     "seller {nom}",
   "achat instantané":
     "instant buyout",
+  "Filtrer les mods (ex. life, cold res, spell)…":
+    "Filter mods (e.g. life, cold res, spell)…",
+  "Filtrer les mods":
+    "Filter mods",
+  "Effacer":
+    "Clear",
+  "Aucun mod ne correspond à « {filtre} ».":
+    "No mod matches “{filtre}”.",
+  "Général":
+    "General",
+  "Overlay et raccourcis":
+    "Overlay and shortcuts",
+  "Cotes et recherches":
+    "Pricing and searches",
+  "Mises à jour et aide":
+    "Updates and help",
+  "sur un objet en jeu : sa cote seule, sans comparaison":
+    "on an item in game: its price only, without comparison",
+  "ouvre la calculatrice en jeu":
+    "opens the in-game calculator",
+  "dans cette fenêtre : change de page":
+    "in this window: switches page",
+  "Sommaire des réglages":
+    "Settings contents",
 };

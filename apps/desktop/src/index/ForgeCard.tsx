@@ -89,6 +89,53 @@ const DIVINE: ForgeCatalogueEntry = {
   genre: "monnaie",
 };
 
+/** Texte sans accents ni majuscules, pour le filtre des mods. */
+function normaliser(texte: string): string {
+  return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Le libellé contient-il tous les mots du filtre (dans n'importe quel ordre) ? */
+export function correspondAuFiltre(libelle: string, filtre: string): boolean {
+  const mots = normaliser(filtre).split(/\s+/).filter(Boolean);
+  if (mots.length === 0) return true;
+  const cible = normaliser(libelle);
+  return mots.every((m) => cible.includes(m));
+}
+
+/** Champ de filtre au-dessus des colonnes de mods (Forge PoE 1 et PoE 2). */
+export function AffixFilter({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onChange("");
+        }}
+        placeholder={t("Filtrer les mods (ex. life, cold res, spell)…")}
+        aria-label={t("Filtrer les mods")}
+        className={`${input} w-full max-w-sm`}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="text-xs text-accent hover:underline"
+        >
+          {t("Effacer")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Colonne d'affixes visables (préfixes ou suffixes) avec le tier minimum voulu. */
 export function AffixColumn({
   slot,
@@ -99,6 +146,7 @@ export function AffixColumn({
   onNature,
   essenceHint = nt("Posé seulement par une Essence ou un Alloy"),
   parCote,
+  filtre = "",
 }: {
   slot: ForgeSlot;
   affixes: ForgeAffix[];
@@ -110,16 +158,32 @@ export function AffixColumn({
   essenceHint?: string;
   /** Mods voulus au plus par côté (3 par défaut). */
   parCote?: number;
+  /** Mots cherchés dans le libellé ; les mods cochés restent toujours affichés. */
+  filtre?: string;
 }) {
   const liste = affixes.filter((a) => a.slot === slot);
+  const visibles = filtre.trim()
+    ? liste.filter(
+        (a) =>
+          voulus.some((v) => cleAffixe(v) === cleAffixe(a)) ||
+          correspondAuFiltre(a.libelle, filtre),
+      )
+    : liste;
   return (
     <div className="min-w-0">
       <p className="mb-1 text-xs font-semibold text-text-muted">
         {t(SLOT_LABEL[slot])}{" "}
-        <span className="font-normal text-text-subtle">({liste.length})</span>
+        <span className="font-normal text-text-subtle">
+          ({visibles.length === liste.length ? liste.length : `${visibles.length}/${liste.length}`})
+        </span>
       </p>
+      {visibles.length === 0 && (
+        <p className="px-1.5 text-xs text-text-subtle">
+          {t("Aucun mod ne correspond à « {filtre} ».", { filtre: filtre.trim() })}
+        </p>
+      )}
       <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
-        {liste.map((a) => {
+        {visibles.map((a) => {
           const w = voulus.find((v) => cleAffixe(v) === cleAffixe(a));
           // Voulu coché qui partage un groupe d'exclusion : non coché, l'affixe est grisé ; déjà coché
           // (plan repris, autre base), le conflit est signalé sur la ligne.
@@ -1120,6 +1184,7 @@ export function ForgeCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
+  const [filtreMods, setFiltreMods] = useState("");
   const [suivi, setSuivi] = useState<ForgeTracking | null>(null);
   const [historique, setHistorique] = useState<ForgeHistory | null>(null);
   const { majTaux } = useContext(AffichageContext);
@@ -1464,6 +1529,7 @@ export function ForgeCard({
 
           {affixes && (
             <>
+              <AffixFilter value={filtreMods} onChange={setFiltreMods} />
               <div className="grid grid-cols-2 gap-4">
                 <AffixColumn
                   slot="prefix"
@@ -1473,6 +1539,7 @@ export function ForgeCard({
                   onTier={setTier}
                   onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
+                  filtre={filtreMods}
                 />
                 <AffixColumn
                   slot="suffix"
@@ -1482,6 +1549,7 @@ export function ForgeCard({
                   onTier={setTier}
                   onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
+                  filtre={filtreMods}
                 />
               </div>
               {baseChoisie?.approximatif && (

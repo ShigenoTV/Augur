@@ -112,6 +112,14 @@ const PAGES: { id: PageId; nom: string; desc: string; groupe: 0 | 1 }[] = [
 
 const CLE_PAGE = "augur.page";
 
+/** Groupes de la page Réglages (sommaire collant en haut de la page). */
+const GROUPES_REGLAGES = [
+  { id: "reglages-general", nom: nt("Général") },
+  { id: "reglages-overlay", nom: nt("Overlay et raccourcis") },
+  { id: "reglages-cotes", nom: nt("Cotes et recherches") },
+  { id: "reglages-aide", nom: nt("Mises à jour et aide") },
+];
+
 function pageInitiale(): PageId {
   try {
     const p = localStorage.getItem(CLE_PAGE);
@@ -168,7 +176,7 @@ function App() {
     setTimeout(() => document.getElementById(carte)?.scrollIntoView({ behavior: "smooth" }), 0);
   }
 
-  // Ctrl+1 à Ctrl+6 : changer de page.
+  // Ctrl+1 à Ctrl+5 : changer de page.
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -247,7 +255,12 @@ function App() {
           : "border-transparent text-text-muted hover:bg-ink-850 hover:text-text-primary"
       }`}
     >
-      {t(p.nom)}
+      <span className="flex items-center justify-between gap-2">
+        {t(p.nom)}
+        <span className="font-mono text-[10px] font-normal text-text-subtle" aria-hidden>
+          Ctrl+{i + 1}
+        </span>
+      </span>
     </button>
   );
 
@@ -409,6 +422,17 @@ function App() {
                   <li>
                     <Kbd>{afficherRaccourci(raccourcis.upgradeSearch)}</Kbd> {t("cherche un meilleur objet pour cet emplacement (ouvre le site de trade)")}
                   </li>
+                  {!poe1 && (
+                    <li>
+                      <Kbd>{afficherRaccourci(raccourcis.priceCheck)}</Kbd> {t("sur un objet en jeu : sa cote seule, sans comparaison")}
+                    </li>
+                  )}
+                  <li>
+                    <Kbd>{afficherRaccourci(raccourcis.calculator)}</Kbd> {t("ouvre la calculatrice en jeu")}
+                  </li>
+                  <li>
+                    <Kbd>Ctrl+1</Kbd>…<Kbd>Ctrl+5</Kbd> {t("dans cette fenêtre : change de page")}
+                  </li>
                 </ul>
                 <button type="button" onClick={() => ouvrir("reglages")} className="mt-2 text-xs text-accent hover:underline">
                   {t("Modifier les raccourcis")}
@@ -485,6 +509,23 @@ function App() {
           </div>
 
           <div hidden={page !== "reglages"} className="space-y-4">
+            {/* Sommaire collant : 13 cartes, rangées en quatre groupes. */}
+            <nav
+              aria-label={t("Sommaire des réglages")}
+              className="sticky top-0 z-10 -mx-1 flex flex-wrap gap-1 rounded-panel border border-ink-700 bg-ink-950/95 px-2 py-1.5 text-xs backdrop-blur"
+            >
+              {GROUPES_REGLAGES.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => document.getElementById(g.id)?.scrollIntoView({ behavior: "smooth" })}
+                  className="rounded-chip px-2.5 py-1 text-text-muted hover:bg-ink-800 hover:text-text-primary"
+                >
+                  {t(g.nom)}
+                </button>
+              ))}
+            </nav>
+            <h2 id="reglages-general" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Général")}</h2>
             <Card title={t("Langue de l'interface")}>
               <LangueCard settings={settings} onSettings={setSettings} />
             </Card>
@@ -497,6 +538,17 @@ function App() {
             <Card title={t("Ligue souhaitée")}>
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
+            <h2 id="reglages-overlay" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Overlay et raccourcis")}</h2>
+            <Card title={t("Affichage de l'overlay")}>
+              <OverlayCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Raccourcis de l'overlay")}>
+              <ShortcutsCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Commandes de chat")}>
+              <ChatCommandsCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <h2 id="reglages-cotes" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Cotes et recherches")}</h2>
             {game !== "poe1" && (
               <Card title={t("Cote trade (Ctrl+D)")}>
                 <PriceCheckCard settings={settings} onSettings={setSettings} />
@@ -505,15 +557,7 @@ function App() {
             <Card title={t("Recherche d'upgrades (Alt+U)")}>
               <UpgradeBudgetCard key={game} settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title={t("Raccourcis de l'overlay")}>
-              <ShortcutsCard settings={settings} onSettings={setSettings} />
-            </Card>
-            <Card title={t("Commandes de chat")}>
-              <ChatCommandsCard settings={settings} onSettings={setSettings} />
-            </Card>
-            <Card title={t("Affichage de l'overlay")}>
-              <OverlayCard settings={settings} onSettings={setSettings} />
-            </Card>
+            <h2 id="reglages-aide" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Mises à jour et aide")}</h2>
             <Card title={t("Mises à jour")}>
               <div className="flex flex-wrap items-center gap-4 text-sm">
                 <UpdateButton

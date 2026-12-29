@@ -21,7 +21,7 @@ import {
   AffichagePoe1Context,
   useCoutPoe1,
 } from "./devisePoe1";
-import { AffixColumn, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
+import { AffixColumn, AffixFilter, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
 import {
   agePrixAnciens,
@@ -758,6 +758,7 @@ export function ForgePoe1Card() {
   const [influence1, influence2] = separerInfluences(influence);
   const [affixes, setAffixes] = useState<ForgePoe1Affixes | null>(null);
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
+  const [filtreMods, setFiltreMods] = useState("");
   const [result, setResult] = useState<ForgePoe1Result | null>(null);
   // Demande du dernier calcul (« crafter ou acheter ») et compteur pour relire l'historique.
   const [demandeCalcul, setDemandeCalcul] = useState<ForgePoe1Request | null>(
@@ -1153,6 +1154,7 @@ export function ForgePoe1Card() {
 
       {affixes && (
         <>
+          <AffixFilter value={filtreMods} onChange={setFiltreMods} />
           <div className="grid grid-cols-2 gap-4">
             <AffixColumn
               slot="prefix"
@@ -1165,6 +1167,7 @@ export function ForgePoe1Card() {
                 "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
               )}
               parCote={base?.maxParCote}
+              filtre={filtreMods}
             />
             <AffixColumn
               slot="suffix"
@@ -1177,6 +1180,7 @@ export function ForgePoe1Card() {
                 "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
               )}
               parCote={base?.maxParCote}
+              filtre={filtreMods}
             />
           </div>
           <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />
