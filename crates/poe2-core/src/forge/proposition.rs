@@ -63,6 +63,8 @@ pub enum ErreurProposition {
     RienACrafter,
     #[error("aucun mod de cette base n'améliore le personnage selon Augur")]
     RienAGagner,
+    #[error("objet copié illisible ({0})")]
+    Copie(String),
     #[error("calcul interrompu")]
     Interrompu,
     #[error(transparent)]
@@ -404,6 +406,12 @@ fn preparer(actuel: &BuildPob, emplacement: &str) -> Result<Porte, ErreurProposi
     let o = actuel
         .objet(emplacement)
         .ok_or(ErreurProposition::RienEquipe)?;
+    preparer_objet(o, None)
+}
+
+/// Objet (porté, ou copié en jeu si `copie` donne sa copie avancée) rapproché du pool de sa base.
+/// Une copie sert telle quelle d'objet de départ à la Forge.
+fn preparer_objet(o: &ObjetPob, copie: Option<&str>) -> Result<Porte, ErreurProposition> {
     let rarete = rarete(o).ok_or_else(|| {
         ErreurProposition::NonCraftable(
             o.rarete
@@ -442,9 +450,12 @@ fn preparer(actuel: &BuildPob, emplacement: &str) -> Result<Porte, ErreurProposi
         .cloned()
         .zip(fracturees.iter().copied())
         .collect();
-    let depart = texte_depart(
-        &base, rarete, ilvl, &pb.pool, &reconnus, &marquees, &inconnues,
-    );
+    let depart = match copie {
+        Some(t) => t.to_string(),
+        None => texte_depart(
+            &base, rarete, ilvl, &pb.pool, &reconnus, &marquees, &inconnues,
+        ),
+    };
     Ok(Porte {
         nom: o.nom.clone().unwrap_or_else(|| nom_base.clone()),
         base,
@@ -617,15 +628,116 @@ pub fn proposer(
     table: &TablePrix,
     annuler: &AtomicBool,
 ) -> Result<Proposition, ErreurProposition> {
-    actuel
+    let o = actuel
         .objet(emplacement)
         .ok_or(ErreurProposition::RienEquipe)?;
+    proposer_depuis(actuel, o, None, cible, emplacement, budget, table, annuler)
+}
+
+/// Même calcul depuis l'objet copié en jeu (Ctrl+Alt+C, overlay lot 4) au lieu de l'objet porté :
+/// le plan repart de la copie telle quelle, le gain compare l'objet obtenu à celui porté.
+pub fn proposer_copie(
+    actuel: &BuildPob,
+    texte: &str,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
+    let o = objet_pob_copie(texte, emplacement)?;
+    proposer_depuis(
+        actuel,
+        &o,
+        Some(texte),
+        cible,
+        emplacement,
+        budget,
+        table,
+        annuler,
+    )
+}
+
+/// Objet copié en jeu (copie avancée PoE 2) réécrit au format de Path of Building : rareté, nom,
+/// base, niveau d'objet, implicites, puis explicites (balises `{fractured}`, `{rune}`, `{enchant}`).
+pub fn objet_pob_copie(texte: &str, emplacement: &str) -> Result<ObjetPob, ErreurProposition> {
+    use crate::parser::{GenreMod, Rarete, parser};
+    let objet = parser(texte).map_err(|e| ErreurProposition::Copie(e.to_string()))?;
+    if !objet.avance {
+        return Err(ErreurProposition::Copie(
+            "copie simple : copie l'objet avec Ctrl+Alt+C".into(),
+        ));
+    }
+    if objet.non_identifie {
+        return Err(ErreurProposition::NonCraftable("non identifié".into()));
+    }
+    let rarete = match objet.rarete {
+        Rarete::Normal => "NORMAL",
+        Rarete::Magique => "MAGIC",
+        Rarete::Rare => "RARE",
+        Rarete::Unique => "UNIQUE",
+        _ => {
+            return Err(ErreurProposition::NonCraftable(
+                "ce n'est pas un équipement".into(),
+            ));
+        }
+    };
+    let mut t = format!("Rarity: {rarete}\n");
+    if let Some(n) = &objet.nom {
+        t.push_str(&format!("{n}\n"));
+    }
+    t.push_str(&format!("{}\n", objet.base));
+    if let Some(n) = objet.niveau_objet {
+        t.push_str(&format!("Item Level: {n}\n"));
+    }
+    let implicites: Vec<&str> = objet
+        .mods_de_genre(GenreMod::Implicite)
+        .map(|m| m.texte.as_str())
+        .collect();
+    t.push_str(&format!("Implicits: {}\n", implicites.len()));
+    for l in implicites {
+        t.push_str(&format!("{l}\n"));
+    }
+    for m in &objet.mods {
+        let balise = match m.genre {
+            GenreMod::Explicite | GenreMod::Desacralise | GenreMod::Artisanal => "",
+            GenreMod::Fracture => "{fractured}",
+            GenreMod::Rune => "{rune}",
+            GenreMod::Enchantement => "{enchant}",
+            GenreMod::Implicite => continue,
+        };
+        t.push_str(&format!("{balise}{}\n", m.texte));
+    }
+    if objet.corrompu {
+        t.push_str("Corrupted\n");
+    }
+    let base = (objet.rarete != Rarete::Magique || objet.nom.is_some()).then(|| objet.base.clone());
+    Ok(ObjetPob {
+        emplacement: emplacement.to_string(),
+        rarete: Some(rarete.to_string()),
+        nom: objet.nom.clone().or_else(|| Some(objet.base.clone())),
+        base,
+        texte: t,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn proposer_depuis(
+    actuel: &BuildPob,
+    o: &ObjetPob,
+    copie: Option<&str>,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
     let objet_cible =
         crate::cible::objet_cible(cible, emplacement).ok_or(ErreurProposition::PasDeCible)?;
     if let Some(nom) = objet_cible.unique {
         return Err(ErreurProposition::CibleUnique(nom));
     }
-    let p = preparer(actuel, emplacement)?;
+    let p = preparer_objet(o, copie)?;
     let pool = &p.pb.pool;
     let ilvl = p.ilvl;
     let reconnus = &p.reconnus;
@@ -1292,6 +1404,62 @@ Implicits: 0
         assert!(o.mods[0].reconnu && o.mods[0].fracture, "{:?}", o.mods);
         assert!(o.mods[1].reconnu && !o.mods[1].fracture);
         assert!(!o.mods[2].reconnu);
+    }
+
+    #[test]
+    fn propose_depuis_la_copie_en_jeu() {
+        // Copie avancée de l'objet porté, telle que la Forge la lit (un mod fracturé).
+        let actuel = build(ACTUEL);
+        let porte = preparer(&actuel, "Helmet").unwrap();
+        let copie = porte.depart.replace(
+            "+32% to Fire Resistance",
+            "+32% to Fire Resistance (fractured)",
+        );
+        let o = objet_pob_copie(&copie, "Helmet").unwrap();
+        assert_eq!(o.base.as_deref(), Some("Twig Circlet"));
+        assert!(
+            o.texte.contains("Item Level: 82\nImplicits: 0\n"),
+            "{}",
+            o.texte
+        );
+        assert!(
+            o.texte.contains("{fractured}+32% to Fire Resistance"),
+            "{}",
+            o.texte
+        );
+        let p = proposer_copie(
+            &actuel,
+            &copie,
+            &build(CIBLE),
+            "Helmet",
+            200.0,
+            &TablePrix::indicative(),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(p.candidats > 0);
+        for c in &p.crafts {
+            // Le feu, fracturé, ne se remplace pas ; le plan repart de la copie.
+            assert!(
+                c.mods.iter().all(|m| !m.cible.contains("Fire")),
+                "{:?}",
+                c.mods
+            );
+            assert_eq!(c.demande.objet_depart.as_deref(), Some(copie.as_str()));
+            assert!(c.gain > 0.0);
+        }
+        assert!(matches!(
+            proposer_copie(
+                &actuel,
+                "Rarity: Rare\nX\nTwig Circlet\n--------\n+90 to maximum Life\n",
+                &build(CIBLE),
+                "Helmet",
+                200.0,
+                &TablePrix::indicative(),
+                &AtomicBool::new(false),
+            ),
+            Err(ErreurProposition::Copie(_))
+        ));
     }
 
     #[test]

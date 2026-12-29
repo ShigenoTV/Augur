@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-propose-craft-copied"
+description = "Enables the propose_craft_copied command without any pre-configured scope."
+commands.allow = ["propose_craft_copied"]
+
+[[permission]]
+identifier = "deny-propose-craft-copied"
+description = "Denies the propose_craft_copied command without any pre-configured scope."
+commands.deny = ["propose_craft_copied"]

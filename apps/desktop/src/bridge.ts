@@ -1349,6 +1349,8 @@ export const commands = {
   getForgePoe1Prices: () => invoke<ForgePoe1Prices>("get_forge_poe1_prices"),
   proposeCraftPoe1: (slot: string, budget: number) =>
     invoke<CraftProposalPoe1>("propose_craft_poe1", { slot, budget }),
+  proposeCraftCopied: (budget: number) => invoke<CraftProposal>("propose_craft_copied", { budget }),
+  followProposedCraft: (demande: ForgePlanRequest) => invoke<void>("follow_proposed_craft", { demande }),
   proposeCraftCopiedPoe1: (budget: number) =>
     invoke<CraftProposalPoe1>("propose_craft_copied_poe1", { budget }),
   followProposedCraftPoe1: (demande: ForgePoe1Request) =>

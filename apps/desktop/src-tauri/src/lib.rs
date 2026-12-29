@@ -183,6 +183,8 @@ pub fn run() {
             commands::get_gap,
             commands::get_gap_levers,
             commands::propose_craft,
+            commands::propose_craft_copied,
+            commands::follow_proposed_craft,
             commands::generate_craft,
             commands::open_base_trade,
             commands::plan_build_craft,

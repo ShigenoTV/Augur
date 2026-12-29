@@ -45,6 +45,16 @@ la base est dans la Forge (commande `get_craft_slots`). Code : `proposer_sans_ci
 « Ou acheter » ouvre la recherche d'upgrades de l'emplacement (mêmes poids qu'Alt+U), avec le budget
 saisi comme prix maximal.
 
+## Dans l'overlay (lot 4)
+
+Sous la ligne « vers la cible » de l'overlay (objet copié avec Ctrl+Alt+C, cible importée, objet de
+la cible pas encore atteint) : « Crafts proposés selon budget », budget en Exalted, retenu d'une
+fois sur l'autre. Même calcul, mais depuis l'objet copié et non l'objet porté (commande
+`propose_craft_copied`, `proposer_copie`) : le plan repart de la copie telle quelle, l'objet obtenu
+(copie réécrite au format PoB, `objet_pob_copie`) est comparé par le moteur à l'objet porté.
+« Suivre » (`follow_proposed_craft`) fait du plan le plan suivi de la Forge : la copie suivante de
+l'objet affiche l'étape conseillée et le bilan de l'essai (essais enchaînés). Même chose en PoE 1.
+
 ## Limites connues
 
 - Calcul de quelques secondes : un plan par candidat (jusqu'à 21), en parallèle, avec 1 000 crafts
@@ -54,4 +64,5 @@ saisi comme prix maximal.
 - Mods fracturés : repérés par la balise `{fractured}` de l'export PoB.
 - Sans cible : un mod porté non reconnu compte selon ce que le moteur lui fait rapporter ; les mods
   que le moteur ne traduit pas encore valent zéro (gain approximatif).
-- PoE 1 (lot 3) et depuis l'overlay (lot 4) : pas encore faits.
+- L'overlay ne propose que des crafts vers la cible (pas de mode sans cible).
+- PoE 1 : voir [craft-propose-poe1.md](craft-propose-poe1.md).

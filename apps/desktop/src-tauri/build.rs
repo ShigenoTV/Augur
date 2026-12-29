@@ -69,6 +69,8 @@ fn main() {
             "get_gap",
             "get_gap_levers",
             "propose_craft",
+            "propose_craft_copied",
+            "follow_proposed_craft",
             "generate_craft",
             "open_base_trade",
             "plan_build_craft",

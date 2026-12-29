@@ -24,6 +24,8 @@
     "allow-evaluate-poe1-item",
     "allow-get-forge-poe1-advice",
     "allow-propose-craft-copied-poe1",
+    "allow-propose-craft-copied",
+    "allow-follow-proposed-craft",
     "allow-follow-proposed-craft-poe1",
     "allow-open-poe1-upgrade-search",
     "allow-open-poe1-trade-search",

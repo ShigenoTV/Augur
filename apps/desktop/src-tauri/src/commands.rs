@@ -851,6 +851,92 @@ pub async fn propose_craft(
     })
 }
 
+/// Overlay (PoE 2) : craft proposé selon budget depuis l'objet copié en dernier (Ctrl+Alt+C), vers
+/// l'objet de la cible pour son emplacement, avec `budget` Exalted.
+#[tauri::command]
+pub async fn propose_craft_copied(
+    app: AppHandle,
+    state: State<'_, crate::character::CharacterState>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    budget: f64,
+) -> Result<poe2_core::forge::proposition::Proposition, AppError> {
+    let game = crate::game::Game::Poe2;
+    if crate::game::active() != game {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Passe Augur en mode POE 2 pour ce craft proposé.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Exalted.",
+        ));
+    }
+    let texte = app.state::<crate::AppState>().last_text().ok_or_else(|| {
+        app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Copie d'abord l'objet en jeu (Ctrl+Alt+C).",
+        )
+    })?;
+    let (actuel, cible) = state
+        .with_pair(game, |a, c| (a.clone(), c.clone()))
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage actuel et un personnage cible dans Copilot.",
+            )
+        })?;
+    let slot = crate::gap::progress(Some(&actuel), &cible, &texte)
+        .map(|p| p.slot)
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::Unsupported,
+                "Ta cible n'a pas d'objet pour cet emplacement.",
+            )
+        })?;
+    let table = prices.get();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::forge::proposition::proposer_copie(
+            &actuel,
+            &texte,
+            &cible,
+            &slot,
+            budget,
+            &table,
+            &std::sync::atomic::AtomicBool::new(false),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| {
+        let code = match e {
+            poe2_core::forge::proposition::ErreurProposition::Atelier(_) => {
+                crate::contracts::ErrorCode::Internal
+            }
+            _ => crate::contracts::ErrorCode::Unsupported,
+        };
+        app_error(code, e.to_string())
+    })
+}
+
+/// Overlay (PoE 2) : « Suivre » un craft proposé : le plan devient le plan suivi de la Forge, et la
+/// copie suivante de l'objet (Ctrl+Alt+C) donne l'étape conseillée.
+#[tauri::command]
+pub async fn follow_proposed_craft(
+    app: AppHandle,
+    planner: State<'_, crate::forge::ForgePlanner>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    demande: poe2_core::forge::atelier::DemandePlan,
+) -> Result<(), AppError> {
+    planner.plan(&app, demande, prices.get()).await.map(|_| ())
+}
+
 /// Craft généré depuis la cible (PoE 2) : l'objet de la cible à `slot` en entier, depuis une base
 /// neuve (celle de la cible, ou `base_id` de la même classe) ou depuis le dernier objet copié
 /// (`from_copied`), avec `budget` Exalted. Le personnage actuel, s'il est importé, sert au gain.
