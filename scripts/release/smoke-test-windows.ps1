@@ -16,7 +16,11 @@
        panic hook avant l'arrêt) ;
     4. exige la ligne « démarrage d'Augur vX.Y.Z » dans augur.log, preuve
        que le setup a tourné et que le journal est branché ;
-    5. ferme Augur.
+    5. ferme Augur ;
+    6. démarrage automatique : réglage « au lancement du jeu » écrit dans
+       settings.json, lancement avec --autostart comme Windows le fait, puis
+       vérifie la veille dans augur.log, la fenêtre principale cachée et la
+       valeur Augur de la clé Run ; réglages et clé Run remis comme avant.
 
   Seules les lignes ajoutées au journal pendant le test sont lues : rien
   n'est supprimé, le script peut aussi être lancé sur un PC de développement.
@@ -71,6 +75,36 @@ function Get-NewLogLines([long] $offset) {
   return @($text -split "`r?`n" | Where-Object { $_ })
 }
 
+# Fenêtres visibles d'un processus (titre et classe), pour vérifier que le
+# démarrage automatique ne montre rien et dire quoi s'il montre quelque chose.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class AugurWindows {
+  delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder s, int n);
+  public static string[] Visible(int pid) {
+    var found = new List<string>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p == (uint)pid && IsWindowVisible(h)) {
+        var t = new StringBuilder(256); GetWindowText(h, t, 256);
+        var c = new StringBuilder(256); GetClassName(h, c, 256);
+        found.Add("« " + t + " » (" + c + ")");
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found.ToArray();
+  }
+}
+'@
+
 function Find-InstalledExe {
   # L'installeur NSIS de Tauri déclare l'exécutable dans DisplayIcon.
   $keys = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue
@@ -99,10 +133,14 @@ $exe = Find-InstalledExe
 if (-not $exe) { Fail "exécutable d'Augur introuvable après l'installation" }
 Write-Host "Exécutable installé : $exe"
 
-function Test-Launch([int] $run) {
+function Test-Launch([int] $run, [string[]] $arguments = @(), [string[]] $expected = @(), [switch] $Hidden) {
   # 2. Lancement
   $offset = if (Test-Path -LiteralPath $logFile) { (Get-Item -LiteralPath $logFile).Length } else { 0 }
-  $app = Start-Process -FilePath $exe -PassThru
+  $app = if ($arguments.Count -gt 0) {
+    Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+  } else {
+    Start-Process -FilePath $exe -PassThru
+  }
   Write-Host "Lancement $run/$Runs : Augur lancé (PID $($app.Id)), observation pendant $Seconds s"
 
   # 3. Observation
@@ -134,6 +172,20 @@ function Test-Launch([int] $run) {
     }
   }
   if (-not $failure) {
+    foreach ($e in $expected) {
+      if (-not ($lines | Where-Object { $_.Contains($e) })) {
+        $failure = "ligne « $e » absente de augur.log au lancement $run"
+        break
+      }
+    }
+  }
+  if (-not $failure -and $Hidden) {
+    $visibles = @([AugurWindows]::Visible($app.Id))
+    $visibles | ForEach-Object { Write-Host "Fenêtre visible : $_" }
+    if ($visibles | Where-Object { $_ -like '« Augur » *' }) {
+      $failure = "fenêtre principale visible au démarrage automatique (lancement $run)"
+    }
+  } elseif (-not $failure) {
     $app.Refresh()
     if ($app.MainWindowHandle -eq 0) {
       Write-Host '::warning::Aucune fenêtre principale détectée (session sans bureau ?), le processus reste vivant.'
@@ -155,4 +207,33 @@ for ($run = 1; $run -le $Runs; $run++) {
   $failure = Test-Launch $run
   if ($failure) { Fail $failure }
 }
-Write-Host "Test de démarrage réussi : $Runs lancements, Augur est resté vivant $Seconds s à chaque fois, sans erreur."
+# 6. Démarrage automatique (Réglages > Démarrage automatique > Au lancement du jeu)
+$settingsFile = Join-Path $env:APPDATA "$identifier\settings.json"
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$savedSettings = if (Test-Path -LiteralPath $settingsFile) { [System.IO.File]::ReadAllBytes($settingsFile) } else { $null }
+$savedRun = (Get-ItemProperty -Path $runKey -Name 'Augur' -ErrorAction SilentlyContinue)
+$failure = $null
+try {
+  New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null
+  [System.IO.File]::WriteAllText($settingsFile, '{"autostart":"game"}', (New-Object System.Text.UTF8Encoding $false))
+  $failure = Test-Launch ($Runs + 1) @('--autostart') @(
+    "démarrage automatique : Augur en veille jusqu'au lancement du jeu",
+    'démarrage automatique : fenêtre principale réduite'
+  ) -Hidden
+  if (-not $failure) {
+    $runValue = (Get-ItemProperty -Path $runKey -Name 'Augur' -ErrorAction SilentlyContinue)
+    if (-not $runValue) {
+      $failure = 'valeur Augur absente de la clé Run après le démarrage automatique'
+    } elseif (-not $runValue.Augur.EndsWith(' --autostart') -or -not (Test-Path -LiteralPath ($runValue.Augur -replace ' --autostart$', '').Trim('"'))) {
+      $failure = "valeur Augur de la clé Run inattendue : $($runValue.Augur)"
+    } else {
+      Write-Host "Clé Run : $($runValue.Augur)"
+    }
+  }
+} finally {
+  if ($null -ne $savedSettings) { [System.IO.File]::WriteAllBytes($settingsFile, $savedSettings) } else { Remove-Item -LiteralPath $settingsFile -ErrorAction SilentlyContinue }
+  if ($savedRun) { Set-ItemProperty -Path $runKey -Name 'Augur' -Value $savedRun.Augur } else { Remove-ItemProperty -Path $runKey -Name 'Augur' -ErrorAction SilentlyContinue }
+}
+if ($failure) { Fail $failure }
+
+Write-Host "Test de démarrage réussi : $Runs lancements + 1 démarrage automatique, Augur est resté vivant $Seconds s à chaque fois, sans erreur."

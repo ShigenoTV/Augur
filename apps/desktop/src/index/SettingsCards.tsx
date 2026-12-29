@@ -4,6 +4,7 @@ import {
   COMMANDES_MAX,
   COMMANDES_PAR_DEFAUT,
   commands,
+  DEMARRAGES,
   COTE_MARGE_MAX,
   COTE_PAR_DEFAUT,
   VENDEURS,
@@ -15,6 +16,7 @@ import {
   OVERLAY_PAR_DEFAUT,
   OVERLAY_SCALE_MAX,
   OVERLAY_SCALE_MIN,
+  type AutoStart,
   type ChatCommand,
   type OverlaySettings,
   type PriceCheckSettings,
@@ -82,6 +84,68 @@ export function LangueCard({ settings, onSettings }: { settings: Settings | null
       </div>
       <p className="text-xs text-text-subtle">
         {t("Change les textes d'Augur (fenêtre, overlay, bandeau). Les noms de mods, d'objets et de monnaies restent en anglais, comme dans le jeu.")}
+      </p>
+      {error && (
+        <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">
+          {t(error)}
+        </StatePanel>
+      )}
+    </div>
+  );
+}
+
+/** Libellé et explication de chaque démarrage automatique. */
+const DEMARRAGE_TEXTES: Record<AutoStart, { titre: string; aide: string }> = {
+  off: {
+    titre: nt("Désactivé"),
+    aide: nt("Augur démarre seulement quand tu le lances."),
+  },
+  windows: {
+    titre: nt("Avec Windows"),
+    aide: nt("Augur démarre à l'ouverture de la session Windows, réduit dans la zone de notification (près de l'horloge), prêt tout de suite."),
+  },
+  game: {
+    titre: nt("Au lancement du jeu"),
+    aide: nt("Augur démarre aussi avec Windows, mais en veille dans la zone de notification : Path of Building n'est démarré qu'à l'ouverture du jeu. Windows ne peut pas lancer une application au démarrage d'un jeu sans droits administrateur, d'où cette veille légère."),
+  },
+};
+
+/** Démarrage automatique d'Augur : écrit dans Windows par le cœur Rust (onglet « Démarrage » du Gestionnaire des tâches). */
+export function AutoStartCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const actuel: AutoStart = settings?.autostart ?? "off";
+
+  async function choisir(mode: AutoStart) {
+    setError(null);
+    try {
+      onSettings(await commands.setAutostart(mode));
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+
+  return (
+    <div className="space-y-3 text-sm">
+      <div role="radiogroup" aria-label={t("Démarrage automatique")} className="space-y-2">
+        {DEMARRAGES.map((mode) => (
+          <label key={mode} className="flex items-start gap-2 text-text-muted">
+            <input
+              type="radio"
+              name="demarrage-auto"
+              checked={actuel === mode}
+              disabled={!settings}
+              onChange={() => void choisir(mode)}
+              className="mt-1 accent-[var(--color-accent)]"
+            />
+            <span>
+              {t(DEMARRAGE_TEXTES[mode].titre)}
+              <span className="block text-xs text-text-subtle">{t(DEMARRAGE_TEXTES[mode].aide)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-text-subtle">
+        {t("Lancé à la main, Augur ouvre toujours sa fenêtre. L'icône de notification la rouvre à tout moment. La désinstallation retire le démarrage automatique.")}
       </p>
       {error && (
         <StatePanel icon="alert" title={t("Réglage non enregistré")} variant="warn">

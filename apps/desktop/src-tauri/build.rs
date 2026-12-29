@@ -15,6 +15,7 @@ fn main() {
             "set_calculator_keyboard",
             "get_calculator_rates",
             "set_ledger_banner",
+            "set_autostart",
             "get_language",
             "set_language",
             "open_main_window",
