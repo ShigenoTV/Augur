@@ -511,6 +511,7 @@ fn evaluer(
     budget: f64,
     table: &TablePrix,
     annuler: &AtomicBool,
+    garder: usize,
 ) -> Result<Evalues, ErreurProposition> {
     // Un plan Forge par candidat, en parallèle (le solveur est mono-fil, sa vérification déjà parallèle).
     let resultats: Vec<Option<(CraftPropose, bool)>> = candidats
@@ -610,7 +611,7 @@ fn evaluer(
             .then(b.mods.len().cmp(&a.mods.len()))
             .then(a.cout_moyen.total_cmp(&b.cout_moyen))
     });
-    crafts.truncate(PROPOSES);
+    crafts.truncate(garder);
     Ok(Evalues {
         crafts,
         candidats,
@@ -851,7 +852,16 @@ fn proposer_depuis(
         .collect();
 
     let dps_calcule = comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
-    let e = evaluer(actuel, emplacement, &p, candidats, budget, table, annuler)?;
+    let e = evaluer(
+        actuel,
+        emplacement,
+        &p,
+        candidats,
+        budget,
+        table,
+        annuler,
+        PROPOSES,
+    )?;
     Ok(Proposition {
         emplacement: emplacement.to_string(),
         objet: p.nom.clone(),
@@ -937,6 +947,30 @@ pub fn proposer_sans_cible(
     budget: f64,
     table: &TablePrix,
     annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
+    sans_cible_avec(actuel, emplacement, budget, table, annuler, PROPOSES)
+}
+
+/// Comme [`proposer_sans_cible`], mais garde tous les crafts retenus (chance de finir dans le budget
+/// d'au moins [`CHANCE_MINIMALE`], gain positif), pas seulement les [`PROPOSES`] premiers : la
+/// répartition d'un budget sur l'équipement choisit ensuite parmi eux, des moins chers aux meilleurs.
+pub fn options_sans_cible(
+    actuel: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
+    sans_cible_avec(actuel, emplacement, budget, table, annuler, usize::MAX)
+}
+
+fn sans_cible_avec(
+    actuel: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+    garder: usize,
 ) -> Result<Proposition, ErreurProposition> {
     let p = preparer(actuel, emplacement)?;
     let pool = &p.pb.pool;
@@ -1183,7 +1217,16 @@ pub fn proposer_sans_cible(
     }
 
     let dps_calcule = comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
-    let e = evaluer(actuel, emplacement, &p, candidats, budget, table, annuler)?;
+    let e = evaluer(
+        actuel,
+        emplacement,
+        &p,
+        candidats,
+        budget,
+        table,
+        annuler,
+        garder,
+    )?;
     Ok(Proposition {
         emplacement: emplacement.to_string(),
         objet: p.nom.clone(),

@@ -35,6 +35,7 @@ pub mod plan_build;
 pub mod prix;
 pub mod proposition;
 pub mod reforge;
+pub mod repartition;
 pub mod solveur;
 pub mod suivi;
 

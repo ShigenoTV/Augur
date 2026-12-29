@@ -1368,6 +1368,34 @@ export const EN: Record<string, string> = {
     "{unite} in total",
   "Budget total":
     "Total budget",
+  "Répartir un budget sur l'équipement":
+    "Split a budget across your gear",
+  "Un budget pour tout l'équipement : Augur calcule les crafts de chaque objet porté, puis choisit au plus un craft par objet pour que le gain total de DPS et d'EHP soit le plus haut possible sans dépasser le budget. Un craft moins cher sur une pièce peut en financer un autre ailleurs.":
+    "One budget for all your gear: Augur computes the crafts for each worn item, then picks at most one craft per item so that the total DPS and EHP gain is as high as possible without going over budget. A cheaper craft on one piece can pay for another one elsewhere.",
+  "Monnaie du budget":
+    "Budget currency",
+  "Répartir le budget":
+    "Split the budget",
+  "Soit {n} exalts au cours du marché.":
+    "That is {n} exalts at the market rate.",
+  "Objet {n} sur {total} : {slot}":
+    "Item {n} of {total}: {slot}",
+  "Plusieurs plans de Forge par objet porté : une à quelques minutes.":
+    "Several Forge plans per worn item: one to a few minutes.",
+  "Aucun craft rentable ne tient dans ce budget.":
+    "No worthwhile craft fits in this budget.",
+  "Répartition : {cout} sur {budget}, gain total {gain}.":
+    "Split: {cout} of {budget}, total gain {gain}.",
+  "Le meilleur craft de chaque pièce : environ {cout} pour {gain}.":
+    "The best craft on every piece: about {cout} for {gain}.",
+  "Rien à crafter : {raison}":
+    "Nothing to craft: {raison}",
+  "Rien sur cette pièce : le budget rapporte plus ailleurs.":
+    "Nothing on this piece: the budget earns more elsewhere.",
+  "Avec plus de budget : {craft}, {cout}, gain {gain}":
+    "With more budget: {craft}, {cout}, gain {gain}",
+  "Gain total approximatif : les gains de chaque pièce ne s'additionnent pas exactement.":
+    "Approximate total gain: each piece's gains don't add up exactly.",
   "Démarrage automatique":
     "Automatic start",
   "Désactivé":
