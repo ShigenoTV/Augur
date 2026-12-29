@@ -20,6 +20,7 @@
     "allow-set-overlay-display",
     "allow-set-overlay-pinned",
     "allow-set-ledger-banner",
+    "allow-set-autostart",
     "allow-set-update-channel",
     "allow-get-client-log-status",
     "allow-get-xp-status",

@@ -24,7 +24,7 @@ import { GearBudget } from "./GearBudget";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
-import { ChatCommandsCard, LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
+import { AutoStartCard, ChatCommandsCard, LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
 import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
@@ -483,6 +483,9 @@ function App() {
           <div hidden={page !== "reglages"} className="space-y-4">
             <Card title={t("Langue de l'interface")}>
               <LangueCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Démarrage automatique")}>
+              <AutoStartCard settings={settings} onSettings={setSettings} />
             </Card>
             <Card title={t("Journal du jeu (Client.txt)")}>
               <ClientLogCard key={game} status={clientLog} settings={settings} onSettings={setSettings} />

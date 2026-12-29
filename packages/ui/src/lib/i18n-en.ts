@@ -1396,4 +1396,20 @@ export const EN: Record<string, string> = {
     "With more budget: {craft}, {cout}, gain {gain}",
   "Gain total approximatif : les gains de chaque pièce ne s'additionnent pas exactement.":
     "Approximate total gain: each piece's gains don't add up exactly.",
+  "Démarrage automatique":
+    "Automatic start",
+  "Désactivé":
+    "Off",
+  "Augur démarre seulement quand tu le lances.":
+    "Augur only starts when you launch it.",
+  "Avec Windows":
+    "With Windows",
+  "Augur démarre à l'ouverture de la session Windows, réduit dans la zone de notification (près de l'horloge), prêt tout de suite.":
+    "Augur starts when you sign in to Windows, minimized to the notification area (next to the clock), ready right away.",
+  "Au lancement du jeu":
+    "When the game starts",
+  "Augur démarre aussi avec Windows, mais en veille dans la zone de notification : Path of Building n'est démarré qu'à l'ouverture du jeu. Windows ne peut pas lancer une application au démarrage d'un jeu sans droits administrateur, d'où cette veille légère.":
+    "Augur also starts with Windows, but idles in the notification area: Path of Building only starts once the game opens. Windows cannot launch an app when a game starts without administrator rights, hence this light idle mode.",
+  "Lancé à la main, Augur ouvre toujours sa fenêtre. L'icône de notification la rouvre à tout moment. La désinstallation retire le démarrage automatique.":
+    "Launched by hand, Augur always opens its window. The notification icon reopens it at any time. Uninstalling removes the automatic start.",
 };
