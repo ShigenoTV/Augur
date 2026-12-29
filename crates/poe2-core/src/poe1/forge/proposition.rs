@@ -408,7 +408,45 @@ pub fn proposer(
     let o = actuel
         .objet(emplacement)
         .ok_or(ErreurPropositionPoe1::RienEquipe)?;
-    proposer_objet(o, None, cible, emplacement, budget, prix, annuler, essayer)
+    proposer_objet(
+        o,
+        None,
+        cible,
+        emplacement,
+        budget,
+        prix,
+        annuler,
+        essayer,
+        PROPOSES,
+    )
+}
+
+/// Comme [`proposer`], mais garde tous les crafts retenus (pas seulement les [`PROPOSES`]
+/// premiers) : le plan du build choisit parmi eux.
+#[allow(clippy::too_many_arguments)]
+pub fn proposer_options(
+    actuel: &BuildPob,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    prix: &BTreeMap<String, f64>,
+    annuler: &AtomicBool,
+    essayer: impl FnMut(&str) -> Option<GainPoe1>,
+) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
+    let o = actuel
+        .objet(emplacement)
+        .ok_or(ErreurPropositionPoe1::RienEquipe)?;
+    proposer_objet(
+        o,
+        None,
+        cible,
+        emplacement,
+        budget,
+        prix,
+        annuler,
+        essayer,
+        usize::MAX,
+    )
 }
 
 /// Même calcul depuis l'objet copié en jeu (Ctrl+Alt+C, overlay) au lieu de l'objet porté : le plan
@@ -432,6 +470,7 @@ pub fn proposer_copie(
         prix,
         annuler,
         essayer,
+        PROPOSES,
     )
 }
 
@@ -513,6 +552,7 @@ fn proposer_objet(
     prix: &BTreeMap<String, f64>,
     annuler: &AtomicBool,
     mut essayer: impl FnMut(&str) -> Option<GainPoe1>,
+    garder: usize,
 ) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
     let objet_cible =
         crate::cible::objet_cible(cible, emplacement).ok_or(ErreurPropositionPoe1::PasDeCible)?;
@@ -798,7 +838,7 @@ fn proposer_objet(
             .then(b.mods.len().cmp(&a.mods.len()))
             .then(a.cout_moyen.total_cmp(&b.cout_moyen))
     });
-    crafts.truncate(PROPOSES);
+    crafts.truncate(garder);
 
     Ok(PropositionPoe1 {
         emplacement: emplacement.to_string(),
@@ -816,6 +856,489 @@ fn proposer_objet(
         non_reconnus: inconnues.iter().map(|&i| textes[i].clone()).collect(),
         gain_inconnu,
     })
+}
+
+// ───────────────────────── Sans personnage cible (idée n°7, lot 3) ─────────────────────────
+
+/// Un mod de l'objet porté et ce que coûterait sa perte (PoE 1).
+struct ExistantPoe1 {
+    /// Rangs dans les lignes explicites de l'objet porté.
+    lignes: std::ops::Range<usize>,
+    cote: Slot,
+    affixe: usize,
+    perte: f64,
+    fracture: bool,
+}
+
+/// Une famille de mods du pool au tier visé (PoE 1).
+struct FamillePoe1 {
+    affixe: usize,
+    moyen: usize,
+    remplace: Option<usize>,
+}
+
+/// Craft proposé sans personnage cible pour PoE 1 : même démarche que PoE 2
+/// ([`crate::forge::proposition::proposer_sans_cible`]). Chaque famille de mods tirable de la base
+/// (tiers à poids non nul, niveau d'objet permis) est essayée au tier qui donne 90 % du meilleur, son
+/// gain mesuré par Path of Building PoE 1 (`essayer`) ; les [`FAMILLES`] plus rentables sont
+/// planifiées seules (au tier visé et au tier « petit budget ») et deux par deux. Un mod porté qui
+/// rapporte moins de [`GAIN_MIN`] peut céder sa place quand un côté est plein. Garde au plus
+/// `garder` crafts (chance d'au moins une sur deux de finir dans le budget, gain positif).
+#[allow(clippy::too_many_arguments)]
+pub fn proposer_sans_cible(
+    actuel: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    prix: &BTreeMap<String, f64>,
+    annuler: &AtomicBool,
+    mut essayer: impl FnMut(&str) -> Option<GainPoe1>,
+    garder: usize,
+) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
+    use crate::forge::proposition::{FAMILLES, GAIN_MIN, SEUIL_PETIT_BUDGET};
+    let o = actuel
+        .objet(emplacement)
+        .ok_or(ErreurPropositionPoe1::RienEquipe)?;
+    let rarete = rarete(o).ok_or_else(|| {
+        ErreurPropositionPoe1::NonCraftable(
+            o.rarete
+                .clone()
+                .unwrap_or_else(|| "rareté inconnue".into())
+                .to_lowercase(),
+        )
+    })?;
+    let lignes_brutes: Vec<&str> = o.texte.lines().map(str::trim).collect();
+    if lignes_brutes.contains(&"Corrupted") {
+        return Err(ErreurPropositionPoe1::NonCraftable("corrompu".into()));
+    }
+    if lignes_brutes.contains(&"Mirrored") {
+        return Err(ErreurPropositionPoe1::NonCraftable("objet miroir".into()));
+    }
+    if prix.len() <= 1 {
+        return Err(ErreurPropositionPoe1::SansPrix);
+    }
+    let base = base_de(o, rarete)?;
+    let (ilvl, ilvl_suppose) = match ilvl(o) {
+        Some(n) => (n, false),
+        None => (ILVL_SUPPOSE, true),
+    };
+    let influence = influence(o, &base);
+    let pb: PoolPoe1 = construire_pool(&base.id, ilvl, influence.as_deref())?;
+    let pool = &pb.pool;
+    let gabarits: Vec<Vec<String>> = pool
+        .affixes
+        .iter()
+        .map(|a| a.text.lines().map(gabarit).collect())
+        .collect();
+    let cap = usize::from(base.max_par_cote.max(1));
+
+    let expl: Vec<(usize, String)> = explicites(o);
+    let raw: Vec<&str> = lignes_objet(o);
+    let lignes: Vec<Ligne> = expl
+        .iter()
+        .map(|(i, l)| {
+            let r = raw.get(*i).copied().unwrap_or_default();
+            Ligne {
+                texte: l.clone(),
+                fracture: r.contains("{fractured}"),
+                artisanale: r.contains("{crafted}"),
+            }
+        })
+        .collect();
+    let textes: Vec<String> = lignes.iter().map(|l| l.texte.clone()).collect();
+    let (reconnus, inconnues) = reconnaitre(pool, &gabarits, &textes);
+
+    let toutes: Vec<&str> = o.texte.lines().collect();
+    let decalage = toutes
+        .iter()
+        .position(|l| l.starts_with("Implicits:"))
+        .map_or(0, |i| i + 1);
+    // Texte PoB après retrait de lignes explicites (rangs) et ajout de lignes.
+    let apres = |retirees: &[usize], ajoutees: &[String]| -> String {
+        let idx: Vec<usize> = retirees.iter().map(|&i| expl[i].0 + decalage).collect();
+        let mut v: Vec<String> = toutes
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !idx.contains(i))
+            .map(|(_, l)| (*l).to_string())
+            .collect();
+        v.extend(ajoutees.iter().cloned());
+        v.join("\n")
+    };
+
+    // Mods portés et leur perte (Path of Building, à la suite).
+    let mut existants: Vec<ExistantPoe1> = Vec::new();
+    for r in &reconnus {
+        if annuler.load(Ordering::Relaxed) {
+            return Err(ErreurPropositionPoe1::Interrompu);
+        }
+        let retirees: Vec<usize> = r.lignes.clone().collect();
+        let perte = essayer(&apres(&retirees, &[])).map_or(0.0, |g| -g.total());
+        existants.push(ExistantPoe1 {
+            lignes: r.lignes.clone(),
+            cote: pool.affixes[r.idx].slot,
+            affixe: r.idx,
+            perte,
+            fracture: r.lignes.clone().any(|i| lignes[i].fracture),
+        });
+    }
+    // Lignes non reconnues : comptées du côté le moins rempli (comme la copie reconstruite).
+    let prefixes = existants.iter().filter(|e| e.cote == Slot::Prefix).count();
+    let mut occupes = (prefixes, existants.len() - prefixes);
+    for _ in &inconnues {
+        if occupes.0 <= occupes.1 {
+            occupes.0 += 1;
+        } else {
+            occupes.1 += 1;
+        }
+    }
+    let occupes_cote = |c: Slot| match c {
+        Slot::Prefix => occupes.0,
+        Slot::Suffix => occupes.1,
+    };
+    let garde = |e: &ExistantPoe1| e.fracture || e.perte >= GAIN_MIN;
+
+    // Familles tirables au tier visé (90 % du meilleur permis) et au tier « petit budget » (60 %).
+    let mut familles: Vec<FamillePoe1> = Vec::new();
+    let mut vues: Vec<(crate::forge::moteur::GroupId, u16)> = Vec::new();
+    for a in &pool.affixes {
+        if a.weight == 0 || u32::from(a.req_ilvl) > ilvl || vues.contains(&(a.group, a.family_id)) {
+            continue;
+        }
+        vues.push((a.group, a.family_id));
+        let tiers: Vec<&Affix> = paliers(pool, a, ilvl)
+            .into_iter()
+            .filter(|b| b.weight > 0)
+            .collect();
+        let Some(meilleur) = tiers.iter().copied().min_by_key(|b| b.tier) else {
+            continue;
+        };
+        let lo = meilleur
+            .text
+            .lines()
+            .flat_map(bornes)
+            .next()
+            .map_or(0.0, |(lo, _)| lo);
+        let hi = |b: &Affix| {
+            b.text
+                .lines()
+                .flat_map(bornes)
+                .next()
+                .map_or(0.0, |(_, hi)| hi)
+        };
+        let palier = |seuil: f64| {
+            tiers
+                .iter()
+                .copied()
+                .filter(|b| lo <= 0.0 || hi(b) >= seuil * lo)
+                .max_by_key(|b| b.tier)
+        };
+        let (Some(vise), Some(moyen)) = (palier(SEUIL_ATTEINT), palier(SEUIL_PETIT_BUDGET)) else {
+            continue;
+        };
+        let idx = |b: &Affix| pool.affixes.iter().position(|x| std::ptr::eq(x, b));
+        let (Some(i_vise), Some(i_moyen)) = (idx(vise), idx(moyen)) else {
+            continue;
+        };
+        let remplace = existants.iter().position(|e| {
+            let b = &pool.affixes[e.affixe];
+            b.group == vise.group || vise.extra_groups.contains(&b.group)
+        });
+        if let Some(k) = remplace {
+            let e = &existants[k];
+            let b = &pool.affixes[e.affixe];
+            if e.fracture || (b.family_id == vise.family_id && b.tier <= vise.tier) {
+                continue;
+            }
+        }
+        let i_moyen = match remplace.map(|k| &pool.affixes[existants[k].affixe]) {
+            Some(b) if b.family_id == vise.family_id && b.tier <= moyen.tier => i_vise,
+            _ => i_moyen,
+        };
+        familles.push(FamillePoe1 {
+            affixe: i_vise,
+            moyen: i_moyen,
+            remplace,
+        });
+    }
+
+    // Candidat : mods visés, objectif de la Forge et texte de l'objet obtenu.
+    struct CandidatPoe1 {
+        mods: Vec<ModVise>,
+        voulus: Vec<WantedAffix>,
+        texte_apres: String,
+    }
+    let construire = |s: &[(&FamillePoe1, usize)]| -> Option<CandidatPoe1> {
+        let mut retires: Vec<usize> = s.iter().filter_map(|(f, _)| f.remplace).collect();
+        let mut mods: Vec<ModVise> = Vec::new();
+        let mut ajoutees: Vec<String> = Vec::new();
+        let mut ajoutes_cote = (0usize, 0usize);
+        for &(f, idx) in s {
+            let a = &pool.affixes[idx];
+            let remplace = match f.remplace {
+                Some(k) => Some(k),
+                None => {
+                    let retires_cote = retires
+                        .iter()
+                        .filter(|&&k| existants[k].cote == a.slot)
+                        .count();
+                    let ajoutes = match a.slot {
+                        Slot::Prefix => ajoutes_cote.0,
+                        Slot::Suffix => ajoutes_cote.1,
+                    };
+                    if occupes_cote(a.slot) + ajoutes - retires_cote < cap {
+                        None
+                    } else {
+                        let k = existants
+                            .iter()
+                            .enumerate()
+                            .filter(|(k, e)| e.cote == a.slot && !retires.contains(k) && !garde(e))
+                            .min_by(|x, y| x.1.perte.total_cmp(&y.1.perte))
+                            .map(|(k, _)| k)?;
+                        retires.push(k);
+                        Some(k)
+                    }
+                }
+            };
+            if f.remplace.is_none() && remplace.is_none() {
+                match a.slot {
+                    Slot::Prefix => ajoutes_cote.0 += 1,
+                    Slot::Suffix => ajoutes_cote.1 += 1,
+                }
+            }
+            let min: Vec<String> = a.text.lines().map(minimum).collect();
+            mods.push(ModVise {
+                cible: a.text.replace('\n', " / "),
+                minimum: min.join(" / "),
+                remplace: remplace.map(|k| textes[existants[k].lignes.clone()].join(" / ")),
+            });
+            ajoutees.extend(min);
+        }
+        let mut voulus: Vec<WantedAffix> = s
+            .iter()
+            .map(|&(_, i)| voulu(&pool.affixes[i], pool.affixes[i].tier))
+            .collect();
+        let mut gardes: Vec<&ExistantPoe1> = existants
+            .iter()
+            .enumerate()
+            .filter(|(k, e)| !retires.contains(k) && !e.fracture && e.perte >= GAIN_MIN)
+            .map(|(_, e)| e)
+            .collect();
+        gardes.sort_by(|x, y| y.perte.total_cmp(&x.perte));
+        voulus.extend(
+            gardes
+                .iter()
+                .map(|e| voulu(&pool.affixes[e.affixe], pool.affixes[e.affixe].tier))
+                .take(MAX_WANTED.saturating_sub(s.len())),
+        );
+        let lignes_retirees: Vec<usize> = retires
+            .iter()
+            .flat_map(|&k| existants[k].lignes.clone())
+            .collect();
+        Some(CandidatPoe1 {
+            mods,
+            voulus,
+            texte_apres: apres(&lignes_retirees, &ajoutees),
+        })
+    };
+
+    // Gain de chaque famille seule (Path of Building, à la suite), puis les plus rentables.
+    let mut classees: Vec<(&FamillePoe1, f64)> = Vec::new();
+    for f in &familles {
+        if annuler.load(Ordering::Relaxed) {
+            return Err(ErreurPropositionPoe1::Interrompu);
+        }
+        let Some(c) = construire(&[(f, f.affixe)]) else {
+            continue;
+        };
+        if let Some(g) = essayer(&c.texte_apres)
+            && g.total() >= GAIN_MIN
+        {
+            classees.push((f, g.total()));
+        }
+    }
+    if classees.is_empty() {
+        return Err(ErreurPropositionPoe1::RienACrafter);
+    }
+    classees.sort_by(|a, b| b.1.total_cmp(&a.1));
+    classees.truncate(FAMILLES);
+    let retenues: Vec<&FamillePoe1> = classees.iter().map(|(f, _)| *f).collect();
+    let mut candidats: Vec<CandidatPoe1> = Vec::new();
+    for f in &retenues {
+        candidats.extend(construire(&[(f, f.affixe)]));
+        if f.moyen != f.affixe {
+            candidats.extend(construire(&[(f, f.moyen)]));
+        }
+    }
+    for (i, a) in retenues.iter().enumerate() {
+        for b in &retenues[i + 1..] {
+            let (x, y) = (&pool.affixes[a.affixe], &pool.affixes[b.affixe]);
+            let exclus = x.group == y.group
+                || x.extra_groups.contains(&y.group)
+                || y.extra_groups.contains(&x.group)
+                || (a.remplace.is_some() && a.remplace == b.remplace);
+            if !exclus {
+                candidats.extend(construire(&[(a, a.moyen), (b, b.moyen)]));
+            }
+        }
+    }
+
+    let imp = implicites(o);
+    let depart = texte_depart(
+        &base,
+        rarete,
+        ilvl,
+        influence.as_deref(),
+        &imp,
+        pool,
+        &reconnus,
+        &lignes,
+        &inconnues,
+    );
+    // Un plan de la Forge PoE 1 par candidat, en parallèle.
+    let planifies: Vec<Option<Planifie>> = candidats
+        .into_par_iter()
+        .map(|c| {
+            if annuler.load(Ordering::Relaxed) || c.voulus.is_empty() || c.voulus.len() > MAX_WANTED
+            {
+                return None;
+            }
+            let demande = DemandePoe1 {
+                base_id: base.id.clone(),
+                ilvl,
+                influence: influence.clone(),
+                voulus: c.voulus,
+                prix: prix.clone(),
+                objet_depart: Some(depart.clone()),
+                eldritch: None,
+                sans_influence: false,
+                brins: 0,
+            };
+            let plan = planifier(&demande).ok()?.plan?;
+            plan.cout_moyen.is_finite().then_some(Planifie {
+                mods: c.mods,
+                plan,
+                demande,
+                texte_apres: c.texte_apres,
+            })
+        })
+        .collect();
+    if annuler.load(Ordering::Relaxed) {
+        return Err(ErreurPropositionPoe1::Interrompu);
+    }
+    let mut gain_inconnu = false;
+    let mut tous: Vec<CraftProposePoe1> = Vec::new();
+    for p in planifies.into_iter().flatten() {
+        if annuler.load(Ordering::Relaxed) {
+            return Err(ErreurPropositionPoe1::Interrompu);
+        }
+        let gain = essayer(&p.texte_apres);
+        gain_inconnu |= gain.is_none();
+        let gain = gain.unwrap_or(GainPoe1 {
+            dps: None,
+            ehp: 0.0,
+        });
+        let sim = p.plan.simulation.as_ref();
+        let chance_b = sim.map(|s| chance_budget(s, budget));
+        let chance = chance_b.unwrap_or(if p.plan.cout_moyen <= budget {
+            CHANCE_MINIMALE
+        } else {
+            0.0
+        });
+        let premiere_etape = p
+            .plan
+            .etapes
+            .iter()
+            .find(|e| e.id == p.plan.racine)
+            .map(|e| e.action.clone())
+            .or_else(|| (!p.plan.depart.is_empty()).then(|| p.plan.depart.clone()));
+        let total = gain.total();
+        tous.push(CraftProposePoe1 {
+            mods: p.mods,
+            cout_moyen: p.plan.cout_moyen,
+            cout_median: sim.map(|s| s.mediane),
+            cout_p90: sim.map(|s| s.p90),
+            chance_budget: chance_b,
+            gain_dps: gain.dps,
+            gain_ehp: gain.ehp,
+            gain: total,
+            gain_espere: chance * total,
+            premiere_etape,
+            peut_abimer: peut_abimer(&p.plan),
+            demande: p.demande,
+        });
+    }
+    let candidats = tous.len();
+    let moins_cher = tous
+        .iter()
+        .map(|c| c.cout_median.unwrap_or(c.cout_moyen))
+        .min_by(f64::total_cmp);
+    let mut crafts: Vec<CraftProposePoe1> = tous
+        .into_iter()
+        .filter(|c| {
+            let ch = c.chance_budget.unwrap_or(if c.cout_moyen <= budget {
+                CHANCE_MINIMALE
+            } else {
+                0.0
+            });
+            ch >= CHANCE_MINIMALE && c.gain > 0.0
+        })
+        .collect();
+    crafts.sort_by(|a, b| {
+        b.gain_espere
+            .total_cmp(&a.gain_espere)
+            .then(b.mods.len().cmp(&a.mods.len()))
+            .then(a.cout_moyen.total_cmp(&b.cout_moyen))
+    });
+    crafts.truncate(garder);
+    Ok(PropositionPoe1 {
+        emplacement: emplacement.to_string(),
+        objet: o.nom.clone().unwrap_or_else(|| base.nom.clone()),
+        base: base.nom,
+        ilvl,
+        ilvl_suppose,
+        influence,
+        budget,
+        crafts,
+        candidats,
+        moins_cher,
+        atteints: vec![],
+        hors_base: vec![],
+        non_reconnus: inconnues.iter().map(|&i| textes[i].clone()).collect(),
+        gain_inconnu,
+    })
+}
+
+/// Objets portés (normaux, magiques ou rares, ni corrompus ni miroirs) dont la base est dans la
+/// Forge PoE 1 : les emplacements que la répartition d'un budget sait reprendre.
+pub fn emplacements_craftables(
+    actuel: &BuildPob,
+) -> Vec<crate::forge::proposition::EmplacementCraftable> {
+    let mut v: Vec<_> = actuel
+        .objets
+        .iter()
+        .filter(|o| {
+            !o.texte
+                .lines()
+                .any(|l| matches!(l.trim(), "Corrupted" | "Mirrored"))
+        })
+        .filter_map(|o| {
+            let r = rarete(o)?;
+            let base = base_de(o, r).ok()?;
+            Some(crate::forge::proposition::EmplacementCraftable {
+                emplacement: o.emplacement.clone(),
+                objet: o.nom.clone().unwrap_or_else(|| base.nom.clone()),
+                classe: base.classe.clone(),
+                base: base.nom,
+            })
+        })
+        .collect();
+    v.sort_by_key(|e| {
+        crate::forge::reforge::ORDRE
+            .iter()
+            .position(|x| *x == e.emplacement)
+            .unwrap_or(usize::MAX)
+    });
+    v
 }
 
 #[cfg(test)]

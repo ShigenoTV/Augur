@@ -302,6 +302,55 @@ pub fn rechercher_upgrade(
     })
 }
 
+/// Recherche d'upgrade pondérée par Path of Building pour l'emplacement PoB `slot` (« Helmet »), avec
+/// Requête du site de trade (`query` + `sort`) des upgrades de la pièce `slot` selon PoB
+/// embarqué, au plus `max_chaos` ; `None` si aucune stat n'est pesée. Rien n'est ouvert.
+pub fn requete_upgrade(
+    app: &AppHandle,
+    slot: &str,
+    max_chaos: u32,
+) -> Result<Option<serde_json::Value>, AppError> {
+    let moteur = app.state::<Poe1Calc>().inner().moteur(app);
+    let r = moteur
+        .recherche_upgrade(
+            slot,
+            Some(pob_poe1::Budget {
+                max: max_chaos.max(1),
+                devise: "chaos".into(),
+            }),
+        )
+        .map_err(erreur)?;
+    Ok((r.filtres > 0).then_some(r.requete))
+}
+
+/// `max_chaos` comme prix maximal (sinon le budget des réglages). Ouvre le site de trade.
+pub fn rechercher_upgrade_emplacement(
+    app: &AppHandle,
+    slot: &str,
+    max_chaos: Option<u32>,
+) -> Result<crate::upgrade_search::UpgradeSearch, AppError> {
+    let settings = app.state::<crate::settings::SettingsStore>().get();
+    let budget = match max_chaos.filter(|b| *b > 0) {
+        Some(max) => Some(pob_poe1::Budget {
+            max,
+            devise: "chaos".into(),
+        }),
+        None => budget(&settings),
+    };
+    let moteur = app.state::<Poe1Calc>().inner().moteur(app);
+    let r = moteur.recherche_upgrade(slot, budget).map_err(erreur)?;
+    let url = crate::upgrade_search::adresse_requete_poe1(
+        settings.league_for(crate::game::Game::Poe1),
+        &r.requete,
+    );
+    crate::upgrade_search::ouvrir(&url)?;
+    Ok(crate::upgrade_search::UpgradeSearch {
+        url,
+        stats: r.stats,
+        with_dps: false,
+    })
+}
+
 /// Nom PoB d'un emplacement à partir de son identifiant de contrat.
 fn pob_slot(id: &str) -> String {
     match id {

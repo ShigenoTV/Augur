@@ -1348,8 +1348,8 @@ export const EN: Record<string, string> = {
     "Build craft plan",
   "Planifier le build":
     "Plan the build",
-  "Pour chaque pièce de la cible, Augur compare « améliorer l'objet porté » et « crafter l'objet entier », garde le plus rentable et classe tout par gain par exalt dans ton budget total. Les uniques s'achètent.":
-    "For each piece of the target, Augur compares “improve the worn item” and “craft the whole item”, keeps the most cost-effective and ranks everything by gain per exalt within your total budget. Uniques are bought.",
+  "Pour chaque pièce de la cible, Augur calcule les crafts qui améliorent l'objet porté et l'objet entier à crafter, puis choisit la meilleure combinaison dans ton budget total : une pièce peut prendre un craft moins cher pour en financer un autre. Les emplacements vides passent d'abord, les uniques s'achètent.":
+    "For each piece of the target, Augur computes the crafts that improve the worn item and the whole item to craft, then picks the best combination within your total budget: a piece can take a cheaper craft to pay for another one. Empty slots come first, uniques are bought.",
   "Tout crafter : environ {cout}.":
     "Crafting everything: about {cout}.",
   "emplacement vide, à combler en premier":
@@ -1410,4 +1410,26 @@ export const EN: Record<string, string> = {
     "Augur also starts with Windows, but idles in the notification area: Path of Building only starts once the game opens. Windows cannot launch an app when a game starts without administrator rights, hence this light idle mode.",
   "Lancé à la main, Augur ouvre toujours sa fenêtre. L'icône de notification la rouvre à tout moment. La désinstallation retire le démarrage automatique.":
     "Launched by hand, Augur always opens its window. The notification icon reopens it at any time. Uninstalling removes the automatic start.",
+  "Comparer avec les objets en vente : deux recherches sur le site de trade par objet porté, aux limites de GGG.":
+    "Compare with items for sale: two trade site searches per worn item, within GGG's limits.",
+  "Message au vendeur copié : colle-le dans le chat du jeu.":
+    "Seller message copied: paste it into the game chat.",
+  "Aucun craft ni achat rentable ne tient dans ce budget.":
+    "No worthwhile craft or purchase fits this budget.",
+  "Aucun objet en vente qui rapporte plus dans ce budget.":
+    "No item for sale gains more within this budget.",
+  "Copier le message au vendeur":
+    "Copy the seller message",
+  "Recherche des objets en vente arrêtée ({raison}) : les pièces suivantes n'ont que des crafts.":
+    "Search for items for sale stopped ({raison}): the following pieces only have crafts.",
+  "{montant} {devise}":
+    "{montant} {devise}",
+  "Acheter {objet} ({base}) : {prix}, soit {cout}":
+    "Buy {objet} ({base}): {prix}, i.e. {cout}",
+  "En vente : {objet} ({base}), {prix}, soit {cout}":
+    "For sale: {objet} ({base}), {prix}, i.e. {cout}",
+  "vendeur {nom}":
+    "seller {nom}",
+  "achat instantané":
+    "instant buyout",
 };

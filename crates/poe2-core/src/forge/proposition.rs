@@ -632,7 +632,43 @@ pub fn proposer(
     let o = actuel
         .objet(emplacement)
         .ok_or(ErreurProposition::RienEquipe)?;
-    proposer_depuis(actuel, o, None, cible, emplacement, budget, table, annuler)
+    proposer_depuis(
+        actuel,
+        o,
+        None,
+        cible,
+        emplacement,
+        budget,
+        table,
+        annuler,
+        PROPOSES,
+    )
+}
+
+/// Comme [`proposer`], mais garde tous les crafts retenus (chance d'au moins [`CHANCE_MINIMALE`],
+/// gain positif), pas seulement les [`PROPOSES`] premiers : le plan du build choisit parmi eux.
+pub fn proposer_options(
+    actuel: &BuildPob,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    table: &TablePrix,
+    annuler: &AtomicBool,
+) -> Result<Proposition, ErreurProposition> {
+    let o = actuel
+        .objet(emplacement)
+        .ok_or(ErreurProposition::RienEquipe)?;
+    proposer_depuis(
+        actuel,
+        o,
+        None,
+        cible,
+        emplacement,
+        budget,
+        table,
+        annuler,
+        usize::MAX,
+    )
 }
 
 /// Même calcul depuis l'objet copié en jeu (Ctrl+Alt+C, overlay lot 4) au lieu de l'objet porté :
@@ -656,6 +692,7 @@ pub fn proposer_copie(
         budget,
         table,
         annuler,
+        PROPOSES,
     )
 }
 
@@ -732,6 +769,7 @@ fn proposer_depuis(
     budget: f64,
     table: &TablePrix,
     annuler: &AtomicBool,
+    garder: usize,
 ) -> Result<Proposition, ErreurProposition> {
     let objet_cible =
         crate::cible::objet_cible(cible, emplacement).ok_or(ErreurProposition::PasDeCible)?;
@@ -860,7 +898,7 @@ fn proposer_depuis(
         budget,
         table,
         annuler,
-        PROPOSES,
+        garder,
     )?;
     Ok(Proposition {
         emplacement: emplacement.to_string(),

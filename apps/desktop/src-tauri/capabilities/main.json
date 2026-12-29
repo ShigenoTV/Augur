@@ -62,6 +62,8 @@
     "allow-get-build-craft-progress",
     "allow-cancel-build-craft",
     "allow-split-gear-budget",
+    "allow-split-gear-budget-poe1",
+    "allow-open-slot-upgrade-search-poe1",
     "allow-generate-craft-poe1",
     "allow-plan-build-craft-poe1",
     "allow-open-base-trade-poe1",

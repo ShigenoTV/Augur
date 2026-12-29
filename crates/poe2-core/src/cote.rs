@@ -1349,6 +1349,188 @@ pub fn annonces_detail(
         .collect()
 }
 
+/// Un objet en vente lu dans une réponse `fetch` du site de trade : de quoi le comparer à l'objet
+/// porté (répartition d'un budget, idée n°7 lot 2).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjetAnnonce {
+    /// Nom (rare, unique) ou base.
+    pub nom: String,
+    pub base: String,
+    /// Lignes de mods : implicites, enchantements, runes, puis explicites (fracturés, désacralisés,
+    /// d'établi compris).
+    pub lignes: Vec<String>,
+    /// Nombre de lignes en tête de `lignes` qui sont implicites (implicites, enchantements,
+    /// runes) : pour écrire l'objet au format de Path of Building.
+    pub implicites: usize,
+    /// Rareté (« Rare », « Unique », « Magic », « Normal »).
+    pub rarete: String,
+    /// Propriétés affichées (« Armour », « 412 »), pour les défenses de la pièce.
+    pub proprietes: Vec<(String, String)>,
+    pub qualite: Option<f64>,
+    /// Prix demandé et sa devise ; `exalted` : le même converti par les cours donnés (Exalted en
+    /// PoE 2, Chaos en PoE 1).
+    pub montant: f64,
+    pub devise: String,
+    pub exalted: Option<f64>,
+    pub vendeur: Option<String>,
+    pub whisper: Option<String>,
+    pub instant: bool,
+    pub corrompu: bool,
+}
+
+/// Objets en vente d'une réponse `fetch` (sans les annonces du compte du joueur). `statut` :
+/// `query.status.option` de la recherche, comme [`annonces_detail`].
+pub fn objets_annonces(
+    fetch: &Value,
+    taux: &BTreeMap<String, f64>,
+    compte: Option<&str>,
+    statut: &str,
+) -> Vec<ObjetAnnonce> {
+    fetch["result"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| !compte.is_some_and(|c| annonce_du_compte(r, c)))
+        .filter_map(|r| {
+            let listing = &r["listing"];
+            let p = &listing["price"];
+            let montant = p["amount"].as_f64().filter(|v| v.is_finite() && *v > 0.0)?;
+            let devise = p["currency"].as_str()?.to_string();
+            let item = &r["item"];
+            let base = item["typeLine"]
+                .as_str()
+                .or_else(|| item["baseType"].as_str())?
+                .to_string();
+            let nom = item["name"]
+                .as_str()
+                .filter(|n| !n.is_empty())
+                .map_or_else(|| base.clone(), String::from);
+            let mut lignes: Vec<String> = Vec::new();
+            let mut implicites = 0;
+            for cle in [
+                "implicitMods",
+                "enchantMods",
+                "runeMods",
+                "fracturedMods",
+                "explicitMods",
+                "desecratedMods",
+                "craftedMods",
+            ] {
+                lignes.extend(
+                    item[cle]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .flat_map(|l| l.lines())
+                        .map(nettoyer_ligne),
+                );
+                if matches!(cle, "implicitMods" | "enchantMods" | "runeMods") {
+                    implicites = lignes.len();
+                }
+            }
+            let rarete = item["rarity"].as_str().map_or_else(
+                || {
+                    match item["frameType"].as_u64() {
+                        Some(0) => "Normal",
+                        Some(1) => "Magic",
+                        Some(3) => "Unique",
+                        _ => "Rare",
+                    }
+                    .to_string()
+                },
+                String::from,
+            );
+            let proprietes: Vec<(String, String)> = item["properties"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|q| {
+                    let nom = q["name"].as_str()?.trim_matches(|c| c == '[' || c == ']');
+                    let nom = nom.split('|').next_back().unwrap_or(nom).to_string();
+                    let v = q["values"][0][0].as_str()?.to_string();
+                    Some((nom, v))
+                })
+                .collect();
+            let qualite = proprietes
+                .iter()
+                .find(|(n, _)| n == "Quality")
+                .and_then(|(_, v)| v.trim_matches(|c: char| !c.is_ascii_digit()).parse().ok());
+            let whisper = listing["whisper"]
+                .as_str()
+                .map(str::trim)
+                .filter(|w| !w.is_empty())
+                .map(String::from);
+            let instant = match statut {
+                "securable" => true,
+                "online" => false,
+                _ => whisper.is_none(),
+            };
+            Some(ObjetAnnonce {
+                exalted: taux.get(&devise).map(|t| montant * t),
+                nom,
+                base,
+                lignes,
+                implicites,
+                rarete,
+                proprietes,
+                qualite,
+                montant,
+                devise,
+                vendeur: listing["account"]["name"].as_str().map(String::from),
+                whisper,
+                instant,
+                corrompu: item["corrupted"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect()
+}
+
+impl ObjetAnnonce {
+    /// L'objet au format texte de Path of Building (PoE 1 : essayé par PoB embarqué).
+    pub fn texte_pob(&self) -> String {
+        let rarete = self.rarete.to_uppercase();
+        let mut t = format!("Rarity: {rarete}\n");
+        if self.nom != self.base {
+            t.push_str(&format!("{}\n", self.nom));
+        }
+        t.push_str(&format!("{}\n", self.base));
+        if let Some(q) = self.qualite {
+            t.push_str(&format!("Quality: {q}\n"));
+        }
+        t.push_str(&format!("Implicits: {}\n", self.implicites));
+        for l in &self.lignes {
+            t.push_str(l);
+            t.push('\n');
+        }
+        if self.corrompu {
+            t.push_str("Corrupted\n");
+        }
+        t
+    }
+}
+
+/// Ligne de mod du site de trade sans ses balises (« [Resistances|+12% to Fire Resistance] »
+/// → « +12% to Fire Resistance »).
+fn nettoyer_ligne(l: &str) -> String {
+    let mut out = String::with_capacity(l.len());
+    let mut reste = l;
+    while let Some(i) = reste.find('[') {
+        out.push_str(&reste[..i]);
+        let Some(j) = reste[i..].find(']') else {
+            out.push_str(&reste[i..]);
+            reste = "";
+            break;
+        };
+        let dedans = &reste[i + 1..i + j];
+        out.push_str(dedans.split('|').next_back().unwrap_or(dedans));
+        reste = &reste[i + j + 1..];
+    }
+    out.push_str(reste);
+    out.trim().to_string()
+}
+
 /// Annonces récentes nécessaires pour écarter les anciennes de la cote.
 pub const ANNONCES_RECENTES_MIN: usize = 3;
 
@@ -2230,5 +2412,51 @@ mod tests {
         assert_eq!(arrondi(1234.4), 1234.0);
         assert_eq!(arrondi(4.26), 4.3);
         assert_eq!(arrondi(0.01234), 0.012);
+    }
+}
+
+#[cfg(test)]
+mod tests_objets_annonces {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn lit_les_objets_en_vente() {
+        let fetch = json!({ "result": [
+            { "listing": { "price": { "amount": 2.0, "currency": "divine" },
+                "account": { "name": "Vendeur#1" }, "whisper": "@Vendeur salut" },
+              "item": { "name": "Doom Grip", "typeLine": "Stocky Mitts", "corrupted": false,
+                "properties": [ { "name": "[Armour]", "values": [["120", 1]] },
+                                { "name": "[Quality]", "values": [["+20%", 1]] } ],
+                "implicitMods": [],
+                "explicitMods": ["+[Life|80] to maximum Life", "+25% to [Resistances|Lightning Resistance]"] } },
+            { "listing": { "price": { "amount": 5.0, "currency": "inconnue" } },
+              "item": { "name": "", "typeLine": "Stocky Mitts", "explicitMods": [] } },
+            { "listing": { "price": { "amount": 9.0, "currency": "exalted" }, "account": { "name": "Moi#2" } },
+              "item": { "name": "", "typeLine": "Stocky Mitts" } }
+        ]});
+        let taux = BTreeMap::from([("divine".to_string(), 40.0), ("exalted".to_string(), 1.0)]);
+        let v = objets_annonces(&fetch, &taux, Some("Moi"), "available");
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0].nom, "Doom Grip");
+        assert_eq!(v[0].exalted, Some(80.0));
+        assert_eq!(
+            v[0].lignes,
+            vec!["+80 to maximum Life", "+25% to Lightning Resistance"]
+        );
+        assert_eq!(
+            v[0].proprietes[0],
+            ("Armour".to_string(), "120".to_string())
+        );
+        assert_eq!(v[0].qualite, Some(20.0));
+        assert_eq!((v[0].implicites, v[0].rarete.as_str()), (0, "Rare"));
+        assert!(!v[0].instant);
+        // Devise inconnue : prix en Exalted absent, l'objet reste lisible.
+        assert_eq!(v[1].exalted, None);
+        assert_eq!(v[1].nom, "Stocky Mitts");
+        assert_eq!(
+            v[0].texte_pob(),
+            "Rarity: RARE\nDoom Grip\nStocky Mitts\nQuality: 20\nImplicits: 0\n+80 to maximum Life\n+25% to Lightning Resistance\n"
+        );
     }
 }

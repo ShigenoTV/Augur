@@ -1,5 +1,6 @@
 //! Plan de craft du build entier pour PoE 1 (lot D) : même règle que PoE 2
-//! ([`crate::forge::plan_build`]), coûts en Chaos, gains par Path of Building PoE 1.
+//! ([`crate::forge::plan_build`] : toutes les options de chaque pièce, emplacements vides d'abord
+//! puis la meilleure combinaison dans le budget), coûts en Chaos, gains par Path of Building PoE 1.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,6 +11,7 @@ use super::generation::{self, VariantePoe1};
 use super::proposition::{self, CraftProposePoe1, ErreurPropositionPoe1, GainPoe1};
 use crate::cible::{self, Statut};
 use crate::forge::generation::Depart;
+use crate::forge::repartition;
 use crate::pob::BuildPob;
 
 #[derive(Clone, Debug, Serialize)]
@@ -64,8 +66,51 @@ pub struct PlanBuildPoe1 {
     pub uniques_a_acheter: usize,
 }
 
-fn rendement(gain: Option<f64>, cout: f64) -> f64 {
-    gain.unwrap_or(0.0) / cout.max(1.0)
+enum Voie {
+    Ameliorer(CraftProposePoe1),
+    Neuf {
+        base: String,
+        base_id: String,
+        ilvl: u32,
+        variante: VariantePoe1,
+        realiste: bool,
+    },
+}
+
+impl Voie {
+    fn cout(&self) -> f64 {
+        match self {
+            Voie::Ameliorer(c) => c.cout_moyen,
+            Voie::Neuf { variante, .. } => variante.cout_moyen,
+        }
+    }
+    fn gain(&self) -> Option<f64> {
+        match self {
+            Voie::Ameliorer(c) => Some(c.gain),
+            Voie::Neuf { variante, .. } => variante.gain,
+        }
+    }
+    fn est_neuf(&self) -> bool {
+        matches!(self, Voie::Neuf { .. })
+    }
+    fn action(self) -> ActionPoe1 {
+        match self {
+            Voie::Ameliorer(craft) => ActionPoe1::Ameliorer { craft },
+            Voie::Neuf {
+                base,
+                base_id,
+                ilvl,
+                variante,
+                realiste,
+            } => ActionPoe1::CrafterNeuf {
+                base,
+                base_id,
+                ilvl,
+                variante,
+                realiste,
+            },
+        }
+    }
 }
 
 /// Plan du build entier avec `budget` Chaos au total. `essayer(texte, emplacement)` : gain de
@@ -86,6 +131,7 @@ pub fn planifier(
     let objets: Vec<_> = ecart.objets.iter().filter(|o| o.cible.is_some()).collect();
     let total = objets.len();
     let mut pieces = Vec::new();
+    let mut options: Vec<Vec<Voie>> = Vec::new();
     for (i, o) in objets.iter().enumerate() {
         if annuler.load(Ordering::Relaxed) {
             return Err(ErreurPropositionPoe1::Interrompu);
@@ -105,6 +151,7 @@ pub fn planifier(
         };
         if o.statut == Statut::Atteint {
             pieces.push(piece);
+            options.push(Vec::new());
             continue;
         }
         if o.cible_unique {
@@ -112,14 +159,21 @@ pub fn planifier(
                 nom: o.cible.clone().unwrap_or_default(),
             };
             pieces.push(piece);
+            options.push(Vec::new());
             continue;
         }
         let emp = o.emplacement.clone();
-        let ameliorer = proposition::proposer(actuel, cible, &emp, budget, prix, annuler, |t| {
-            essayer(t, &emp)
-        })
-        .ok()
-        .and_then(|p| p.crafts.into_iter().next());
+        // Voie 1 : améliorer l'objet porté (tous les crafts retenus).
+        let ameliorer: Vec<CraftProposePoe1> = if o.actuel.is_some() {
+            proposition::proposer_options(actuel, cible, &emp, budget, prix, annuler, |t| {
+                essayer(t, &emp)
+            })
+            .map(|p| p.crafts)
+            .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        // Voie 2 : l'objet de la cible en entier (complet, puis versions allégées).
         let neuf = generation::generer(
             Some(actuel),
             cible,
@@ -131,84 +185,78 @@ pub fn planifier(
             annuler,
             |t| essayer(t, &emp),
         );
-        let neuf_ok = neuf.as_ref().ok().and_then(|g| {
-            g.complet
-                .clone()
-                .map(|v| (v, g.base.clone(), g.base_id.clone(), g.ilvl, g.realiste))
-        });
-        let r_am = ameliorer
-            .as_ref()
-            .map(|c| rendement(Some(c.gain), c.cout_moyen));
-        let r_nf = neuf_ok
-            .as_ref()
-            .map(|(v, ..)| rendement(v.gain, v.cout_moyen));
-        let prendre_neuf = match (r_am, r_nf) {
-            (Some(a), Some(n)) => n > a,
-            (None, Some(_)) => true,
-            _ => false,
-        };
-        match (prendre_neuf, ameliorer, neuf_ok) {
-            (true, am, Some((v, base, base_id, ilvl, realiste))) => {
-                piece.cout = Some(v.cout_moyen);
-                piece.gain = v.gain;
-                piece.autre_cout = am.as_ref().map(|c| c.cout_moyen);
-                piece.autre_gain = am.as_ref().map(|c| c.gain);
-                piece.action = ActionPoe1::CrafterNeuf {
-                    base,
-                    base_id,
-                    ilvl,
-                    variante: v,
-                    realiste,
-                };
-            }
-            (false, Some(c), nf) => {
-                piece.cout = Some(c.cout_moyen);
-                piece.gain = Some(c.gain);
-                piece.autre_cout = nf.as_ref().map(|(v, ..)| v.cout_moyen);
-                piece.autre_gain = nf.as_ref().and_then(|(v, ..)| v.gain);
-                piece.action = ActionPoe1::Ameliorer { craft: c };
-            }
-            _ => {
-                piece.action = ActionPoe1::Impossible {
-                    raison: match neuf {
-                        Err(e) => e.to_string(),
-                        Ok(_) => "aucun plan de Forge dans ce budget".into(),
-                    },
-                };
+        let mut opts: Vec<Voie> = Vec::new();
+        if let Ok(g) = &neuf {
+            for v in g.complet.iter().chain(&g.allegees) {
+                opts.push(Voie::Neuf {
+                    base: g.base.clone(),
+                    base_id: g.base_id.clone(),
+                    ilvl: g.ilvl,
+                    variante: v.clone(),
+                    realiste: g.realiste && v.sans.is_empty(),
+                });
             }
         }
+        opts.extend(ameliorer.into_iter().map(Voie::Ameliorer));
+        if opts.is_empty() {
+            piece.action = ActionPoe1::Impossible {
+                raison: match neuf {
+                    Err(e) => e.to_string(),
+                    Ok(_) => "aucun plan de Forge dans ce budget".into(),
+                },
+            };
+        }
         pieces.push(piece);
+        options.push(opts);
     }
     progression(total, total, "");
 
-    let mut a_faire: Vec<usize> = (0..pieces.len())
-        .filter(|&k| pieces[k].cout.is_some())
+    // Même règle que PoE 2 : vides d'abord, puis la meilleure combinaison dans le reste du budget.
+    let groupes: Vec<Vec<(f64, Option<f64>)>> = options
+        .iter()
+        .map(|o| o.iter().map(|v| (v.cout(), v.gain())).collect())
         .collect();
-    a_faire.sort_by(|&a, &b| {
-        let (pa, pb) = (&pieces[a], &pieces[b]);
-        let vide = |p: &PiecePoe1| p.porte.is_none();
-        vide(pb).cmp(&vide(pa)).then_with(|| {
-            if vide(pa) {
-                pa.cout.unwrap().total_cmp(&pb.cout.unwrap())
-            } else {
-                rendement(pb.gain, pb.cout.unwrap())
-                    .total_cmp(&rendement(pa.gain, pa.cout.unwrap()))
-            }
-        })
-    });
-    let mut reste = budget;
+    let vides: Vec<bool> = pieces.iter().map(|p| p.porte.is_none()).collect();
+    let choix = repartition::choisir_plan(&groupes, &vides, budget);
     let (mut cout_dans_budget, mut cout_total, mut gain_dans_budget) = (0.0, 0.0, 0.0);
-    for (rang, &k) in a_faire.iter().enumerate() {
-        let p = &mut pieces[k];
-        let c = p.cout.unwrap();
-        p.rang = Some(rang + 1);
-        cout_total += c;
-        if c <= reste {
-            reste -= c;
-            p.dans_budget = true;
-            cout_dans_budget += c;
-            gain_dans_budget += p.gain.unwrap_or(0.0);
+    for ((p, opts), c) in pieces.iter_mut().zip(options).zip(choix) {
+        let Some(k) = c.option else { continue };
+        let meilleur = if p.porte.is_none() {
+            0
+        } else {
+            (0..opts.len())
+                .max_by(|&a, &b| {
+                    opts[a]
+                        .gain()
+                        .unwrap_or(0.0)
+                        .total_cmp(&opts[b].gain().unwrap_or(0.0))
+                })
+                .unwrap_or(k)
+        };
+        cout_total += opts[meilleur].cout();
+        let v = &opts[k];
+        p.cout = Some(v.cout());
+        p.gain = v.gain();
+        p.rang = c.rang;
+        p.dans_budget = c.dans_budget;
+        if c.dans_budget {
+            cout_dans_budget += v.cout();
+            gain_dans_budget += v.gain().unwrap_or(0.0);
         }
+        let neuf = v.est_neuf();
+        if let Some(a) = opts
+            .iter()
+            .filter(|o| o.est_neuf() != neuf)
+            .max_by(|a, b| a.gain().unwrap_or(0.0).total_cmp(&b.gain().unwrap_or(0.0)))
+        {
+            p.autre_cout = Some(a.cout());
+            p.autre_gain = a.gain();
+        }
+        p.action = opts
+            .into_iter()
+            .nth(k)
+            .map(Voie::action)
+            .unwrap_or(ActionPoe1::Atteint);
     }
     let uniques_a_acheter = pieces
         .iter()

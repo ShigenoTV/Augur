@@ -18,6 +18,7 @@ pub mod donnees;
 pub mod generation;
 pub mod plan_build;
 pub mod proposition;
+pub mod repartition;
 pub mod solveur;
 pub mod suivi;
 

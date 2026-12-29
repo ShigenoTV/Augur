@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-slot-upgrade-search-poe1"
+description = "Enables the open_slot_upgrade_search_poe1 command without any pre-configured scope."
+commands.allow = ["open_slot_upgrade_search_poe1"]
+
+[[permission]]
+identifier = "deny-open-slot-upgrade-search-poe1"
+description = "Denies the open_slot_upgrade_search_poe1 command without any pre-configured scope."
+commands.deny = ["open_slot_upgrade_search_poe1"]

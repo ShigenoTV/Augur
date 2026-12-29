@@ -897,6 +897,40 @@ pub fn amelioration(
     })
 }
 
+/// Ce que rapporterait un objet acheté à `emplacement` à la place de l'objet porté : DPS et EHP
+/// avant et après. `objet` porte ses propres défenses (lues sur l'annonce) et sa base.
+pub fn amelioration_objet(
+    build: &BuildPob,
+    emplacement: &str,
+    objet: &ObjetCompare,
+) -> Result<Amelioration, ErreurComparaison> {
+    build.objet(emplacement).ok_or_else(|| {
+        ErreurComparaison::EmplacementNonSupporte(format!("rien d'équipé en {emplacement}"))
+    })?;
+    let retires = [emplacement];
+    let bilan_avant = bilan_defense(build, &[], None);
+    let bilan_apres = bilan_defense(build, &retires, Some(objet));
+    let d = defense::comparer(build, &bilan_avant, &bilan_apres);
+    let mut rapport = Rapport::default();
+    let dps_calcule = competence_comparee(build)
+        .filter(|(_, _, supportee)| *supportee)
+        .map(
+            |(groupe, gemme, _)| -> Result<(f64, f64), ErreurComparaison> {
+                let (p_avant, _) = modeliser(build, groupe, gemme, &[], None, &mut rapport)?;
+                let (p_apres, _) =
+                    modeliser(build, groupe, gemme, &retires, Some(objet), &mut rapport)?;
+                Ok((dps(&p_avant)?.0, dps(&p_apres)?.0))
+            },
+        )
+        .transpose()?;
+    Ok(Amelioration {
+        dps: dps_calcule,
+        ehp_avant: d.avant.ehp(),
+        ehp_apres: d.apres.ehp(),
+        approximatif: !rapport.complet() || !d.etalonnee,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

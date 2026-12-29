@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-split-gear-budget-poe1"
+description = "Enables the split_gear_budget_poe1 command without any pre-configured scope."
+commands.allow = ["split_gear_budget_poe1"]
+
+[[permission]]
+identifier = "deny-split-gear-budget-poe1"
+description = "Denies the split_gear_budget_poe1 command without any pre-configured scope."
+commands.deny = ["split_gear_budget_poe1"]
