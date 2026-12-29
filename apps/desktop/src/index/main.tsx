@@ -20,6 +20,7 @@ import { commands, isAppError, isTauri, on, suivreLangue, type ClientLogStatus, 
 import { JEUX, jeuActif } from "./game";
 import { CharacterCard } from "./CharacterCard";
 import { CraftProposalFree } from "./CraftProposal";
+import { GearBudget } from "./GearBudget";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
@@ -372,6 +373,11 @@ function App() {
             {!poe1 && (
               <Card title={t("Craft proposé selon budget, sans cible")}>
                 <CraftProposalFree key={game} />
+              </Card>
+            )}
+            {!poe1 && (
+              <Card title={t("Répartir un budget sur l'équipement")}>
+                <GearBudget key={game} />
               </Card>
             )}
             <Card title={t("Quel mod reforger ?")}>

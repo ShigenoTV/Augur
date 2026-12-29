@@ -190,6 +190,7 @@ pub fn run() {
             commands::plan_build_craft,
             commands::get_build_craft_progress,
             commands::cancel_build_craft,
+            commands::split_gear_budget,
             commands::generate_craft_poe1,
             commands::plan_build_craft_poe1,
             commands::open_base_trade_poe1,

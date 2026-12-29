@@ -1129,6 +1129,59 @@ pub fn cancel_build_craft() {
     PLAN_BUILD_ANNULER.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Répartit `budget` Exalted sur tout l'équipement porté (PoE 2, sans personnage cible) : au plus
+/// un craft par objet, la combinaison qui rapporte le plus de DPS et d'EHP dans le budget. Calcul
+/// d'une à quelques minutes ; même avancement et même arrêt que le plan du build
+/// (`get_build_craft_progress`, `cancel_build_craft`).
+#[tauri::command]
+pub async fn split_gear_budget(
+    state: State<'_, crate::character::CharacterState>,
+    prices: State<'_, crate::forge_prices::ForgePrices>,
+    budget: f64,
+) -> Result<poe2_core::forge::repartition::Repartition, AppError> {
+    if crate::game::active() != crate::game::Game::Poe2 {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "La répartition du budget n'existe que pour PoE 2 pour l'instant.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Exalted.",
+        ));
+    }
+    let actuel = state.with_build(|a| a.clone()).ok_or_else(|| {
+        app_error(
+            crate::contracts::ErrorCode::NoCharacter,
+            "Importe ton personnage dans Copilot.",
+        )
+    })?;
+    let table = prices.get();
+    PLAN_BUILD_ANNULER.store(false, std::sync::atomic::Ordering::Relaxed);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::forge::repartition::repartir(
+            &actuel,
+            budget,
+            &table,
+            &PLAN_BUILD_ANNULER,
+            &|fait, total, slot| {
+                *PLAN_BUILD_AVANCEMENT
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
+            },
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(|e| app_error(crate::contracts::ErrorCode::Unsupported, e.to_string()))
+}
+
 /// Objets portés (PoE 2) que le craft proposé sans cible sait reprendre.
 #[tauri::command]
 pub fn get_craft_slots(
