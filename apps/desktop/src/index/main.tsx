@@ -18,6 +18,7 @@ import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { commands, isAppError, isTauri, on, suivreLangue, type ClientLogStatus, type Game, type Settings } from "../bridge";
 import { JEUX, jeuActif } from "./game";
+import { Bienvenue } from "./Bienvenue";
 import { CharacterCard } from "./CharacterCard";
 import { CraftProposalFree } from "./CraftProposal";
 import { GearBudget } from "./GearBudget";
@@ -113,6 +114,27 @@ const PAGES: { id: PageId; nom: string; desc: string; groupe: 0 | 1 }[] = [
 
 const CLE_PAGE = "augur.page";
 
+type OngletCopilot = "perso" | "craft" | "jeu";
+
+/** Onglets de la page Copilot (idée n°2 du 29/12) : les cartes rangées en trois sections. */
+const ONGLETS_COPILOT: { id: OngletCopilot; nom: string }[] = [
+  { id: "perso", nom: nt("Personnage et cible") },
+  { id: "craft", nom: nt("Craft et budget") },
+  { id: "jeu", nom: nt("En jeu : raccourcis et dernier objet") },
+];
+
+const CLE_ONGLET_COPILOT = "augur.copilot.onglet";
+
+function ongletCopilotInitial(): OngletCopilot {
+  try {
+    const o = localStorage.getItem(CLE_ONGLET_COPILOT);
+    if (ONGLETS_COPILOT.some((x) => x.id === o)) return o as OngletCopilot;
+  } catch {
+    // Stockage indisponible : premier onglet.
+  }
+  return "perso";
+}
+
 /** Groupes de la page Réglages (sommaire collant en haut de la page). */
 const GROUPES_REGLAGES = [
   { id: "reglages-general", nom: nt("Général") },
@@ -145,6 +167,9 @@ function App() {
   const [page, setPage] = useState<PageId>(pageInitiale);
   const [erreurJeu, setErreurJeu] = useState<string | null>(null);
   const [forgeDemande, setForgeDemande] = useState<ForgeExternalRequest | null>(null);
+  const [ongletCopilot, setOngletCopilot] = useState<OngletCopilot>(ongletCopilotInitial);
+  // Un objet copié en jeu pas encore vu dans l'onglet « En jeu ».
+  const [objetNonVu, setObjetNonVu] = useState(false);
   const updates = useUpdates();
   const affichage = useAffichage();
   const affichagePoe1 = useAffichagePoe1();
@@ -168,6 +193,16 @@ function App() {
       localStorage.setItem(CLE_PAGE, p);
     } catch {
       // Stockage indisponible : la page n'est pas retenue.
+    }
+  }
+
+  function choisirOngletCopilot(o: OngletCopilot) {
+    setOngletCopilot(o);
+    if (o === "jeu") setObjetNonVu(false);
+    try {
+      localStorage.setItem(CLE_ONGLET_COPILOT, o);
+    } catch {
+      // Stockage indisponible : l'onglet n'est pas retenu.
     }
   }
 
@@ -216,7 +251,10 @@ function App() {
     document.addEventListener("visibilitychange", refresh);
     void commands.getClientLogStatus().then(setClientLog).catch(() => undefined);
     const unlisten = on.clientLogStatus(setClientLog);
-    const unlistenItem = on.itemCopied((item) => setDernier({ item, a: new Date() }));
+    const unlistenItem = on.itemCopied((item) => {
+      setDernier({ item, a: new Date() });
+      setObjetNonVu(true);
+    });
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
@@ -380,83 +418,121 @@ function App() {
           {/* Les pages restent montées : changer de page ne perd ni un plan Forge ni une session Ledger. */}
 
           <div hidden={page !== "copilot"} className="augur-page space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <Card title={poe1 ? t("Personnage PoE 1 : où j'en suis") : t("Personnage : où j'en suis")}>
-                <CharacterCard key={game} game={game} />
-              </Card>
-              <Card title={poe1 ? t("Cible PoE 1 : où je vais") : t("Cible : où je vais")}>
-                <CharacterCard key={`${game}-cible`} game={game} target />
+            <Bienvenue
+              game={game}
+              clientLog={clientLog}
+              settings={settings}
+              onEtape={(e) => {
+                if (e === "journal") return allerA("reglage-journal");
+                if (e === "ligue") return allerA("reglage-ligue");
+                choisirOngletCopilot("perso");
+                setTimeout(() => document.getElementById("carte-personnage")?.scrollIntoView({ behavior: "smooth" }), 0);
+              }}
+            />
+            <div className="flex gap-1 text-sm" role="tablist" aria-label={t("Sections de Copilot")}>
+              {ONGLETS_COPILOT.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={ongletCopilot === o.id}
+                  onClick={() => choisirOngletCopilot(o.id)}
+                  className={`relative rounded-chip px-3 py-1 ${ongletCopilot === o.id ? "bg-ink-800 text-text-primary" : "text-text-subtle hover:text-text-primary"}`}
+                >
+                  {t(o.nom)}
+                  {o.id === "jeu" && objetNonVu && (
+                    <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-accent motion-safe:animate-pulse" aria-label={t("Nouvel objet analysé")} />
+                  )}
+                </button>
+              ))}
+            </div>
+            {/* Les onglets restent montés : changer d'onglet ne relance aucun calcul. */}
+            <div hidden={ongletCopilot !== "perso"} className="augur-page space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <Card title={t("Personnage {jeu} : où j'en suis", { jeu: poe1 ? "PoE 1" : "PoE 2" })} id="carte-personnage">
+                  <CharacterCard key={game} game={game} />
+                </Card>
+                <Card title={t("Cible {jeu} : où je vais", { jeu: poe1 ? "PoE 1" : "PoE 2" })}>
+                  <CharacterCard key={`${game}-cible`} game={game} target />
+                </Card>
+              </div>
+              <Card title={t("Écart actuel → cible")}>
+                <GapCard key={game} game={game} />
               </Card>
             </div>
-            <Card title={t("Écart actuel → cible")}>
-              <GapCard key={game} game={game} />
-            </Card>
-            {!poe1 && (
+            <div hidden={ongletCopilot !== "craft"} className="augur-page space-y-4">
               <Card title={t("Craft proposé selon budget, sans cible")}>
-                <CraftProposalFree key={game} />
-              </Card>
-            )}
-            <Card title={t("Répartir un budget sur l'équipement")}>
-              <GearBudget key={game} game={game} />
-            </Card>
-            <Card title={t("Quel mod reforger ?")}>
-              <ReforgeCard
-                key={game}
-                game={game}
-                onForge={(demande) => {
-                  setForgeDemande({ demande });
-                  ouvrir("forge");
-                }}
-              />
-            </Card>
-            <div className="grid grid-cols-2 gap-4">
-              <Card title={t("Raccourcis")}>
-                <ul className="space-y-2 text-sm text-text-muted">
-                  <li>
-                    <Kbd>Ctrl+C</Kbd> {poe1 ? t("sur un objet en jeu : ouvre l'overlay avec sa cote poe.ninja") : t("sur un objet en jeu : ouvre l'overlay")}
-                  </li>
-                  <li>
-                    <Kbd>Ctrl+Alt+C</Kbd> {t("sur l'objet en cours de craft : prochaine étape du plan Forge")}
-                  </li>
-                  <li>
-                    <Kbd>{afficherRaccourci(raccourcis.closeOverlay)}</Kbd> {t("ferme l'overlay (actif seulement quand il est affiché)")}
-                  </li>
-                  <li>
-                    <Kbd>{afficherRaccourci(raccourcis.upgradeSearch)}</Kbd> {t("cherche un meilleur objet pour cet emplacement (ouvre le site de trade)")}
-                  </li>
-                  {!poe1 && (
-                    <li>
-                      <Kbd>{afficherRaccourci(raccourcis.priceCheck)}</Kbd> {t("sur un objet en jeu : sa cote seule, sans comparaison")}
-                    </li>
-                  )}
-                  <li>
-                    <Kbd>{afficherRaccourci(raccourcis.calculator)}</Kbd> {t("ouvre la calculatrice en jeu")}
-                  </li>
-                  <li>
-                    <Kbd>Ctrl+1</Kbd>…<Kbd>Ctrl+5</Kbd> {t("dans cette fenêtre : change de page")}
-                  </li>
-                </ul>
-                <button type="button" onClick={() => ouvrir("reglages")} className="mt-2 text-xs text-accent hover:underline">
-                  {t("Modifier les raccourcis")}
-                </button>
-                <p className="mt-3 text-xs text-text-subtle">
-                  {t("Le jeu doit être en mode « fenêtré sans bordure » pour que l'overlay s'affiche par-dessus.")}
-                </p>
-              </Card>
-              <Card title={t("Dernier objet analysé")}>
-                {dernier ? (
-                  <div className="space-y-2">
-                    <p className="text-xs text-text-subtle">
-                      {t("Copié en jeu à {heure}", { heure: dernier.a.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })}
-                    </p>
-                    <ItemTooltip item={dernier.item} />
-                  </div>
-                ) : (
+                {poe1 ? (
                   <p className="text-sm text-text-subtle">
-                    {t("Aucun objet depuis l'ouverture d'Augur : fais")} <Kbd>Ctrl+C</Kbd> {t("sur un objet en jeu, il s'affichera ici.")}
+                    {t("Pas encore en PoE 1 : importe une cible pour un craft proposé par emplacement (onglet Personnage et cible), ou répartis ton budget ci-dessous.")}
                   </p>
+                ) : (
+                  <CraftProposalFree key={game} />
                 )}
               </Card>
+              <Card title={t("Répartir un budget sur l'équipement")}>
+                <GearBudget key={game} game={game} />
+              </Card>
+              <Card title={t("Quel mod reforger ?")}>
+                <ReforgeCard
+                  key={game}
+                  game={game}
+                  onForge={(demande) => {
+                    setForgeDemande({ demande });
+                    ouvrir("forge");
+                  }}
+                />
+              </Card>
+            </div>
+            <div hidden={ongletCopilot !== "jeu"} className="augur-page space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <Card title={t("Raccourcis")}>
+                  <ul className="space-y-2 text-sm text-text-muted">
+                    <li>
+                      <Kbd>Ctrl+C</Kbd> {poe1 ? t("sur un objet en jeu : ouvre l'overlay avec sa cote poe.ninja") : t("sur un objet en jeu : ouvre l'overlay")}
+                    </li>
+                    <li>
+                      <Kbd>Ctrl+Alt+C</Kbd> {t("sur l'objet en cours de craft : prochaine étape du plan Forge")}
+                    </li>
+                    <li>
+                      <Kbd>{afficherRaccourci(raccourcis.closeOverlay)}</Kbd> {t("ferme l'overlay (actif seulement quand il est affiché)")}
+                    </li>
+                    <li>
+                      <Kbd>{afficherRaccourci(raccourcis.upgradeSearch)}</Kbd> {t("cherche un meilleur objet pour cet emplacement (ouvre le site de trade)")}
+                    </li>
+                    <li className={poe1 ? "opacity-60" : undefined}>
+                      <Kbd>{afficherRaccourci(raccourcis.priceCheck)}</Kbd> {t("sur un objet en jeu : sa cote seule, sans comparaison")}
+                      {poe1 && ` ${t("(PoE 2 seulement)")}`}
+                    </li>
+                    <li>
+                      <Kbd>{afficherRaccourci(raccourcis.calculator)}</Kbd> {t("ouvre la calculatrice en jeu")}
+                    </li>
+                    <li>
+                      <Kbd>Ctrl+1</Kbd>…<Kbd>Ctrl+5</Kbd> {t("dans cette fenêtre : change de page")}
+                    </li>
+                  </ul>
+                  <button type="button" onClick={() => ouvrir("reglages")} className="mt-2 text-xs text-accent hover:underline">
+                    {t("Modifier les raccourcis")}
+                  </button>
+                  <p className="mt-3 text-xs text-text-subtle">
+                    {t("Le jeu doit être en mode « fenêtré sans bordure » pour que l'overlay s'affiche par-dessus.")}
+                  </p>
+                </Card>
+                <Card title={t("Dernier objet analysé")}>
+                  {dernier ? (
+                    <div className="space-y-2">
+                      <p className="text-xs text-text-subtle">
+                        {t("Copié en jeu à {heure}", { heure: dernier.a.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })}
+                      </p>
+                      <ItemTooltip item={dernier.item} />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-text-subtle">
+                      {t("Aucun objet depuis l'ouverture d'Augur : fais")} <Kbd>Ctrl+C</Kbd> {t("sur un objet en jeu, il s'affichera ici.")}
+                    </p>
+                  )}
+                </Card>
+              </div>
             </div>
           </div>
 
@@ -534,10 +610,10 @@ function App() {
             <Card title={t("Démarrage automatique")}>
               <AutoStartCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title={t("Journal du jeu (Client.txt)")}>
+            <Card title={t("Journal du jeu (Client.txt)")} id="reglage-journal">
               <ClientLogCard key={game} status={clientLog} settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title={t("Ligue souhaitée")}>
+            <Card title={t("Ligue souhaitée")} id="reglage-ligue">
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
             <h2 id="reglages-overlay" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Overlay et raccourcis")}</h2>
@@ -551,11 +627,15 @@ function App() {
               <ChatCommandsCard settings={settings} onSettings={setSettings} />
             </Card>
             <h2 id="reglages-cotes" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Cotes et recherches")}</h2>
-            {game !== "poe1" && (
-              <Card title={t("Cote trade (Ctrl+D)")}>
+            <Card title={t("Cote trade (Ctrl+D)")}>
+              {poe1 ? (
+                <p className="text-sm text-text-subtle">
+                  {t("PoE 2 seulement. En PoE 1, Ctrl+C sur un objet donne déjà sa cote poe.ninja dans l'overlay.")}
+                </p>
+              ) : (
                 <PriceCheckCard settings={settings} onSettings={setSettings} />
-              </Card>
-            )}
+              )}
+            </Card>
             <Card title={t("Recherche d'upgrades (Alt+U)")}>
               <UpgradeBudgetCard key={game} settings={settings} onSettings={setSettings} />
             </Card>

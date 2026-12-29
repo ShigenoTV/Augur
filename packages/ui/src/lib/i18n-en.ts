@@ -1476,4 +1476,46 @@ export const EN: Record<string, string> = {
     "Retry",
   "Fermer":
     "Close",
+  "(PoE 2 seulement)":
+    "(PoE 2 only)",
+  "Augur suit tes changements de zone (Atlas Ledger, suivi d'XP).":
+    "Augur follows your zone changes (Atlas Ledger, XP tracking).",
+  "Cible {jeu} : où je vais":
+    "{jeu} target: where I'm going",
+  "Colle le code Path of Building de ton personnage : l'overlay comparera chaque objet copié.":
+    "Paste your character's Path of Building code: the overlay will compare every copied item.",
+  "Craft et budget":
+    "Craft and budget",
+  "En jeu : raccourcis et dernier objet":
+    "In game: shortcuts and last item",
+  "Journal du jeu trouvé":
+    "Game log found",
+  "L'overlay compare chaque objet copié à ton équipement.":
+    "The overlay compares every copied item with your gear.",
+  "Lance le jeu ou indique où se trouve Client.txt.":
+    "Start the game or tell Augur where Client.txt is.",
+  "Les cotes et les prix viennent de cette ligue. Change-la dans Réglages si besoin.":
+    "Prices come from this league. Change it in Settings if needed.",
+  "Ligue : {ligue}":
+    "League: {ligue}",
+  "Nouvel objet analysé":
+    "New item analysed",
+  "Pas encore en PoE 1 : importe une cible pour un craft proposé par emplacement (onglet Personnage et cible), ou répartis ton budget ci-dessous.":
+    "Not in PoE 1 yet: import a target for a craft proposed per slot (Character and target tab), or split your budget below.",
+  "Personnage et cible":
+    "Character and target",
+  "Personnage importé":
+    "Character imported",
+  "Personnage {jeu} : où j'en suis":
+    "{jeu} character: where I am",
+  "PoE 2 seulement. En PoE 1, Ctrl+C sur un objet donne déjà sa cote poe.ninja dans l'overlay.":
+    "PoE 2 only. In PoE 1, Ctrl+C on an item already shows its poe.ninja price in the overlay.",
+  "Pour bien démarrer":
+    "Getting started",
+  "Sections de Copilot":
+    "Copilot sections",
+  "Trouver Client.txt":
+    "Find Client.txt",
+  "{n} sur {total} fait":
+    "{n} of {total} done",
 };
