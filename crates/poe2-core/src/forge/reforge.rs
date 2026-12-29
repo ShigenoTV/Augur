@@ -70,7 +70,7 @@ pub struct ObjetAReforger {
 }
 
 /// Ordre d'affichage des emplacements (les autres à la fin, dans l'ordre de PoB).
-pub(super) const ORDRE: [&str; 10] = [
+pub(crate) const ORDRE: [&str; 10] = [
     "Weapon 1",
     "Weapon 2",
     "Helmet",

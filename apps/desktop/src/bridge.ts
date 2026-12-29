@@ -678,22 +678,22 @@ export type BuildCraftPiecePoe1 = Omit<BuildCraftPiece, "action"> & { action: Bu
 export type BuildCraftPlanPoe1 = Omit<BuildCraftPlan, "pieces"> & { pieces: BuildCraftPiecePoe1[] };
 
 /** Répartition d'un budget sur l'équipement porté (crates/poe2-core/src/forge/repartition.rs). */
-export type GearBudgetPart = {
+export type GearBudgetPart<C = CraftProposed> = {
   emplacement: string;
   objet: string;
   base: string;
   /** Craft retenu (null : rien sur cette pièce). */
-  craft: CraftProposed | null;
+  craft: C | null;
   /** Meilleur craft de la pièce seule, s'il diffère du craft retenu. */
-  meilleurSeul: CraftProposed | null;
+  meilleurSeul: C | null;
   options: number;
   moinsCher: number | null;
   raison: string | null;
   approximatif: boolean;
 };
-export type GearBudgetSplit = {
+export type GearBudgetSplit<C = CraftProposed> = {
   budget: number;
-  parts: GearBudgetPart[];
+  parts: GearBudgetPart<C>[];
   cout: number;
   gain: number;
   coutSansLimite: number;
@@ -1356,6 +1356,9 @@ export const commands = {
   getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
   cancelBuildCraft: () => invoke<void>("cancel_build_craft"),
   splitGearBudget: (budget: number) => invoke<GearBudgetSplit>("split_gear_budget", { budget }),
+  splitGearBudgetPoe1: (budget: number) => invoke<GearBudgetSplit<CraftProposedPoe1>>("split_gear_budget_poe1", { budget }),
+  openSlotUpgradeSearchPoe1: (slot: string, budget: number | null) =>
+    invoke<UpgradeSearch>("open_slot_upgrade_search_poe1", { slot, budget }),
   generateCraftPoe1: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
     invoke<CraftGenerationPoe1>("generate_craft_poe1", { slot, budget, ...options }),
   planBuildCraftPoe1: (budget: number) => invoke<BuildCraftPlanPoe1>("plan_build_craft_poe1", { budget }),

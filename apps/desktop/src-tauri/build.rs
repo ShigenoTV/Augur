@@ -78,6 +78,8 @@ fn main() {
             "get_build_craft_progress",
             "cancel_build_craft",
             "split_gear_budget",
+            "split_gear_budget_poe1",
+            "open_slot_upgrade_search_poe1",
             "generate_craft_poe1",
             "plan_build_craft_poe1",
             "open_base_trade_poe1",

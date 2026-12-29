@@ -375,11 +375,9 @@ function App() {
                 <CraftProposalFree key={game} />
               </Card>
             )}
-            {!poe1 && (
-              <Card title={t("Répartir un budget sur l'équipement")}>
-                <GearBudget key={game} />
-              </Card>
-            )}
+            <Card title={t("Répartir un budget sur l'équipement")}>
+              <GearBudget key={game} game={game} />
+            </Card>
             <Card title={t("Quel mod reforger ?")}>
               <ReforgeCard
                 key={game}

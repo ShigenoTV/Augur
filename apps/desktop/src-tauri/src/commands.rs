@@ -1709,6 +1709,80 @@ async fn proposer_craft_poe1(
     })
 }
 
+/// Répartit `budget` Chaos sur l'équipement porté (PoE 1, sans personnage cible) : comme
+/// `split_gear_budget`, gains par Path of Building PoE 1. Même avancement et même arrêt.
+#[tauri::command]
+pub async fn split_gear_budget_poe1(
+    app: AppHandle,
+    budget: f64,
+) -> Result<poe2_core::poe1::forge::repartition::RepartitionPoe1, AppError> {
+    let game = crate::game::Game::Poe1;
+    if crate::game::active() != game {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Passe Augur en mode POE 1 pour répartir ce budget.",
+        ));
+    }
+    if !(budget.is_finite() && budget > 0.0) {
+        return Err(app_error(
+            crate::contracts::ErrorCode::Unsupported,
+            "Indique un budget en Chaos.",
+        ));
+    }
+    let actuel = app
+        .state::<crate::character::CharacterState>()
+        .with_build_for(game, |a| a.clone())
+        .ok_or_else(|| {
+            app_error(
+                crate::contracts::ErrorCode::NoCharacter,
+                "Importe ton personnage dans Copilot.",
+            )
+        })?;
+    let prix = crate::forge_poe1::prix(&app).await?.prix;
+    let h = app.clone();
+    PLAN_BUILD_ANNULER.store(false, std::sync::atomic::Ordering::Relaxed);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        poe2_core::poe1::forge::repartition::repartir(
+            &actuel,
+            budget,
+            &prix,
+            &PLAN_BUILD_ANNULER,
+            &|fait, total, slot| {
+                *PLAN_BUILD_AVANCEMENT
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
+            },
+            |texte, emplacement| essai_poe1(&h, texte, emplacement),
+        )
+    })
+    .await
+    .map_err(|e| {
+        app_error(
+            crate::contracts::ErrorCode::Internal,
+            format!("Calcul interrompu ({e})."),
+        )
+    })?;
+    res.map_err(erreur_poe1)
+}
+
+/// « Ou acheter » de la répartition PoE 1 : recherche d'upgrade pondérée par Path of Building pour
+/// l'emplacement `slot`, avec `budget` Chaos comme prix maximal.
+#[tauri::command]
+pub async fn open_slot_upgrade_search_poe1(
+    app: AppHandle,
+    slot: String,
+    budget: Option<f64>,
+) -> Result<crate::upgrade_search::UpgradeSearch, AppError> {
+    let max = budget
+        .filter(|b| b.is_finite() && *b > 0.0)
+        .map(|b| b.ceil().min(f64::from(u32::MAX)) as u32);
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::poe1_calc::rechercher_upgrade_emplacement(&app, &slot, max)
+    })
+    .await
+    .map_err(|e| app_error(crate::contracts::ErrorCode::Internal, e.to_string()))?
+}
+
 /// Gain d'un objet (texte PoB) essayé par Path of Building PoE 1 à `emplacement`.
 fn essai_poe1(
     app: &AppHandle,

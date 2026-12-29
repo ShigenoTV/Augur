@@ -391,6 +391,16 @@ impl CharacterState {
         self.lock().poe1.as_ref().and_then(|c| c.xml.clone())
     }
 
+    /// Exécute `f` sur le build actuel (sans la cible) du jeu `game`.
+    pub fn with_build_for<T>(&self, game: Game, f: impl FnOnce(&BuildPob) -> T) -> Option<T> {
+        let slots = self.lock();
+        let actuel = match game {
+            Game::Poe2 => &slots.poe2,
+            Game::Poe1 => &slots.poe1,
+        };
+        actuel.as_ref().map(|c| f(&c.build))
+    }
+
     /// Exécute `f` sur le build PoE 2 chargé (pour le moteur de calcul).
     pub fn with_build<T>(&self, f: impl FnOnce(&BuildPob) -> T) -> Option<T> {
         self.lock().poe2.as_ref().map(|c| f(&c.build))

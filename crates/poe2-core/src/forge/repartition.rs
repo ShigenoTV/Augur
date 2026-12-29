@@ -27,16 +27,16 @@ pub const PAS: usize = 2_000;
 /// Ce qu'Augur conseille pour un emplacement.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Part {
+pub struct Part<C = CraftPropose> {
     pub emplacement: String,
     /// Objet porté.
     pub objet: String,
     pub base: String,
     /// Craft retenu dans la répartition (`None` : rien sur cette pièce).
-    pub craft: Option<CraftPropose>,
+    pub craft: Option<C>,
     /// Le meilleur craft de la pièce seule, s'il diffère du craft retenu (plus cher, plus de gain) :
     /// pour montrer ce que la répartition a sacrifié.
-    pub meilleur_seul: Option<CraftPropose>,
+    pub meilleur_seul: Option<C>,
     /// Crafts calculés pour cette pièce (dans le budget, gain positif).
     pub options: usize,
     /// Coût médian du craft le moins cher calculé (même hors budget), pour dire quel budget il faut.
@@ -48,10 +48,10 @@ pub struct Part {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Repartition {
+pub struct Repartition<C = CraftPropose> {
     pub budget: f64,
     /// Pièces avec un craft retenu (gain décroissant), puis les autres.
-    pub parts: Vec<Part>,
+    pub parts: Vec<Part<C>>,
     /// Somme des coûts moyens des crafts retenus.
     pub cout: f64,
     /// Somme des gains (approximative : les gains de pièces différentes ne s'additionnent pas
@@ -226,6 +226,65 @@ pub fn choisir_plan(
     res
 }
 
+/// Choisit au plus un craft par pièce ([`sac_a_dos`]) et remplit la réponse ; `cg(craft)` donne
+/// (coût moyen, gain). `dps_calcule` reste à remplir par l'appelant.
+pub fn assembler<C: Clone>(
+    mut parts: Vec<Part<C>>,
+    options: Vec<Vec<C>>,
+    budget: f64,
+    cg: impl Fn(&C) -> (f64, f64),
+) -> Repartition<C> {
+    let groupes: Vec<Vec<(f64, f64)>> = options
+        .iter()
+        .map(|o| o.iter().map(|c| (cg(c).0, cg(c).1)).collect())
+        .collect();
+    let pris = sac_a_dos(&groupes, budget);
+    let (mut cout, mut gain, mut cout_sans_limite, mut gain_sans_limite) = (0.0, 0.0, 0.0, 0.0);
+    for ((part, opts), k) in parts.iter_mut().zip(options).zip(pris) {
+        // Meilleur craft de la pièce seule : le plus de gain, puis le moins cher.
+        let meilleur = opts.iter().enumerate().max_by(|a, b| {
+            cg(a.1)
+                .1
+                .total_cmp(&cg(b.1).1)
+                .then(cg(b.1).0.total_cmp(&cg(a.1).0))
+        });
+        if let Some((_, m)) = meilleur {
+            cout_sans_limite += cg(m).0;
+            gain_sans_limite += cg(m).1;
+        }
+        if let Some(k) = k {
+            let c = opts[k].clone();
+            cout += cg(&c).0;
+            gain += cg(&c).1;
+            part.meilleur_seul = meilleur
+                .filter(|(j, m)| *j != k && cg(m).1 > cg(&c).1 + 1e-9)
+                .map(|(_, m)| m.clone());
+            part.craft = Some(c);
+        } else if let Some((_, m)) = meilleur {
+            // Rien de retenu alors qu'un craft existe : le budget est pris ailleurs.
+            part.meilleur_seul = Some(m.clone());
+        }
+    }
+    parts.sort_by(|a, b| {
+        let g = |p: &Part<C>| p.craft.as_ref().map(|c| cg(c).1);
+        match (g(a), g(b)) {
+            (Some(x), Some(y)) => y.total_cmp(&x),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => a.raison.is_some().cmp(&b.raison.is_some()),
+        }
+    });
+    Repartition {
+        budget,
+        parts,
+        cout,
+        gain,
+        cout_sans_limite,
+        gain_sans_limite,
+        dps_calcule: false,
+    }
+}
+
 /// Répartit `budget` Exalted sur l'équipement porté. `progression(fait, total, emplacement)` est
 /// appelé avant chaque emplacement.
 pub fn repartir(
@@ -275,55 +334,10 @@ pub fn repartir(
     }
     progression(total, total, "");
 
-    let groupes: Vec<Vec<(f64, f64)>> = options
-        .iter()
-        .map(|o| o.iter().map(|c| (c.cout_moyen, c.gain)).collect())
-        .collect();
-    let pris = sac_a_dos(&groupes, budget);
-    let (mut cout, mut gain, mut cout_sans_limite, mut gain_sans_limite) = (0.0, 0.0, 0.0, 0.0);
-    for ((part, opts), k) in parts.iter_mut().zip(options).zip(pris) {
-        // Meilleur craft de la pièce seule : le plus de gain, puis le moins cher.
-        let meilleur = opts.iter().enumerate().max_by(|a, b| {
-            a.1.gain
-                .total_cmp(&b.1.gain)
-                .then(b.1.cout_moyen.total_cmp(&a.1.cout_moyen))
-        });
-        if let Some((_, m)) = meilleur {
-            cout_sans_limite += m.cout_moyen;
-            gain_sans_limite += m.gain;
-        }
-        if let Some(k) = k {
-            let c = opts[k].clone();
-            cout += c.cout_moyen;
-            gain += c.gain;
-            part.meilleur_seul = meilleur
-                .filter(|(j, m)| *j != k && m.gain > c.gain + 1e-9)
-                .map(|(_, m)| m.clone());
-            part.craft = Some(c);
-        } else if let Some((_, m)) = meilleur {
-            // Rien de retenu alors qu'un craft existe : le budget est pris ailleurs.
-            part.meilleur_seul = Some(m.clone());
-        }
-    }
-    parts.sort_by(|a, b| {
-        let g = |p: &Part| p.craft.as_ref().map(|c| c.gain);
-        match (g(a), g(b)) {
-            (Some(x), Some(y)) => y.total_cmp(&x),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => a.raison.is_some().cmp(&b.raison.is_some()),
-        }
-    });
+    let mut r = assembler(parts, options, budget, |c| (c.cout_moyen, c.gain));
     let dps_calcule = crate::comparaison::competence_comparee(actuel).is_some_and(|(_, _, s)| s);
-    Ok(Repartition {
-        budget,
-        parts,
-        cout,
-        gain,
-        cout_sans_limite,
-        gain_sans_limite,
-        dps_calcule,
-    })
+    r.dps_calcule = dps_calcule;
+    Ok(r)
 }
 
 #[cfg(test)]
@@ -500,7 +514,7 @@ mod tests {
 
     #[test]
     fn serialise_en_camel_case() {
-        let r = Repartition {
+        let r: Repartition = Repartition {
             budget: 1.0,
             parts: vec![],
             cout: 0.0,
