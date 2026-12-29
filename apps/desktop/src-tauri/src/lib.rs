@@ -18,6 +18,7 @@ mod bug_report;
 mod calculator;
 mod character;
 mod chat_commands;
+mod chrono;
 mod client_log;
 mod clipboard;
 mod commands;
@@ -102,6 +103,7 @@ fn creer_fenetres(app: &AppHandle, principale_cachee: bool) -> tauri::Result<()>
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    chrono::debut_processus();
     diag_log::init();
     tauri::Builder::default()
         // En premier : une seconde instance réveille la première au lieu de démarrer.
@@ -249,6 +251,7 @@ pub fn run() {
             commands::copy_diagnostic,
             commands::open_bug_report,
             commands::open_idea,
+            commands::overlay_ready,
         ])
         .setup(|app| {
             let handle = app.handle();
@@ -307,6 +310,7 @@ pub fn run() {
             // enregistrée par une version précédente est effacée de Windows.
             secret::effacer();
             updates::spawn_periodic_check(handle.clone());
+            chrono::noter(chrono::DEMARRAGE, chrono::debut_processus().elapsed());
             Ok(())
         })
         .on_window_event(|window, event| {

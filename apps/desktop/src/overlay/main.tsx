@@ -70,6 +70,8 @@ function Overlay() {
   );
   const panel = useRef<HTMLDivElement>(null);
   const run = useRef(0);
+  // Run dont l'affichage a déjà été signalé (chrono « Ctrl+C → overlay »).
+  const signale = useRef(0);
   const [measuring, setMeasuring] = useState(false);
   // Plan Forge suivi : l'objet copié est celui du craft en cours.
   const [forge, setForge] = useState<ForgeView | null>(null);
@@ -384,6 +386,12 @@ function Overlay() {
         setTarget(null);
         setWaystone(null);
         chercherUniques(item, id);
+        // Premier résultat affiché pour cet objet : fin du chrono « Ctrl+C → overlay ».
+        const signaler = () => {
+          if (run.current !== id || signale.current === id) return;
+          signale.current = id;
+          void commands.overlayReady().catch(() => undefined);
+        };
         const settings = commands.getSettings().catch(() => null);
         void settings.then((s) => {
           const game: Game = s?.game === "poe1" ? "poe1" : "poe2";
@@ -402,7 +410,9 @@ function Overlay() {
           .then((cible) => run.current === id && setTarget(cible))
           .catch(() => undefined);
         const emit = (v: CopilotView) => {
-          if (run.current === id) setView(v);
+          if (run.current !== id) return;
+          setView(v);
+          if (v.status !== "evaluating") signaler();
         };
         const startCopilot = () => {
           // L'état « analyse » n'apparaît que si le calcul dépasse 150 ms.
@@ -438,10 +448,12 @@ function Overlay() {
             .then((evaluation) => {
               if (run.current !== id) return;
               setPoe1Eval({ status: "ready", evaluation });
+              signaler();
               recordEntry({ key: item.rawText, name: item.name ?? item.baseType, game: "poe1", delta: evaluation.delta }, id);
             })
             .catch((error: unknown) => {
               if (run.current !== id) return;
+              signaler();
               if (!isAppError(error)) return setPoe1Eval({ status: "error", message: String(error) });
               if (error.code === "noCharacter") return setPoe1Eval({ status: "noCharacter" });
               if (error.code === "unsupported") return setPoe1Eval({ status: "none" });
@@ -466,6 +478,7 @@ function Overlay() {
               setView({ status: "hidden" });
               setPoe1(null);
               setForgePoe1({ status: "tip", tip });
+              signaler();
             })
             .catch((error: unknown) => {
               if (run.current !== id) return;
@@ -488,6 +501,7 @@ function Overlay() {
               if (!tip) return startCopilotSansForge();
               setView({ status: "hidden" });
               setForge({ status: "tip", tip });
+              signaler();
             })
             .catch((error: unknown) => {
               if (run.current !== id) return;

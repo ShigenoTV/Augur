@@ -961,7 +961,10 @@ pub async fn follow_proposed_craft(
     prices: State<'_, crate::forge_prices::ForgePrices>,
     demande: poe2_core::forge::atelier::DemandePlan,
 ) -> Result<(), AppError> {
-    planner.plan(&app, demande, prices.get()).await.map(|_| ())
+    planner
+        .plan(&app, demande, prices.get(), false)
+        .await
+        .map(|_| ())
 }
 
 /// Craft généré depuis la cible (PoE 2) : l'objet de la cible à `slot` en entier, depuis une base
@@ -1391,9 +1394,11 @@ pub async fn evaluate_item(
     app: AppHandle,
     item: ParsedItem,
 ) -> Result<crate::contracts::ItemDelta, AppError> {
-    tauri::async_runtime::spawn_blocking(move || evaluer_objet(&app, &item))
-        .await
-        .map_err(|e| app_error(crate::contracts::ErrorCode::Internal, e.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::chrono::mesurer(crate::chrono::EVALUATION, || evaluer_objet(&app, &item))
+    })
+    .await
+    .map_err(|e| app_error(crate::contracts::ErrorCode::Internal, e.to_string()))?
 }
 
 fn evaluer_objet(
@@ -1409,13 +1414,22 @@ fn evaluer_objet(
         .unwrap_or_else(|| crate::evaluation::evaluate(None, item))
 }
 
+/// L'overlay a fini d'afficher l'objet copié (chrono « Ctrl+C → overlay »).
+#[tauri::command]
+pub fn overlay_ready() {
+    crate::chrono::overlay_pret();
+}
+
 /// Prix estimé de l'objet copié (cote poe.ninja des objets empilables).
 #[tauri::command]
 pub async fn estimate_price(
     app: AppHandle,
     item: ParsedItem,
 ) -> Result<crate::contracts::PriceEstimate, AppError> {
-    crate::poe2_price::estimer(&app, &item).await
+    let debut = std::time::Instant::now();
+    let r = crate::poe2_price::estimer(&app, &item).await;
+    crate::chrono::noter(crate::chrono::COTE, debut.elapsed());
+    r
 }
 
 /// Cote trade de l'équipement, sur le raccourci du joueur. `mods` : les mods
@@ -1555,8 +1569,9 @@ pub fn get_forge_poe1_affixes(
 pub async fn plan_forge_poe1(
     app: AppHandle,
     demande: poe2_core::poe1::forge::DemandePoe1,
+    apercu: Option<bool>,
 ) -> Result<poe2_core::poe1::forge::ResultatPoe1, AppError> {
-    crate::forge_poe1::planifier(&app, demande).await
+    crate::forge_poe1::planifier(&app, demande, apercu.unwrap_or(false)).await
 }
 
 /// Forge PoE 1 : conseil pour l'objet copié en jeu (plan suivi par l'overlay).
@@ -2064,7 +2079,7 @@ pub async fn follow_proposed_craft_poe1(
     app: AppHandle,
     demande: poe2_core::poe1::forge::DemandePoe1,
 ) -> Result<crate::forge_poe1::HistoriquePoe1, AppError> {
-    let r = crate::forge_poe1::planifier(&app, demande).await?;
+    let r = crate::forge_poe1::planifier(&app, demande, false).await?;
     if r.plan.is_none() {
         return Err(app_error(
             crate::contracts::ErrorCode::Unsupported,
@@ -2126,8 +2141,11 @@ pub async fn plan_forge_craft(
     planner: State<'_, crate::forge::ForgePlanner>,
     prices: State<'_, crate::forge_prices::ForgePrices>,
     demande: poe2_core::forge::atelier::DemandePlan,
+    apercu: Option<bool>,
 ) -> Result<poe2_core::forge::atelier::ResultatPlan, AppError> {
-    planner.plan(&app, demande, prices.get()).await
+    planner
+        .plan(&app, demande, prices.get(), apercu.unwrap_or(false))
+        .await
 }
 
 #[tauri::command]

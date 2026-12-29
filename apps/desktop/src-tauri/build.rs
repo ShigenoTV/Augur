@@ -79,6 +79,7 @@ fn main() {
             "cancel_build_craft",
             "split_gear_budget",
             "split_gear_budget_poe1",
+            "overlay_ready",
             "open_slot_upgrade_search_poe1",
             "generate_craft_poe1",
             "plan_build_craft_poe1",

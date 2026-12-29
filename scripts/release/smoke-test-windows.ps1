@@ -36,13 +36,18 @@
 
 .PARAMETER Runs
   Nombre de lancements successifs (1 par défaut).
+
+.PARAMETER MaxStartupMs
+  Seuil du chrono de démarrage (ligne « chrono : démarrage N ms » de
+  augur.log) : au-delà, une alerte dans la CI (5000 ms par défaut).
 #>
 param(
   [Parameter(Mandatory = $true)]
   [string] $Installer,
   [string] $Version = '',
   [int] $Seconds = 20,
-  [int] $Runs = 1
+  [int] $Runs = 1,
+  [int] $MaxStartupMs = 5000
 )
 
 $ErrorActionPreference = 'Stop'
@@ -170,6 +175,17 @@ function Test-Launch([int] $run, [string[]] $arguments = @(), [string[]] $expect
     if (-not ($lines | Where-Object { $_ -match ' info ' -and $_.Contains($attendu) })) {
       $failure = "ligne de démarrage « $attendu » absente de augur.log ($logFile)"
     }
+  }
+  # 4 bis. Chrono de démarrage (idée n°15 du 29/12) : affiché, alerte au-delà du seuil.
+  $chrono = $lines | Where-Object { $_ -match 'chrono : démarrage (\d+) ms' } | Select-Object -Last 1
+  if ($chrono -and $chrono -match 'chrono : démarrage (\d+) ms') {
+    $ms = [int] $Matches[1]
+    Write-Host "Démarrage au lancement ${run} : $ms ms (seuil $MaxStartupMs ms)"
+    if ($ms -gt $MaxStartupMs) {
+      Write-Host "::warning::Démarrage lent au lancement ${run} : $ms ms (seuil $MaxStartupMs ms)"
+    }
+  } elseif (-not $failure) {
+    Write-Host "::warning::chrono de démarrage absent de augur.log au lancement $run"
   }
   if (-not $failure) {
     foreach ($e in $expected) {

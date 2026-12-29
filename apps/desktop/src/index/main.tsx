@@ -197,14 +197,20 @@ function App() {
 
   useEffect(() => {
     if (!isTauri()) return;
-    const refresh = () => void commands.getOverlayState().then(setState).catch(() => undefined);
+    // Fenêtre cachée ou réduite : pas de relevé (rien à afficher), reprise dès son retour.
+    const refresh = () => {
+      if (document.hidden) return;
+      void commands.getOverlayState().then(setState).catch(() => undefined);
+    };
     refresh();
     const timer = setInterval(refresh, 2_000);
+    document.addEventListener("visibilitychange", refresh);
     void commands.getClientLogStatus().then(setClientLog).catch(() => undefined);
     const unlisten = on.clientLogStatus(setClientLog);
     const unlistenItem = on.itemCopied((item) => setDernier({ item, a: new Date() }));
     return () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
       void unlisten.then((f) => f());
       void unlistenItem.then((f) => f());
     };

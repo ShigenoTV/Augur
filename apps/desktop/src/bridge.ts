@@ -1286,6 +1286,8 @@ export const commands = {
   parseClipboardItem: (text: string) =>
     invoke<ParsedItem>("parse_clipboard_item", { text }),
   getOverlayState: () => invoke<OverlayState>("get_overlay_state"),
+  /** Overlay : premier résultat affiché pour l'objet copié (chrono de performance). */
+  overlayReady: () => invoke<void>("overlay_ready"),
   hideOverlay: () => invoke<void>("hide_overlay"),
   fitOverlay: (width: number, height: number) =>
     invoke<boolean>("fit_overlay", { width, height }),
@@ -1408,8 +1410,9 @@ export const commands = {
       ilvl,
       influence,
     }),
-  planForgePoe1: (demande: ForgePoe1Request) =>
-    invoke<ForgePoe1Result>("plan_forge_poe1", { demande }),
+  /** `apercu` : calcul seul, sans l'ajouter à l'historique (Forge en direct). */
+  planForgePoe1: (demande: ForgePoe1Request, apercu = false) =>
+    invoke<ForgePoe1Result>("plan_forge_poe1", { demande, apercu }),
   analyzeForgePoe1Item: (texte: string) =>
     invoke<ForgePoe1StartItem>("analyze_forge_poe1_item", { texte }),
   getForgePoe1Prices: () => invoke<ForgePoe1Prices>("get_forge_poe1_prices"),
@@ -1437,8 +1440,9 @@ export const commands = {
   openForgeBuySearch: (demande: ForgePlanRequest) =>
     invoke<ForgeBuySearch>("open_forge_buy_search", { demande }),
   getForgeCatalogue: () => invoke<ForgeCatalogueEntry[]>("get_forge_catalogue"),
-  planForgeCraft: (demande: ForgePlanRequest) =>
-    invoke<ForgePlanResult>("plan_forge_craft", { demande }),
+  /** `apercu` : calcul seul, sans historique ni suivi par l'overlay (Forge en direct). */
+  planForgeCraft: (demande: ForgePlanRequest, apercu = false) =>
+    invoke<ForgePlanResult>("plan_forge_craft", { demande, apercu }),
   getForgeAdvice: () => invoke<ForgeTip | null>("get_forge_advice"),
   getForgeTracking: () => invoke<ForgeTracking | null>("get_forge_tracking"),
   stopForgeTracking: () => invoke<void>("stop_forge_tracking"),

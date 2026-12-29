@@ -46,9 +46,11 @@ fn assurer_build(app: &AppHandle) -> Result<(), ErreurPob> {
         .state::<CharacterState>()
         .poe1_xml()
         .ok_or(ErreurPob::SansBuild)?;
+    let debut = std::time::Instant::now();
     let moteur = app.state::<Poe1Calc>().inner().moteur(app);
     if !moteur.est_charge(&xml) {
         let info = moteur.charger(&xml)?;
+        crate::chrono::noter(crate::chrono::POB_PRET, debut.elapsed());
         log::info!(
             "build PoE 1 chargé dans PoB : {} {}, {}",
             info.ascendancy

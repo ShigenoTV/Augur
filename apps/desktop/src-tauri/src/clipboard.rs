@@ -95,6 +95,7 @@ pub fn spawn_watcher(app: AppHandle) {
                 if !in_game || !item_text::looks_like_item(&text) {
                     continue;
                 }
+                crate::chrono::copie_reperee();
                 // Contrat : `augur://item-copied` porte l'objet déjà parsé.
                 let parsed = item_text::parse(&text);
                 // Les sessions de mesures servent le moteur de PoE 2.

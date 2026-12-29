@@ -45,13 +45,48 @@ pub fn analyser(texte: &str) -> Result<forge::ObjetDepartPoe1, AppError> {
     forge::analyser_objet(texte).map_err(error)
 }
 
-pub async fn planifier(app: &AppHandle, demande: DemandePoe1) -> Result<ResultatPoe1, AppError> {
-    let d = demande.clone();
-    let r = tauri::async_runtime::spawn_blocking(move || forge::planifier(&d))
-        .await
-        .map_err(|e| app_error(ErrorCode::Internal, e.to_string()))?
-        .map_err(error)?;
-    if let Some(plan) = &r.plan {
+/// Derniers plans calculés (même demande, mêmes prix : pas de nouveau calcul).
+const MAX_CACHE: usize = 8;
+
+fn cache() -> std::sync::MutexGuard<'static, std::collections::VecDeque<(String, ResultatPoe1)>> {
+    static C: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::VecDeque<(String, ResultatPoe1)>>,
+    > = std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+/// Calcule les méthodes et le plan. En aperçu (`apercu`), sans l'ajouter à l'historique.
+pub async fn planifier(
+    app: &AppHandle,
+    demande: DemandePoe1,
+    apercu: bool,
+) -> Result<ResultatPoe1, AppError> {
+    let cle = serde_json::to_string(&demande).unwrap_or_default();
+    let deja = cache()
+        .iter()
+        .find(|(k, _)| *k == cle)
+        .map(|(_, r)| r.clone());
+    let r = match deja {
+        Some(r) => r,
+        None => {
+            let d = demande.clone();
+            let r = tauri::async_runtime::spawn_blocking(move || {
+                crate::chrono::mesurer(crate::chrono::PLAN_FORGE_POE1, || forge::planifier(&d))
+            })
+            .await
+            .map_err(|e| app_error(ErrorCode::Internal, e.to_string()))?
+            .map_err(error)?;
+            let mut c = cache();
+            if c.len() == MAX_CACHE {
+                c.pop_front();
+            }
+            c.push_back((cle, r.clone()));
+            r
+        }
+    };
+    if !apercu && let Some(plan) = &r.plan {
         app.state::<ForgePoe1State>()
             .ajouter(app, demande, plan.cout_moyen);
     }

@@ -147,7 +147,7 @@ pub fn diagnostic(app: &AppHandle) -> String {
     } else {
         tr("non détecté", "not detected")
     };
-    [
+    let lignes = [
         format!("Augur{} v{version}", tr(" :", ":")),
         format!("{} {donnees}", tr("Données du jeu :", "Game data:")),
         format!(
@@ -168,7 +168,17 @@ pub fn diagnostic(app: &AppHandle) -> String {
             tr("Personnage importé :", "Imported character:")
         ),
     ]
-    .join("\n")
+    .join("\n");
+    let chronos = crate::chrono::resume(en);
+    if chronos.is_empty() {
+        lignes
+    } else {
+        format!(
+            "{lignes}\n{}\n{}",
+            tr("Performances :", "Performance:"),
+            chronos.join("\n")
+        )
+    }
 }
 
 /// Construit l'adresse du ticket de bug prérempli. Les champs les plus longs
