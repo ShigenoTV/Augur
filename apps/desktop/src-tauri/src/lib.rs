@@ -87,10 +87,15 @@ pub fn show_main_window(app: &AppHandle) {
 fn creer_fenetres(app: &AppHandle, principale_cachee: bool) -> tauri::Result<()> {
     for config in &app.config().app.windows {
         let mut builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
-        if principale_cachee && config.label == MAIN_WINDOW {
+        let cachee = principale_cachee && config.label == MAIN_WINDOW;
+        if cachee {
             builder = builder.visible(false);
         }
-        builder.build()?;
+        let win = builder.build()?;
+        if cachee {
+            // Au cas où WebView2 la montrerait à la fin de son chargement.
+            let _ = win.hide();
+        }
     }
     Ok(())
 }

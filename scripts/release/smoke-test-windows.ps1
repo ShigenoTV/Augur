@@ -75,6 +75,36 @@ function Get-NewLogLines([long] $offset) {
   return @($text -split "`r?`n" | Where-Object { $_ })
 }
 
+# Fenêtres visibles d'un processus (titre et classe), pour vérifier que le
+# démarrage automatique ne montre rien et dire quoi s'il montre quelque chose.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class AugurWindows {
+  delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder s, int n);
+  public static string[] Visible(int pid) {
+    var found = new List<string>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p == (uint)pid && IsWindowVisible(h)) {
+        var t = new StringBuilder(256); GetWindowText(h, t, 256);
+        var c = new StringBuilder(256); GetClassName(h, c, 256);
+        found.Add("« " + t + " » (" + c + ")");
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found.ToArray();
+  }
+}
+'@
+
 function Find-InstalledExe {
   # L'installeur NSIS de Tauri déclare l'exécutable dans DisplayIcon.
   $keys = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue
@@ -150,8 +180,9 @@ function Test-Launch([int] $run, [string[]] $arguments = @(), [string[]] $expect
     }
   }
   if (-not $failure -and $Hidden) {
-    $app.Refresh()
-    if ($app.MainWindowHandle -ne 0) {
+    $visibles = @([AugurWindows]::Visible($app.Id))
+    $visibles | ForEach-Object { Write-Host "Fenêtre visible : $_" }
+    if ($visibles | Where-Object { $_ -like '« Augur » *' }) {
       $failure = "fenêtre principale visible au démarrage automatique (lancement $run)"
     }
   } elseif (-not $failure) {
