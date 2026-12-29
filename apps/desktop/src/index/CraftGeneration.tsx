@@ -9,6 +9,7 @@ import {
   type GeneratedVariant,
   type GeneratedVariantPoe1,
 } from "../bridge";
+import { ConversionBudget, DeviseBudgetSelect } from "./DeviseBudgetSelect";
 import { useOutilsCraft, type Generation, type JeuCraft, type OutilsCraft } from "./craftJeu";
 import { formatChanceBudget } from "./forge";
 import { formatGain, generationSlots, pobSlotLabel, readBudget } from "./gap";
@@ -61,7 +62,8 @@ export function CraftGeneration({ items, game = "poe2" }: { items: GapItem[]; ga
       void commands
         .getSettings()
         .then((s) => {
-          if (s.upgradeBudget && s.upgradeBudget > 0) setSaisie(String(s.upgradeBudget));
+          const devise = s.upgradeBudgetCurrency ?? "exalt";
+          if (s.upgradeBudget && s.upgradeBudget > 0 && devise === outils.monnaie.devise) setSaisie(String(s.upgradeBudget));
         })
         .catch(() => undefined);
     void outils
@@ -77,8 +79,7 @@ export function CraftGeneration({ items, game = "poe2" }: { items: GapItem[]; ga
   }, [slots, slot]);
 
   if (slots.length === 0) return null;
-  const saisi = readBudget(saisie);
-  const budget = saisi === null ? null : outils.versCalcul(saisi);
+  const budget = outils.monnaie.versCalcul(readBudget(saisie));
   const niveau = ilvl.trim() === "" ? null : Number.parseInt(ilvl, 10);
   const niveauValide = niveau === null || (Number.isInteger(niveau) && niveau >= 1 && niveau <= 100);
   // Bases de la même classe, connues une fois la classe de la cible lue (premier calcul).
@@ -177,10 +178,10 @@ export function CraftGeneration({ items, game = "poe2" }: { items: GapItem[]; ga
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void generer()}
-          aria-label={t("Budget en exalts")}
+          aria-label={t("Budget")}
           className={`${champ} w-24`}
         />
-        <span className="text-text-muted">{outils.unite}</span>
+        <DeviseBudgetSelect b={outils.monnaie} className={champ} />
         <button type="button" onClick={() => void generer()} disabled={busy || budget === null || !niveauValide} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Générer")}
         </button>
@@ -188,6 +189,7 @@ export function CraftGeneration({ items, game = "poe2" }: { items: GapItem[]; ga
           {t("Ou acheter l'objet")}
         </button>
       </div>
+      <ConversionBudget b={outils.monnaie} montant={budget} format={outils.formatBase} />
       {busy && <p className="text-xs text-text-subtle">{t("Un plan de Forge pour l'objet complet et ses versions allégées : quelques secondes.")}</p>}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
       {info && <p className="text-xs text-signal-gain">{info}</p>}

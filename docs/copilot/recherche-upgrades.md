@@ -20,7 +20,7 @@ Code : `crates/poe2-core/src/comparaison/recherche.rs`.
    les résultats font au moins aussi bien, et sont triés du meilleur au moins bon.
 5. Pièces d'armure : l'armure, l'évasion et le bouclier d'énergie demandés
    valent au moins 80 % de ceux de l'objet équipé (filtre « équipement »).
-6. Budget : le prix maximum en exalts choisi dans **Réglages > Budget de la
+6. Budget : le prix maximum (exalts, chaos ou divines en PoE 2) choisi dans **Réglages > Budget de la
    recherche d'upgrades** (vide : sans limite). La ligue est la « Ligue souhaitée ».
 
 Si la compétence n'est pas calculée par le moteur, seule la défense compte (la

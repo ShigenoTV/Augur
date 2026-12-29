@@ -24,12 +24,14 @@ describe("budgetDuJeu", () => {
   };
 
   it("lit le budget du jeu actif, dans sa devise", () => {
-    expect(budgetDuJeu({ ...base, game: "poe2" })).toEqual({ montant: 40, devise: "exalts" });
+    expect(budgetDuJeu({ ...base, game: "poe2" })).toEqual({ montant: 40, devise: "exalt" });
     expect(budgetDuJeu({ ...base, game: "poe1" })).toEqual({ montant: 3, devise: "divine" });
     expect(budgetDuJeu({ ...base, game: "poe1", poe1: { clientLogPath: null, league: null } })).toEqual({
       montant: null,
       devise: "chaos",
     });
-    expect(budgetDuJeu(null)).toEqual({ montant: null, devise: "exalts" });
+    expect(budgetDuJeu({ ...base, game: "poe2", upgradeBudgetCurrency: "divine" })).toEqual({ montant: 40, devise: "divine" });
+    expect(budgetDuJeu({ ...base, game: "poe2", upgradeBudgetCurrency: "mirror" })).toEqual({ montant: 40, devise: "exalt" });
+    expect(budgetDuJeu(null)).toEqual({ montant: null, devise: "exalt" });
   });
 });

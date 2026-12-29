@@ -1,7 +1,9 @@
 import { t } from "@augur/ui";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { commands, isAppError, isTauri, on, type CraftProposal as Proposal, type CraftProposed, type CraftSlot, type GapItem } from "../bridge";
-import { useCout } from "./devise";
+import { AffichageContext, AFFICHAGE_EX, formatCout, useCout } from "./devise";
+import { coursPoe2 } from "./deviseBudget";
+import { ConversionBudget, DeviseBudgetSelect, useBudgetSaisi } from "./DeviseBudgetSelect";
 import { formatChanceBudget } from "./forge";
 import { craftSlots, formatGain, pobSlotLabel, readBudget } from "./gap";
 
@@ -16,8 +18,8 @@ const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 type Choix = { slot: string; label: string };
 
 /**
- * Craft proposé selon budget (PoE 2) : pour un emplacement et un budget en
- * Exalted, les crafts qui rapprochent l'objet porté de celui de la cible,
+ * Craft proposé selon budget (PoE 2) : pour un emplacement et un budget (Exalted,
+ * Chaos ou Divine, ramené en Exalted au cours du marché), les crafts qui rapprochent l'objet porté de celui de la cible,
  * classés par gain espéré.
  */
 export function CraftProposal({ items }: { items: GapItem[] }) {
@@ -81,15 +83,20 @@ function Formulaire({ slots, target, intro }: { slots: Choix[]; target: boolean;
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [result, setResult] = useState<Proposal | null>(null);
+  const { affichage } = useContext(AffichageContext);
+  const monnaie = useBudgetSaisi("poe2", coursPoe2(affichage));
 
   useEffect(() => {
     if (!isTauri()) return;
     void commands
       .getSettings()
       .then((s) => {
-        if (s.upgradeBudget && s.upgradeBudget > 0) setSaisie(String(s.upgradeBudget));
+        // Budget de la recherche d'upgrades, s'il est dans la monnaie de saisie.
+        const devise = s.upgradeBudgetCurrency ?? "exalt";
+        if (s.upgradeBudget && s.upgradeBudget > 0 && devise === monnaie.devise) setSaisie(String(s.upgradeBudget));
       })
       .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -97,7 +104,7 @@ function Formulaire({ slots, target, intro }: { slots: Choix[]; target: boolean;
   }, [slots, slot]);
 
   if (slots.length === 0) return null;
-  const budget = readBudget(saisie);
+  const budget = monnaie.versCalcul(readBudget(saisie));
 
   async function proposer() {
     if (budget === null || !slot) return;
@@ -151,10 +158,10 @@ function Formulaire({ slots, target, intro }: { slots: Choix[]; target: boolean;
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void proposer()}
-          aria-label={t("Budget en exalts")}
+          aria-label={t("Budget")}
           className={`${champ} w-24`}
         />
-        <span className="text-text-muted">exalts</span>
+        <DeviseBudgetSelect b={monnaie} className={champ} />
         <button type="button" onClick={() => void proposer()} disabled={busy || budget === null} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Proposer")}
         </button>
@@ -162,6 +169,7 @@ function Formulaire({ slots, target, intro }: { slots: Choix[]; target: boolean;
           {t("Ou acheter")}
         </button>
       </div>
+      <ConversionBudget b={monnaie} montant={budget} format={(v) => formatCout(v, AFFICHAGE_EX)} />
       {busy && <p className="text-xs text-text-subtle">{t("Un plan de Forge par candidat : quelques secondes.")}</p>}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
       {info && <p className="text-xs text-signal-gain">{info}</p>}

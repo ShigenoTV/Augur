@@ -226,20 +226,22 @@ export function LeagueCard({ settings, onSettings }: { settings: Settings | null
   );
 }
 
-/** Budget de la recherche d'upgrades (Alt+U dans l'overlay), en exalts. */
-/** Devise et montant du budget de recherche du jeu actif. */
-export function budgetDuJeu(settings: Settings | null): { montant: number | null; devise: "exalts" | "chaos" | "divine" } {
-  if (!settings) return { montant: null, devise: "exalts" };
+type DeviseRecherche = "exalt" | "chaos" | "divine";
+
+/** Devise et montant du budget de recherche (Alt+U) du jeu actif. */
+export function budgetDuJeu(settings: Settings | null): { montant: number | null; devise: DeviseRecherche } {
+  if (!settings) return { montant: null, devise: "exalt" };
   if (settings.game === "poe1") {
     return {
       montant: settings.poe1.upgradeBudget ?? null,
       devise: settings.poe1.upgradeBudgetCurrency === "divine" ? "divine" : "chaos",
     };
   }
-  return { montant: settings.upgradeBudget, devise: "exalts" };
+  const d = settings.upgradeBudgetCurrency;
+  return { montant: settings.upgradeBudget, devise: d === "chaos" || d === "divine" ? d : "exalt" };
 }
 
-const NOM_DEVISE = { exalts: nt("exalts"), chaos: nt("chaos"), divine: nt("divines") } as const;
+const NOM_DEVISE = { exalt: nt("exalts"), chaos: nt("chaos"), divine: nt("divines") } as const;
 
 export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings | null; onSettings: (s: Settings) => void }) {
   const [saisie, setSaisie] = useState<string | null>(null);
@@ -247,8 +249,9 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
   const [info, setInfo] = useState<string | null>(null);
   const actuel = budgetDuJeu(settings);
   const poe1 = settings?.game === "poe1";
-  const [devisePoe1, setDevisePoe1] = useState<"chaos" | "divine" | null>(null);
-  const devise = poe1 ? (devisePoe1 ?? (actuel.devise as "chaos" | "divine")) : "exalts";
+  const [choix, setChoix] = useState<DeviseRecherche | null>(null);
+  const devise = choix ?? actuel.devise;
+  const devises: DeviseRecherche[] = poe1 ? ["chaos", "divine"] : ["exalt", "chaos", "divine"];
   const valeur = saisie ?? (actuel.montant ? String(actuel.montant) : "");
 
   async function choisirMode(cible: boolean) {
@@ -272,9 +275,9 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
       return;
     }
     try {
-      onSettings(await commands.setUpgradeBudget(budget || null, poe1 ? (devise as "chaos" | "divine") : null));
+      onSettings(await commands.setUpgradeBudget(budget || null, devise));
       setSaisie(null);
-      setDevisePoe1(null);
+      setChoix(null);
       setInfo(
         budget
           ? t("Budget enregistré : {n} {devise} au plus.", { n: budget, devise: t(NOM_DEVISE[devise]) })
@@ -301,19 +304,18 @@ export function UpgradeBudgetCard({ settings, onSettings }: { settings: Settings
           aria-label={t("Budget en {devise}", { devise: t(NOM_DEVISE[devise]) })}
           className={`${champ} w-32 disabled:opacity-50`}
         />
-        {poe1 ? (
-          <select
-            value={devise}
-            onChange={(e) => setDevisePoe1(e.target.value as "chaos" | "divine")}
-            aria-label={t("Devise du budget")}
-            className={champ}
-          >
-            <option value="chaos">chaos</option>
-            <option value="divine">{t("divines")}</option>
-          </select>
-        ) : (
-          <span className="text-text-muted">exalts</span>
-        )}
+        <select
+          value={devise}
+          onChange={(e) => setChoix(e.target.value as DeviseRecherche)}
+          aria-label={t("Devise du budget")}
+          className={champ}
+        >
+          {devises.map((d) => (
+            <option key={d} value={d}>
+              {t(NOM_DEVISE[d])}
+            </option>
+          ))}
+        </select>
         <button type="button" onClick={() => void enregistrer()} disabled={!settings} className={btnSecondary}>
           {t("Enregistrer")}
         </button>

@@ -36,7 +36,7 @@ fn arrondi(v: f64, decimales: i32) -> f64 {
 }
 
 /// Requête du site de trade pour cette recherche.
-pub fn requete(r: &Recherche, budget_exalts: Option<u32>) -> Value {
+pub fn requete(r: &Recherche, budget: Option<(u32, &str)>) -> Value {
     let filtres: Vec<Value> = r
         .poids
         .iter()
@@ -63,10 +63,10 @@ pub fn requete(r: &Recherche, budget_exalts: Option<u32>) -> Value {
     if !equipement.is_empty() {
         filters.insert("equipment_filters".into(), json!({ "filters": equipement }));
     }
-    if let Some(b) = budget_exalts.filter(|b| *b > 0) {
+    if let Some((b, devise)) = budget.filter(|(b, _)| *b > 0) {
         filters.insert(
             "trade_filters".into(),
-            json!({ "filters": { "price": { "max": b, "option": "exalted" } } }),
+            json!({ "filters": { "price": { "max": b, "option": devise } } }),
         );
     }
     let mut groupe = json!({ "type": "weight", "filters": filtres });
@@ -84,8 +84,8 @@ pub fn requete(r: &Recherche, budget_exalts: Option<u32>) -> Value {
 }
 
 /// Adresse de la recherche sur le site de trade.
-pub fn adresse(r: &Recherche, ligue: &str, budget_exalts: Option<u32>) -> String {
-    adresse_requete(ligue, &requete(r, budget_exalts))
+pub fn adresse(r: &Recherche, ligue: &str, budget: Option<(u32, &str)>) -> String {
+    adresse_requete(ligue, &requete(r, budget))
 }
 
 /// Adresse d'une recherche quelconque (`query` + `sort`) dans la ligue.
@@ -123,7 +123,7 @@ pub fn preparer(
     build: Option<&BuildPob>,
     classe: &str,
     ligue: &str,
-    budget_exalts: Option<u32>,
+    budget: Option<(u32, &str)>,
 ) -> Result<UpgradeSearch, AppError> {
     let Some(build) = build else {
         return Err(app_error(
@@ -144,7 +144,7 @@ pub fn preparer(
         ));
     }
     Ok(UpgradeSearch {
-        url: adresse(&r, ligue, budget_exalts),
+        url: adresse(&r, ligue, budget),
         stats: r.poids.iter().map(|p| p.libelle.clone()).collect(),
         with_dps: r.avec_dps,
     })
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn requete_ponderee() {
-        let q = requete(&recherche_test(), Some(50));
+        let q = requete(&recherche_test(), Some((50, "exalted")));
         let g = &q["query"]["stats"][0];
         assert_eq!(g["type"], "weight");
         assert_eq!(g["value"]["min"], 12.3);
@@ -216,6 +216,12 @@ mod tests {
         assert_eq!(f["equipment_filters"]["filters"]["es"]["min"], 240.0);
         assert_eq!(f["trade_filters"]["filters"]["price"]["max"], 50);
         assert_eq!(q["sort"]["statgroup.0"], "desc");
+        assert_eq!(f["trade_filters"]["filters"]["price"]["option"], "exalted");
+        let en_divines = requete(&recherche_test(), Some((2, "divine")));
+        assert_eq!(
+            en_divines["query"]["filters"]["trade_filters"]["filters"]["price"],
+            json!({ "max": 2, "option": "divine" })
+        );
         let sans_budget = requete(&recherche_test(), None);
         assert!(
             sans_budget["query"]["filters"]

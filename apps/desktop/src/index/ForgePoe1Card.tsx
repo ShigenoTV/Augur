@@ -19,9 +19,7 @@ import { BudgetChance, PrixAnciens } from "./BudgetChance";
 import { DecisionTree } from "./DecisionTree";
 import {
   AffichagePoe1Context,
-  deviseSaisiePoe1,
   useCoutPoe1,
-  versChaos,
 } from "./devisePoe1";
 import { AffixColumn, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
@@ -345,7 +343,6 @@ function PlanConseille({
   prixChanges: boolean;
 }) {
   const cout = useCoutPoe1();
-  const { affichage } = useContext(AffichagePoe1Context);
   const [vue, setVue] = useState<"arbre" | "etapes" | "courses">("arbre");
   const arbre = useMemo(
     () => (plan ? arbrePoe1(plan, noms, prix) : null),
@@ -423,8 +420,7 @@ function PlanConseille({
       {sim && (
         <BudgetChance
           cle="augur.forgePoe1.budget"
-          devise={deviseSaisiePoe1(affichage)}
-          versBase={(v) => versChaos(v, affichage)}
+          jeu="poe1"
           chance={(b) =>
             chanceQuantiles(sim.quantiles, sim.essais, sim.interrompus, b)
           }

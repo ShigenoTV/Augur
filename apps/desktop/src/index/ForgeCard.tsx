@@ -843,7 +843,6 @@ function PlanView({
   onActualiser: () => void;
 }) {
   const cout = useCout();
-  const { affichage } = useContext(AffichageContext);
   const age = agePrixAnciens(releveA);
   const [vue, setVue] = useState<"arbre" | "etapes" | "courses">("arbre");
   const { plan } = result;
@@ -913,8 +912,7 @@ function PlanView({
       {mc && (
         <BudgetChance
           cle="augur.forge.budget"
-          devise={deviseSaisie(affichage)}
-          versBase={(v) => versExalts(v, affichage)}
+          jeu="poe2"
           // Les quantiles sont hors base neuve : le budget saisi la comprend.
           chance={(b) =>
             chanceSousBudget(mc, result.depart ? b : b - plan.baseCost)

@@ -26,8 +26,10 @@ pub struct Settings {
     pub league: Option<String>,
     /// Raccourcis de l'overlay, modifiables (voir `shortcuts.rs`).
     pub shortcuts: ShortcutSettings,
-    /// Budget de la recherche d'upgrades, en exalts (`None` : sans limite).
+    /// Budget de la recherche d'upgrades (`None` : sans limite).
     pub upgrade_budget: Option<u32>,
+    /// Devise du budget PoE 2 : « exalt » (par défaut), « chaos » ou « divine ».
+    pub upgrade_budget_currency: Option<String>,
     /// Alt+U cherche l'objet du personnage cible pour l'emplacement (quand la
     /// cible en a un), au lieu d'un objet meilleur que celui porté.
     pub upgrade_search_target: bool,
@@ -158,6 +160,7 @@ impl Default for Settings {
             league: None,
             shortcuts: ShortcutSettings::default(),
             upgrade_budget: None,
+            upgrade_budget_currency: None,
             upgrade_search_target: false,
             game: Game::default(),
             poe1: GameSettings::default(),
@@ -322,6 +325,18 @@ fn non_vide(s: &Option<String>) -> Option<&str> {
 }
 
 impl Settings {
+    /// Budget de la recherche d'upgrades PoE 2 au format du site de trade
+    /// (montant, devise « exalted », « chaos » ou « divine »).
+    pub fn budget_recherche(&self) -> Option<(u32, &'static str)> {
+        let max = self.upgrade_budget.filter(|b| *b > 0)?;
+        let devise = match self.upgrade_budget_currency.as_deref() {
+            Some("chaos") => "chaos",
+            Some("divine") => "divine",
+            _ => "exalted",
+        };
+        Some((max, devise))
+    }
+
     /// Ligue effective : celle du joueur, sinon la ligue par défaut.
     pub fn league(&self) -> &str {
         non_vide(&self.league).unwrap_or(DEFAULT_LEAGUE)
@@ -649,5 +664,24 @@ mod tests {
         assert!(!s.overlay.pinned);
         let relu: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(relu, s);
+    }
+
+    #[test]
+    fn budget_recherche_poe2_dans_sa_devise() {
+        // Ancien fichier sans devise : exalts.
+        let s: Settings = serde_json::from_str(r#"{"upgradeBudget":40}"#).unwrap();
+        assert_eq!(s.budget_recherche(), Some((40, "exalted")));
+        let s: Settings =
+            serde_json::from_str(r#"{"upgradeBudget":3,"upgradeBudgetCurrency":"divine"}"#)
+                .unwrap();
+        assert_eq!(s.budget_recherche(), Some((3, "divine")));
+        let s: Settings =
+            serde_json::from_str(r#"{"upgradeBudget":80,"upgradeBudgetCurrency":"chaos"}"#)
+                .unwrap();
+        assert_eq!(s.budget_recherche(), Some((80, "chaos")));
+        let s: Settings =
+            serde_json::from_str(r#"{"upgradeBudget":0,"upgradeBudgetCurrency":"divine"}"#)
+                .unwrap();
+        assert_eq!(s.budget_recherche(), None);
     }
 }

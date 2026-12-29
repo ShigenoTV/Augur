@@ -48,7 +48,7 @@ saisi comme prix maximal.
 ## Dans l'overlay (lot 4)
 
 Sous la ligne « vers la cible » de l'overlay (objet copié avec Ctrl+Alt+C, cible importée, objet de
-la cible pas encore atteint) : « Crafts proposés selon budget », budget en Exalted, retenu d'une
+la cible pas encore atteint) : « Crafts proposés selon budget », budget en exalts, chaos ou divines ([monnaie des budgets](monnaie-budget.md)), retenu d'une
 fois sur l'autre. Même calcul, mais depuis l'objet copié et non l'objet porté (commande
 `propose_craft_copied`, `proposer_copie`) : le plan repart de la copie telle quelle, l'objet obtenu
 (copie réécrite au format PoB, `objet_pob_copie`) est comparé par le moteur à l'objet porté.

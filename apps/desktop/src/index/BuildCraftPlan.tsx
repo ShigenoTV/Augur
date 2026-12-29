@@ -10,6 +10,7 @@ import {
   type ForgePlanRequest,
   type ForgePoe1Request,
 } from "../bridge";
+import { ConversionBudget, DeviseBudgetSelect } from "./DeviseBudgetSelect";
 import { useOutilsCraft, type JeuCraft, type OutilsCraft, type PlanBuild as Plan } from "./craftJeu";
 import { formatGain, pobSlotLabel, readBudget } from "./gap";
 
@@ -48,8 +49,7 @@ export function BuildCraftPlan({ game = "poe2" }: { game?: JeuCraft }) {
     if (minuteur.current) clearInterval(minuteur.current);
   }, []);
 
-  const saisi = readBudget(saisie);
-  const budget = saisi === null ? null : outils.versCalcul(saisi);
+  const budget = outils.monnaie.versCalcul(readBudget(saisie));
 
   async function calculer() {
     if (budget === null) return;
@@ -115,7 +115,8 @@ export function BuildCraftPlan({ game = "poe2" }: { game?: JeuCraft }) {
           aria-label={t("Budget total")}
           className={`${champ} w-28`}
         />
-        <span className="text-text-muted">{t("{unite} au total", { unite: outils.unite })}</span>
+        <DeviseBudgetSelect b={outils.monnaie} className={champ} />
+        <span className="text-text-muted">{t("au total")}</span>
         <button type="button" onClick={() => void calculer()} disabled={busy || budget === null} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Planifier le build")}
         </button>
@@ -125,6 +126,7 @@ export function BuildCraftPlan({ game = "poe2" }: { game?: JeuCraft }) {
           </button>
         )}
       </div>
+      <ConversionBudget b={outils.monnaie} montant={budget} format={outils.formatBase} />
       {busy && (
         <p className="text-xs text-text-subtle">
           {progres && progres.total > 0 && progres.done < progres.total

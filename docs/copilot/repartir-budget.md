@@ -1,7 +1,7 @@
 # Répartir un budget sur l'équipement (lot 1 : PoE 2, sans cible)
 
 Dans Copilot, carte « Répartir un budget sur l'équipement » (sous « Craft proposé selon budget, sans
-cible ») : un budget global, en exalts ou en divines (convertie au cours du marché de la table de
+cible ») : un budget global, en exalts, chaos ou divines (converti au cours du marché de la table de
 prix ; l'option divines est grisée tant que ce cours est inconnu). Augur dit quoi crafter sur chaque
 objet porté pour le meilleur gain total. Code : `crates/poe2-core/src/forge/repartition.rs`
 (`repartir`, `sac_a_dos`), commande `split_gear_budget`, interface

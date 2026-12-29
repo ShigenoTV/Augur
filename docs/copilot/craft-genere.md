@@ -1,7 +1,7 @@
 # Craft généré depuis la cible (lot A : PoE 2)
 
 Dans Copilot, carte « Écart actuel → cible », bloc « Craft généré depuis la cible » : on choisit un
-emplacement, un départ, un niveau d'objet (facultatif) et un budget en Exalted. Augur génère l'objet
+emplacement, un départ, un niveau d'objet (facultatif) et un budget (exalts, chaos ou divines, voir [monnaie des budgets](monnaie-budget.md)). Augur génère l'objet
 de la cible en entier, au lieu d'ajouter un ou deux mods à l'objet porté comme le
 [craft proposé selon budget](craft-propose.md). Code : `crates/poe2-core/src/forge/generation.rs`,
 commandes `generate_craft` et `open_base_trade`, interface `apps/desktop/src/index/CraftGeneration.tsx`.
@@ -49,7 +49,7 @@ de l'objet de la cible, comme Alt+U vers la cible.
 
 # Plan de craft du build (lot B : PoE 2)
 
-Bloc « Plan de craft du build », sous le craft généré : un budget total en Exalted, et Augur passe
+Bloc « Plan de craft du build », sous le craft généré : un budget total (exalts, chaos ou divines, converti en Exalted au cours du marché), et Augur passe
 sur chaque emplacement de la cible. Code : `crates/poe2-core/src/forge/plan_build.rs`, commandes
 `plan_build_craft`, `get_build_craft_progress` (avancement, interrogé chaque seconde) et
 `cancel_build_craft`, interface `apps/desktop/src/index/BuildCraftPlan.tsx`.

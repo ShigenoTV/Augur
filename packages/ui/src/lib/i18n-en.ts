@@ -1057,8 +1057,6 @@ export const EN: Record<string, string> = {
     "Augur starts from the equipped item and looks for crafts that bring it closer to the target's item, with the chance to finish within your budget and the DPS and EHP gain.",
   "Emplacement":
     "Slot",
-  "Budget en exalts":
-    "Budget in exalts",
   "Calcul…":
     "Calculating…",
   "Proposer":
@@ -1356,16 +1354,12 @@ export const EN: Record<string, string> = {
     "Crafting everything: about {cout}.",
   "emplacement vide, à combler en premier":
     "empty slot, fill it first",
-  "exalts au total":
-    "exalts in total",
   "hors budget":
     "over budget",
   "Influence de la cible reprise : {influence}":
     "Target's influence kept: {influence}",
   "Path of Building n'a pas pu essayer certains objets : gain inconnu.":
     "Path of Building could not try some items: gain unknown.",
-  "{unite} au total":
-    "{unite} in total",
   "Budget total":
     "Total budget",
   "Répartir un budget sur l'équipement":
@@ -1376,8 +1370,12 @@ export const EN: Record<string, string> = {
     "Budget currency",
   "Répartir le budget":
     "Split the budget",
-  "Soit {n} exalts au cours du marché.":
-    "That is {n} exalts at the market rate.",
+  "Soit {montant} au cours du marché.":
+    "That is {montant} at the market rate.",
+  "au total":
+    "in total",
+  "Cours du marché inconnu : actualise les prix dans la Forge.":
+    "Market rate unknown: refresh prices in the Forge.",
   "Objet {n} sur {total} : {slot}":
     "Item {n} of {total}: {slot}",
   "Plusieurs plans de Forge par objet porté : une à quelques minutes.":

@@ -1,8 +1,7 @@
 # Craft proposé selon budget en PoE 1 (lots 3 et 4)
 
 Même carte que pour PoE 2 ([craft-propose.md](craft-propose.md)), dans Copilot en mode POE 1 :
-on choisit un emplacement et un budget (en Chaos, ou en Divine si les coûts sont affichés en
-Divine). Augur part de l'objet porté (personnage actuel) et vise l'objet du même emplacement dans
+on choisit un emplacement et un budget (en Chaos ou en Divine, au choix à côté du champ : [monnaie des budgets](monnaie-budget.md)). Augur part de l'objet porté (personnage actuel) et vise l'objet du même emplacement dans
 le personnage cible. Code : `crates/poe2-core/src/poe1/forge/proposition.rs`, commande
 `propose_craft_poe1`, interface `apps/desktop/src/index/CraftProposalPoe1.tsx`.
 

@@ -2,11 +2,13 @@ import { t } from "@augur/ui";
 import { useEffect, useState } from "react";
 import { commands, isAppError, type CraftProposal, type CraftProposalPoe1, type ForgePlanRequest, type ForgePoe1Request } from "../bridge";
 import { formatCout, useAffichage } from "../index/devise";
-import { deviseSaisiePoe1, formatPoe1, useAffichagePoe1, versChaos } from "../index/devisePoe1";
+import { formatPoe1, useAffichagePoe1 } from "../index/devisePoe1";
+import { coursPoe1, coursPoe2 } from "../index/deviseBudget";
+import { DeviseBudgetBoutons, useBudgetSaisi } from "../index/DeviseBudgetSelect";
 import { formatChanceBudget } from "../index/forge";
 import { formatGain, readBudget } from "../index/gap";
 
-/** Dernier budget saisi dans l'overlay, par jeu (PoE 1 : monnaie d'affichage ; PoE 2 : Exalted). */
+/** Dernier budget saisi dans l'overlay, par jeu (dans la monnaie des budgets choisie). */
 const CLE_BUDGET = { poe1: "augur.craftBudgetPoe1", poe2: "augur.craftBudgetPoe2" } as const;
 
 function budgetRetenu(game: Jeu): string {
@@ -25,13 +27,18 @@ const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
 /**
  * Overlay, sous « vers la cible » : crafts proposés depuis l'objet copié (Ctrl+Alt+C) vers l'objet de
- * la cible, pour un budget (PoE 1 : Chaos ou Divine selon l'affichage ; PoE 2 : Exalted). « Suivre »
+ * la cible, pour un budget (PoE 1 : Chaos ou Divine ; PoE 2 : Exalted, Chaos ou Divine). « Suivre »
  * lance le plan dans la Forge : la copie suivante de l'objet affiche l'étape conseillée et le bilan
  * de l'essai (essais enchaînés).
  */
 export function CraftProposalPanel({ game, reset }: { game: Jeu; reset: unknown }) {
   const { affichage } = useAffichagePoe1();
   const { affichage: affichagePoe2 } = useAffichage();
+  const monnaie = useBudgetSaisi(
+    game,
+    game === "poe1" ? coursPoe1(affichage) : coursPoe2(affichagePoe2),
+    game === "poe1" ? affichage.devise : undefined,
+  );
   const [ouvert, setOuvert] = useState(false);
   const [saisie, setSaisie] = useState(() => budgetRetenu(game));
   const [busy, setBusy] = useState(false);
@@ -48,10 +55,10 @@ export function CraftProposalPanel({ game, reset }: { game: Jeu; reset: unknown 
     setInfo(null);
   }, [reset]);
 
-  const saisi = readBudget(saisie);
+  const budget = monnaie.versCalcul(readBudget(saisie));
 
   async function proposer() {
-    if (saisi === null) return;
+    if (budget === null) return;
     try {
       localStorage.setItem(CLE_BUDGET[game], saisie);
     } catch {
@@ -64,8 +71,8 @@ export function CraftProposalPanel({ game, reset }: { game: Jeu; reset: unknown 
     try {
       setResult(
         game === "poe1"
-          ? await commands.proposeCraftCopiedPoe1(versChaos(saisi, affichage))
-          : await commands.proposeCraftCopied(saisi),
+          ? await commands.proposeCraftCopiedPoe1(budget)
+          : await commands.proposeCraftCopied(budget),
       );
     } catch (err) {
       setError(message(err));
@@ -106,11 +113,11 @@ export function CraftProposalPanel({ game, reset }: { game: Jeu; reset: unknown 
           aria-label={t("Budget")}
           className="w-16 rounded-chip border border-ink-700 bg-ink-950 px-1.5 py-0.5 text-text-primary"
         />
-        <span className="text-text-muted">{game === "poe1" ? deviseSaisiePoe1(affichage) : "ex"}</span>
+        <DeviseBudgetBoutons b={monnaie} />
         <button
           type="button"
           onClick={() => void proposer()}
-          disabled={busy || saisi === null}
+          disabled={busy || budget === null}
           className="rounded-chip bg-accent px-2 py-0.5 font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50"
         >
           {busy ? t("Calcul…") : t("Proposer")}

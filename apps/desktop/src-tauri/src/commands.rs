@@ -349,7 +349,7 @@ pub fn set_price_check(
 }
 
 /// Budget de la recherche d'upgrades du jeu actif. `None` ou 0 : sans limite.
-/// PoE 2 : en exalts. PoE 1 : en chaos ou en divines (`currency`).
+/// PoE 2 : en exalts, chaos ou divines. PoE 1 : en chaos ou en divines (`currency`).
 #[tauri::command]
 pub fn set_upgrade_budget(
     app: AppHandle,
@@ -361,7 +361,11 @@ pub fn set_upgrade_budget(
     let devise = currency.filter(|c| c == "chaos" || c == "divine");
     store
         .update(&app, |s| match crate::game::active() {
-            crate::game::Game::Poe2 => s.upgrade_budget = budget,
+            crate::game::Game::Poe2 => {
+                s.upgrade_budget = budget;
+                // L'exalt est la devise par défaut : rien à garder.
+                s.upgrade_budget_currency = devise;
+            }
             crate::game::Game::Poe1 => {
                 s.poe1.upgrade_budget = budget;
                 s.poe1.upgrade_budget_currency = devise;
@@ -390,7 +394,7 @@ pub fn open_upgrade_search(
             b,
             &item.item_class,
             settings.league(),
-            settings.upgrade_budget,
+            settings.budget_recherche(),
         )
     };
     let recherche = character
@@ -1230,8 +1234,8 @@ pub fn open_slot_upgrade_search(
     let settings = store.get();
     let budget = budget
         .filter(|b| b.is_finite() && *b > 0.0)
-        .map(|b| b.ceil().min(f64::from(u32::MAX)) as u32)
-        .or(settings.upgrade_budget);
+        .map(|b| (b.ceil().min(f64::from(u32::MAX)) as u32, "exalted"))
+        .or(settings.budget_recherche());
     let recherche = character
         .with_build(|b| {
             let classe = poe2_core::forge::proposition::emplacements_craftables(b)
