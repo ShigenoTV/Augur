@@ -280,8 +280,10 @@ export type Settings = {
   /** Ligue poe.ninja des prix de la Forge ; null : ligue par défaut (DEFAULT_LEAGUE). */
   league: string | null;
   shortcuts: ShortcutSettings;
-  /** Budget de la recherche d'upgrades, en exalts ; null : sans limite. */
+  /** Budget de la recherche d'upgrades ; null : sans limite. */
   upgradeBudget: number | null;
+  /** Devise du budget PoE 2 : « exalt » (défaut), « chaos » ou « divine ». */
+  upgradeBudgetCurrency?: string | null;
   /** Alt+U cherche l'objet du personnage cible (quand il en a un pour l'emplacement). */
   upgradeSearchTarget?: boolean;
   /** Jeu actif ; les champs ci-dessus sans préfixe sont ceux de PoE 2. */
@@ -1287,10 +1289,10 @@ export const commands = {
     invoke<Settings>("set_league", { league }),
   setPriceCheck: (priceCheck: PriceCheckSettings) =>
     invoke<Settings>("set_price_check", { priceCheck }),
-  /** Budget du jeu actif (PoE 2 en exalts ; PoE 1 en chaos ou en divines). */
+  /** Budget du jeu actif (PoE 2 : exalts, chaos ou divines ; PoE 1 : chaos ou divines). */
   setUpgradeBudget: (
     budget: number | null,
-    currency: "chaos" | "divine" | null = null,
+    currency: "exalt" | "chaos" | "divine" | null = null,
   ) => invoke<Settings>("set_upgrade_budget", { budget, currency }),
   setShortcuts: (shortcuts: ShortcutSettings) =>
     invoke<Settings>("set_shortcuts", { shortcuts }),

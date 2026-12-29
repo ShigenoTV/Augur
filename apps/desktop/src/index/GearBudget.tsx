@@ -1,7 +1,9 @@
 import { t } from "@augur/ui";
 import { useContext, useEffect, useRef, useState } from "react";
 import { commands, isAppError, isTauri, type BuildCraftProgress, type CraftProposed, type GearBudgetPart, type GearBudgetSplit } from "../bridge";
-import { AffichageContext, useCout } from "./devise";
+import { AffichageContext, AFFICHAGE_EX, formatCout, useCout } from "./devise";
+import { coursPoe2 } from "./deviseBudget";
+import { ConversionBudget, DeviseBudgetSelect, useBudgetSaisi } from "./DeviseBudgetSelect";
 import { formatGain, pobSlotLabel, readBudget } from "./gap";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
@@ -10,15 +12,6 @@ const btnSecondary = `${btn} border border-ink-600 text-text-primary hover:bg-in
 const champ =
   "min-w-0 rounded-chip border border-ink-700 bg-ink-950 px-2 py-1.5 text-sm text-text-primary placeholder:text-text-subtle";
 const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
-
-type Unite = "exalt" | "divine";
-
-/** Budget saisi → Exalted (null : saisie invalide ou taux de la Divine inconnu). */
-export function budgetEnExalted(saisi: number | null, unite: Unite, tauxDivine: number): number | null {
-  if (saisi === null) return null;
-  if (unite === "exalt") return saisi;
-  return tauxDivine > 0 ? saisi * tauxDivine : null;
-}
 
 /** Texte d'un craft : mods ajoutés ou remplacés. */
 export function texteCraft(c: CraftProposed): string {
@@ -37,9 +30,8 @@ export function texteCraft(c: CraftProposed): string {
  */
 export function GearBudget() {
   const { affichage } = useContext(AffichageContext);
-  const tauxDivine = affichage.taux.divine;
   const [saisie, setSaisie] = useState("50");
-  const [unite, setUnite] = useState<Unite>("exalt");
+  const monnaie = useBudgetSaisi("poe2", coursPoe2(affichage));
   const [busy, setBusy] = useState(false);
   const [progres, setProgres] = useState<BuildCraftProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +43,7 @@ export function GearBudget() {
     if (minuteur.current) clearInterval(minuteur.current);
   }, []);
 
-  const budget = budgetEnExalted(readBudget(saisie), unite, tauxDivine);
+  const budget = monnaie.versCalcul(readBudget(saisie));
 
   async function calculer() {
     if (budget === null) return;
@@ -115,12 +107,7 @@ export function GearBudget() {
           aria-label={t("Budget total")}
           className={`${champ} w-24`}
         />
-        <select value={unite} onChange={(e) => setUnite(e.target.value as Unite)} aria-label={t("Monnaie du budget")} className={champ}>
-          <option value="exalt">exalts</option>
-          <option value="divine" disabled={!(tauxDivine > 0)}>
-            divines
-          </option>
-        </select>
+        <DeviseBudgetSelect b={monnaie} className={champ} />
         <button type="button" onClick={() => void calculer()} disabled={busy || budget === null} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Répartir le budget")}
         </button>
@@ -130,9 +117,7 @@ export function GearBudget() {
           </button>
         )}
       </div>
-      {unite === "divine" && budget !== null && (
-        <p className="text-xs text-text-subtle">{t("Soit {n} exalts au cours du marché.", { n: Math.round(budget) })}</p>
-      )}
+      <ConversionBudget b={monnaie} montant={budget} format={(v) => formatCout(v, AFFICHAGE_EX)} />
       {busy && (
         <p className="text-xs text-text-subtle">
           {progres && progres.total > 0 && progres.done < progres.total

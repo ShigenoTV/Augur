@@ -8,8 +8,10 @@ import {
   type ForgePlanRequest,
   type ForgePoe1Request,
 } from "../bridge";
-import { useCout } from "./devise";
-import { AffichagePoe1Context, deviseSaisiePoe1, useCoutPoe1, versChaos } from "./devisePoe1";
+import { AffichageContext, AFFICHAGE_EX, formatCout, useCout } from "./devise";
+import { coursPoe1, coursPoe2 } from "./deviseBudget";
+import { AFFICHAGE_CHAOS, AffichagePoe1Context, formatPoe1, useCoutPoe1 } from "./devisePoe1";
+import { useBudgetSaisi, type BudgetSaisi } from "./DeviseBudgetSelect";
 
 export type JeuCraft = "poe1" | "poe2";
 export type Generation = CraftGeneration | CraftGenerationPoe1;
@@ -19,10 +21,10 @@ export type PlanBuild = BuildCraftPlan | BuildCraftPlanPoe1;
 export type OutilsCraft = {
   /** Montant formaté dans la monnaie d'affichage du jeu. */
   format: (v: number | null | undefined) => string;
-  /** Unité de saisie du budget (« exalts », « c », « div »). */
-  unite: string;
-  /** Budget saisi → montant envoyé au calcul (Exalted en PoE 2, Chaos en PoE 1). */
-  versCalcul: (v: number) => number;
+  /** Monnaie de saisie du budget (choix du joueur, gardé) et conversion vers le calcul. */
+  monnaie: BudgetSaisi;
+  /** Montant dans la monnaie des calculs (Exalted en PoE 2, Chaos en PoE 1), sans conversion. */
+  formatBase: (v: number) => string;
   budgetParDefaut: string;
   generer: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) => Promise<Generation>;
   planifier: (budget: number) => Promise<PlanBuild>;
@@ -35,11 +37,17 @@ export function useOutilsCraft(jeu: JeuCraft): OutilsCraft {
   const formatEx = useCout();
   const formatC = useCoutPoe1();
   const { affichage } = useContext(AffichagePoe1Context);
+  const { affichage: affichagePoe2 } = useContext(AffichageContext);
+  const monnaie = useBudgetSaisi(
+    jeu,
+    jeu === "poe1" ? coursPoe1(affichage) : coursPoe2(affichagePoe2),
+    jeu === "poe1" ? affichage.devise : undefined,
+  );
   if (jeu === "poe1") {
     return {
       format: formatC,
-      unite: deviseSaisiePoe1(affichage),
-      versCalcul: (v) => versChaos(v, affichage),
+      monnaie,
+      formatBase: (v) => formatPoe1(v, AFFICHAGE_CHAOS),
       budgetParDefaut: "100",
       generer: (slot, budget, o) => commands.generateCraftPoe1(slot, budget, o),
       planifier: (budget) => commands.planBuildCraftPoe1(budget),
@@ -50,8 +58,8 @@ export function useOutilsCraft(jeu: JeuCraft): OutilsCraft {
   }
   return {
     format: formatEx,
-    unite: "exalts",
-    versCalcul: (v) => v,
+    monnaie,
+    formatBase: (v) => formatCout(v, AFFICHAGE_EX),
     budgetParDefaut: "50",
     generer: (slot, budget, o) => commands.generateCraft(slot, budget, o),
     planifier: (budget) => commands.planBuildCraft(budget),

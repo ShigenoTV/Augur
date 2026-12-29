@@ -8,7 +8,9 @@ import {
   type CraftProposedPoe1,
   type GapItem,
 } from "../bridge";
-import { AffichagePoe1Context, deviseSaisiePoe1, useCoutPoe1, versChaos } from "./devisePoe1";
+import { AFFICHAGE_CHAOS, AffichagePoe1Context, formatPoe1, useCoutPoe1 } from "./devisePoe1";
+import { coursPoe1 } from "./deviseBudget";
+import { ConversionBudget, DeviseBudgetSelect, useBudgetSaisi } from "./DeviseBudgetSelect";
 import { formatChanceBudget } from "./forge";
 import { craftSlots, formatGain, pobSlotLabel, readBudget } from "./gap";
 
@@ -33,6 +35,7 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [result, setResult] = useState<Proposal | null>(null);
+  const monnaie = useBudgetSaisi("poe1", coursPoe1(affichage), affichage.devise);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -41,8 +44,8 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
       .then((s) => {
         // Budget de la recherche d'upgrades, s'il est dans la monnaie de saisie.
         const b = s.poe1?.upgradeBudget;
-        const devise = s.poe1?.upgradeBudgetCurrency === "divine" ? "div" : "c";
-        if (b && b > 0 && devise === deviseSaisiePoe1(affichage)) setSaisie(String(b));
+        const devise = s.poe1?.upgradeBudgetCurrency === "divine" ? "divine" : "chaos";
+        if (b && b > 0 && devise === monnaie.devise) setSaisie(String(b));
       })
       .catch(() => undefined);
     // Lu une fois à l'ouverture : la saisie appartient ensuite au joueur.
@@ -54,8 +57,7 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
   }, [slots, slot]);
 
   if (slots.length === 0) return null;
-  const saisi = readBudget(saisie);
-  const budget = saisi === null ? null : versChaos(saisi, affichage);
+  const budget = monnaie.versCalcul(readBudget(saisie));
 
   async function proposer() {
     if (budget === null || !slot) return;
@@ -114,7 +116,7 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
           aria-label={t("Budget")}
           className={`${champ} w-24`}
         />
-        <span className="text-text-muted">{deviseSaisiePoe1(affichage)}</span>
+        <DeviseBudgetSelect b={monnaie} className={champ} />
         <button type="button" onClick={() => void proposer()} disabled={busy || budget === null} className={btnPrimary}>
           {busy ? t("Calcul…") : t("Proposer")}
         </button>
@@ -122,6 +124,7 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
           {t("Ou acheter")}
         </button>
       </div>
+      <ConversionBudget b={monnaie} montant={budget} format={(v) => formatPoe1(v, AFFICHAGE_CHAOS)} />
       {busy && (
         <p className="text-xs text-text-subtle">
           {t("Un plan de Forge par candidat, puis chaque objet essayé par Path of Building : quelques secondes.")}

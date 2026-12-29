@@ -207,7 +207,7 @@ longueur moyenne d'un craft (2 000 à 20 000, environ 2·10⁷ actions au total)
 comme un échec. La moyenne simulée retrouve le coût moyen du solveur (test à 3 %).
 
 Le panneau en tire la même bande de chiffres qu'en PoE 2 (coût moyen, une fois sur deux, budget sûr 9 sur 10)
-et « Avec mon budget » : le joueur saisit un montant dans la monnaie d'affichage et voit sa chance de finir
+et « Avec mon budget » : le joueur saisit un montant en Chaos ou en Divine ([monnaie des budgets](../copilot/monnaie-budget.md)) et voit sa chance de finir
 (même lecture prudente des quantiles qu'en PoE 2, `chanceQuantiles`). Montants hors prix de la base, comme le
 coût moyen.
 

@@ -3,7 +3,11 @@
  * en suivant le plan (lecture des crafts simulés). Commun aux Forges PoE 2 et PoE 1.
  */
 import { t } from "@augur/ui";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { AffichageContext } from "./devise";
+import { coursPoe1, coursPoe2, type JeuBudget } from "./deviseBudget";
+import { DeviseBudgetSelect, useBudgetSaisi } from "./DeviseBudgetSelect";
+import { AffichagePoe1Context } from "./devisePoe1";
 import { formatChanceBudget, lirePrix } from "./forge";
 
 const input =
@@ -27,25 +31,30 @@ function garder(cle: string, v: string) {
 
 export function BudgetChance({
   cle,
-  devise,
-  versBase,
+  jeu,
   chance,
   note,
 }: {
   /** Clé du stockage local où la saisie est gardée. */
   cle: string;
-  /** Nom court de la monnaie de saisie (celle de l'affichage des coûts). */
-  devise: string;
-  /** Montant saisi ramené dans la monnaie des calculs. */
-  versBase: (v: number) => number;
+  /** Jeu : monnaie des calculs (Exalted en PoE 2, Chaos en PoE 1) et monnaies de saisie proposées. */
+  jeu: JeuBudget;
   /** Chance de finir avec ce budget (monnaie des calculs). */
   chance: (budget: number) => number;
   /** Ce que le budget couvre (base comprise ou non). */
   note: string;
 }) {
   const [saisie, setSaisie] = useState(() => lire(cle));
-  const montant = lirePrix(saisie);
-  const p = montant !== null && montant > 0 ? chance(versBase(montant)) : null;
+  const { affichage } = useContext(AffichageContext);
+  const { affichage: affichagePoe1 } = useContext(AffichagePoe1Context);
+  // Même choix que les autres champs budget du jeu (PoE 1 : monnaie d'affichage tant que rien n'est choisi).
+  const monnaie = useBudgetSaisi(
+    jeu,
+    jeu === "poe1" ? coursPoe1(affichagePoe1) : coursPoe2(affichage),
+    jeu === "poe1" ? affichagePoe1.devise : undefined,
+  );
+  const base = monnaie.versCalcul(lirePrix(saisie));
+  const p = base !== null ? chance(base) : null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-panel border border-ink-700 bg-ink-950 px-3 py-2 text-xs">
       <label className="flex items-center gap-2 text-text-subtle">
@@ -61,8 +70,8 @@ export function BudgetChance({
           }}
           className={`${input} w-24 text-right font-mono`}
         />
-        <span>{devise}</span>
       </label>
+      <DeviseBudgetSelect b={monnaie} className={`${input} text-xs`} />
       {p !== null ? (
         <span className="text-text-muted">
           <span className="font-semibold text-accent">{formatChanceBudget(p)}</span> {t("de chance de finir le craft en suivant le plan")}

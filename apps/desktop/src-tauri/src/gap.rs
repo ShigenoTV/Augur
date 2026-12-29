@@ -532,10 +532,7 @@ pub fn progress(
 /// Budget de la recherche (réglages de la recherche d'upgrades du jeu).
 fn budget(game: Game, settings: &crate::settings::Settings) -> Option<(u32, &'static str)> {
     match game {
-        Game::Poe2 => settings
-            .upgrade_budget
-            .filter(|b| *b > 0)
-            .map(|b| (b, "exalted")),
+        Game::Poe2 => settings.budget_recherche(),
         Game::Poe1 => settings.poe1.upgrade_budget.filter(|b| *b > 0).map(|b| {
             let devise = match settings.poe1.upgrade_budget_currency.as_deref() {
                 Some("divine") => "divine",
