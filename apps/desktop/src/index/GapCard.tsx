@@ -1,7 +1,8 @@
 import { elementLabel, nt, t, tn } from "@augur/ui";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { commands, isTauri, on, type BuildNumbers, type Game, type GapLever, type GapLevers, type GapReport } from "../bridge";
+import { commands, isAppError, isTauri, on, type BuildNumbers, type Game, type GapLever, type GapLevers, type GapReport } from "../bridge";
 import { BuildCraftPlan } from "./BuildCraftPlan";
+import { Chiffre, ErreurChargement, Skeleton } from "./retours";
 import { CraftGeneration } from "./CraftGeneration";
 import { CraftProposal } from "./CraftProposal";
 import { CraftProposalPoe1 } from "./CraftProposalPoe1";
@@ -28,16 +29,21 @@ export function GapCard({ game }: { game: Game }) {
   const [loaded, setLoaded] = useState(false);
   /** Pistes par ligne (undefined : en cours de calcul, null : indisponibles). */
   const [levers, setLevers] = useState<GapLevers | null | undefined>(undefined);
+  const [erreur, setErreur] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     if (!isTauri()) {
       setLoaded(true);
       return;
     }
+    setErreur(null);
     void commands
       .getGap()
       .then(setReport)
-      .catch(() => setReport(null))
+      .catch((e: unknown) => {
+        setReport(null);
+        setErreur(isAppError(e) ? e.message : String(e));
+      })
       .finally(() => setLoaded(true));
     setLevers(undefined);
     void commands
@@ -57,7 +63,10 @@ export function GapCard({ game }: { game: Game }) {
     };
   }, [refresh, game]);
 
-  if (!loaded) return null;
+  if (!loaded) return <Skeleton lignes={4} />;
+  if (erreur) {
+    return <ErreurChargement message={t("L'écart n'a pas pu être calculé : {raison}", { raison: erreur })} onRetry={refresh} />;
+  }
   if (!report) {
     return (
       <p className="text-sm text-text-subtle">
@@ -234,13 +243,17 @@ function NumbersTable({
                   <span className="mr-1 inline-block w-3 text-xs text-accent">{isOpen ? "▾" : "▸"}</span>
                   {t(r.label)}
                 </td>
-                <td className="py-1 font-mono">{fmt(r.a, r.pct)}</td>
-                <td className="py-1 font-mono">{fmt(r.b, r.pct)}</td>
+                <td className="py-1 font-mono">
+                  <Chiffre value={fmt(r.a, r.pct)} />
+                </td>
+                <td className="py-1 font-mono">
+                  <Chiffre value={fmt(r.b, r.pct)} />
+                </td>
                 <td className={`py-1 font-mono ${behind ? "text-signal-warn" : "text-text-subtle"}`}>{gap ?? ""}</td>
               </tr>
               {isOpen && (
                 <tr>
-                  <td colSpan={4} className="pb-2 pl-4">
+                  <td colSpan={4} className="augur-apparait pb-2 pl-4">
                     <LeverList statKey={r.key} current={r.a} behind={behind} levers={levers} />
                   </td>
                 </tr>

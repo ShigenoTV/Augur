@@ -36,6 +36,7 @@ import { MeasureCard } from "./MeasureCard";
 import { AffichageContext, DEVISES, useAffichage } from "./devise";
 import { AffichagePoe1Context, DEVISES_POE1, useAffichagePoe1 } from "./devisePoe1";
 import { useUpdates } from "./useUpdates";
+import { NotificationsProvider } from "./retours";
 
 /** Pas de canal bêta tant que les mises à jour passent par GitHub Releases (voir src-tauri/src/updates.rs). */
 const BETA_AVAILABLE = false;
@@ -267,6 +268,7 @@ function App() {
   return (
     <AffichageContext.Provider value={affichage}>
       <AffichagePoe1Context.Provider value={affichagePoe1}>
+      <NotificationsProvider>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 flex h-screen w-52 shrink-0 flex-col border-r border-ink-700 bg-ink-900 py-5">
           <div className="mb-4 px-4">
@@ -377,7 +379,7 @@ function App() {
 
           {/* Les pages restent montées : changer de page ne perd ni un plan Forge ni une session Ledger. */}
 
-          <div hidden={page !== "copilot"} className="space-y-4">
+          <div hidden={page !== "copilot"} className="augur-page space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <Card title={poe1 ? t("Personnage PoE 1 : où j'en suis") : t("Personnage : où j'en suis")}>
                 <CharacterCard key={game} game={game} />
@@ -458,15 +460,15 @@ function App() {
             </div>
           </div>
 
-          <div hidden={page !== "forge" || poe1}>
+          <div hidden={page !== "forge" || poe1} className="augur-page">
             <ForgeCard ligue={settings?.league ?? null} onReglages={() => ouvrir("reglages")} demandeExterne={forgeDemande} />
           </div>
 
-          <div hidden={page !== "forge" || !poe1}>
+          <div hidden={page !== "forge" || !poe1} className="augur-page">
             <ForgePoe1Card />
           </div>
 
-          <div hidden={page !== "ledger"} className="space-y-4">
+          <div hidden={page !== "ledger"} className="augur-page space-y-4">
             <Card title={t("Suivi d'XP")}>
               <XpCard />
             </Card>
@@ -474,7 +476,7 @@ function App() {
             <LedgerCard key={game} />
           </div>
 
-          <div hidden={page !== "outils"} className="space-y-4">
+          <div hidden={page !== "outils"} className="augur-page space-y-4">
             {/* Une session note le jeu actif à son début (PoE 1 ou PoE 2). */}
             <Card title={t("Session de mesures")}>
               <MeasureCard />
@@ -508,7 +510,7 @@ function App() {
             </Card>
           </div>
 
-          <div hidden={page !== "reglages"} className="space-y-4">
+          <div hidden={page !== "reglages"} className="augur-page space-y-4">
             {/* Sommaire collant : 13 cartes, rangées en quatre groupes. */}
             <nav
               aria-label={t("Sommaire des réglages")}
@@ -599,6 +601,7 @@ function App() {
           </div>
         </main>
       </div>
+      </NotificationsProvider>
       </AffichagePoe1Context.Provider>
     </AffichageContext.Provider>
   );

@@ -1,6 +1,6 @@
 import { cx, t } from "@augur/ui";
 import { useEffect, useState } from "react";
-import { commands, isTauri, on, type XpStatus } from "../bridge";
+import { commands, isAppError, isTauri, on, type XpStatus } from "../bridge";
 import { xpCouleur, xpMarge } from "./xp";
 
 const APERCU: XpStatus = { niveau: 62, niveauZone: 65, multiplicateur: 100, marge: 4 };
@@ -8,10 +8,12 @@ const APERCU: XpStatus = { niveau: 62, niveauZone: 65, multiplicateur: 100, marg
 /** Suivi d'XP : niveau du personnage et de la zone (Client.txt), multiplicateur d'XP. */
 export function XpCard() {
   const [xp, setXp] = useState<XpStatus | null>(isTauri() ? null : APERCU);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const echec = (e: unknown) => setErreur(isAppError(e) ? e.message : String(e));
 
   useEffect(() => {
     if (!isTauri()) return;
-    void commands.getXpStatus().then(setXp).catch(() => undefined);
+    void commands.getXpStatus().then(setXp).catch(echec);
     const unlisten = on.xpChanged(setXp);
     return () => void unlisten.then((f) => f());
   }, []);
@@ -19,7 +21,8 @@ export function XpCard() {
   const regler = (sens: 1 | -1) => {
     const n = Math.min(100, Math.max(1, (xp?.niveau ?? 1) + sens));
     if (!isTauri()) return setXp((x) => (x ? { ...x, niveau: n } : x));
-    void commands.setXpLevel(n).then(setXp).catch(() => undefined);
+    setErreur(null);
+    void commands.setXpLevel(n).then(setXp).catch(echec);
   };
 
   return (
@@ -56,6 +59,7 @@ export function XpCard() {
       <p className="text-xs text-text-subtle">
         {t("Niveaux lus dans Client.txt (montée de niveau, zone générée ; villes et refuges ignorés). Avant la première montée de niveau lue, règle le niveau avec − / +. Les pénalités des niveaux 95 et plus ne sont pas comptées.")}
       </p>
+      {erreur && <p className="text-xs text-signal-warn">{t(erreur)}</p>}
     </div>
   );
 }

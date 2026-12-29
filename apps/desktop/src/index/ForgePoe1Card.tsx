@@ -22,6 +22,7 @@ import {
   useCoutPoe1,
 } from "./devisePoe1";
 import { AffixColumn, AffixFilter, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
+import { Chiffre } from "./retours";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
 import {
   agePrixAnciens,
@@ -318,7 +319,9 @@ function Stat({
   return (
     <div className="border-ink-700 px-3 py-2 [&:not(:last-child)]:border-r">
       <p className="text-xs text-text-subtle">{t(label)}</p>
-      <p className="font-display text-lg font-semibold text-accent">{value}</p>
+      <p className="font-display text-lg font-semibold text-accent">
+        <Chiffre value={value} sens="neutre" />
+      </p>
       {hint && <p className="text-[11px] text-text-subtle">{hint}</p>}
     </div>
   );

@@ -1456,4 +1456,24 @@ export const EN: Record<string, string> = {
     "in this window: switches page",
   "Sommaire des réglages":
     "Settings contents",
+  "Personnage non relu : {raison}":
+    "Character not read back: {raison}",
+  "Plan calculé : l'overlay le suit en jeu (Ctrl+Alt+C).":
+    "Plan computed: the overlay follows it in game (Ctrl+Alt+C).",
+  "Plan {nom} supprimé.":
+    "Plan {nom} deleted.",
+  "Forge n'a pas pu charger ses données : {raison}":
+    "Forge could not load its data: {raison}",
+  "Suivi arrêté : l'overlay ne suit plus de plan.":
+    "Tracking stopped: the overlay no longer follows a plan.",
+  "L'overlay suit ce plan en jeu (Ctrl+Alt+C).":
+    "The overlay follows this plan in game (Ctrl+Alt+C).",
+  "L'écart n'a pas pu être calculé : {raison}":
+    "The gap could not be computed: {raison}",
+  "Chargement…":
+    "Loading…",
+  "Réessayer":
+    "Retry",
+  "Fermer":
+    "Close",
 };

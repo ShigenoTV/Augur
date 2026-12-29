@@ -1,5 +1,6 @@
 import { nt, StatePanel, t } from "@augur/ui";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Chiffre, ErreurChargement, Skeleton, useNotifier, useSuppressionDifferee } from "./retours";
 import {
   commands,
   DEFAULT_LEAGUE,
@@ -76,7 +77,9 @@ function Stat({
   return (
     <div className="border-ink-700 px-4 py-3 [&:not(:last-child)]:border-r">
       <p className="text-xs text-text-subtle">{t(label)}</p>
-      <p className="font-display text-xl font-semibold text-accent">{value}</p>
+      <p className="font-display text-xl font-semibold text-accent">
+        <Chiffre value={value} sens="neutre" />
+      </p>
       {hint && <p className="text-[11px] text-text-subtle">{hint}</p>}
     </div>
   );
@@ -653,14 +656,18 @@ function HistoryView({
   busy,
   onReopen,
   onDelete,
+  masques,
 }: {
   historique: ForgeHistory | null;
   busy: boolean;
+  /** Entrées en cours de suppression (encore annulables). */
+  masques: Set<number>;
   onReopen: (e: ForgeHistoryEntry) => void;
   onDelete: (e: ForgeHistoryEntry) => void;
 }) {
   const cout = useCout();
-  if (!historique || historique.entrees.length === 0) {
+  const entrees = historique?.entrees.filter((e) => !masques.has(e.id)) ?? [];
+  if (entrees.length === 0) {
     return (
       <p className="text-xs text-text-subtle">
         {t("Aucun plan calculé pour l'instant : chaque calcul s'ajoute ici.")}
@@ -680,14 +687,14 @@ function HistoryView({
           </tr>
         </thead>
         <tbody>
-          {historique.entrees.map((e) => (
+          {entrees.map((e) => (
             <tr key={e.id} className="border-t border-ink-800 align-top">
               <td className="py-1 pr-2 text-text-primary">
                 {e.baseNom}{" "}
                 <span className="text-text-subtle">
                   {t("(niv. {n})", { n: e.demande.ilvl })}
                 </span>
-                {historique.suivi === e.id && (
+                {historique?.suivi === e.id && (
                   <span className="ml-1 text-[10px] uppercase text-accent">
                     {t("suivi")}
                   </span>
@@ -1185,6 +1192,8 @@ export function ForgeCard({
   const [error, setError] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
   const [filtreMods, setFiltreMods] = useState("");
+  const [erreurChargement, setErreurChargement] = useState<string | null>(null);
+  const notifier = useNotifier();
   const [suivi, setSuivi] = useState<ForgeTracking | null>(null);
   const [historique, setHistorique] = useState<ForgeHistory | null>(null);
   const { majTaux } = useContext(AffichageContext);
@@ -1195,28 +1204,21 @@ export function ForgeCard({
     // majTaux change à chaque rendu : seuls les prix déclenchent la mise à jour.
   }, [prices]);
 
+  /** Chargement des bases, du catalogue, des prix et de l'historique ; une erreur se réessaie. */
+  const charger = useCallback(() => {
+    if (!isTauri()) return;
+    setErreurChargement(null);
+    const echec = (e: unknown) => setErreurChargement(message(e));
+    void commands.getForgeBases().then(setBases).catch(echec);
+    void commands.getForgeCatalogue().then(setCatalogue).catch(echec);
+    void commands.getForgePrices().then(setPrices).catch(echec);
+    void commands.getForgeTracking().then(setSuivi).catch(echec);
+    void commands.getForgeHistory().then(setHistorique).catch(echec);
+  }, []);
+
   useEffect(() => {
     if (!isTauri()) return;
-    void commands
-      .getForgeBases()
-      .then(setBases)
-      .catch((e) => setError(message(e)));
-    void commands
-      .getForgeCatalogue()
-      .then(setCatalogue)
-      .catch(() => undefined);
-    void commands
-      .getForgePrices()
-      .then(setPrices)
-      .catch(() => undefined);
-    void commands
-      .getForgeTracking()
-      .then(setSuivi)
-      .catch(() => undefined);
-    void commands
-      .getForgeHistory()
-      .then(setHistorique)
-      .catch(() => undefined);
+    charger();
     // Le plan suivi avant la fermeture est recalculé au démarrage : on relit le suivi un peu après.
     const timer = setTimeout(() => {
       void commands
@@ -1225,7 +1227,7 @@ export function ForgeCard({
         .catch(() => undefined);
     }, 4000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [charger]);
 
   const classes = useMemo(() => basesParClasse(bases), [bases]);
   const basesDeClasse = classes.find(([c]) => c === classe)?.[1] ?? [];
@@ -1292,6 +1294,7 @@ export function ForgeCard({
       setDemandeCalculee(demande);
       setSuivi(await commands.getForgeTracking());
       setHistorique(await commands.getForgeHistory());
+      notifier(t("Plan calculé : l'overlay le suit en jeu (Ctrl+Alt+C)."));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -1350,13 +1353,17 @@ export function ForgeCard({
     // remplir ne dépend que des bases.
   }, [demandeExterne, bases]);
 
-  async function supprimer(e: ForgeHistoryEntry) {
+  const suppression = useSuppressionDifferee<number>(async (id) => {
     try {
-      setHistorique(await commands.deleteForgeHistoryEntry(e.id));
+      setHistorique(await commands.deleteForgeHistoryEntry(id));
       setSuivi(await commands.getForgeTracking());
     } catch (err) {
       setError(message(err));
     }
+  });
+
+  function supprimer(e: ForgeHistoryEntry) {
+    suppression.demander(e.id, t("Plan {nom} supprimé.", { nom: e.baseNom }));
   }
 
   if (!isTauri()) {
@@ -1401,6 +1408,13 @@ export function ForgeCard({
         ))}
       </div>
 
+      {erreurChargement && (
+        <ErreurChargement
+          message={t("Forge n'a pas pu charger ses données : {raison}", { raison: erreurChargement })}
+          onRetry={charger}
+        />
+      )}
+
       {suivi && (
         <div className="flex flex-wrap items-center gap-2 rounded-chip border border-ink-700 bg-ink-950 px-3 py-2 text-xs">
           <span className="text-text-muted">
@@ -1420,7 +1434,9 @@ export function ForgeCard({
               void commands
                 .stopForgeTracking()
                 .then(() => setSuivi(null))
+                .then(() => notifier(t("Suivi arrêté : l'overlay ne suit plus de plan.")))
                 .then(() => commands.getForgeHistory().then(setHistorique))
+                .catch((e) => setError(message(e)))
             }
             className="ml-auto rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800"
           >
@@ -1434,7 +1450,8 @@ export function ForgeCard({
           historique={historique}
           busy={busy}
           onReopen={rouvrir}
-          onDelete={(e) => void supprimer(e)}
+          onDelete={supprimer}
+          masques={suppression.masques}
         />
       ) : onglet === "prix" ? (
         <PriceTable
@@ -1527,6 +1544,7 @@ export function ForgeCard({
             }}
           />
 
+          {baseId && !affixes && !error && <Skeleton lignes={6} />}
           {affixes && (
             <>
               <AffixFilter value={filtreMods} onChange={setFiltreMods} />

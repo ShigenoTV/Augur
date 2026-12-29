@@ -102,12 +102,15 @@ export function LedgerCard() {
     void commands
       .listLedgerSessions(HISTORY_LIMIT)
       .then(setHistory)
-      .catch(() => undefined);
+      .catch((e: unknown) => setError(isAppError(e) ? e.message : String(e)));
   }, []);
 
   useEffect(() => {
     if (!isTauri()) return;
-    void commands.getLedgerStatus().then(setStatus).catch(() => undefined);
+    void commands
+      .getLedgerStatus()
+      .then(setStatus)
+      .catch((e: unknown) => setError(isAppError(e) ? e.message : String(e)));
     refreshHistory();
     const unlisten = on.ledgerSession(setStatus);
     return () => void unlisten.then((f) => f());

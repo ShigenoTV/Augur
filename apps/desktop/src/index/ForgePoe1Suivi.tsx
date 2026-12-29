@@ -9,6 +9,7 @@ import {
   type ForgePoe1Request,
 } from "../bridge";
 import { AffichagePoe1Context, useCoutPoe1 } from "./devisePoe1";
+import { useNotifier, useSuppressionDifferee } from "./retours";
 import { MARGE_EQUIVALENT, libelleCourt, lirePrix, type VerdictAchat } from "./forge";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
@@ -126,9 +127,23 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
       .catch((e) => setErreur(message(e)));
   }, [version]);
 
-  const agir = (p: Promise<ForgePoe1History>) => void p.then(setH).catch((e) => setErreur(message(e)));
+  const notifier = useNotifier();
+  const agir = (p: Promise<ForgePoe1History>, fait?: string) =>
+    void p
+      .then((n) => {
+        setH(n);
+        if (fait) notifier(fait);
+      })
+      .catch((e) => setErreur(message(e)));
+  const suppression = useSuppressionDifferee<number>((id) =>
+    commands
+      .deleteForgePoe1HistoryEntry(id)
+      .then(setH)
+      .catch((e) => setErreur(message(e))),
+  );
+  const entrees = h?.entrees.filter((e) => !suppression.masques.has(e.id)) ?? [];
 
-  if (!h || h.entrees.length === 0) {
+  if (!h || entrees.length === 0) {
     return (
       <p className="text-xs text-text-subtle">
         {t("Chaque plan calculé arrive ici. Le dernier est suivi par l'overlay : Ctrl+Alt+C sur ton objet en cours de craft donne l'action à faire.")}
@@ -144,7 +159,11 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
             {t("L'overlay suit")} <span className="font-semibold text-text-primary">{suivi.baseNom}</span>{" "}
             {t("({mods}) : Ctrl+Alt+C sur l'objet en cours de craft.", { mods: suivi.labels.map(libelleCourt).join(", ") })}
           </span>
-          <button type="button" onClick={() => agir(commands.followForgePoe1Entry(null))} className="text-accent hover:underline">
+          <button
+            type="button"
+            onClick={() => agir(commands.followForgePoe1Entry(null), t("Suivi arrêté : l'overlay ne suit plus de plan."))}
+            className="text-accent hover:underline"
+          >
             {t("Arrêter le suivi")}
           </button>
         </div>
@@ -152,7 +171,7 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
         <p className="text-text-subtle">{t("Aucun plan suivi par l'overlay.")}</p>
       )}
       <ul className="divide-y divide-ink-800">
-        {h.entrees.map((e) => (
+        {entrees.map((e) => (
           <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
             <span className="w-24 text-text-subtle">{date(e.at)}</span>
             <span className="min-w-0 flex-1">
@@ -170,13 +189,17 @@ export function HistoriquePoe1({ version, onRouvrir }: { version: number; onRouv
               </button>
             )}
             {e.id !== h.suivi && (
-              <button type="button" onClick={() => agir(commands.followForgePoe1Entry(e.id))} className="text-accent hover:underline">
+              <button
+                type="button"
+                onClick={() => agir(commands.followForgePoe1Entry(e.id), t("L'overlay suit ce plan en jeu (Ctrl+Alt+C)."))}
+                className="text-accent hover:underline"
+              >
                 {t("Suivre")}
               </button>
             )}
             <button
               type="button"
-              onClick={() => agir(commands.deleteForgePoe1HistoryEntry(e.id))}
+              onClick={() => suppression.demander(e.id, t("Plan {nom} supprimé.", { nom: e.baseNom }))}
               className="text-text-subtle hover:text-signal-loss"
             >
               {t("Supprimer")}
