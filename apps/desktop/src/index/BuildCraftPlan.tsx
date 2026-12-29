@@ -104,7 +104,7 @@ export function BuildCraftPlan({ game = "poe2" }: { game?: JeuCraft }) {
     <div className="space-y-3 border-t border-ink-800 pt-3">
       <h3 className="font-semibold text-text-primary">{t("Plan de craft du build")}</h3>
       <p className="text-xs text-text-subtle">
-        {t("Pour chaque pièce de la cible, Augur compare « améliorer l'objet porté » et « crafter l'objet entier », garde le plus rentable et classe tout par gain par exalt dans ton budget total. Les uniques s'achètent.")}
+        {t("Pour chaque pièce de la cible, Augur calcule les crafts qui améliorent l'objet porté et l'objet entier à crafter, puis choisit la meilleure combinaison dans ton budget total : une pièce peut prendre un craft moins cher pour en financer un autre. Les emplacements vides passent d'abord, les uniques s'achètent.")}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <input

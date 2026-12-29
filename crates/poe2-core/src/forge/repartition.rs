@@ -112,6 +112,120 @@ pub fn sac_a_dos(groupes: &[Vec<(f64, f64)>], budget: f64) -> Vec<Option<usize>>
     res
 }
 
+/// Choix du plan du build (avec cible) pour une pièce.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChoixPiece {
+    /// Option affichée : celle retenue dans le budget, sinon la plus rentable (gain par unité).
+    pub option: Option<usize>,
+    pub dans_budget: bool,
+    /// Rang dans la liste de courses (1 = à faire en premier).
+    pub rang: Option<usize>,
+}
+
+/// Gain par unité de coût (coût borné à 1 pour ne pas exploser).
+pub fn rendement(gain: Option<f64>, cout: f64) -> f64 {
+    gain.unwrap_or(0.0) / cout.max(1.0)
+}
+
+/// Plan du build avec cible : pour chaque pièce, ses options (coût, gain ; gain `None` pour un
+/// emplacement vide). Les emplacements vides (`vides`) passent d'abord, du moins cher au plus cher :
+/// chacun prend sa première option qui tient (les options sont données de la meilleure à la plus
+/// légère). Le reste du budget va aux autres pièces par [`sac_a_dos`] (au plus une option chacune,
+/// gain total maximal). Une pièce non financée affiche son option la plus rentable, hors budget.
+pub fn choisir_plan(
+    groupes: &[Vec<(f64, Option<f64>)>],
+    vides: &[bool],
+    budget: f64,
+) -> Vec<ChoixPiece> {
+    let n = groupes.len();
+    let mut res = vec![
+        ChoixPiece {
+            option: None,
+            dans_budget: false,
+            rang: None,
+        };
+        n
+    ];
+    let mut reste = if budget.is_finite() {
+        budget.max(0.0)
+    } else {
+        0.0
+    };
+    // Emplacements vides, du moins cher (option la moins chère) au plus cher.
+    let moins_cher =
+        |g: &Vec<(f64, Option<f64>)>| g.iter().map(|o| o.0).fold(f64::INFINITY, f64::min);
+    let mut vides_ord: Vec<usize> = (0..n)
+        .filter(|&i| vides.get(i).copied().unwrap_or(false) && !groupes[i].is_empty())
+        .collect();
+    vides_ord.sort_by(|&a, &b| moins_cher(&groupes[a]).total_cmp(&moins_cher(&groupes[b])));
+    let mut rang = 0;
+    for &i in &vides_ord {
+        if let Some(k) = groupes[i].iter().position(|o| o.0 <= reste + 1e-9) {
+            reste -= groupes[i][k].0;
+            rang += 1;
+            res[i] = ChoixPiece {
+                option: Some(k),
+                dans_budget: true,
+                rang: Some(rang),
+            };
+        }
+    }
+    // Les autres : sac à dos sur le reste.
+    let autres: Vec<usize> = (0..n)
+        .filter(|&i| !vides.get(i).copied().unwrap_or(false))
+        .collect();
+    let g: Vec<Vec<(f64, f64)>> = autres
+        .iter()
+        .map(|&i| {
+            groupes[i]
+                .iter()
+                .map(|o| (o.0, o.1.unwrap_or(0.0)))
+                .collect()
+        })
+        .collect();
+    let pris = sac_a_dos(&g, reste);
+    let mut finances: Vec<usize> = Vec::new();
+    for (j, &i) in autres.iter().enumerate() {
+        if let Some(k) = pris[j] {
+            res[i].option = Some(k);
+            res[i].dans_budget = true;
+            finances.push(i);
+        }
+    }
+    let r = |res: &[ChoixPiece], i: usize| {
+        let k = res[i].option.unwrap_or(0);
+        let o = groupes[i][k];
+        rendement(o.1, o.0)
+    };
+    finances.sort_by(|&a, &b| r(&res, b).total_cmp(&r(&res, a)));
+    for i in finances {
+        rang += 1;
+        res[i].rang = Some(rang);
+    }
+    // Pièces non financées : l'option la plus rentable, hors budget, classées après.
+    let mut hors: Vec<usize> = (0..n)
+        .filter(|&i| !res[i].dans_budget && !groupes[i].is_empty())
+        .collect();
+    for &i in &hors {
+        let vide = vides.get(i).copied().unwrap_or(false);
+        res[i].option = if vide {
+            Some(0)
+        } else {
+            groupes[i]
+                .iter()
+                .enumerate()
+                .max_by(|a, b| rendement(a.1.1, a.1.0).total_cmp(&rendement(b.1.1, b.1.0)))
+                .map(|(k, _)| k)
+        };
+    }
+    hors.sort_by(|&a, &b| r(&res, b).total_cmp(&r(&res, a)));
+    for i in hors {
+        rang += 1;
+        res[i].rang = Some(rang);
+    }
+    res
+}
+
 /// Répartit `budget` Exalted sur l'équipement porté. `progression(fait, total, emplacement)` est
 /// appelé avant chaque emplacement.
 pub fn repartir(
@@ -231,6 +345,35 @@ mod tests {
         assert_eq!(sac_a_dos(&g, 1.0), vec![None, None]);
         // Budget 5 : A à 6 % (2) + B à 5 % (3).
         assert_eq!(sac_a_dos(&g, 5.0), vec![Some(1), Some(1)]);
+    }
+
+    #[test]
+    fn plan_vides_d_abord_puis_sac_a_dos() {
+        // Pièce 0 vide (complet 5, léger 2) ; pièces 1 et 2 : comme le premier test du sac à dos.
+        let g = vec![
+            vec![(5.0, None), (2.0, None)],
+            vec![(6.0, Some(10.0)), (2.0, Some(6.0))],
+            vec![(6.0, Some(9.0)), (3.0, Some(5.0))],
+        ];
+        let v = [true, false, false];
+        // Budget 13 : le vide prend le complet (5), reste 8 → pièce 1 légère + pièce 2 complète.
+        let c = choisir_plan(&g, &v, 13.0);
+        assert_eq!(c[0].option, Some(0));
+        assert_eq!(c[0].rang, Some(1));
+        assert_eq!((c[1].option, c[2].option), (Some(1), Some(0)));
+        assert!(c.iter().all(|x| x.dans_budget));
+        // Budget 4 : le vide prend la version légère (2), reste 2 → pièce 1 légère.
+        let c = choisir_plan(&g, &v, 4.0);
+        assert_eq!(c[0].option, Some(1));
+        assert_eq!(c[1].option, Some(1));
+        assert!(c[1].dans_budget);
+        // La pièce 2 n'est pas financée : son option la plus rentable (5/3 > 9/6), hors budget.
+        assert!(!c[2].dans_budget);
+        assert_eq!(c[2].option, Some(1));
+        assert_eq!(c[2].rang, Some(3));
+        // Budget 1 : rien ne passe, tout est classé hors budget.
+        let c = choisir_plan(&g, &v, 1.0);
+        assert!(c.iter().all(|x| !x.dans_budget && x.rang.is_some()));
     }
 
     #[test]

@@ -408,7 +408,45 @@ pub fn proposer(
     let o = actuel
         .objet(emplacement)
         .ok_or(ErreurPropositionPoe1::RienEquipe)?;
-    proposer_objet(o, None, cible, emplacement, budget, prix, annuler, essayer)
+    proposer_objet(
+        o,
+        None,
+        cible,
+        emplacement,
+        budget,
+        prix,
+        annuler,
+        essayer,
+        PROPOSES,
+    )
+}
+
+/// Comme [`proposer`], mais garde tous les crafts retenus (pas seulement les [`PROPOSES`]
+/// premiers) : le plan du build choisit parmi eux.
+#[allow(clippy::too_many_arguments)]
+pub fn proposer_options(
+    actuel: &BuildPob,
+    cible: &BuildPob,
+    emplacement: &str,
+    budget: f64,
+    prix: &BTreeMap<String, f64>,
+    annuler: &AtomicBool,
+    essayer: impl FnMut(&str) -> Option<GainPoe1>,
+) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
+    let o = actuel
+        .objet(emplacement)
+        .ok_or(ErreurPropositionPoe1::RienEquipe)?;
+    proposer_objet(
+        o,
+        None,
+        cible,
+        emplacement,
+        budget,
+        prix,
+        annuler,
+        essayer,
+        usize::MAX,
+    )
 }
 
 /// Même calcul depuis l'objet copié en jeu (Ctrl+Alt+C, overlay) au lieu de l'objet porté : le plan
@@ -432,6 +470,7 @@ pub fn proposer_copie(
         prix,
         annuler,
         essayer,
+        PROPOSES,
     )
 }
 
@@ -513,6 +552,7 @@ fn proposer_objet(
     prix: &BTreeMap<String, f64>,
     annuler: &AtomicBool,
     mut essayer: impl FnMut(&str) -> Option<GainPoe1>,
+    garder: usize,
 ) -> Result<PropositionPoe1, ErreurPropositionPoe1> {
     let objet_cible =
         crate::cible::objet_cible(cible, emplacement).ok_or(ErreurPropositionPoe1::PasDeCible)?;
@@ -798,7 +838,7 @@ fn proposer_objet(
             .then(b.mods.len().cmp(&a.mods.len()))
             .then(a.cout_moyen.total_cmp(&b.cout_moyen))
     });
-    crafts.truncate(PROPOSES);
+    crafts.truncate(garder);
 
     Ok(PropositionPoe1 {
         emplacement: emplacement.to_string(),

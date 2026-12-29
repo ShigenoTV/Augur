@@ -58,16 +58,19 @@ Pour chaque emplacement :
 
 - objet atteint (même unique, ou tous les mods) : rien à faire ;
 - unique : « Acheter l'unique », avec la recherche trade de l'objet cible ;
-- sinon deux voies, calculées avec le budget total : **améliorer l'objet porté** (le meilleur craft
-  du [craft proposé selon budget](craft-propose.md)) et **crafter l'objet entier** depuis une base
-  neuve (lot A). La voie au meilleur gain par Exalted est gardée ; l'autre reste affichée pour
-  comparer. Un emplacement vide n'a que la seconde voie.
+- sinon toutes les options, calculées avec le budget total : les crafts qui **améliorent l'objet
+  porté** (tous ceux du [craft proposé selon budget](craft-propose.md) qui ont une chance sur deux
+  de finir, pas seulement le premier) et **l'objet entier** depuis une base neuve (lot A), complet
+  ou allégé d'un mod. Un emplacement vide n'a que la seconde voie.
 
-Liste de courses : les emplacements vides d'abord (pas de gain calculable, mais une pièce entière
-manque), du moins cher au plus cher, puis les autres par gain par Exalted. Le budget est rempli dans
-cet ordre ; une pièce trop chère est marquée « hors budget » et les suivantes moins chères peuvent
-encore passer. Le gain cumulé est la somme des gains de chaque pièce : approximatif, les gains ne
-s'additionnent pas exactement.
+Liste de courses (depuis le lot 4 de l'idée n°7, voir [répartir un budget](repartir-budget.md)) :
+les emplacements vides d'abord, du moins cher au plus cher, chacun avec la première version qui
+tient (complète, sinon allégée). Le reste du budget va à la meilleure combinaison des autres pièces,
+au plus une option par pièce, pour le gain total le plus haut (sac à dos exact). Une pièce peut donc
+prendre un craft moins cher pour en financer un autre ; une pièce non financée affiche son option
+la plus rentable, « hors budget ». La meilleure option de l'autre voie reste affichée pour comparer.
+« Tout crafter » additionne la meilleure option de chaque pièce. Le gain cumulé est la somme des
+gains de chaque pièce : approximatif, les gains ne s'additionnent pas exactement.
 
 Limites : une à quelques minutes (deux voies par emplacement, chacune plusieurs plans de Forge) ;
 « Arrêter » finit l'emplacement en cours. Seule la base de la cible est essayée pour la voie

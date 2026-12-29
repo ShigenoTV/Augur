@@ -1348,8 +1348,8 @@ export const EN: Record<string, string> = {
     "Build craft plan",
   "Planifier le build":
     "Plan the build",
-  "Pour chaque pièce de la cible, Augur compare « améliorer l'objet porté » et « crafter l'objet entier », garde le plus rentable et classe tout par gain par exalt dans ton budget total. Les uniques s'achètent.":
-    "For each piece of the target, Augur compares “improve the worn item” and “craft the whole item”, keeps the most cost-effective and ranks everything by gain per exalt within your total budget. Uniques are bought.",
+  "Pour chaque pièce de la cible, Augur calcule les crafts qui améliorent l'objet porté et l'objet entier à crafter, puis choisit la meilleure combinaison dans ton budget total : une pièce peut prendre un craft moins cher pour en financer un autre. Les emplacements vides passent d'abord, les uniques s'achètent.":
+    "For each piece of the target, Augur computes the crafts that improve the worn item and the whole item to craft, then picks the best combination within your total budget: a piece can take a cheaper craft to pay for another one. Empty slots come first, uniques are bought."
   "Tout crafter : environ {cout}.":
     "Crafting everything: about {cout}.",
   "emplacement vide, à combler en premier":

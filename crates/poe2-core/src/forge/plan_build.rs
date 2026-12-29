@@ -1,21 +1,24 @@
-//! Plan de craft du build entier (Copilot, lot B de l'idée de Max du 28/12/2026).
+//! Plan de craft du build entier (Copilot, lot B de l'idée de Max du 28/12/2026 ; répartition
+//! optimale du budget depuis le lot 4 de l'idée n°7 du 29/12).
 //!
 //! Pour chaque emplacement de la cible, Augur décide quoi faire :
 //!
 //! - objet déjà atteint : rien ;
 //! - unique : il s'achète ;
-//! - sinon, deux voies sont calculées et la plus rentable (gain par Exalted) est gardée :
-//!   améliorer l'objet porté (meilleur craft de [`super::proposition`]) ou crafter l'objet de la
-//!   cible en entier depuis une base neuve ([`super::generation`]).
+//! - sinon, toutes les options sont calculées : les crafts qui améliorent l'objet porté
+//!   ([`super::proposition::proposer_options`]) et l'objet de la cible en entier depuis une base
+//!   neuve, complet ou allégé d'un mod ([`super::generation`]).
 //!
-//! Les pièces sont ensuite classées : d'abord les emplacements vides (rien d'équipé : pas de gain
-//! calculable, mais une pièce entière qui manque), du moins cher au plus cher, puis par gain par
-//! Exalted. Le budget global est rempli dans cet ordre : une pièce qui ne tient plus est sautée, les
-//! suivantes moins chères peuvent encore passer.
+//! Les emplacements vides (rien d'équipé : pas de gain calculable, mais une pièce entière qui
+//! manque) passent d'abord, du moins cher au plus cher. Le reste du budget va à la meilleure
+//! combinaison d'options des autres pièces, au plus une par pièce, pour le gain total le plus haut
+//! ([`super::repartition::choisir_plan`]) : une pièce peut prendre un craft moins cher pour en
+//! financer un autre ailleurs.
 
 use super::generation::{self, Depart, Variante};
 use super::prix::TablePrix;
 use super::proposition::{self, CraftPropose};
+use super::repartition;
 use crate::cible::{self, Statut};
 use crate::pob::BuildPob;
 use serde::Serialize;
@@ -85,9 +88,52 @@ pub struct PlanBuild {
     pub uniques_a_acheter: usize,
 }
 
-/// Gain par Exalted d'une voie (le coût est borné à 1 Exalted pour ne pas exploser).
-fn rendement(gain: Option<f64>, cout: f64) -> f64 {
-    gain.unwrap_or(0.0) / cout.max(1.0)
+/// Une option d'une pièce : un craft sur l'objet porté ou l'objet de la cible depuis une base neuve.
+enum Voie {
+    Ameliorer(CraftPropose),
+    Neuf {
+        base: String,
+        base_id: String,
+        ilvl: u32,
+        variante: Variante,
+        realiste: bool,
+    },
+}
+
+impl Voie {
+    fn cout(&self) -> f64 {
+        match self {
+            Voie::Ameliorer(c) => c.cout_moyen,
+            Voie::Neuf { variante, .. } => variante.cout_moyen,
+        }
+    }
+    fn gain(&self) -> Option<f64> {
+        match self {
+            Voie::Ameliorer(c) => Some(c.gain),
+            Voie::Neuf { variante, .. } => variante.gain,
+        }
+    }
+    fn est_neuf(&self) -> bool {
+        matches!(self, Voie::Neuf { .. })
+    }
+    fn action(self) -> Action {
+        match self {
+            Voie::Ameliorer(craft) => Action::Ameliorer { craft },
+            Voie::Neuf {
+                base,
+                base_id,
+                ilvl,
+                variante,
+                realiste,
+            } => Action::CrafterNeuf {
+                base,
+                base_id,
+                ilvl,
+                variante,
+                realiste,
+            },
+        }
+    }
 }
 
 /// Calcule le plan du build entier avec `budget` Exalted au total. `progression(fait, total,
@@ -104,6 +150,7 @@ pub fn planifier(
     let objets: Vec<_> = ecart.objets.iter().filter(|o| o.cible.is_some()).collect();
     let total = objets.len();
     let mut pieces = Vec::new();
+    let mut options: Vec<Vec<Voie>> = Vec::new();
     for (i, o) in objets.iter().enumerate() {
         if annuler.load(Ordering::Relaxed) {
             return Err(generation::ErreurGeneration::Interrompu);
@@ -123,6 +170,7 @@ pub fn planifier(
         };
         if o.statut == Statut::Atteint {
             pieces.push(piece);
+            options.push(Vec::new());
             continue;
         }
         if o.cible_unique {
@@ -130,14 +178,18 @@ pub fn planifier(
                 nom: o.cible.clone().unwrap_or_default(),
             };
             pieces.push(piece);
+            options.push(Vec::new());
             continue;
         }
-        // Voie 1 : améliorer l'objet porté.
-        let ameliorer =
-            proposition::proposer(actuel, cible, &o.emplacement, budget, table, annuler)
-                .ok()
-                .and_then(|p| p.crafts.into_iter().next());
-        // Voie 2 : l'objet de la cible en entier.
+        // Voie 1 : améliorer l'objet porté (tous les crafts retenus, pas seulement le meilleur).
+        let ameliorer: Vec<CraftPropose> = if o.actuel.is_some() {
+            proposition::proposer_options(actuel, cible, &o.emplacement, budget, table, annuler)
+                .map(|p| p.crafts)
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        // Voie 2 : l'objet de la cible en entier (complet, puis versions allégées).
         let neuf = generation::generer(
             Some(actuel),
             cible,
@@ -148,85 +200,81 @@ pub fn planifier(
             table,
             annuler,
         );
-        let neuf_ok = neuf.as_ref().ok().and_then(|g| {
-            g.complet
-                .clone()
-                .map(|v| (v, g.base.clone(), g.base_id.clone(), g.ilvl, g.realiste))
-        });
-        let r_am = ameliorer
-            .as_ref()
-            .map(|c| rendement(Some(c.gain), c.cout_moyen));
-        let r_nf = neuf_ok
-            .as_ref()
-            .map(|(v, ..)| rendement(v.gain, v.cout_moyen));
-        let prendre_neuf = match (r_am, r_nf) {
-            (Some(a), Some(n)) => n > a,
-            (None, Some(_)) => true,
-            _ => false,
-        };
-        match (prendre_neuf, ameliorer, neuf_ok) {
-            (true, am, Some((v, base, base_id, ilvl, realiste))) => {
-                piece.cout = Some(v.cout_moyen);
-                piece.gain = v.gain;
-                piece.autre_cout = am.as_ref().map(|c| c.cout_moyen);
-                piece.autre_gain = am.as_ref().map(|c| c.gain);
-                piece.action = Action::CrafterNeuf {
-                    base,
-                    base_id,
-                    ilvl,
-                    variante: v,
-                    realiste,
-                };
-            }
-            (false, Some(c), nf) => {
-                piece.cout = Some(c.cout_moyen);
-                piece.gain = Some(c.gain);
-                piece.autre_cout = nf.as_ref().map(|(v, ..)| v.cout_moyen);
-                piece.autre_gain = nf.as_ref().and_then(|(v, ..)| v.gain);
-                piece.action = Action::Ameliorer { craft: c };
-            }
-            _ => {
-                piece.action = Action::Impossible {
-                    raison: match neuf {
-                        Err(e) => e.to_string(),
-                        Ok(_) => "aucun plan de Forge dans ce budget".into(),
-                    },
-                };
+        let mut opts: Vec<Voie> = Vec::new();
+        if let Ok(g) = &neuf {
+            for v in g.complet.iter().chain(&g.allegees) {
+                opts.push(Voie::Neuf {
+                    base: g.base.clone(),
+                    base_id: g.base_id.clone(),
+                    ilvl: g.ilvl,
+                    variante: v.clone(),
+                    realiste: g.realiste && v.sans.is_empty(),
+                });
             }
         }
+        opts.extend(ameliorer.into_iter().map(Voie::Ameliorer));
+        if opts.is_empty() {
+            piece.action = Action::Impossible {
+                raison: match neuf {
+                    Err(e) => e.to_string(),
+                    Ok(_) => "aucun plan de Forge dans ce budget".into(),
+                },
+            };
+        }
         pieces.push(piece);
+        options.push(opts);
     }
     progression(total, total, "");
 
-    // Liste de courses : emplacements vides d'abord (du moins cher), puis gain par Exalted.
-    let mut a_faire: Vec<usize> = (0..pieces.len())
-        .filter(|&k| pieces[k].cout.is_some())
+    // Liste de courses : emplacements vides d'abord (du moins cher), puis la meilleure combinaison
+    // d'options dans le reste du budget (au plus une par pièce).
+    let groupes: Vec<Vec<(f64, Option<f64>)>> = options
+        .iter()
+        .map(|o| o.iter().map(|v| (v.cout(), v.gain())).collect())
         .collect();
-    a_faire.sort_by(|&a, &b| {
-        let (pa, pb) = (&pieces[a], &pieces[b]);
-        let vide = |p: &Piece| p.porte.is_none();
-        vide(pb).cmp(&vide(pa)).then_with(|| {
-            if vide(pa) {
-                pa.cout.unwrap().total_cmp(&pb.cout.unwrap())
-            } else {
-                rendement(pb.gain, pb.cout.unwrap())
-                    .total_cmp(&rendement(pa.gain, pa.cout.unwrap()))
-            }
-        })
-    });
-    let mut reste = budget;
+    let vides: Vec<bool> = pieces.iter().map(|p| p.porte.is_none()).collect();
+    let choix = repartition::choisir_plan(&groupes, &vides, budget);
     let (mut cout_dans_budget, mut cout_total, mut gain_dans_budget) = (0.0, 0.0, 0.0);
-    for (rang, &k) in a_faire.iter().enumerate() {
-        let p = &mut pieces[k];
-        let c = p.cout.unwrap();
-        p.rang = Some(rang + 1);
-        cout_total += c;
-        if c <= reste {
-            reste -= c;
-            p.dans_budget = true;
-            cout_dans_budget += c;
-            gain_dans_budget += p.gain.unwrap_or(0.0);
+    for ((p, opts), c) in pieces.iter_mut().zip(options).zip(choix) {
+        let Some(k) = c.option else { continue };
+        // Tout faire : l'option au meilleur gain de chaque pièce (la première pour un vide).
+        let meilleur = if p.porte.is_none() {
+            0
+        } else {
+            (0..opts.len())
+                .max_by(|&a, &b| {
+                    opts[a]
+                        .gain()
+                        .unwrap_or(0.0)
+                        .total_cmp(&opts[b].gain().unwrap_or(0.0))
+                })
+                .unwrap_or(k)
+        };
+        cout_total += opts[meilleur].cout();
+        let v = &opts[k];
+        p.cout = Some(v.cout());
+        p.gain = v.gain();
+        p.rang = c.rang;
+        p.dans_budget = c.dans_budget;
+        if c.dans_budget {
+            cout_dans_budget += v.cout();
+            gain_dans_budget += v.gain().unwrap_or(0.0);
         }
+        // L'autre voie : sa meilleure option (gain), pour comparer.
+        let neuf = v.est_neuf();
+        if let Some(a) = opts
+            .iter()
+            .filter(|o| o.est_neuf() != neuf)
+            .max_by(|a, b| a.gain().unwrap_or(0.0).total_cmp(&b.gain().unwrap_or(0.0)))
+        {
+            p.autre_cout = Some(a.cout());
+            p.autre_gain = a.gain();
+        }
+        p.action = opts
+            .into_iter()
+            .nth(k)
+            .map(Voie::action)
+            .unwrap_or(Action::Atteint);
     }
     let uniques_a_acheter = pieces
         .iter()
