@@ -1,5 +1,6 @@
 import { nt, StatePanel, t } from "@augur/ui";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Chiffre, ErreurChargement, Skeleton, useNotifier, useSuppressionDifferee } from "./retours";
 import {
   commands,
   DEFAULT_LEAGUE,
@@ -76,7 +77,9 @@ function Stat({
   return (
     <div className="border-ink-700 px-4 py-3 [&:not(:last-child)]:border-r">
       <p className="text-xs text-text-subtle">{t(label)}</p>
-      <p className="font-display text-xl font-semibold text-accent">{value}</p>
+      <p className="font-display text-xl font-semibold text-accent">
+        <Chiffre value={value} sens="neutre" />
+      </p>
       {hint && <p className="text-[11px] text-text-subtle">{hint}</p>}
     </div>
   );
@@ -89,6 +92,53 @@ const DIVINE: ForgeCatalogueEntry = {
   genre: "monnaie",
 };
 
+/** Texte sans accents ni majuscules, pour le filtre des mods. */
+function normaliser(texte: string): string {
+  return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Le libellé contient-il tous les mots du filtre (dans n'importe quel ordre) ? */
+export function correspondAuFiltre(libelle: string, filtre: string): boolean {
+  const mots = normaliser(filtre).split(/\s+/).filter(Boolean);
+  if (mots.length === 0) return true;
+  const cible = normaliser(libelle);
+  return mots.every((m) => cible.includes(m));
+}
+
+/** Champ de filtre au-dessus des colonnes de mods (Forge PoE 1 et PoE 2). */
+export function AffixFilter({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onChange("");
+        }}
+        placeholder={t("Filtrer les mods (ex. life, cold res, spell)…")}
+        aria-label={t("Filtrer les mods")}
+        className={`${input} w-full max-w-sm`}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="text-xs text-accent hover:underline"
+        >
+          {t("Effacer")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Colonne d'affixes visables (préfixes ou suffixes) avec le tier minimum voulu. */
 export function AffixColumn({
   slot,
@@ -99,6 +149,7 @@ export function AffixColumn({
   onNature,
   essenceHint = nt("Posé seulement par une Essence ou un Alloy"),
   parCote,
+  filtre = "",
 }: {
   slot: ForgeSlot;
   affixes: ForgeAffix[];
@@ -110,16 +161,32 @@ export function AffixColumn({
   essenceHint?: string;
   /** Mods voulus au plus par côté (3 par défaut). */
   parCote?: number;
+  /** Mots cherchés dans le libellé ; les mods cochés restent toujours affichés. */
+  filtre?: string;
 }) {
   const liste = affixes.filter((a) => a.slot === slot);
+  const visibles = filtre.trim()
+    ? liste.filter(
+        (a) =>
+          voulus.some((v) => cleAffixe(v) === cleAffixe(a)) ||
+          correspondAuFiltre(a.libelle, filtre),
+      )
+    : liste;
   return (
     <div className="min-w-0">
       <p className="mb-1 text-xs font-semibold text-text-muted">
         {t(SLOT_LABEL[slot])}{" "}
-        <span className="font-normal text-text-subtle">({liste.length})</span>
+        <span className="font-normal text-text-subtle">
+          ({visibles.length === liste.length ? liste.length : `${visibles.length}/${liste.length}`})
+        </span>
       </p>
+      {visibles.length === 0 && (
+        <p className="px-1.5 text-xs text-text-subtle">
+          {t("Aucun mod ne correspond à « {filtre} ».", { filtre: filtre.trim() })}
+        </p>
+      )}
       <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
-        {liste.map((a) => {
+        {visibles.map((a) => {
           const w = voulus.find((v) => cleAffixe(v) === cleAffixe(a));
           // Voulu coché qui partage un groupe d'exclusion : non coché, l'affixe est grisé ; déjà coché
           // (plan repris, autre base), le conflit est signalé sur la ligne.
@@ -589,14 +656,18 @@ function HistoryView({
   busy,
   onReopen,
   onDelete,
+  masques,
 }: {
   historique: ForgeHistory | null;
   busy: boolean;
+  /** Entrées en cours de suppression (encore annulables). */
+  masques: Set<number>;
   onReopen: (e: ForgeHistoryEntry) => void;
   onDelete: (e: ForgeHistoryEntry) => void;
 }) {
   const cout = useCout();
-  if (!historique || historique.entrees.length === 0) {
+  const entrees = historique?.entrees.filter((e) => !masques.has(e.id)) ?? [];
+  if (entrees.length === 0) {
     return (
       <p className="text-xs text-text-subtle">
         {t("Aucun plan calculé pour l'instant : chaque calcul s'ajoute ici.")}
@@ -616,14 +687,14 @@ function HistoryView({
           </tr>
         </thead>
         <tbody>
-          {historique.entrees.map((e) => (
+          {entrees.map((e) => (
             <tr key={e.id} className="border-t border-ink-800 align-top">
               <td className="py-1 pr-2 text-text-primary">
                 {e.baseNom}{" "}
                 <span className="text-text-subtle">
                   {t("(niv. {n})", { n: e.demande.ilvl })}
                 </span>
-                {historique.suivi === e.id && (
+                {historique?.suivi === e.id && (
                   <span className="ml-1 text-[10px] uppercase text-accent">
                     {t("suivi")}
                   </span>
@@ -1120,6 +1191,13 @@ export function ForgeCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
+  const [filtreMods, setFiltreMods] = useState("");
+  const [erreurChargement, setErreurChargement] = useState<string | null>(null);
+  // Forge en direct (idée n°14 du 29/12) : le plan se recalcule seul, en aperçu, à chaque changement.
+  const [apercu, setApercu] = useState(false);
+  const [enDirect, setEnDirect] = useState(false);
+  const tourDirect = useRef(0);
+  const notifier = useNotifier();
   const [suivi, setSuivi] = useState<ForgeTracking | null>(null);
   const [historique, setHistorique] = useState<ForgeHistory | null>(null);
   const { majTaux } = useContext(AffichageContext);
@@ -1130,28 +1208,21 @@ export function ForgeCard({
     // majTaux change à chaque rendu : seuls les prix déclenchent la mise à jour.
   }, [prices]);
 
+  /** Chargement des bases, du catalogue, des prix et de l'historique ; une erreur se réessaie. */
+  const charger = useCallback(() => {
+    if (!isTauri()) return;
+    setErreurChargement(null);
+    const echec = (e: unknown) => setErreurChargement(message(e));
+    void commands.getForgeBases().then(setBases).catch(echec);
+    void commands.getForgeCatalogue().then(setCatalogue).catch(echec);
+    void commands.getForgePrices().then(setPrices).catch(echec);
+    void commands.getForgeTracking().then(setSuivi).catch(echec);
+    void commands.getForgeHistory().then(setHistorique).catch(echec);
+  }, []);
+
   useEffect(() => {
     if (!isTauri()) return;
-    void commands
-      .getForgeBases()
-      .then(setBases)
-      .catch((e) => setError(message(e)));
-    void commands
-      .getForgeCatalogue()
-      .then(setCatalogue)
-      .catch(() => undefined);
-    void commands
-      .getForgePrices()
-      .then(setPrices)
-      .catch(() => undefined);
-    void commands
-      .getForgeTracking()
-      .then(setSuivi)
-      .catch(() => undefined);
-    void commands
-      .getForgeHistory()
-      .then(setHistorique)
-      .catch(() => undefined);
+    charger();
     // Le plan suivi avant la fermeture est recalculé au démarrage : on relit le suivi un peu après.
     const timer = setTimeout(() => {
       void commands
@@ -1160,7 +1231,7 @@ export function ForgeCard({
         .catch(() => undefined);
     }, 4000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [charger]);
 
   const classes = useMemo(() => basesParClasse(bases), [bases]);
   const basesDeClasse = classes.find(([c]) => c === classe)?.[1] ?? [];
@@ -1210,6 +1281,40 @@ export function ForgeCard({
     );
   }
 
+  // Demande en cours de saisie, quand elle est calculable (au moins un mod voulu, pas de conflit).
+  const demandeDirecte: ForgePlanRequest | null =
+    baseId && affixes && voulus.length > 0 && conflitsVoulus(affixes.affixes, voulus).length === 0
+      ? { baseId, ilvl, voulus, exclues, objetDepart: depart?.texte ?? null }
+      : null;
+  const cleDirecte = demandeDirecte ? JSON.stringify(demandeDirecte) : null;
+
+  useEffect(() => {
+    if (!demandeDirecte || !isTauri()) return;
+    const tour = ++tourDirect.current;
+    const timer = setTimeout(() => {
+      setEnDirect(true);
+      commands
+        .planForgeCraft(demandeDirecte, true)
+        .then((r) => {
+          if (tourDirect.current !== tour) return;
+          setError(null);
+          setResult(r);
+          setDemandeCalculee(demandeDirecte);
+          setApercu(true);
+        })
+        .catch((e: unknown) => {
+          // Calcul remplacé par un plus récent : rien à dire.
+          if (tourDirect.current !== tour || (isAppError(e) && e.code === "rateLimited")) return;
+          setError(message(e));
+        })
+        .finally(() => {
+          if (tourDirect.current === tour) setEnDirect(false);
+        });
+    }, 500);
+    return () => clearTimeout(timer);
+    // La clé résume la demande.
+  }, [cleDirecte]);
+
   async function calculer(
     demande: ForgePlanRequest = {
       baseId,
@@ -1219,14 +1324,19 @@ export function ForgeCard({
       objetDepart: depart?.texte ?? null,
     },
   ) {
+    // Un aperçu en route ne doit plus remplacer ce plan.
+    tourDirect.current++;
+    setEnDirect(false);
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       setResult(await commands.planForgeCraft(demande));
+      setApercu(false);
       setDemandeCalculee(demande);
       setSuivi(await commands.getForgeTracking());
       setHistorique(await commands.getForgeHistory());
+      notifier(t("Plan calculé : l'overlay le suit en jeu (Ctrl+Alt+C)."));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -1285,13 +1395,17 @@ export function ForgeCard({
     // remplir ne dépend que des bases.
   }, [demandeExterne, bases]);
 
-  async function supprimer(e: ForgeHistoryEntry) {
+  const suppression = useSuppressionDifferee<number>(async (id) => {
     try {
-      setHistorique(await commands.deleteForgeHistoryEntry(e.id));
+      setHistorique(await commands.deleteForgeHistoryEntry(id));
       setSuivi(await commands.getForgeTracking());
     } catch (err) {
       setError(message(err));
     }
+  });
+
+  function supprimer(e: ForgeHistoryEntry) {
+    suppression.demander(e.id, t("Plan {nom} supprimé.", { nom: e.baseNom }));
   }
 
   if (!isTauri()) {
@@ -1336,6 +1450,13 @@ export function ForgeCard({
         ))}
       </div>
 
+      {erreurChargement && (
+        <ErreurChargement
+          message={t("Forge n'a pas pu charger ses données : {raison}", { raison: erreurChargement })}
+          onRetry={charger}
+        />
+      )}
+
       {suivi && (
         <div className="flex flex-wrap items-center gap-2 rounded-chip border border-ink-700 bg-ink-950 px-3 py-2 text-xs">
           <span className="text-text-muted">
@@ -1355,7 +1476,9 @@ export function ForgeCard({
               void commands
                 .stopForgeTracking()
                 .then(() => setSuivi(null))
+                .then(() => notifier(t("Suivi arrêté : l'overlay ne suit plus de plan.")))
                 .then(() => commands.getForgeHistory().then(setHistorique))
+                .catch((e) => setError(message(e)))
             }
             className="ml-auto rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800"
           >
@@ -1369,7 +1492,8 @@ export function ForgeCard({
           historique={historique}
           busy={busy}
           onReopen={rouvrir}
-          onDelete={(e) => void supprimer(e)}
+          onDelete={supprimer}
+          masques={suppression.masques}
         />
       ) : onglet === "prix" ? (
         <PriceTable
@@ -1462,8 +1586,10 @@ export function ForgeCard({
             }}
           />
 
+          {baseId && !affixes && !error && <Skeleton lignes={6} />}
           {affixes && (
             <>
+              <AffixFilter value={filtreMods} onChange={setFiltreMods} />
               <div className="grid grid-cols-2 gap-4">
                 <AffixColumn
                   slot="prefix"
@@ -1473,6 +1599,7 @@ export function ForgeCard({
                   onTier={setTier}
                   onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
+                  filtre={filtreMods}
                 />
                 <AffixColumn
                   slot="suffix"
@@ -1482,6 +1609,7 @@ export function ForgeCard({
                   onTier={setTier}
                   onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
+                  filtre={filtreMods}
                 />
               </div>
               {baseChoisie?.approximatif && (
@@ -1539,8 +1667,20 @@ export function ForgeCard({
                   onClick={() => void calculer()}
                   className={btnPrimary}
                 >
-                  {busy ? t("Calcul en cours…") : t("Calculer le plan")}
+                  {busy
+                    ? t("Calcul en cours…")
+                    : result && apercu
+                      ? t("Suivre ce plan en jeu")
+                      : t("Calculer le plan")}
                 </button>
+                {enDirect && (
+                  <span className="text-xs text-accent motion-safe:animate-pulse">{t("Calcul en direct…")}</span>
+                )}
+                {!enDirect && result && apercu && (
+                  <span className="text-xs text-text-subtle">
+                    {t("Aperçu à jour : le plan se recalcule à chaque changement.")}
+                  </span>
+                )}
                 <span className="text-xs text-text-subtle">
                   {voulus.length === 0
                     ? t(

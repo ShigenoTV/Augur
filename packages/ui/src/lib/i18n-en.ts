@@ -1432,4 +1432,122 @@ export const EN: Record<string, string> = {
     "seller {nom}",
   "achat instantané":
     "instant buyout",
+  "Filtrer les mods (ex. life, cold res, spell)…":
+    "Filter mods (e.g. life, cold res, spell)…",
+  "Filtrer les mods":
+    "Filter mods",
+  "Effacer":
+    "Clear",
+  "Aucun mod ne correspond à « {filtre} ».":
+    "No mod matches “{filtre}”.",
+  "Général":
+    "General",
+  "Overlay et raccourcis":
+    "Overlay and shortcuts",
+  "Cotes et recherches":
+    "Pricing and searches",
+  "Mises à jour et aide":
+    "Updates and help",
+  "sur un objet en jeu : sa cote seule, sans comparaison":
+    "on an item in game: its price only, without comparison",
+  "ouvre la calculatrice en jeu":
+    "opens the in-game calculator",
+  "dans cette fenêtre : change de page":
+    "in this window: switches page",
+  "Sommaire des réglages":
+    "Settings contents",
+  "Personnage non relu : {raison}":
+    "Character not read back: {raison}",
+  "Plan calculé : l'overlay le suit en jeu (Ctrl+Alt+C).":
+    "Plan computed: the overlay follows it in game (Ctrl+Alt+C).",
+  "Plan {nom} supprimé.":
+    "Plan {nom} deleted.",
+  "Forge n'a pas pu charger ses données : {raison}":
+    "Forge could not load its data: {raison}",
+  "Suivi arrêté : l'overlay ne suit plus de plan.":
+    "Tracking stopped: the overlay no longer follows a plan.",
+  "L'overlay suit ce plan en jeu (Ctrl+Alt+C).":
+    "The overlay follows this plan in game (Ctrl+Alt+C).",
+  "L'écart n'a pas pu être calculé : {raison}":
+    "The gap could not be computed: {raison}",
+  "Chargement…":
+    "Loading…",
+  "Réessayer":
+    "Retry",
+  "Fermer":
+    "Close",
+  "(PoE 2 seulement)":
+    "(PoE 2 only)",
+  "Augur suit tes changements de zone (Atlas Ledger, suivi d'XP).":
+    "Augur follows your zone changes (Atlas Ledger, XP tracking).",
+  "Cible {jeu} : où je vais":
+    "{jeu} target: where I'm going",
+  "Colle le code Path of Building de ton personnage : l'overlay comparera chaque objet copié.":
+    "Paste your character's Path of Building code: the overlay will compare every copied item.",
+  "Craft et budget":
+    "Craft and budget",
+  "En jeu : raccourcis et dernier objet":
+    "In game: shortcuts and last item",
+  "Journal du jeu trouvé":
+    "Game log found",
+  "L'overlay compare chaque objet copié à ton équipement.":
+    "The overlay compares every copied item with your gear.",
+  "Lance le jeu ou indique où se trouve Client.txt.":
+    "Start the game or tell Augur where Client.txt is.",
+  "Les cotes et les prix viennent de cette ligue. Change-la dans Réglages si besoin.":
+    "Prices come from this league. Change it in Settings if needed.",
+  "Ligue : {ligue}":
+    "League: {ligue}",
+  "Nouvel objet analysé":
+    "New item analysed",
+  "Pas encore en PoE 1 : importe une cible pour un craft proposé par emplacement (onglet Personnage et cible), ou répartis ton budget ci-dessous.":
+    "Not in PoE 1 yet: import a target for a craft proposed per slot (Character and target tab), or split your budget below.",
+  "Personnage et cible":
+    "Character and target",
+  "Personnage importé":
+    "Character imported",
+  "Personnage {jeu} : où j'en suis":
+    "{jeu} character: where I am",
+  "PoE 2 seulement. En PoE 1, Ctrl+C sur un objet donne déjà sa cote poe.ninja dans l'overlay.":
+    "PoE 2 only. In PoE 1, Ctrl+C on an item already shows its poe.ninja price in the overlay.",
+  "Pour bien démarrer":
+    "Getting started",
+  "Sections de Copilot":
+    "Copilot sections",
+  "Trouver Client.txt":
+    "Find Client.txt",
+  "{n} sur {total} fait":
+    "{n} of {total} done",
+  "Aller à une page, un réglage, une action…":
+    "Go to a page, a setting, an action…",
+  "Aperçu à jour : le plan se recalcule à chaque changement.":
+    "Live preview: the plan is recomputed on every change.",
+  "Calcul en direct…":
+    "Computing live…",
+  "Garder ce plan dans l'historique":
+    "Keep this plan in the history",
+  "Importer mon personnage (code Path of Building)":
+    "Import my character (Path of Building code)",
+  "Page":
+    "Page",
+  "Palette de commandes":
+    "Command palette",
+  "Passer à PoE 1":
+    "Switch to PoE 1",
+  "Passer à PoE 2":
+    "Switch to PoE 2",
+  "Rechercher une commande":
+    "Search for a command",
+  "Rechercher…":
+    "Search…",
+  "Rien ne correspond.":
+    "Nothing matches.",
+  "Réglage":
+    "Setting",
+  "Suivre ce plan en jeu":
+    "Follow this plan in game",
+  "dans cette fenêtre : cherche une page, un réglage ou une action":
+    "in this window: finds a page, a setting or an action",
+  "↑ ↓ pour choisir · Entrée pour lancer · Échap pour fermer":
+    "↑ ↓ to choose · Enter to run · Esc to close",
 };

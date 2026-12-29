@@ -1,14 +1,17 @@
 //! Panneau Forge : bases, affixes d'une base et plan de craft (`poe2_core::forge::atelier`).
 //!
 //! Le calcul d'un plan prend de quelques dixièmes de seconde à quelques secondes : il tourne
-//! hors du fil de l'interface, un seul à la fois.
+//! hors du fil de l'interface. Un nouveau calcul annule celui en cours (le joueur a changé sa
+//! demande), et les derniers plans calculés sont gardés : redemander le même plan aux mêmes prix
+//! est immédiat.
 //!
 //! Historique des plans (`forge-historique.json` dans le dossier de configuration) : chaque plan
 //! calculé y entre ; le plan suivi par l'overlay est recalculé au démarrage, aux prix du moment.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use poe2_core::forge::atelier::{self, DemandePlan, ErreurAtelier, ResultatPlan};
@@ -20,11 +23,19 @@ use tauri::{AppHandle, Manager};
 
 use crate::contracts::{AppError, ErrorCode, app_error};
 
+/// Plans gardés en mémoire (demande et prix identiques : pas de nouveau calcul).
+const MAX_CACHE: usize = 8;
+
+type Calcul = Arc<(ResultatPlan, Arc<PlanActif>)>;
+
 #[derive(Default)]
 pub struct ForgePlanner {
-    busy: AtomicBool,
+    /// Drapeau d'annulation du calcul en cours.
+    en_cours: Mutex<Option<Arc<AtomicBool>>>,
+    /// Derniers plans calculés, par demande et prix (le plus récent à la fin).
+    cache: Mutex<VecDeque<(String, Calcul)>>,
     /// Dernier plan calculé, suivi par l'overlay (Ctrl+Alt+C sur l'objet en cours de craft).
-    actif: Mutex<Option<PlanActif>>,
+    actif: Mutex<Option<Arc<PlanActif>>>,
     /// Essais enchaînés sur l'objet du plan suivi (remis à zéro avec le plan).
     serie: Mutex<Serie>,
     historique: Mutex<Historique>,
@@ -107,14 +118,20 @@ impl ForgePlanner {
         h.clone()
     }
 
-    /// Calcule un plan, l'ajoute à l'historique et le fait suivre par l'overlay.
+    /// Calcule un plan, l'ajoute à l'historique et le fait suivre par l'overlay. En aperçu
+    /// (`apercu`) : le plan est seulement calculé, sans toucher à l'historique ni au suivi.
     pub async fn plan(
         &self,
         app: &AppHandle,
         demande: DemandePlan,
         prix: TablePrix,
+        apercu: bool,
     ) -> Result<ResultatPlan, AppError> {
-        let (resultat, actif) = self.calculer(demande.clone(), prix).await?;
+        let calcul = self.calculer(demande.clone(), prix).await?;
+        let (resultat, actif) = &*calcul;
+        if apercu {
+            return Ok(resultat.clone());
+        }
         self.changer(app, |h| {
             h.ajouter(
                 now_ms(),
@@ -124,9 +141,9 @@ impl ForgePlanner {
                 resultat.plan.expected_cost,
             );
         });
-        *self.lock() = Some(actif);
+        *self.lock() = Some(actif.clone());
         self.vider_serie();
-        Ok(resultat)
+        Ok(resultat.clone())
     }
 
     /// Au démarrage : recalcule le plan suivi avant la fermeture de l'appli. S'il ne se calcule
@@ -137,7 +154,7 @@ impl ForgePlanner {
             return;
         };
         match self.calculer(demande, prix).await {
-            Ok((_, actif)) => *self.lock() = Some(actif),
+            Ok(calcul) => *self.lock() = Some(calcul.1.clone()),
             Err(e) => {
                 log::warn!("plan Forge suivi non restauré : {}", e.message);
                 self.changer(app, Historique::arreter_suivi);
@@ -145,24 +162,54 @@ impl ForgePlanner {
         }
     }
 
-    async fn calculer(
-        &self,
-        demande: DemandePlan,
-        prix: TablePrix,
-    ) -> Result<(ResultatPlan, PlanActif), AppError> {
-        if self.busy.swap(true, Ordering::SeqCst) {
-            return Err(app_error(
-                ErrorCode::RateLimited,
-                "Un calcul de plan est déjà en cours.",
-            ));
+    fn cache_mut(&self) -> std::sync::MutexGuard<'_, VecDeque<(String, Calcul)>> {
+        self.cache.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    async fn calculer(&self, demande: DemandePlan, prix: TablePrix) -> Result<Calcul, AppError> {
+        let cle = serde_json::to_string(&(&demande, &prix)).unwrap_or_default();
+        if let Some((_, c)) = self.cache_mut().iter().find(|(k, _)| *k == cle) {
+            return Ok(c.clone());
         }
+        // Le calcul précédent ne sert plus : il s'arrête au plus tôt.
+        let annuler = Arc::new(AtomicBool::new(false));
+        if let Some(ancien) = self
+            .en_cours
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .replace(annuler.clone())
+        {
+            ancien.store(true, Ordering::SeqCst);
+        }
+        let drapeau = annuler.clone();
         let res = tauri::async_runtime::spawn_blocking(move || {
-            atelier::planifier(&demande, &prix, &AtomicBool::new(false))
+            crate::chrono::mesurer(crate::chrono::PLAN_FORGE, || {
+                atelier::planifier(&demande, &prix, &drapeau)
+            })
         })
         .await;
-        self.busy.store(false, Ordering::SeqCst);
+        {
+            let mut en_cours = self.en_cours.lock().unwrap_or_else(|e| e.into_inner());
+            if en_cours.as_ref().is_some_and(|a| Arc::ptr_eq(a, &annuler)) {
+                *en_cours = None;
+            }
+        }
+        if annuler.load(Ordering::SeqCst) {
+            return Err(app_error(
+                ErrorCode::RateLimited,
+                "Calcul remplacé par un plus récent.",
+            ));
+        }
         match res {
-            Ok(Ok(r)) => Ok(r),
+            Ok(Ok((resultat, actif))) => {
+                let calcul: Calcul = Arc::new((resultat, Arc::new(actif)));
+                let mut cache = self.cache_mut();
+                if cache.len() == MAX_CACHE {
+                    cache.pop_front();
+                }
+                cache.push_back((cle, calcul.clone()));
+                Ok(calcul)
+            }
             Ok(Err(e)) => Err(error(e)),
             Err(e) => Err(app_error(
                 ErrorCode::Internal,
@@ -171,7 +218,7 @@ impl ForgePlanner {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<PlanActif>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Arc<PlanActif>>> {
         self.actif.lock().unwrap_or_else(|e| e.into_inner())
     }
 

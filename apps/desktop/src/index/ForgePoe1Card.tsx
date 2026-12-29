@@ -1,5 +1,5 @@
 import { StatePanel, locale, nt, t } from "@augur/ui";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   commands,
   isAppError,
@@ -21,7 +21,8 @@ import {
   AffichagePoe1Context,
   useCoutPoe1,
 } from "./devisePoe1";
-import { AffixColumn, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
+import { AffixColumn, AffixFilter, ConflitsVoulus, StartItemPicker } from "./ForgeCard";
+import { Chiffre } from "./retours";
 import { AchatPoe1, HistoriquePoe1 } from "./ForgePoe1Suivi";
 import {
   agePrixAnciens,
@@ -318,7 +319,9 @@ function Stat({
   return (
     <div className="border-ink-700 px-3 py-2 [&:not(:last-child)]:border-r">
       <p className="text-xs text-text-subtle">{t(label)}</p>
-      <p className="font-display text-lg font-semibold text-accent">{value}</p>
+      <p className="font-display text-lg font-semibold text-accent">
+        <Chiffre value={value} sens="neutre" />
+      </p>
       {hint && <p className="text-[11px] text-text-subtle">{hint}</p>}
     </div>
   );
@@ -758,6 +761,7 @@ export function ForgePoe1Card() {
   const [influence1, influence2] = separerInfluences(influence);
   const [affixes, setAffixes] = useState<ForgePoe1Affixes | null>(null);
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
+  const [filtreMods, setFiltreMods] = useState("");
   const [result, setResult] = useState<ForgePoe1Result | null>(null);
   // Demande du dernier calcul (« crafter ou acheter ») et compteur pour relire l'historique.
   const [demandeCalcul, setDemandeCalcul] = useState<ForgePoe1Request | null>(
@@ -767,6 +771,10 @@ export function ForgePoe1Card() {
   const [prix, setPrix] = useState<ForgePoe1Prices | null>(null);
   const [saisis, setSaisis] = useState<Record<string, number>>(lirePrixSaisis);
   const [busy, setBusy] = useState(false);
+  // Forge en direct (idée n°14 du 29/12) : méthodes recalculées seules, en aperçu.
+  const [apercu, setApercu] = useState(false);
+  const [enDirect, setEnDirect] = useState(false);
+  const tourDirect = useRef(0);
   const [error, setError] = useState<string | null>(null);
   /** Prix envoyés au dernier calcul, pour signaler un plan devenu périmé. */
   const [prixCalcul, setPrixCalcul] = useState("");
@@ -848,7 +856,54 @@ export function ForgePoe1Card() {
     );
   }
 
+  const cleDirecte =
+    baseId && affixes && voulus.length > 0 && conflitsVoulus(affixes.affixes, voulus).length === 0
+      ? JSON.stringify([baseId, ilvl, influence, voulus, saisis, depart?.texte ?? null, eldritch, sansInfluence, brins])
+      : null;
+
+  useEffect(() => {
+    if (!cleDirecte || !isTauri()) return;
+    const tour = ++tourDirect.current;
+    const timer = setTimeout(() => {
+      setEnDirect(true);
+      void (async () => {
+        try {
+          const cote = prix ?? (await commands.getForgePoe1Prices().catch(() => null));
+          if (tourDirect.current !== tour) return;
+          if (cote !== prix) setPrix(cote);
+          const envoyes = prixPourPlan(cote?.prix ?? {}, saisis);
+          const demande: ForgePoe1Request = {
+            baseId,
+            ilvl,
+            influence,
+            voulus,
+            prix: envoyes,
+            objetDepart: depart?.texte ?? null,
+            eldritch: influence ? null : eldritch,
+            sansInfluence: influence1 != null && influence2 == null && sansInfluence,
+            brins,
+          };
+          const r = await commands.planForgePoe1(demande, true);
+          if (tourDirect.current !== tour) return;
+          setError(null);
+          setResult(r);
+          setDemandeCalcul(demande);
+          setPrixCalcul(JSON.stringify(envoyes));
+          setApercu(true);
+        } catch (err) {
+          if (tourDirect.current === tour) setError(message(err));
+        } finally {
+          if (tourDirect.current === tour) setEnDirect(false);
+        }
+      })();
+    }, 500);
+    return () => clearTimeout(timer);
+    // La clé résume la demande.
+  }, [cleDirecte]);
+
   async function calculer(coteFraiche: ForgePoe1Prices | null = null) {
+    tourDirect.current++;
+    setEnDirect(false);
     setBusy(true);
     setError(null);
     setResult(null);
@@ -872,6 +927,7 @@ export function ForgePoe1Card() {
         brins,
       };
       setResult(await commands.planForgePoe1(demande));
+      setApercu(false);
       setDemandeCalcul(demande);
       setVersionHistorique((v) => v + 1);
       setPrixCalcul(JSON.stringify(envoyes));
@@ -1153,6 +1209,7 @@ export function ForgePoe1Card() {
 
       {affixes && (
         <>
+          <AffixFilter value={filtreMods} onChange={setFiltreMods} />
           <div className="grid grid-cols-2 gap-4">
             <AffixColumn
               slot="prefix"
@@ -1165,6 +1222,7 @@ export function ForgePoe1Card() {
                 "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
               )}
               parCote={base?.maxParCote}
+              filtre={filtreMods}
             />
             <AffixColumn
               slot="suffix"
@@ -1177,6 +1235,7 @@ export function ForgePoe1Card() {
                 "Posé seulement par une Essence, un fossile ou un dévoilement (monnaie voilée)",
               )}
               parCote={base?.maxParCote}
+              filtre={filtreMods}
             />
           </div>
           <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />
@@ -1191,8 +1250,13 @@ export function ForgePoe1Card() {
               onClick={() => void calculer()}
               className={btnPrimary}
             >
-              {busy ? t("Calcul en cours…") : t("Comparer les méthodes")}
+              {busy
+                ? t("Calcul en cours…")
+                : result && apercu
+                  ? t("Garder ce plan dans l'historique")
+                  : t("Comparer les méthodes")}
             </button>
+            {enDirect && <span className="text-xs text-accent motion-safe:animate-pulse">{t("Calcul en direct…")}</span>}
             <button
               type="button"
               disabled={busy || (voulus.length === 0 && !result && !depart)}

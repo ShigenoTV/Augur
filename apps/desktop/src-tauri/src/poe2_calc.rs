@@ -4,9 +4,12 @@
 //!
 //! PoB démarre en tâche de fond (quelques secondes) dès qu'un build PoE 2 est
 //! importé ou que l'appli démarre avec un build PoE 2 enregistré. Ensuite chaque
-//! comparaison prend quelques dizaines de millisecondes.
+//! comparaison prend quelques dizaines de millisecondes, et les dernières sont
+//! gardées : recopier le même objet avec le même build s'affiche tout de suite.
 
-use std::sync::OnceLock;
+use std::collections::VecDeque;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Mutex, OnceLock};
 
 use pob_poe2::{Comparaison, Emplacement, ErreurPob, Moteur, Resume};
 use tauri::{AppHandle, Manager};
@@ -17,6 +20,37 @@ use crate::contracts::{Element, ItemDelta, ParsedItem, ResistanceDelta, StatDelt
 #[derive(Default)]
 pub struct Poe2Calc {
     moteur: OnceLock<Moteur>,
+    /// Dernières comparaisons (empreinte du build, de la compétence et de l'objet).
+    cache: Mutex<VecDeque<(u64, ItemDelta)>>,
+}
+
+/// Comparaisons gardées en mémoire.
+const MAX_CACHE: usize = 32;
+
+fn empreinte(xml: &str, choix: Option<&pob_poe2::Choix>, texte: &str) -> u64 {
+    let mut h = DefaultHasher::new();
+    xml.hash(&mut h);
+    choix.map(|c| (c.groupe, c.ids.clone())).hash(&mut h);
+    texte.hash(&mut h);
+    h.finish()
+}
+
+impl Poe2Calc {
+    fn en_cache(&self, cle: u64) -> Option<ItemDelta> {
+        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache
+            .iter()
+            .find(|(k, _)| *k == cle)
+            .map(|(_, d)| d.clone())
+    }
+
+    fn garder(&self, cle: u64, d: &ItemDelta) {
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() == MAX_CACHE {
+            cache.pop_front();
+        }
+        cache.push_back((cle, d.clone()));
+    }
 }
 
 impl Poe2Calc {
@@ -41,9 +75,11 @@ fn assurer_build(app: &AppHandle) -> Result<(), ErreurPob> {
     let etat = app.state::<CharacterState>();
     let xml = etat.poe2_xml().ok_or(ErreurPob::SansBuild)?;
     let choix = etat.poe2_choix();
+    let debut = std::time::Instant::now();
     let moteur = app.state::<Poe2Calc>().inner().moteur(app);
     if !moteur.est_charge(&xml, choix.as_ref()) {
         let info = moteur.charger(&xml, choix)?;
+        crate::chrono::noter(crate::chrono::POB_PRET, debut.elapsed());
         log::info!(
             "build PoE 2 chargé dans PoB : {} {}, {}",
             info.ascendancy
@@ -158,10 +194,16 @@ pub fn evaluer(app: &AppHandle, item: &ParsedItem) -> Option<ItemDelta> {
     if item.raw_text.trim().is_empty() {
         return None;
     }
+    let cle = empreinte(&xml, choix.as_ref(), &item.raw_text);
+    if let Some(d) = calc.en_cache(cle) {
+        return Some(d);
+    }
     match moteur.comparer(&item.raw_text) {
         Ok(c) => {
             let skill = moteur.info().and_then(|i| i.main_skill);
-            c.meilleur().map(|e| delta(&c, e, skill))
+            let d = c.meilleur().map(|e| delta(&c, e, skill))?;
+            calc.garder(cle, &d);
+            Some(d)
         }
         Err(e) => {
             log::info!("Path of Building PoE 2 : {e} ; moteur d'Augur à la place");
@@ -173,6 +215,19 @@ pub fn evaluer(app: &AppHandle, item: &ParsedItem) -> Option<ItemDelta> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empreinte_change_avec_le_build_et_l_objet() {
+        let a = empreinte("<build/>", None, "Item Class: Rings");
+        assert_eq!(a, empreinte("<build/>", None, "Item Class: Rings"));
+        assert_ne!(a, empreinte("<build2/>", None, "Item Class: Rings"));
+        assert_ne!(a, empreinte("<build/>", None, "Item Class: Amulets"));
+        let choix = pob_poe2::Choix {
+            groupe: 1,
+            ids: vec![],
+        };
+        assert_ne!(a, empreinte("<build/>", Some(&choix), "Item Class: Rings"));
+    }
 
     #[test]
     fn emplacements_des_jeux_d_armes() {

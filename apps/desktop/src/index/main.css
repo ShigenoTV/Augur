@@ -6,3 +6,43 @@ body {
   background: var(--color-ink-950);
   min-height: 100%;
 }
+
+/* Idée n°11 du 29/12 : la fenêtre s'anime doucement (coupé si Windows réduit les animations). */
+.augur-page:not([hidden]) {
+  animation: augur-enter 180ms var(--ease-out-quick);
+}
+
+/* Contenu d'une ligne dépliable ou d'un onglet qui apparaît. */
+details[open] > :not(summary),
+.augur-apparait {
+  animation: augur-enter 160ms var(--ease-out-quick);
+}
+
+button,
+a,
+input,
+select,
+summary,
+section {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .augur-page:not([hidden]),
+  details[open] > :not(summary),
+  .augur-apparait {
+    animation: none;
+  }
+
+  button:not(:disabled):active {
+    transform: none;
+  }
+}

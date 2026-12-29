@@ -2,6 +2,7 @@ import { StatePanel, t } from "@augur/ui";
 import { useEffect, useState } from "react";
 import { commands, isAppError, isTauri, on, type CharacterInfo, type Game } from "../bridge";
 import { describeSkill, describeTargetSkill } from "./character";
+import { ErreurChargement } from "./retours";
 
 /**
  * Personnage du joueur du jeu actif : import d'un code d'export Path of Building
@@ -18,10 +19,19 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [erreurChargement, setErreurChargement] = useState<string | null>(null);
+
+  const charger = () => {
+    setErreurChargement(null);
+    void api
+      .get()
+      .then(setInfo)
+      .catch((e: unknown) => setErreurChargement(isAppError(e) ? e.message : String(e)));
+  };
 
   useEffect(() => {
     if (!isTauri()) return;
-    void api.get().then(setInfo).catch(() => undefined);
+    charger();
     const unlisten = api.changed(setInfo);
     return () => void unlisten.then((f) => f());
     // `target` ne change pas pendant la vie de la carte.
@@ -183,6 +193,9 @@ export function CharacterCard({ game = "poe2", target = false }: { game?: Game; 
         </div>
       )}
 
+      {erreurChargement && (
+        <ErreurChargement message={t("Personnage non relu : {raison}", { raison: erreurChargement })} onRetry={charger} />
+      )}
       {error && (
         <StatePanel icon="alert" title={t("Import refusé")} variant="warn">
           {t(error)}
