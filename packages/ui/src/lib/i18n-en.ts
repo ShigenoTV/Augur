@@ -1410,4 +1410,26 @@ export const EN: Record<string, string> = {
     "Augur also starts with Windows, but idles in the notification area: Path of Building only starts once the game opens. Windows cannot launch an app when a game starts without administrator rights, hence this light idle mode.",
   "Lancé à la main, Augur ouvre toujours sa fenêtre. L'icône de notification la rouvre à tout moment. La désinstallation retire le démarrage automatique.":
     "Launched by hand, Augur always opens its window. The notification icon reopens it at any time. Uninstalling removes the automatic start.",
+  "Comparer avec les objets en vente : deux recherches sur le site de trade par objet porté, aux limites de GGG.":
+    "Compare with items for sale: two trade site searches per worn item, within GGG's limits.",
+  "Message au vendeur copié : colle-le dans le chat du jeu.":
+    "Seller message copied: paste it into the game chat.",
+  "Aucun craft ni achat rentable ne tient dans ce budget.":
+    "No worthwhile craft or purchase fits this budget.",
+  "Aucun objet en vente qui rapporte plus dans ce budget.":
+    "No item for sale gains more within this budget.",
+  "Copier le message au vendeur":
+    "Copy the seller message",
+  "Recherche des objets en vente arrêtée ({raison}) : les pièces suivantes n'ont que des crafts.":
+    "Search for items for sale stopped ({raison}): the following pieces only have crafts.",
+  "{montant} {devise}":
+    "{montant} {devise}",
+  "Acheter {objet} ({base}) : {prix}, soit {cout}":
+    "Buy {objet} ({base}): {prix}, i.e. {cout}",
+  "En vente : {objet} ({base}), {prix}, soit {cout}":
+    "For sale: {objet} ({base}), {prix}, i.e. {cout}",
+  "vendeur {nom}":
+    "seller {nom}",
+  "achat instantané":
+    "instant buyout",
 };

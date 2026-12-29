@@ -303,6 +303,26 @@ pub fn rechercher_upgrade(
 }
 
 /// Recherche d'upgrade pondérée par Path of Building pour l'emplacement PoB `slot` (« Helmet »), avec
+/// Requête du site de trade (`query` + `sort`) des upgrades de la pièce `slot` selon PoB
+/// embarqué, au plus `max_chaos` ; `None` si aucune stat n'est pesée. Rien n'est ouvert.
+pub fn requete_upgrade(
+    app: &AppHandle,
+    slot: &str,
+    max_chaos: u32,
+) -> Result<Option<serde_json::Value>, AppError> {
+    let moteur = app.state::<Poe1Calc>().inner().moteur(app);
+    let r = moteur
+        .recherche_upgrade(
+            slot,
+            Some(pob_poe1::Budget {
+                max: max_chaos.max(1),
+                devise: "chaos".into(),
+            }),
+        )
+        .map_err(erreur)?;
+    Ok((r.filtres > 0).then_some(r.requete))
+}
+
 /// `max_chaos` comme prix maximal (sinon le budget des réglages). Ouvre le site de trade.
 pub fn rechercher_upgrade_emplacement(
     app: &AppHandle,

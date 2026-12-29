@@ -1,11 +1,12 @@
-# Répartir un budget sur l'équipement (lot 1 : PoE 2, sans cible)
+# Répartir un budget sur l'équipement (PoE 2 et PoE 1, sans cible)
 
 Dans Copilot, carte « Répartir un budget sur l'équipement » (sous « Craft proposé selon budget, sans
-cible ») : un budget global, en exalts, chaos ou divines (converti au cours du marché de la table de
+cible ») : un budget global, en exalts, chaos ou divines en PoE 2, en chaos ou divines en PoE 1 (converti au cours du marché de la table de
 prix ; l'option divines est grisée tant que ce cours est inconnu). Augur dit quoi crafter sur chaque
 objet porté pour le meilleur gain total. Code : `crates/poe2-core/src/forge/repartition.rs`
-(`repartir`, `sac_a_dos`), commande `split_gear_budget`, interface
-`apps/desktop/src/index/GearBudget.tsx`.
+(`repartir`, `sac_a_dos`, `assembler`), `crates/poe2-core/src/poe1/forge/repartition.rs` (PoE 1),
+commandes `split_gear_budget` et `split_gear_budget_poe1`, interface
+`apps/desktop/src/index/GearBudget.tsx` (la même carte pour les deux jeux).
 
 ## Calcul
 
@@ -28,6 +29,32 @@ Pour chaque pièce : coût moyen, neuf fois sur dix au plus, gain (DPS, EHP), ri
 d'upgrades Alt+U de l'emplacement, prix maximal = la part de la pièce, sinon le reste du budget).
 En tête : coût et gain de la répartition, et ce que coûterait le meilleur craft de chaque pièce.
 
+## Achats comparés au craft (lot 2)
+
+Case « Comparer avec les objets en vente », cochée par défaut. Pour chaque objet porté, une fois ses
+crafts calculés, Augur interroge le site de trade, sur l'appui du joueur et aux limites renvoyées
+par GGG (`X-Rate-Limit-*`, `augur-ratelimit`) : une recherche, puis un `fetch` des
+10 annonces les moins chères (`trade_price::objets_en_vente`, `objets_en_vente_poe1`).
+
+- La recherche est celle de « Ou acheter » : stats pondérées de l'emplacement (Alt+U en PoE 2,
+  poids de Path of Building en PoE 1), prix maximal = le budget global, triée par prix croissant,
+  vendeurs choisis dans Réglages (Instant Buyout, en personne).
+- Chaque annonce est lue (`cote::objets_annonces` : mods sans balises, propriétés, qualité, prix,
+  vendeur, whisper), son prix converti au cours du marché (Exalted en PoE 2, Chaos en PoE 1 depuis
+  les prix de la Forge, `poe1::forge::repartition::taux_trade`), puis son gain calculé à la place
+  de l'objet porté : moteur d'Augur avec les défenses de l'annonce en PoE 2
+  (`comparaison::amelioration_objet`, `repartition::gain_annonce`), Path of Building embarqué en
+  PoE 1 (objet réécrit au format PoB, `ObjetAnnonce::texte_pob`).
+- Les annonces qui rapportent au moins 0,1 % deviennent des options de la pièce, à côté de ses
+  crafts : le sac à dos choisit au plus une option par pièce, craft **ou** achat.
+- Une pièce montre l'achat retenu (objet, prix demandé et converti, gain, vendeur, mods), ou le
+  meilleur achat trouvé (gain par unité de prix) s'il n'est pas retenu ; « Copier le message au
+  vendeur » met le whisper du site dans le presse-papiers.
+- Au premier refus (429, réseau), plus aucune requête : les pièces suivantes n'ont que des crafts
+  et la carte le dit. Sans cours des devises (PoE 2), pas d'achat comparé.
+
+## Avancement et arrêt
+
 Avancement et arrêt partagés avec le plan du build (`get_build_craft_progress`,
 `cancel_build_craft`).
 
@@ -36,13 +63,20 @@ Avancement et arrêt partagés avec le plan du build (`get_build_craft_progress`
 - Une à quelques minutes : une quinzaine de plans de Forge par objet porté (environ 15-20 s par
   objet sur 4 cœurs en release).
 - Gain total approximatif : la somme des gains de chaque pièce, recalculés chacun seul par le moteur.
-- L'achat n'est pas chiffré (les Rares ne sont pas cotés) : « Ou acheter » ouvre seulement le trade.
+- Achats : 10 annonces par pièce (les moins chères qui passent le minimum pondéré), pas tout le
+  marché ; gain d'une annonce approximatif en PoE 2 si l'objet a des mods que le moteur ne traduit
+  pas. Deux requêtes par objet porté : avec beaucoup d'objets, la limite de GGG peut arrêter la
+  recherche en route (la carte le signale). Requêtes non testables depuis le cloud (403 du site) :
+  vérifiées sur des réponses enregistrées.
+- PoE 1 : un essai PoB par craft candidat et par annonce (une à quelques minutes).
 - Les emplacements vides et les uniques ne sont pas repris (sans cible, rien ne dit quoi y mettre) ;
   avec un personnage cible, voir le [plan de craft du build](craft-genere.md).
 
-## Lots suivants (proposés)
+## Lots
 
-- Lot 2 : achat chiffré (cote trade de l'upgrade, aux limites GGG) mis en balance avec le craft.
-- Lot 3 : PoE 1 (gain par Path of Building PoE 1, coûts en Chaos).
-- Lot 4 : la même répartition optimale dans le plan de craft du build (avec cible), au lieu du
-  remplissage dans l'ordre.
+- Lot 1 (#284) : PoE 2 sans cible.
+- Lot 2 : achats chiffrés par le site de trade, mis en balance avec le craft (ci-dessus).
+- Lot 3 : PoE 1 (gain par Path of Building PoE 1, coûts en Chaos ; `proposition::proposer_sans_cible`
+  PoE 1, portage du sans-cible PoE 2).
+- Lot 4 : la même répartition optimale dans le [plan de craft du build](craft-genere.md) (avec
+  cible), PoE 2 et PoE 1 : emplacements vides financés d'abord, le reste par le sac à dos.

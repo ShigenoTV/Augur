@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::proposition::{self, CraftProposePoe1, ErreurPropositionPoe1, GainPoe1};
-use crate::forge::repartition::{Part, Repartition, assembler};
+use crate::forge::repartition::{Achat, Part, Repartition, assembler};
 use crate::pob::BuildPob;
 
 pub type RepartitionPoe1 = Repartition<CraftProposePoe1>;
@@ -21,6 +21,7 @@ pub fn repartir(
     annuler: &AtomicBool,
     progression: &(dyn Fn(usize, usize, &str) + Sync),
     mut essayer: impl FnMut(&str, &str) -> Option<GainPoe1>,
+    mut acheter: impl FnMut(&str) -> Vec<Achat>,
 ) -> Result<RepartitionPoe1, ErreurPropositionPoe1> {
     if prix.len() <= 1 {
         return Err(ErreurPropositionPoe1::SansPrix);
@@ -30,6 +31,7 @@ pub fn repartir(
     let mut parts: Vec<Part<CraftProposePoe1>> = Vec::with_capacity(total);
     let mut options: Vec<Vec<CraftProposePoe1>> = Vec::with_capacity(total);
     let mut dps_calcule = false;
+    let mut achats: Vec<Vec<Achat>> = Vec::with_capacity(total);
     for (i, e) in emplacements.iter().enumerate() {
         if annuler.load(Ordering::Relaxed) {
             return Err(ErreurPropositionPoe1::Interrompu);
@@ -45,6 +47,9 @@ pub fn repartir(
             moins_cher: None,
             raison: None,
             approximatif: false,
+            achat: None,
+            meilleur_achat: None,
+            achats: 0,
         };
         let emp = e.emplacement.clone();
         match proposition::proposer_sans_cible(
@@ -74,12 +79,42 @@ pub fn repartir(
                 options.push(Vec::new());
             }
         }
+        // Achats comparés (site de trade), une fois les crafts calculés.
+        achats.push(acheter(&e.emplacement));
         parts.push(part);
     }
     progression(total, total, "");
-    let mut r = assembler(parts, options, budget, |c| (c.cout_moyen, c.gain));
+    let mut r = assembler(parts, options, achats, budget, |c| (c.cout_moyen, c.gain));
     r.dps_calcule = dps_calcule;
     Ok(r)
+}
+
+/// Cours des devises du site de trade de PoE 1 (identifiants « chaos », « divine »…) en Chaos,
+/// depuis les prix de la Forge (noms poe.ninja).
+pub fn taux_trade(prix: &BTreeMap<String, f64>) -> BTreeMap<String, f64> {
+    const DEVISES: [(&str, &str); 14] = [
+        ("divine", "Divine Orb"),
+        ("exalted", "Exalted Orb"),
+        ("alch", "Orb of Alchemy"),
+        ("fusing", "Orb of Fusing"),
+        ("alt", "Orb of Alteration"),
+        ("chrome", "Chromatic Orb"),
+        ("jewellers", "Jeweller's Orb"),
+        ("regal", "Regal Orb"),
+        ("vaal", "Vaal Orb"),
+        ("chance", "Orb of Chance"),
+        ("annul", "Orb of Annulment"),
+        ("gcp", "Gemcutter's Prism"),
+        ("scour", "Orb of Scouring"),
+        ("mirror", "Mirror of Kalandra"),
+    ];
+    let mut t = BTreeMap::from([("chaos".to_string(), 1.0)]);
+    for (id, nom) in DEVISES {
+        if let Some(v) = prix.get(nom).filter(|v| v.is_finite() && **v > 0.0) {
+            t.insert(id.to_string(), *v);
+        }
+    }
+    t
 }
 
 #[cfg(test)]
@@ -175,6 +210,7 @@ mod tests {
                     ehp: score(t) - base(emp),
                 })
             },
+            |_| Vec::new(),
         )
         .unwrap();
         for p in &r.parts {
@@ -215,7 +251,20 @@ mod tests {
             &AtomicBool::new(false),
             &|_, _, _| {},
             |_, _| None,
+            |_| Vec::new(),
         );
         assert!(matches!(r, Err(ErreurPropositionPoe1::SansPrix)));
+    }
+
+    #[test]
+    fn taux_du_site_de_trade() {
+        let t = taux_trade(&BTreeMap::from([
+            ("Divine Orb".to_string(), 150.0),
+            ("Orb of Fusing".to_string(), 0.4),
+        ]));
+        assert_eq!(t.get("chaos"), Some(&1.0));
+        assert_eq!(t.get("divine"), Some(&150.0));
+        assert_eq!(t.get("fusing"), Some(&0.4));
+        assert_eq!(t.get("exalted"), None);
     }
 }

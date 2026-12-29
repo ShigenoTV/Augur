@@ -690,6 +690,30 @@ export type GearBudgetPart<C = CraftProposed> = {
   moinsCher: number | null;
   raison: string | null;
   approximatif: boolean;
+  /** Achat retenu à la place d'un craft (site de trade). */
+  achat: GearBudgetBuy | null;
+  /** Achat le plus rentable trouvé, quand il n'est pas retenu. */
+  meilleurAchat: GearBudgetBuy | null;
+  /** Objets en vente comparés pour cette pièce. */
+  achats: number;
+};
+/** Objet en vente comparé au craft (répartition d'un budget). */
+export type GearBudgetBuy = {
+  objet: string;
+  base: string;
+  lignes: string[];
+  /** Prix dans la monnaie des calculs (Exalted en PoE 2, Chaos en PoE 1). */
+  prix: number;
+  /** Prix demandé par le vendeur, dans sa devise. */
+  montant: number;
+  devise: string;
+  gainDps: number | null;
+  gainEhp: number;
+  gain: number;
+  vendeur: string | null;
+  whisper: string | null;
+  instant: boolean;
+  approximatif: boolean;
 };
 export type GearBudgetSplit<C = CraftProposed> = {
   budget: number;
@@ -699,6 +723,10 @@ export type GearBudgetSplit<C = CraftProposed> = {
   coutSansLimite: number;
   gainSansLimite: number;
   dpsCalcule: boolean;
+  /** Achats comparés au craft (site de trade interrogé). */
+  avecAchats: boolean;
+  /** Le site de trade a arrêté la recherche (limite GGG, réseau). */
+  achatsInterrompus: string | null;
 };
 
 /** Objet porté que le craft proposé sans cible sait reprendre. */
@@ -1355,8 +1383,9 @@ export const commands = {
   planBuildCraft: (budget: number) => invoke<BuildCraftPlan>("plan_build_craft", { budget }),
   getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
   cancelBuildCraft: () => invoke<void>("cancel_build_craft"),
-  splitGearBudget: (budget: number) => invoke<GearBudgetSplit>("split_gear_budget", { budget }),
-  splitGearBudgetPoe1: (budget: number) => invoke<GearBudgetSplit<CraftProposedPoe1>>("split_gear_budget_poe1", { budget }),
+  splitGearBudget: (budget: number, buy: boolean) => invoke<GearBudgetSplit>("split_gear_budget", { budget, buy }),
+  splitGearBudgetPoe1: (budget: number, buy: boolean) =>
+    invoke<GearBudgetSplit<CraftProposedPoe1>>("split_gear_budget_poe1", { budget, buy }),
   openSlotUpgradeSearchPoe1: (slot: string, budget: number | null) =>
     invoke<UpgradeSearch>("open_slot_upgrade_search_poe1", { slot, budget }),
   generateCraftPoe1: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>

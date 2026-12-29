@@ -21,6 +21,7 @@ use crate::contracts::{AppError, ErrorCode, ParsedItem, PriceEstimate, PriceSour
 use crate::game::Game;
 
 const API: &str = "https://www.pathofexile.com/api/trade2";
+const API_POE1: &str = "https://www.pathofexile.com/api/trade";
 const SITE: &str = "https://www.pathofexile.com/trade2/search/poe2";
 
 /// Attente maximale d'un créneau libre : au-delà, on rend la main au joueur.
@@ -365,6 +366,126 @@ pub async fn coter(
         }
     });
     Ok(check)
+}
+
+/// Annonces lues par emplacement pour la répartition d'un budget (idée n°7, lot 2).
+pub const ANNONCES_ACHAT: usize = 10;
+
+/// Objets en vente (PoE 2) qui améliorent la pièce de classe `classe`, au plus `budget` Exalted :
+/// la recherche d'upgrades pondérée (Alt+U) triée par prix croissant, puis un `fetch` des
+/// [`ANNONCES_ACHAT`] moins chers. Deux requêtes, sur l'appui du joueur, aux limites GGG (arrêt
+/// au premier refus). `taux` : cours des devises en Exalted, lus une fois par l'appelant.
+pub async fn objets_en_vente(
+    app: &AppHandle,
+    build: &poe2_core::pob::BuildPob,
+    classe: &str,
+    budget_ex: f64,
+    taux: &std::collections::BTreeMap<String, f64>,
+) -> Result<Vec<cote::ObjetAnnonce>, AppError> {
+    let r = poe2_core::comparaison::recherche::recherche(build, classe)
+        .map_err(|e| erreur(ErrorCode::Unsupported, e.to_string()))?;
+    if r.poids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let max = budget_ex.ceil().clamp(1.0, f64::from(u32::MAX)) as u32;
+    let mut requete = crate::upgrade_search::requete(&r, Some((max, "exalted")));
+    requete["sort"] = serde_json::json!({ "price": "asc" });
+    let reglages = app.state::<crate::settings::SettingsStore>().get();
+    let statut = reglages.price_check.sellers.status();
+    requete["query"]["status"]["option"] = statut.into();
+    let ligue = reglages
+        .price_check
+        .league(reglages.league_for(Game::Poe2))
+        .to_string();
+    lire_en_vente(app, Game::Poe2, &ligue, &requete, taux).await
+}
+
+/// Une recherche (`requete` : `query` + `sort`) du site de trade de `jeu` puis un `fetch` des
+/// [`ANNONCES_ACHAT`] premières annonces, aux limites GGG.
+pub async fn lire_en_vente(
+    app: &AppHandle,
+    jeu: Game,
+    ligue: &str,
+    requete: &Value,
+    taux: &std::collections::BTreeMap<String, f64>,
+) -> Result<Vec<cote::ObjetAnnonce>, AppError> {
+    let reglages = app.state::<crate::settings::SettingsStore>().get();
+    let statut = requete["query"]["status"]["option"]
+        .as_str()
+        .unwrap_or("online")
+        .to_string();
+    let (api, chemin, realm, point) = match jeu {
+        Game::Poe2 => (API, "poe2/", "&realm=poe2", "trade2"),
+        Game::Poe1 => (API_POE1, "", "", "trade1"),
+    };
+    let version = app.package_info().version.to_string();
+    let http = client(&version)?;
+    let budget = &app.state::<TradeBudget>().0;
+    let enc = crate::forge_prices::encode;
+    let recu = envoyer(
+        budget,
+        &format!("{point}-search"),
+        http.post(format!("{api}/search/{chemin}{}", enc(ligue)))
+            .header("Content-Type", "application/json")
+            .body(requete.to_string()),
+    )
+    .await?;
+    let Some(id) = recu["id"].as_str() else {
+        return Ok(Vec::new());
+    };
+    let annonces: Vec<&str> = recu["result"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .take(ANNONCES_ACHAT)
+        .collect();
+    if annonces.is_empty() {
+        return Ok(Vec::new());
+    }
+    let lues = envoyer(
+        budget,
+        &format!("{point}-fetch"),
+        http.get(format!(
+            "{api}/fetch/{}?query={}{realm}",
+            annonces.join(","),
+            enc(id)
+        )),
+    )
+    .await?;
+    Ok(cote::objets_annonces(
+        &lues,
+        taux,
+        reglages.price_check.account(),
+        &statut,
+    ))
+}
+
+/// Objets en vente (PoE 1) qui améliorent la pièce `slot` selon PoB embarqué (recherche pondérée
+/// de « Ou acheter »), au plus `budget_chaos`, les moins chers d'abord. `taux` : cours en Chaos.
+pub async fn objets_en_vente_poe1(
+    app: &AppHandle,
+    slot: &str,
+    budget_chaos: f64,
+    taux: &std::collections::BTreeMap<String, f64>,
+) -> Result<Vec<cote::ObjetAnnonce>, AppError> {
+    let max = budget_chaos.ceil().clamp(1.0, f64::from(u32::MAX)) as u32;
+    let Some(mut requete) = crate::poe1_calc::requete_upgrade(app, slot, max)? else {
+        return Ok(Vec::new());
+    };
+    requete["sort"] = serde_json::json!({ "price": "asc" });
+    let reglages = app.state::<crate::settings::SettingsStore>().get();
+    requete["query"]["status"]["option"] = reglages.price_check.sellers.status().into();
+    let ligue = reglages.league_for(Game::Poe1).to_string();
+    lire_en_vente(app, Game::Poe1, &ligue, &requete, taux).await
+}
+
+/// Cours des devises de PoE 2 en Exalted (échange officiel / poe.ninja), pour chiffrer les achats.
+pub async fn taux_poe2(
+    app: &AppHandle,
+) -> Result<std::collections::BTreeMap<String, f64>, AppError> {
+    let page = crate::poe2_price::page_devises(app).await?;
+    Ok(cote::taux_devises(&page))
 }
 
 /// Message au vendeur tel que le site de trade le donne : « @Nom … », une ligne, court.

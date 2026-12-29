@@ -8,6 +8,7 @@ import {
   type CraftProposed,
   type CraftProposedPoe1,
   type ForgePoe1Request,
+  type GearBudgetBuy,
   type GearBudgetPart,
   type GearBudgetSplit,
 } from "../bridge";
@@ -52,6 +53,7 @@ export function GearBudget({ game = "poe2" }: { game?: JeuCraft }) {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [res, setRes] = useState<Split | null>(null);
+  const [comparerAchats, setComparerAchats] = useState(true);
   const minuteur = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => {
@@ -76,7 +78,11 @@ export function GearBudget({ game = "poe2" }: { game?: JeuCraft }) {
       }, 1000);
     }
     try {
-      setRes(poe1 ? await commands.splitGearBudgetPoe1(budget) : await commands.splitGearBudget(budget));
+      setRes(
+        poe1
+          ? await commands.splitGearBudgetPoe1(budget, comparerAchats)
+          : await commands.splitGearBudget(budget, comparerAchats),
+      );
     } catch (err) {
       setError(message(err));
     } finally {
@@ -98,11 +104,28 @@ export function GearBudget({ game = "poe2" }: { game?: JeuCraft }) {
     }
   }
 
+  async function copierMessage(a: GearBudgetBuy) {
+    if (!a.whisper) return;
+    setError(null);
+    try {
+      await commands.copyWhisper(a.whisper);
+      setInfo(t("Message au vendeur copié : colle-le dans le chat du jeu."));
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+
   async function acheter(p: Part) {
     setError(null);
     try {
       // Prix maximal : la part du budget de cette pièce, sinon ce qui reste du budget.
-      const plafond = p.craft ? p.craft.coutMoyen : res ? Math.max(res.budget - res.cout, 0) : null;
+      const plafond = p.craft
+        ? p.craft.coutMoyen
+        : p.achat
+          ? p.achat.prix
+          : res
+            ? Math.max(res.budget - res.cout, 0)
+            : null;
       const max = plafond && plafond > 0 ? plafond : null;
       if (poe1) await commands.openSlotUpgradeSearchPoe1(p.emplacement, max);
       else await commands.openSlotUpgradeSearch(p.emplacement, max);
@@ -116,6 +139,10 @@ export function GearBudget({ game = "poe2" }: { game?: JeuCraft }) {
       <p className="text-xs text-text-subtle">
         {t("Un budget pour tout l'équipement : Augur calcule les crafts de chaque objet porté, puis choisit au plus un craft par objet pour que le gain total de DPS et d'EHP soit le plus haut possible sans dépasser le budget. Un craft moins cher sur une pièce peut en financer un autre ailleurs.")}
       </p>
+      <label className="flex items-center gap-2 text-xs text-text-muted">
+        <input type="checkbox" checked={comparerAchats} onChange={(e) => setComparerAchats(e.target.checked)} disabled={busy} />
+        {t("Comparer avec les objets en vente : deux recherches sur le site de trade par objet porté, aux limites de GGG.")}
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <input
           inputMode="decimal"
@@ -145,7 +172,15 @@ export function GearBudget({ game = "poe2" }: { game?: JeuCraft }) {
       )}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
       {info && <p className="text-xs text-signal-gain">{info}</p>}
-      {res && <Resultat r={res} format={outils.format} onSuivre={(c) => void suivre(c)} onAcheter={(p) => void acheter(p)} />}
+      {res && (
+        <Resultat
+          r={res}
+          format={outils.format}
+          onSuivre={(c) => void suivre(c)}
+          onAcheter={(p) => void acheter(p)}
+          onCopier={(a) => void copierMessage(a)}
+        />
+      )}
     </div>
   );
 }
@@ -155,17 +190,23 @@ function Resultat({
   format: formatEx,
   onSuivre,
   onAcheter,
+  onCopier,
 }: {
   r: Split;
   format: (v: number | null | undefined) => string;
   onSuivre: (c: Craft) => void;
   onAcheter: (p: Part) => void;
+  onCopier: (a: GearBudgetBuy) => void;
 }) {
-  const retenues = r.parts.filter((p) => p.craft);
+  const retenues = r.parts.filter((p) => p.craft || p.achat);
   return (
     <div className="space-y-2">
       {retenues.length === 0 ? (
-        <p className="text-signal-warn">{t("Aucun craft rentable ne tient dans ce budget.")}</p>
+        <p className="text-signal-warn">
+          {r.avecAchats
+            ? t("Aucun craft ni achat rentable ne tient dans ce budget.")
+            : t("Aucun craft rentable ne tient dans ce budget.")}
+        </p>
       ) : (
         <p className="text-sm text-text-primary">
           {t("Répartition : {cout} sur {budget}, gain total {gain}.", {
@@ -187,7 +228,7 @@ function Resultat({
         {r.parts.map((p) => (
           <li
             key={p.emplacement}
-            className={`space-y-0.5 rounded-panel border px-3 py-2 ${p.craft ? "border-accent/40 bg-ink-950" : "border-ink-800 bg-ink-950"}`}
+            className={`space-y-0.5 rounded-panel border px-3 py-2 ${p.craft || p.achat ? "border-accent/40 bg-ink-950" : "border-ink-800 bg-ink-950"}`}
           >
             <p className="text-sm">
               <span className="font-semibold text-text-primary">{pobSlotLabel(p.emplacement)}</span>
@@ -211,6 +252,8 @@ function Resultat({
                   <p className="text-xs text-signal-warn">{t("Le plan peut retirer des mods de l'objet ou repartir d'une base neuve s'il rate.")}</p>
                 )}
               </>
+            ) : p.achat ? (
+              <LigneAchat a={p.achat} format={formatEx} retenu />
             ) : (
               <p className="text-xs text-text-subtle">
                 {p.raison
@@ -228,7 +271,16 @@ function Resultat({
                 })}
               </p>
             )}
+            {p.meilleurAchat && <LigneAchat a={p.meilleurAchat} format={formatEx} retenu={false} />}
+            {r.avecAchats && !p.achat && !p.meilleurAchat && !r.achatsInterrompus && (
+              <p className="text-xs text-text-subtle">{t("Aucun objet en vente qui rapporte plus dans ce budget.")}</p>
+            )}
             <div className="flex flex-wrap gap-2 pt-1">
+              {(p.achat ?? p.meilleurAchat)?.whisper && (
+                <button type="button" onClick={() => onCopier((p.achat ?? p.meilleurAchat)!)} className={btnSecondary}>
+                  {t("Copier le message au vendeur")}
+                </button>
+              )}
               {p.craft && (
                 <button type="button" onClick={() => onSuivre(p.craft!)} className={btnSecondary}>
                   {t("Suivre dans la Forge")}
@@ -244,8 +296,45 @@ function Resultat({
       <div className="space-y-0.5 text-xs text-text-subtle">
         <p>{t("Gain total approximatif : les gains de chaque pièce ne s'additionnent pas exactement.")}</p>
         {!r.dpsCalcule && <p>{t("Augur ne calcule pas le DPS de cette compétence : seul l'EHP compte.")}</p>}
+        {r.achatsInterrompus && (
+          <p className="text-signal-warn">
+            {t("Recherche des objets en vente arrêtée ({raison}) : les pièces suivantes n'ont que des crafts.", {
+              raison: r.achatsInterrompus,
+            })}
+          </p>
+        )}
         {r.parts.some((p) => p.approximatif) && <p>{t("Gain approximatif : une partie du build n'est pas encore traduite.")}</p>}
       </div>
+    </div>
+  );
+}
+
+/** Un objet en vente comparé au craft : retenu dans la répartition, ou meilleur achat trouvé. */
+function LigneAchat({
+  a,
+  format,
+  retenu,
+}: {
+  a: GearBudgetBuy;
+  format: (v: number | null | undefined) => string;
+  retenu: boolean;
+}) {
+  const prix = t("{montant} {devise}", { montant: a.montant, devise: a.devise });
+  return (
+    <div className="space-y-0.5">
+      <p className={`text-xs ${retenu ? "text-text-primary" : "text-text-subtle"}`}>
+        {retenu
+          ? t("Acheter {objet} ({base}) : {prix}, soit {cout}", { objet: a.objet, base: a.base, prix, cout: format(a.prix) })
+          : t("En vente : {objet} ({base}), {prix}, soit {cout}", { objet: a.objet, base: a.base, prix, cout: format(a.prix) })}
+        <span className={retenu ? "font-semibold text-signal-gain" : ""}> · {t("Gain {gain}", { gain: formatGain(a.gain) })}</span>
+        <span className="text-text-subtle">
+          {" "}
+          ({a.gainDps !== null && `DPS ${formatGain(a.gainDps)}, `}EHP {formatGain(a.gainEhp)})
+        </span>
+        {a.vendeur && <span className="text-text-subtle"> · {t("vendeur {nom}", { nom: a.vendeur })}</span>}
+        {a.instant && <span className="text-text-subtle"> · {t("achat instantané")}</span>}
+      </p>
+      {retenu && a.lignes.length > 0 && <p className="text-xs text-text-subtle">{a.lignes.join(" ; ")}</p>}
     </div>
   );
 }

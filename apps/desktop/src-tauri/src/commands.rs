@@ -1162,9 +1162,11 @@ pub fn cancel_build_craft() {
 /// (`get_build_craft_progress`, `cancel_build_craft`).
 #[tauri::command]
 pub async fn split_gear_budget(
+    app: tauri::AppHandle,
     state: State<'_, crate::character::CharacterState>,
     prices: State<'_, crate::forge_prices::ForgePrices>,
     budget: f64,
+    buy: Option<bool>,
 ) -> Result<poe2_core::forge::repartition::Repartition, AppError> {
     if crate::game::active() != crate::game::Game::Poe2 {
         return Err(app_error(
@@ -1186,8 +1188,25 @@ pub async fn split_gear_budget(
     })?;
     let table = prices.get();
     PLAN_BUILD_ANNULER.store(false, std::sync::atomic::Ordering::Relaxed);
+    // Lot 2 : achats comparés au craft, si le joueur l'a demandé. Cours des devises lus une fois ;
+    // sans eux, pas d'achat (prix non convertibles).
+    let (taux, mut interrompu) = if buy.unwrap_or(false) {
+        match crate::trade_price::taux_poe2(&app).await {
+            Ok(t) if !t.is_empty() => (Some(t), None),
+            Ok(_) => (None, Some("cours des devises indisponibles".to_string())),
+            Err(e) => (None, Some(e.message)),
+        }
+    } else {
+        (None, None)
+    };
     let res = tauri::async_runtime::spawn_blocking(move || {
-        poe2_core::forge::repartition::repartir(
+        let classes: std::collections::BTreeMap<String, String> =
+            poe2_core::forge::proposition::emplacements_craftables(&actuel)
+                .into_iter()
+                .map(|e| (e.emplacement, e.classe))
+                .collect();
+        let avec_achats = taux.is_some();
+        let r = poe2_core::forge::repartition::repartir(
             &actuel,
             budget,
             &table,
@@ -1197,7 +1216,40 @@ pub async fn split_gear_budget(
                     .lock()
                     .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
             },
-        )
+            |emplacement| {
+                let (Some(taux), None, Some(classe)) =
+                    (&taux, &interrompu, classes.get(emplacement))
+                else {
+                    return Vec::new();
+                };
+                // Au premier refus (limite GGG, réseau), plus aucune requête.
+                match tauri::async_runtime::block_on(crate::trade_price::objets_en_vente(
+                    &app, &actuel, classe, budget, taux,
+                )) {
+                    Ok(annonces) => poe2_core::forge::repartition::achats_depuis(
+                        &annonces,
+                        |a| a.exalted,
+                        |a| {
+                            poe2_core::forge::repartition::gain_annonce(
+                                &actuel,
+                                emplacement,
+                                classe,
+                                a,
+                            )
+                        },
+                    ),
+                    Err(e) => {
+                        interrompu = Some(e.message);
+                        Vec::new()
+                    }
+                }
+            },
+        );
+        r.map(|mut r| {
+            r.avec_achats = avec_achats;
+            r.achats_interrompus = interrompu;
+            r
+        })
     })
     .await
     .map_err(|e| {
@@ -1715,6 +1767,7 @@ async fn proposer_craft_poe1(
 pub async fn split_gear_budget_poe1(
     app: AppHandle,
     budget: f64,
+    buy: Option<bool>,
 ) -> Result<poe2_core::poe1::forge::repartition::RepartitionPoe1, AppError> {
     let game = crate::game::Game::Poe1;
     if crate::game::active() != game {
@@ -1741,27 +1794,62 @@ pub async fn split_gear_budget_poe1(
     let prix = crate::forge_poe1::prix(&app).await?.prix;
     let h = app.clone();
     PLAN_BUILD_ANNULER.store(false, std::sync::atomic::Ordering::Relaxed);
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        poe2_core::poe1::forge::repartition::repartir(
-            &actuel,
-            budget,
-            &prix,
-            &PLAN_BUILD_ANNULER,
-            &|fait, total, slot| {
-                *PLAN_BUILD_AVANCEMENT
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
-            },
-            |texte, emplacement| essai_poe1(&h, texte, emplacement),
-        )
-    })
-    .await
-    .map_err(|e| {
-        app_error(
-            crate::contracts::ErrorCode::Internal,
-            format!("Calcul interrompu ({e})."),
-        )
-    })?;
+    // Lot 2 : achats comparés au craft, sur demande. Cours en Chaos depuis les prix de la Forge.
+    let taux = buy
+        .unwrap_or(false)
+        .then(|| poe2_core::poe1::forge::repartition::taux_trade(&prix));
+    let res =
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut interrompu: Option<String> = None;
+            let avec_achats = taux.is_some();
+            let r =
+                poe2_core::poe1::forge::repartition::repartir(
+                    &actuel,
+                    budget,
+                    &prix,
+                    &PLAN_BUILD_ANNULER,
+                    &|fait, total, slot| {
+                        *PLAN_BUILD_AVANCEMENT
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner()) = (fait, total, slot.to_string());
+                    },
+                    |texte, emplacement| essai_poe1(&h, texte, emplacement),
+                    |emplacement| {
+                        let (Some(taux), None) = (&taux, &interrompu) else {
+                            return Vec::new();
+                        };
+                        // Au premier refus (limite GGG, réseau), plus aucune requête.
+                        match tauri::async_runtime::block_on(
+                            crate::trade_price::objets_en_vente_poe1(&h, emplacement, budget, taux),
+                        ) {
+                            Ok(annonces) => poe2_core::forge::repartition::achats_depuis(
+                                &annonces,
+                                |a| a.exalted,
+                                |a| {
+                                    essai_poe1(&h, &a.texte_pob(), emplacement)
+                                        .map(|g| (g.dps, g.ehp, false))
+                                },
+                            ),
+                            Err(e) => {
+                                interrompu = Some(e.message);
+                                Vec::new()
+                            }
+                        }
+                    },
+                );
+            r.map(|mut r| {
+                r.avec_achats = avec_achats;
+                r.achats_interrompus = interrompu;
+                r
+            })
+        })
+        .await
+        .map_err(|e| {
+            app_error(
+                crate::contracts::ErrorCode::Internal,
+                format!("Calcul interrompu ({e})."),
+            )
+        })?;
     res.map_err(erreur_poe1)
 }
 
