@@ -1193,6 +1193,10 @@ export function ForgeCard({
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
   const [filtreMods, setFiltreMods] = useState("");
   const [erreurChargement, setErreurChargement] = useState<string | null>(null);
+  // Forge en direct (idée n°14 du 29/12) : le plan se recalcule seul, en aperçu, à chaque changement.
+  const [apercu, setApercu] = useState(false);
+  const [enDirect, setEnDirect] = useState(false);
+  const tourDirect = useRef(0);
   const notifier = useNotifier();
   const [suivi, setSuivi] = useState<ForgeTracking | null>(null);
   const [historique, setHistorique] = useState<ForgeHistory | null>(null);
@@ -1277,6 +1281,40 @@ export function ForgeCard({
     );
   }
 
+  // Demande en cours de saisie, quand elle est calculable (au moins un mod voulu, pas de conflit).
+  const demandeDirecte: ForgePlanRequest | null =
+    baseId && affixes && voulus.length > 0 && conflitsVoulus(affixes.affixes, voulus).length === 0
+      ? { baseId, ilvl, voulus, exclues, objetDepart: depart?.texte ?? null }
+      : null;
+  const cleDirecte = demandeDirecte ? JSON.stringify(demandeDirecte) : null;
+
+  useEffect(() => {
+    if (!demandeDirecte || !isTauri()) return;
+    const tour = ++tourDirect.current;
+    const timer = setTimeout(() => {
+      setEnDirect(true);
+      commands
+        .planForgeCraft(demandeDirecte, true)
+        .then((r) => {
+          if (tourDirect.current !== tour) return;
+          setError(null);
+          setResult(r);
+          setDemandeCalculee(demandeDirecte);
+          setApercu(true);
+        })
+        .catch((e: unknown) => {
+          // Calcul remplacé par un plus récent : rien à dire.
+          if (tourDirect.current !== tour || (isAppError(e) && e.code === "rateLimited")) return;
+          setError(message(e));
+        })
+        .finally(() => {
+          if (tourDirect.current === tour) setEnDirect(false);
+        });
+    }, 500);
+    return () => clearTimeout(timer);
+    // La clé résume la demande.
+  }, [cleDirecte]);
+
   async function calculer(
     demande: ForgePlanRequest = {
       baseId,
@@ -1286,11 +1324,15 @@ export function ForgeCard({
       objetDepart: depart?.texte ?? null,
     },
   ) {
+    // Un aperçu en route ne doit plus remplacer ce plan.
+    tourDirect.current++;
+    setEnDirect(false);
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       setResult(await commands.planForgeCraft(demande));
+      setApercu(false);
       setDemandeCalculee(demande);
       setSuivi(await commands.getForgeTracking());
       setHistorique(await commands.getForgeHistory());
@@ -1625,8 +1667,20 @@ export function ForgeCard({
                   onClick={() => void calculer()}
                   className={btnPrimary}
                 >
-                  {busy ? t("Calcul en cours…") : t("Calculer le plan")}
+                  {busy
+                    ? t("Calcul en cours…")
+                    : result && apercu
+                      ? t("Suivre ce plan en jeu")
+                      : t("Calculer le plan")}
                 </button>
+                {enDirect && (
+                  <span className="text-xs text-accent motion-safe:animate-pulse">{t("Calcul en direct…")}</span>
+                )}
+                {!enDirect && result && apercu && (
+                  <span className="text-xs text-text-subtle">
+                    {t("Aperçu à jour : le plan se recalcule à chaque changement.")}
+                  </span>
+                )}
                 <span className="text-xs text-text-subtle">
                   {voulus.length === 0
                     ? t(

@@ -38,6 +38,7 @@ import { AffichageContext, DEVISES, useAffichage } from "./devise";
 import { AffichagePoe1Context, DEVISES_POE1, useAffichagePoe1 } from "./devisePoe1";
 import { useUpdates } from "./useUpdates";
 import { NotificationsProvider } from "./retours";
+import { Palette, type CommandePalette } from "./Palette";
 
 /** Pas de canal bêta tant que les mises à jour passent par GitHub Releases (voir src-tauri/src/updates.rs). */
 const BETA_AVAILABLE = false;
@@ -170,6 +171,7 @@ function App() {
   const [ongletCopilot, setOngletCopilot] = useState<OngletCopilot>(ongletCopilotInitial);
   // Un objet copié en jeu pas encore vu dans l'onglet « En jeu ».
   const [objetNonVu, setObjetNonVu] = useState(false);
+  const [paletteOuverte, setPaletteOuverte] = useState(false);
   const updates = useUpdates();
   const affichage = useAffichage();
   const affichagePoe1 = useAffichagePoe1();
@@ -212,10 +214,15 @@ function App() {
     setTimeout(() => document.getElementById(carte)?.scrollIntoView({ behavior: "smooth" }), 0);
   }
 
-  // Ctrl+1 à Ctrl+5 : changer de page.
+  // Ctrl+1 à Ctrl+5 : changer de page ; Ctrl+K : palette de commandes.
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOuverte((o) => !o);
+        return;
+      }
       const p = PAGES[Number(e.key) - 1];
       if (p) {
         e.preventDefault();
@@ -280,6 +287,58 @@ function App() {
     }
   }
 
+  const groupePage = t("Page");
+  const groupeReglage = t("Réglage");
+  const groupeAction = t("Action");
+  const commandesPalette: CommandePalette[] = [
+    ...PAGES.map((p, i) => ({ id: `page-${p.id}`, nom: t(p.nom), groupe: `${groupePage} · Ctrl+${i + 1}`, mots: p.desc, lancer: () => ouvrir(p.id) })),
+    ...ONGLETS_COPILOT.map((o) => ({
+      id: `copilot-${o.id}`,
+      nom: `Copilot : ${t(o.nom)}`,
+      groupe: groupePage,
+      lancer: () => {
+        ouvrir("copilot");
+        choisirOngletCopilot(o.id);
+      },
+    })),
+    ...(
+      [
+        ["reglage-langue", nt("Langue de l'interface"), "language english français"],
+        ["reglage-demarrage", nt("Démarrage automatique"), "windows autostart"],
+        ["reglage-journal", nt("Journal du jeu (Client.txt)"), "log zone"],
+        ["reglage-ligue", nt("Ligue souhaitée"), "league"],
+        ["reglage-overlay", nt("Affichage de l'overlay"), "taille compact épingler"],
+        ["reglage-raccourcis", nt("Raccourcis de l'overlay"), "touches shortcuts"],
+        ["reglage-chat", nt("Commandes de chat"), "hideout refuge"],
+        ["reglage-cote", nt("Cote trade (Ctrl+D)"), "prix price"],
+        ["reglage-upgrades", nt("Recherche d'upgrades (Alt+U)"), "budget"],
+        ["reglage-maj", nt("Mises à jour"), "update version"],
+        ["reglage-diagnostic", nt("Diagnostic"), "journal log performances"],
+      ] as const
+    ).map(([id, nom, mots]) => ({ id, nom: t(nom), groupe: groupeReglage, mots, lancer: () => allerA(id) })),
+    {
+      id: "action-importer",
+      nom: t("Importer mon personnage (code Path of Building)"),
+      groupe: groupeAction,
+      mots: "pob build",
+      lancer: () => {
+        ouvrir("copilot");
+        choisirOngletCopilot("perso");
+        setTimeout(() => document.getElementById("carte-personnage")?.scrollIntoView({ behavior: "smooth" }), 0);
+      },
+    },
+    {
+      id: "action-jeu",
+      nom: poe1 ? t("Passer à PoE 2") : t("Passer à PoE 1"),
+      groupe: groupeAction,
+      mots: "jeu game poe1 poe2",
+      lancer: () => void choisirJeu(poe1 ? "poe2" : "poe1"),
+    },
+    { id: "action-maj", nom: t("Rechercher des mises à jour"), groupe: groupeAction, lancer: () => void updates.check() },
+    { id: "action-bug", nom: t("Signaler un bug"), groupe: groupeAction, lancer: () => allerA("signaler-bug") },
+    { id: "action-idee", nom: t("Proposer une idée"), groupe: groupeAction, lancer: () => allerA("proposer-idee") },
+  ];
+
   const courante = PAGES.find((p) => p.id === page)!;
   const lien = (p: (typeof PAGES)[number], i: number) => (
     <button
@@ -307,6 +366,7 @@ function App() {
     <AffichageContext.Provider value={affichage}>
       <AffichagePoe1Context.Provider value={affichagePoe1}>
       <NotificationsProvider>
+      <Palette ouverte={paletteOuverte} commandes={commandesPalette} onFermer={() => setPaletteOuverte(false)} />
       <div className="flex min-h-screen">
         <aside className="sticky top-0 flex h-screen w-52 shrink-0 flex-col border-r border-ink-700 bg-ink-900 py-5">
           <div className="mb-4 px-4">
@@ -316,6 +376,16 @@ function App() {
               <GameSwitch game={game} disabled={!settings} onChoose={(g) => void choisirJeu(g)} />
               {erreurJeu && <p className="mt-1.5 text-[11px] text-signal-warn">{erreurJeu}</p>}
             </div>
+          </div>
+          <div className="mb-3 px-4">
+            <button
+              type="button"
+              onClick={() => setPaletteOuverte(true)}
+              className="flex w-full items-center justify-between rounded-chip border border-ink-600 px-2 py-1 text-xs text-text-subtle hover:bg-ink-800 hover:text-text-primary"
+            >
+              {t("Rechercher…")}
+              <span className="font-mono text-[10px]">Ctrl+K</span>
+            </button>
           </div>
           <nav aria-label={t("Modules")}>
             {PAGES.filter((p) => p.groupe === 0).map((p) => lien(p, PAGES.indexOf(p)))}
@@ -510,6 +580,9 @@ function App() {
                     <li>
                       <Kbd>Ctrl+1</Kbd>…<Kbd>Ctrl+5</Kbd> {t("dans cette fenêtre : change de page")}
                     </li>
+                    <li>
+                      <Kbd>Ctrl+K</Kbd> {t("dans cette fenêtre : cherche une page, un réglage ou une action")}
+                    </li>
                   </ul>
                   <button type="button" onClick={() => ouvrir("reglages")} className="mt-2 text-xs text-accent hover:underline">
                     {t("Modifier les raccourcis")}
@@ -604,10 +677,10 @@ function App() {
               ))}
             </nav>
             <h2 id="reglages-general" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Général")}</h2>
-            <Card title={t("Langue de l'interface")}>
+            <Card title={t("Langue de l'interface")} id="reglage-langue">
               <LangueCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title={t("Démarrage automatique")}>
+            <Card title={t("Démarrage automatique")} id="reglage-demarrage">
               <AutoStartCard settings={settings} onSettings={setSettings} />
             </Card>
             <Card title={t("Journal du jeu (Client.txt)")} id="reglage-journal">
@@ -617,17 +690,17 @@ function App() {
               <LeagueCard settings={settings} onSettings={setSettings} />
             </Card>
             <h2 id="reglages-overlay" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Overlay et raccourcis")}</h2>
-            <Card title={t("Affichage de l'overlay")}>
+            <Card title={t("Affichage de l'overlay")} id="reglage-overlay">
               <OverlayCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title={t("Raccourcis de l'overlay")}>
+            <Card title={t("Raccourcis de l'overlay")} id="reglage-raccourcis">
               <ShortcutsCard settings={settings} onSettings={setSettings} />
             </Card>
-            <Card title={t("Commandes de chat")}>
+            <Card title={t("Commandes de chat")} id="reglage-chat">
               <ChatCommandsCard settings={settings} onSettings={setSettings} />
             </Card>
             <h2 id="reglages-cotes" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Cotes et recherches")}</h2>
-            <Card title={t("Cote trade (Ctrl+D)")}>
+            <Card title={t("Cote trade (Ctrl+D)")} id="reglage-cote">
               {poe1 ? (
                 <p className="text-sm text-text-subtle">
                   {t("PoE 2 seulement. En PoE 1, Ctrl+C sur un objet donne déjà sa cote poe.ninja dans l'overlay.")}
@@ -636,11 +709,11 @@ function App() {
                 <PriceCheckCard settings={settings} onSettings={setSettings} />
               )}
             </Card>
-            <Card title={t("Recherche d'upgrades (Alt+U)")}>
+            <Card title={t("Recherche d'upgrades (Alt+U)")} id="reglage-upgrades">
               <UpgradeBudgetCard key={game} settings={settings} onSettings={setSettings} />
             </Card>
             <h2 id="reglages-aide" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Mises à jour et aide")}</h2>
-            <Card title={t("Mises à jour")}>
+            <Card title={t("Mises à jour")} id="reglage-maj">
               <div className="flex flex-wrap items-center gap-4 text-sm">
                 <UpdateButton
                   update={updates.update}
@@ -669,7 +742,7 @@ function App() {
                 {t("Les mises à jour sont signées et vérifiées avant installation. Rien ne s'installe sans ton accord.")}
               </p>
             </Card>
-            <Card title={t("Diagnostic")}>
+            <Card title={t("Diagnostic")} id="reglage-diagnostic">
               <DiagnosticCard actif={page === "reglages"} />
             </Card>
             <Card title={t("Signaler un bug")} id="signaler-bug">

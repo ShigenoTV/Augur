@@ -1518,4 +1518,36 @@ export const EN: Record<string, string> = {
     "Find Client.txt",
   "{n} sur {total} fait":
     "{n} of {total} done",
+  "Aller à une page, un réglage, une action…":
+    "Go to a page, a setting, an action…",
+  "Aperçu à jour : le plan se recalcule à chaque changement.":
+    "Live preview: the plan is recomputed on every change.",
+  "Calcul en direct…":
+    "Computing live…",
+  "Garder ce plan dans l'historique":
+    "Keep this plan in the history",
+  "Importer mon personnage (code Path of Building)":
+    "Import my character (Path of Building code)",
+  "Page":
+    "Page",
+  "Palette de commandes":
+    "Command palette",
+  "Passer à PoE 1":
+    "Switch to PoE 1",
+  "Passer à PoE 2":
+    "Switch to PoE 2",
+  "Rechercher une commande":
+    "Search for a command",
+  "Rechercher…":
+    "Search…",
+  "Rien ne correspond.":
+    "Nothing matches.",
+  "Réglage":
+    "Setting",
+  "Suivre ce plan en jeu":
+    "Follow this plan in game",
+  "dans cette fenêtre : cherche une page, un réglage ou une action":
+    "in this window: finds a page, a setting or an action",
+  "↑ ↓ pour choisir · Entrée pour lancer · Échap pour fermer":
+    "↑ ↓ to choose · Enter to run · Esc to close",
 };
