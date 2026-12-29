@@ -17,10 +17,17 @@ export type CommandePalette = {
   lancer: () => void;
 };
 
-/** Commandes qui correspondent à la recherche, dans l'ordre de la liste (pure, pour les tests). */
+/**
+ * Commandes qui correspondent à la recherche : celles dont le nom correspond d'abord, puis celles
+ * trouvées par leur groupe ou leurs mots, chacune dans l'ordre de la liste (pure, pour les tests).
+ */
 export function filtrerCommandes(commandes: CommandePalette[], recherche: string): CommandePalette[] {
   if (!recherche.trim()) return commandes;
-  return commandes.filter((c) => correspondAuFiltre(`${c.nom} ${c.groupe} ${c.mots ?? ""}`, recherche));
+  const parNom = commandes.filter((c) => correspondAuFiltre(c.nom, recherche));
+  const autres = commandes.filter(
+    (c) => !parNom.includes(c) && correspondAuFiltre(`${c.nom} ${c.groupe} ${c.mots ?? ""}`, recherche),
+  );
+  return [...parNom, ...autres];
 }
 
 export function Palette({ ouverte, commandes, onFermer }: { ouverte: boolean; commandes: CommandePalette[]; onFermer: () => void }) {
@@ -61,6 +68,7 @@ export function Palette({ ouverte, commandes, onFermer }: { ouverte: boolean; co
       >
         <input
           ref={champ}
+          autoFocus
           value={recherche}
           onChange={(e) => setRecherche(e.target.value)}
           onKeyDown={(e) => {

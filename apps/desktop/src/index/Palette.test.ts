@@ -17,4 +17,9 @@ describe("palette de commandes", () => {
     expect(filtrerCommandes(liste, "bug action").map((x) => x.id)).toEqual(["bug"]);
     expect(filtrerCommandes(liste, "craft")).toEqual([]);
   });
+
+  it("le nom passe avant les mots", () => {
+    const l = [c("reglages", "Réglages", "Page", "langue ligue raccourcis"), c("ligue", "Ligue souhaitée", "Réglage")];
+    expect(filtrerCommandes(l, "ligue").map((x) => x.id)).toEqual(["ligue", "reglages"]);
+  });
 });
