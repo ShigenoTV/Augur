@@ -858,6 +858,7 @@ struct Recolte {
     #[cfg_attr(not(test), allow(dead_code))]
     requis: u64,
     /// Reforge Influence : le mod garanti est un mod d'influence (pas une étiquette).
+    #[cfg_attr(not(test), allow(dead_code))]
     influence: bool,
 }
 
