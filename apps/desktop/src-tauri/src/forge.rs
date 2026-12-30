@@ -19,9 +19,18 @@ use poe2_core::forge::enchainement::Serie;
 use poe2_core::forge::historique::Historique;
 use poe2_core::forge::prix::TablePrix;
 use poe2_core::forge::suivi::{self, ConseilForge, ErreurSuivi, PlanActif};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::contracts::{AppError, ErrorCode, app_error};
+
+/// Plan suivi ou historique de la Forge changé (charge : le jeu, « poe2 » ou « poe1 »). La page
+/// Forge reste montée quand on la quitte : elle relit ainsi un plan suivi depuis Copilot.
+pub const EVENT_TRACKING_CHANGED: &str = "augur://forge-tracking-changed";
+
+/// Prévient la fenêtre principale que le plan suivi ou l'historique a changé.
+pub fn signaler_suivi(app: &AppHandle, jeu: &str) {
+    let _ = app.emit(EVENT_TRACKING_CHANGED, jeu);
+}
 
 /// Plans gardés en mémoire (demande et prix identiques : pas de nouveau calcul).
 const MAX_CACHE: usize = 8;
@@ -143,6 +152,7 @@ impl ForgePlanner {
         });
         *self.lock() = Some(actif.clone());
         self.vider_serie();
+        signaler_suivi(app, "poe2");
         Ok(resultat.clone())
     }
 
@@ -160,6 +170,7 @@ impl ForgePlanner {
                 self.changer(app, Historique::arreter_suivi);
             }
         }
+        signaler_suivi(app, "poe2");
     }
 
     fn cache_mut(&self) -> std::sync::MutexGuard<'_, VecDeque<(String, Calcul)>> {
@@ -238,6 +249,7 @@ impl ForgePlanner {
         *self.lock() = None;
         self.vider_serie();
         self.changer(app, Historique::arreter_suivi);
+        signaler_suivi(app, "poe2");
     }
 
     /// Supprime une entrée de l'historique ; si c'était le plan suivi, l'overlay ne le suit plus.
@@ -247,9 +259,11 @@ impl ForgePlanner {
             *self.lock() = None;
             self.vider_serie();
         }
-        self.changer(app, |h| {
+        let h = self.changer(app, |h| {
             h.supprimer(id);
-        })
+        });
+        signaler_suivi(app, "poe2");
+        h
     }
 
     /// Conseil pour le texte d'objet copié en jeu. `Ok(None)` : pas de plan suivi, ou objet

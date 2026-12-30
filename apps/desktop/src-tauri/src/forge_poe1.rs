@@ -205,7 +205,10 @@ impl ForgePoe1State {
                 log::warn!("historique Forge PoE 1 non enregistré : {e}");
             }
         }
-        h.clone()
+        let copie = h.clone();
+        drop(h);
+        crate::forge::signaler_suivi(app, "poe1");
+        copie
     }
 
     fn ajouter(&self, app: &AppHandle, mut demande: DemandePoe1, cout_moyen: f64) {

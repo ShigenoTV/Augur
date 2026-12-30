@@ -6,6 +6,7 @@ import {
   DEFAULT_LEAGUE,
   isAppError,
   isTauri,
+  on,
   type ForgeAffix,
   type ForgeAffixes,
   type ForgeBase,
@@ -1242,6 +1243,12 @@ export type ForgeExternalRequest = { demande: ForgePlanRequest };
  * Forge : choisir une base et un objectif, obtenir la stratégie au meilleur coût espéré (solveur
  * exact du cœur Rust) avec ses quantiles et ses achats.
  */
+/** Repère du plan suivi (id et date de calcul) : change quand un plan est suivi ou recalculé. */
+export function cleSuivi(h: ForgeHistory): string | null {
+  const e = h.entrees.find((x) => x.id === h.suivi);
+  return e ? `${e.id}:${e.calculeA}` : null;
+}
+
 export function ForgeCard({
   ligue,
   onReglages,
@@ -1279,6 +1286,12 @@ export function ForgeCard({
   const notifier = useNotifier();
   const [suivi, setSuivi] = useState<ForgeTracking | null>(null);
   const [historique, setHistorique] = useState<ForgeHistory | null>(null);
+  // Plan suivi choisi ailleurs (Copilot : « Suivre dans la Forge », répartition du budget…).
+  const [suiviExterne, setSuiviExterne] = useState<ForgeExternalRequest | null>(null);
+  // Plan suivi que la page connaît déjà (id et date de calcul), et calcul lancé ici en cours.
+  // (undefined tant que l'historique n'est pas chargé : le plan restauré au démarrage ne remplit rien).
+  const suiviConnu = useRef<string | null | undefined>(undefined);
+  const calculLocal = useRef(false);
   const { majTaux } = useContext(AffichageContext);
 
   // Taux d'affichage Chaos / Divine : ceux de la table de prix (partagés avec l'overlay).
@@ -1296,7 +1309,45 @@ export function ForgeCard({
     void commands.getForgeCatalogue().then(setCatalogue).catch(echec);
     void commands.getForgePrices().then(setPrices).catch(echec);
     void commands.getForgeTracking().then(setSuivi).catch(echec);
-    void commands.getForgeHistory().then(setHistorique).catch(echec);
+    void commands
+      .getForgeHistory()
+      .then((h) => {
+        suiviConnu.current = cleSuivi(h);
+        setHistorique(h);
+      })
+      .catch(echec);
+  }, []);
+
+  // La page reste montée quand on la quitte : un plan suivi depuis Copilot est relu ici, et le
+  // formulaire montre ce plan (calculé en aperçu une fois les affixes chargés).
+  useEffect(() => {
+    if (!isTauri()) return;
+    let fini = false;
+    const arret = on.forgeTrackingChanged((jeu) => {
+      if (jeu !== "poe2") return;
+      void (async () => {
+        try {
+          const [s, h] = await Promise.all([commands.getForgeTracking(), commands.getForgeHistory()]);
+          if (fini) return;
+          setSuivi(s);
+          setHistorique(h);
+          const cle = cleSuivi(h);
+          if (calculLocal.current || suiviConnu.current === undefined || cle === suiviConnu.current) {
+            suiviConnu.current = cle;
+            return;
+          }
+          suiviConnu.current = cle;
+          const entree = h.entrees.find((e) => e.id === h.suivi);
+          if (entree) setSuiviExterne({ demande: entree.demande });
+        } catch {
+          // Relu au prochain changement.
+        }
+      })();
+    });
+    return () => {
+      fini = true;
+      void arret.then((f) => f());
+    };
   }, []);
 
   useEffect(() => {
@@ -1410,16 +1461,20 @@ export function ForgeCard({
     setBusy(true);
     setError(null);
     setResult(null);
+    calculLocal.current = true;
     try {
       setResult(await commands.planForgeCraft(demande));
       setApercu(false);
       setDemandeCalculee(demande);
       setSuivi(await commands.getForgeTracking());
-      setHistorique(await commands.getForgeHistory());
+      const h = await commands.getForgeHistory();
+      suiviConnu.current = cleSuivi(h);
+      setHistorique(h);
       notifier(t("Plan calculé : l'overlay le suit en jeu (Ctrl+Alt+C)."));
     } catch (err) {
       setError(message(err));
     } finally {
+      calculLocal.current = false;
       setBusy(false);
     }
   }
@@ -1475,6 +1530,16 @@ export function ForgeCard({
     remplir(demandeExterne.demande);
     // remplir ne dépend que des bases.
   }, [demandeExterne, bases]);
+
+  // Plan suivi depuis Copilot : le formulaire le montre (aperçu calculé, déjà suivi par l'overlay).
+  useEffect(() => {
+    if (!suiviExterne || appliquee.current === suiviExterne || bases.length === 0) return;
+    appliquee.current = suiviExterne;
+    setResult(null);
+    setDemandeCalculee(null);
+    remplir(suiviExterne.demande);
+    // remplir ne dépend que des bases.
+  }, [suiviExterne, bases]);
 
   const suppression = useSuppressionDifferee<number>(async (id) => {
     try {
@@ -1674,6 +1739,18 @@ export function ForgeCard({
                 </select>
               </label>
             )}
+            <button
+              type="button"
+              disabled={!baseId}
+              onClick={() => {
+                setError(null);
+                void commands.openBaseTrade(baseId, ilvl).catch((e) => setError(message(e)));
+              }}
+              title={t("Ouvre le site de trade sur cette base neuve, niveau d'objet {n} ou plus, dans la ligue des Réglages.", { n: ilvl })}
+              className={`${btnSecondary} mb-px`}
+            >
+              {t("Acheter la base")}
+            </button>
             <span className="pb-1 text-xs text-text-subtle">
               {t("{n} bases avec des poids connus", { n: bases.length })}
             </span>

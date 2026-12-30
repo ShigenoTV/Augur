@@ -51,6 +51,8 @@ export const EVENTS = {
   calculatorVisible: "augur://calculator-visible",
   /** Saisie au clavier de la calculatrice active ou rendue au jeu (charge : boolean). */
   calculatorKeyboard: "augur://calculator-keyboard",
+  /** Plan suivi ou historique de la Forge changé, ici ou depuis Copilot (charge : le jeu). */
+  forgeTrackingChanged: "augur://forge-tracking-changed",
 } as const;
 
 /** Cours d'une devise pour la calculatrice (src-tauri/src/calculator.rs), dans l'unité `base`. */
@@ -1540,6 +1542,8 @@ export const on = {
     listen<MeasureStatus>(EVENTS.measureSession, (e) => cb(e.payload)),
   calculatorVisible: (cb: (visible: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>(EVENTS.calculatorVisible, (e) => cb(e.payload)),
+  forgeTrackingChanged: (cb: (jeu: "poe1" | "poe2") => void): Promise<UnlistenFn> =>
+    listen<"poe1" | "poe2">(EVENTS.forgeTrackingChanged, (e) => cb(e.payload)),
   calculatorKeyboard: (cb: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>(EVENTS.calculatorKeyboard, (e) => cb(e.payload)),
   ledgerSession: (cb: (p: LedgerStatus) => void): Promise<UnlistenFn> =>
