@@ -25,7 +25,7 @@ import { GearBudget } from "./GearBudget";
 import { GapCard } from "./GapCard";
 import { ClientLogCard } from "./ClientLogCard";
 import { BugReportCard, DiagnosticCard, IdeaCard } from "./DiagnosticCards";
-import { AutoStartCard, ChatCommandsCard, LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
+import { AutoStartCard, ChatCommandsCard, ForgeArbreCard, LangueCard, LeagueCard, OverlayCard, PriceCheckCard, ShortcutsCard, UpgradeBudgetCard } from "./SettingsCards";
 import { afficherRaccourci, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 import { summarizeClientLog } from "./clientLog";
 import { ForgeCard, type ForgeExternalRequest } from "./ForgeCard";
@@ -317,6 +317,7 @@ function App() {
         ["reglage-demarrage", nt("Démarrage automatique"), "windows autostart"],
         ["reglage-journal", nt("Journal du jeu (Client.txt)"), "log zone"],
         ["reglage-ligue", nt("Ligue souhaitée"), "league"],
+        ["reglage-arbre", nt("Plan de la Forge"), "arbre ligne graphe craft"],
         ["reglage-overlay", nt("Affichage de l'overlay"), "taille compact épingler"],
         ["reglage-raccourcis", nt("Raccourcis de l'overlay"), "touches shortcuts"],
         ["reglage-chat", nt("Commandes de chat"), "hideout refuge"],
@@ -670,7 +671,7 @@ function App() {
           </div>
 
           <div hidden={page !== "reglages"} className="augur-page space-y-4">
-            {/* Sommaire collant : 13 cartes, rangées en quatre groupes. */}
+            {/* Sommaire collant : 14 cartes, rangées en quatre groupes. */}
             <nav
               aria-label={t("Sommaire des réglages")}
               className="sticky top-0 z-10 -mx-1 flex flex-wrap gap-1 rounded-panel border border-ink-700 bg-ink-950/95 px-2 py-1.5 text-xs backdrop-blur"
@@ -698,6 +699,9 @@ function App() {
             </Card>
             <Card title={t("Ligue souhaitée")} id="reglage-ligue">
               <LeagueCard settings={settings} onSettings={setSettings} />
+            </Card>
+            <Card title={t("Plan de la Forge")} id="reglage-arbre">
+              <ForgeArbreCard />
             </Card>
             <h2 id="reglages-overlay" className="scroll-mt-14 pt-2 font-display text-lg font-semibold text-text-primary">{t("Overlay et raccourcis")}</h2>
             <Card title={t("Affichage de l'overlay")} id="reglage-overlay">

@@ -1137,7 +1137,7 @@ function PlanView({
         ))}
       </div>
 
-      {vue === "arbre" && <DecisionTree plan={plan} />}
+      {vue === "arbre" && <DecisionTree plan={plan} depuisObjet={result.depart != null} />}
 
       {vue === "etapes" && (
         <table className="w-full text-xs">
