@@ -7,8 +7,9 @@
 //! accompagne chaque réponse, voir [`Attribution`]).
 
 use super::catalogue::{
-    ELEMENTS, FLUX, Flux, MARQUES, MONNAIES, OMENS, OS, RUNES, RuneInfluence, actions, avec_omens,
-    combinaisons, desecration, id_combinee, marques_pour, os_pour, reforges, rune_par_id,
+    ELEMENTS, EMOTIONS, FLUX, Flux, MARQUES, MONNAIES, OMENS, OS, RUNES, RuneInfluence, actions,
+    avec_omens, combinaisons, desecration, id_combinee, marques_pour, os_pour, reforges,
+    rune_par_id,
 };
 use super::donnees::{
     BaseTable, ErreurPool, PoolBase, RelevePoids, SansPoids, TableBases, TableMods,
@@ -81,7 +82,8 @@ pub struct EssenceForge {
     pub id: String,
     pub nom: String,
     /// `lesser`, `normal`, `greater` (objet Magique, qui devient Rare) ; `perfect`, `corrupted`,
-    /// `alloy` (objet Rare : un mod retiré, puis le mod garanti posé).
+    /// `alloy`, `emotion` (objet Rare : un mod retiré, puis le mod garanti posé). Une émotion (Liquid
+    /// Emotion sur joyau) liste un mod par sorte de joyau : seul celui du pool de la base compte.
     #[serde(rename = "type")]
     pub genre: String,
     pub cibles: BTreeMap<String, Vec<String>>,
@@ -89,7 +91,10 @@ pub struct EssenceForge {
 
 impl EssenceForge {
     pub fn sur_rare(&self) -> bool {
-        matches!(self.genre.as_str(), "perfect" | "corrupted" | "alloy")
+        matches!(
+            self.genre.as_str(),
+            "perfect" | "corrupted" | "alloy" | "emotion"
+        )
     }
 }
 
@@ -133,10 +138,20 @@ fn charger() -> Result<DonneesForge, String> {
     flate2::read::GzDecoder::new(FORGE_GZ)
         .read_to_string(&mut json)
         .map_err(|e| e.to_string())?;
-    let d: DonneesForge = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let mut d: DonneesForge = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     if d.schema != SCHEMA_DONNEES {
         return Err(format!("schéma {} inattendu", d.schema));
     }
+    d.essences
+        .extend(EMOTIONS.iter().map(|(id, nom, mods)| EssenceForge {
+            id: (*id).into(),
+            nom: (*nom).into(),
+            genre: "emotion".into(),
+            cibles: BTreeMap::from([(
+                "Jewel".to_string(),
+                mods.iter().map(|m| (*m).to_string()).collect(),
+            )]),
+        }));
     Ok(d)
 }
 
@@ -299,9 +314,12 @@ pub(crate) fn pool_rune(
     }
     let d = donnees()?;
     let b = base(d, id)?;
+    // les mods d'une Liquid Emotion sont des mods ordinaires du joyau : déjà dans le pool s'ils
+    // peuvent sortir sur cette sorte de joyau, jamais ajoutés sinon
     let cibles: Vec<&str> = d
         .essences
         .iter()
+        .filter(|e| e.genre != "emotion")
         .filter_map(|e| e.cibles.get(&b.classe))
         .flatten()
         .map(String::as_str)
@@ -461,9 +479,11 @@ pub fn affixes_rune(
         p + q >= 4
     };
     let os = os_pour(classe, ilvl).next().is_some() && !pb.pool.magique_seulement;
+    // une Liquid Emotion pose un mod ordinaire du joyau : pas de nature « par Essence »
     let essences: BTreeSet<&str> = d
         .essences
         .iter()
+        .filter(|e| e.genre != "emotion")
         .filter_map(|e| e.cibles.get(classe))
         .flatten()
         .map(String::as_str)
@@ -718,15 +738,25 @@ fn actions_essences(
         .iter()
         .filter(|e| !exclues.contains(&e.id))
         .filter_map(|e| {
-            let idx: Vec<u16> = e
-                .cibles
-                .get(classe)?
-                .iter()
-                .map(|cible| {
-                    let i = pool.affixes.iter().position(|a| &a.id == cible)?;
-                    u16::try_from(i).ok()
-                })
-                .collect::<Option<_>>()?;
+            let position = |cible: &String| {
+                let i = pool.affixes.iter().position(|a| &a.id == cible)?;
+                u16::try_from(i).ok()
+            };
+            let cibles = e.cibles.get(classe)?;
+            let idx: Vec<u16> = if e.genre == "emotion" {
+                // le mod de l'émotion pour cette sorte de joyau : celui qui peut sortir sur la base
+                let sur_base: Vec<u16> = cibles
+                    .iter()
+                    .filter_map(position)
+                    .filter(|&i| pool.affixes[i as usize].weight > 0)
+                    .collect();
+                if sur_base.len() != 1 {
+                    return None;
+                }
+                sur_base
+            } else {
+                cibles.iter().map(position).collect::<Option<_>>()?
+            };
             let (&premier, autres) = idx.split_first()?;
             let prix = *table
                 .prix
@@ -1487,9 +1517,10 @@ mod tests {
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
         // 35 + Vaal Orb et Omen of Corruption + 8 Omens de Désécration (Putrefaction comprise) et
         // Omen of Light + 11 os (Altered Collarbone compris) + 17 matières de marquage (Sanguar comprises) et 4 Fluxes (1.0)
+        // + 6 runes d'Expedition à influence
         assert_eq!(
             catalogue().len(),
-            35 + 2 + 8 + 11 + 17 + 4 + d.essences.len()
+            35 + 2 + 8 + 11 + 17 + 4 + 6 + d.essences.len()
         );
         assert_eq!(d.flux.len(), 15);
         assert!(d.essences.len() > 90);
@@ -1991,6 +2022,75 @@ mod tests {
                 .iter()
                 .filter(|g| g.desecre || g.conquerant)
                 .all(|g| g.natures.is_empty())
+        );
+    }
+
+    /// Liquid Emotion sur joyau : Diluted Liquid Ire pose « increased Armour » sur un Ruby, « Energy
+    /// Shield » sur un Sapphire, rien sur un Diamond (aucun mod unique pour lui) ; Ancient seulement sur
+    /// un Time-Lost.
+    #[test]
+    fn liquid_emotions_sur_joyau() {
+        let d = donnees().unwrap();
+        let mut table = TablePrix::indicative();
+        table
+            .saisir(&BTreeMap::from([
+                ("diluted-liquid-ire".to_string(), 2.0),
+                ("ancient-diluted-liquid-ire".to_string(), 2.0),
+            ]))
+            .unwrap();
+        let cible = |base: &str, emotion: &str| -> Option<String> {
+            let (_, pb) = pool(base, 80).unwrap();
+            let a = &pb.pool.affixes[0];
+            let w = WantedAffix {
+                group: a.group,
+                family: a.family_id,
+                max_tier: u8::MAX,
+                nature: Nature::Indifferente,
+            };
+            let goal = Goal::new(&pb.pool, &[w]).unwrap();
+            actions_essences(&d.essences, "Jewel", &pb.pool, &goal, &table, &[])
+                .into_iter()
+                .find(|a| a.id == emotion)
+                .and_then(|a| match a.kind {
+                    ActionKind::Currency(c) => {
+                        c.target.map(|i| pb.pool.affixes[i as usize].id.clone())
+                    }
+                    ActionKind::Abandon => None,
+                })
+        };
+        assert_eq!(
+            cible("Metadata/Items/Jewels/JewelStr", "diluted-liquid-ire").as_deref(),
+            Some("JewelArmour")
+        );
+        assert_eq!(
+            cible("Metadata/Items/Jewels/JewelInt", "diluted-liquid-ire").as_deref(),
+            Some("JewelEnergyShield")
+        );
+        assert_eq!(
+            cible("Metadata/Items/Jewels/JewelDiamond", "diluted-liquid-ire"),
+            None
+        );
+        assert_eq!(
+            cible(
+                "Metadata/Items/Jewels/JewelStr",
+                "ancient-diluted-liquid-ire"
+            ),
+            None
+        );
+        assert_eq!(
+            cible(
+                "Metadata/Items/Jewels/JewelRadiusStr",
+                "ancient-diluted-liquid-ire"
+            )
+            .as_deref(),
+            Some("JewelRadiusArmour")
+        );
+        // pas de nature « par Essence » ni de mod ajouté au pool d'un autre joyau
+        let a = affixes("Metadata/Items/Jewels/JewelStr", 80).unwrap();
+        assert!(
+            !a.affixes
+                .iter()
+                .any(|g| g.libelle.contains("Energy Shield") && g.essence)
         );
     }
 

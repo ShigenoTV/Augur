@@ -754,6 +754,34 @@ pub fn rune_par_id(id: &str) -> Option<&'static RuneInfluence> {
     RUNES.iter().find(|r| r.id == id)
 }
 
+/// Liquid Emotions (Delirium) utilisables sur un joyau : sur un joyau Rare, un mod retiré au hasard puis
+/// le mod de l'émotion posé, comme une Perfect Essence. Le mod dépend du joyau (Ruby, Emerald, Sapphire ;
+/// Time-Lost pour les Ancient) : (identifiant poe.ninja, nom, mods possibles). Table des émotions de Craft
+/// of Exile 1.0.1.1, limitée aux mods présents dans les tables du jeu (les émotions « Potent » qui posent
+/// un mod artisanal à part, Contempt, Ferocity, Melancholy, restent hors Forge).
+#[rustfmt::skip]
+pub const EMOTIONS: [(&str, &str, &[&str]); 19] = [
+    ("diluted-liquid-ire", "Diluted Liquid Ire", &["JewelArmour", "JewelEnergyShield", "JewelEvasion"]),
+    ("diluted-liquid-guilt", "Diluted Liquid Guilt", &["JewelColdDamage", "JewelFireDamage", "JewelLightningDamage"]),
+    ("diluted-liquid-greed", "Diluted Liquid Greed", &["JewelChaosDamage", "JewelElementalDamage", "JewelPhysicalDamage"]),
+    ("liquid-paranoia", "Liquid Paranoia", &["JewelAttackDamage", "JewelAttackSpeed", "JewelCastSpeed"]),
+    ("liquid-envy", "Liquid Envy", &["JewelCooldownSpeed", "JewelLifeCost", "JewelSpellDamage"]),
+    ("liquid-disgust", "Liquid Disgust", &["JewelLifeRegeneration", "JewelLifeonKill", "JewelManaonKill"]),
+    ("liquid-despair", "Liquid Despair", &["JewelAilmentEffect", "JewelIncreasedDuration", "JewelRageonHit"]),
+    ("concentrated-liquid-fear", "Concentrated Liquid Fear", &["JewelCriticalDamage"]),
+    ("concentrated-liquid-suffering", "Concentrated Liquid Suffering", &["JewelAreaofEffect", "JewelMaximumRage", "JewelMovementSpeed"]),
+    ("ancient-diluted-liquid-ire", "Ancient Diluted Liquid Ire", &["JewelRadiusArmour", "JewelRadiusEnergyShield", "JewelRadiusEvasion"]),
+    ("ancient-diluted-liquid-guilt", "Ancient Diluted Liquid Guilt", &["JewelRadiusColdDamage", "JewelRadiusFireDamage", "JewelRadiusLightningDamage"]),
+    ("ancient-diluted-liquid-greed", "Ancient Diluted Liquid Greed", &["JewelRadiusChaosDamage", "JewelRadiusElementalDamage", "JewelRadiusPhysicalDamage"]),
+    ("ancient-liquid-paranoia", "Ancient Liquid Paranoia", &["JewelRadiusAttackDamage", "JewelRadiusAttackSpeed", "JewelRadiusCastSpeed"]),
+    ("ancient-liquid-envy", "Ancient Liquid Envy", &["JewelRadiusCooldownSpeed", "JewelRadiusLifeCost", "JewelRadiusSpellDamage"]),
+    ("ancient-liquid-disgust", "Ancient Liquid Disgust", &["JewelRadiusLifeRegeneration", "JewelRadiusLifeonKill", "JewelRadiusManaonKill"]),
+    ("ancient-liquid-despair", "Ancient Liquid Despair", &["JewelRadiusAilmentEffect", "JewelRadiusIncreasedDuration", "JewelRadiusRageonHit"]),
+    ("ancient-concentrated-liquid-fear", "Ancient Concentrated Liquid Fear", &["JewelRadiusCriticalDamage"]),
+    ("ancient-concentrated-liquid-suffering", "Ancient Concentrated Liquid Suffering", &["JewelRadiusAreaofEffect", "JewelRadiusMaximumRage", "JewelRadiusMovementSpeed"]),
+    ("ancient-potent-liquid-melancholy", "Ancient Potent Liquid Melancholy", &["JewelRadiusLargeSize"]),
+];
+
 /// Monnaie de base sans aucun effet particulier (champs à compléter).
 fn sans_effet(id: &str) -> Currency {
     Currency {

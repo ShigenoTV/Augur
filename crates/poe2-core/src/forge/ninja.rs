@@ -28,8 +28,9 @@ pub const DELAI_MIN_SECS: u64 = 300;
 pub const DELAI_APRES_ERREUR_SECS: u64 = 600;
 
 /// Catégories poe.ninja interrogées : monnaies, Omens (`Ritual`), Essences, Alloys (`Verisium`), os
-/// abyssaux (`Abyss`), Fluxes (`Expedition`) et runes d'Expedition à influence (`Runes`).
-pub const CATEGORIES: [&str; 7] = [
+/// abyssaux (`Abyss`), Fluxes (`Expedition`), runes d'Expedition à influence (`Runes`) et Liquid
+/// Emotions (`Delirium`).
+pub const CATEGORIES: [&str; 8] = [
     "Currency",
     "Ritual",
     CATEGORIE_ESSENCES,
@@ -37,7 +38,12 @@ pub const CATEGORIES: [&str; 7] = [
     CATEGORIE_OS,
     CATEGORIE_FLUX,
     CATEGORIE_RUNES,
+    CATEGORIE_DELIRIUM,
 ];
+
+/// Catégorie des Liquid Emotions (sur joyau, comme une Perfect Essence) : reprise comme celle des
+/// Essences, sous l'identifiant poe.ninja.
+pub const CATEGORIE_DELIRIUM: &str = "Delirium";
 
 /// Catégorie des runes (runes d'Expedition à influence sertie dans l'objet).
 pub const CATEGORIE_RUNES: &str = "Runes";
@@ -291,7 +297,7 @@ pub fn extraire(
     }
     let facteur = facteur_exalted(doc)?;
     let (mut prix, mut manquants) = (BTreeMap::new(), Vec::new());
-    if categorie == CATEGORIE_ESSENCES || categorie == CATEGORIE_ALLOYS {
+    if [CATEGORIE_ESSENCES, CATEGORIE_ALLOYS, CATEGORIE_DELIRIUM].contains(&categorie) {
         for l in lignes {
             let id = l["id"].as_str();
             let v = l["primaryValue"]
