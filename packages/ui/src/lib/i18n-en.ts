@@ -1284,6 +1284,10 @@ export const EN: Record<string, string> = {
     "9 times out of 10 at most {cout}",
   "Acheter la base":
     "Buy the base",
+  "Ouvrir la Forge":
+    "Open the Forge",
+  "Ouvre le site de trade sur cette base neuve, niveau d'objet {n} ou plus, dans la ligue des Réglages.":
+    "Opens the trade site on this new base, item level {n} or higher, in the league from Settings.",
   "Aucune version à un mod de moins n'a une chance sur deux de finir avec ce budget.":
     "No version with one mod less has an even chance of finishing within this budget.",
   "Augur génère l'objet de la cible en entier, depuis une base neuve ou ton objet copié : plan de Forge, coût, chance de finir dans ton budget. Une cible impossible est ramenée à la version faisable la plus proche.":

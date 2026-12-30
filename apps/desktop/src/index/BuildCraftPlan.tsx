@@ -13,6 +13,7 @@ import {
 import { ConversionBudget, DeviseBudgetSelect } from "./DeviseBudgetSelect";
 import { useOutilsCraft, type JeuCraft, type OutilsCraft, type PlanBuild as Plan } from "./craftJeu";
 import { formatGain, pobSlotLabel, readBudget } from "./gap";
+import { InfoAction } from "./retours";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
 const btnPrimary = `${btn} bg-accent text-accent-ink hover:bg-accent-strong`;
@@ -135,7 +136,7 @@ export function BuildCraftPlan({ game = "poe2" }: { game?: JeuCraft }) {
         </p>
       )}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
-      {info && <p className="text-xs text-signal-gain">{info}</p>}
+      {info && <InfoAction texte={info} />}
       {plan && <Resultat plan={plan} outils={outils} onSuivre={(p) => void suivre(p)} onAcheter={(p) => void acheter(p)} />}
     </div>
   );

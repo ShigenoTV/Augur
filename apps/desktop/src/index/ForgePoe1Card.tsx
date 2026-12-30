@@ -4,6 +4,7 @@ import {
   commands,
   isAppError,
   isTauri,
+  on,
   type ForgeAffix,
   type ForgePoe1Affixes,
   type ForgePoe1Base,
@@ -952,6 +953,45 @@ export function ForgePoe1Card() {
     await calculer(cote);
   }
 
+  // La page reste montée quand on la quitte : un plan suivi depuis Copilot (« Suivre dans la
+  // Forge », répartition du budget…) est relu ici, et le formulaire montre ce plan.
+  const racine = useRef<HTMLDivElement>(null);
+  const suiviConnu = useRef<string | null | undefined>(undefined);
+  const [suiviExterne, setSuiviExterne] = useState<ForgePoe1Request | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let fini = false;
+    const relire = async (remplirSiAilleurs: boolean) => {
+      const h = await commands.getForgePoe1History();
+      if (fini) return;
+      const e = h.entrees.find((x) => x.id === h.suivi);
+      const cle = e ? `${e.id}:${e.at}` : null;
+      // Page cachée (offsetParent nul) : le plan a été suivi depuis une autre page.
+      const ailleurs = racine.current?.offsetParent === null;
+      if (remplirSiAilleurs && ailleurs && e && suiviConnu.current !== undefined && cle !== suiviConnu.current) {
+        setSuiviExterne(e.demande);
+      }
+      suiviConnu.current = cle;
+    };
+    void relire(false).catch(() => undefined);
+    const arret = on.forgeTrackingChanged((jeu) => {
+      if (jeu !== "poe1") return;
+      setVersionHistorique((v) => v + 1);
+      void relire(true).catch(() => undefined);
+    });
+    return () => {
+      fini = true;
+      void arret.then((f) => f());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!suiviExterne || bases.length === 0) return;
+    rouvrir(suiviExterne);
+    setSuiviExterne(null);
+    // rouvrir ne dépend que des bases.
+  }, [suiviExterne, bases]);
+
   /** Remet dans le panneau un plan de l'historique (base, niveau, influence, affixes voulus). */
   function rouvrir(d: ForgePoe1Request) {
     const b = bases.find((x) => x.id === d.baseId);
@@ -997,7 +1037,7 @@ export function ForgePoe1Card() {
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={racine} className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-text-subtle">
           {t("Type d'objet")}
@@ -1054,6 +1094,18 @@ export function ForgePoe1Card() {
             className={`${input} w-20`}
           />
         </label>
+          <button
+            type="button"
+            disabled={!baseId}
+            onClick={() => {
+              setError(null);
+              void commands.openBaseTradePoe1(baseId, ilvl).catch((e) => setError(message(e)));
+            }}
+            title={t("Ouvre le site de trade sur cette base neuve, niveau d'objet {n} ou plus, dans la ligue des Réglages.", { n: ilvl })}
+            className={`${btnSecondary} mb-px`}
+          >
+            {t("Acheter la base")}
+          </button>
         <label className="flex flex-col gap-1 text-xs text-text-subtle">
           {t("Influence")}
           <select

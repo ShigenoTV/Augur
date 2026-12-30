@@ -6,6 +6,7 @@ import { coursPoe2 } from "./deviseBudget";
 import { ConversionBudget, DeviseBudgetSelect, useBudgetSaisi } from "./DeviseBudgetSelect";
 import { formatChanceBudget } from "./forge";
 import { craftSlots, formatGain, pobSlotLabel, readBudget } from "./gap";
+import { InfoAction } from "./retours";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
 const btnPrimary = `${btn} bg-accent text-accent-ink hover:bg-accent-strong`;
@@ -172,7 +173,7 @@ function Formulaire({ slots, target, intro }: { slots: Choix[]; target: boolean;
       <ConversionBudget b={monnaie} montant={budget} format={(v) => formatCout(v, AFFICHAGE_EX)} />
       {busy && <p className="text-xs text-text-subtle">{t("Un plan de Forge par candidat : quelques secondes.")}</p>}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
-      {info && <p className="text-xs text-signal-gain">{info}</p>}
+      {info && <InfoAction texte={info} />}
       {result && <Resultat p={result} onSuivre={(c) => void suivre(c)} />}
     </div>
   );

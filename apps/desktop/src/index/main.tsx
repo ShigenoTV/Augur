@@ -37,7 +37,7 @@ import { MeasureCard } from "./MeasureCard";
 import { AffichageContext, DEVISES, useAffichage } from "./devise";
 import { AffichagePoe1Context, DEVISES_POE1, useAffichagePoe1 } from "./devisePoe1";
 import { useUpdates } from "./useUpdates";
-import { NotificationsProvider } from "./retours";
+import { EVENEMENT_OUVRIR_PAGE, NotificationsProvider } from "./retours";
 import { Palette, type CommandePalette } from "./Palette";
 
 /** Pas de canal bêta tant que les mises à jour passent par GitHub Releases (voir src-tauri/src/updates.rs). */
@@ -213,6 +213,16 @@ function App() {
     // Après l'affichage de la page Réglages.
     setTimeout(() => document.getElementById(carte)?.scrollIntoView({ behavior: "smooth" }), 0);
   }
+
+  // Lien d'une carte vers une autre page (« Ouvrir la Forge » après « Suivre dans la Forge »).
+  useEffect(() => {
+    const aller = (e: Event) => {
+      const p = PAGES.find((x) => x.id === (e as CustomEvent<string>).detail);
+      if (p) ouvrir(p.id);
+    };
+    window.addEventListener(EVENEMENT_OUVRIR_PAGE, aller);
+    return () => window.removeEventListener(EVENEMENT_OUVRIR_PAGE, aller);
+  }, []);
 
   // Ctrl+1 à Ctrl+5 : changer de page ; Ctrl+K : palette de commandes.
   useEffect(() => {
