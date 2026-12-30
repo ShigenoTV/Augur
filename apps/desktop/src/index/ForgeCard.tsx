@@ -35,6 +35,7 @@ import {
   libelleVoulu,
   NATURE_LABEL,
   ORIGINE_LABEL,
+  ORIGINES,
   libelleOrigine,
   origineAffixe,
   originesPresentes,
@@ -245,7 +246,13 @@ export function AffixColumn({
   /** Famille retenue (vide : toutes) ; les mods cochés restent toujours affichés. */
   famille?: ForgeOrigine | "";
 }) {
-  const liste = affixes.filter((a) => a.slot === slot);
+  // familles dans l'ordre du filtre (Base d'abord) : la part d'un mod de liche ou « Conquerors » se
+  // lit dans son propre pool, elle ne se compare pas à celle d'un mod de la base
+  const liste = affixes
+    .filter((a) => a.slot === slot)
+    .map((a, i) => ({ a, i, r: ORIGINES.indexOf(origineAffixe(a)) }))
+    .sort((x, y) => x.r - y.r || x.i - y.i)
+    .map((x) => x.a);
   // famille absente de cette base (autre base choisie depuis) : toutes
   if (famille && !affixes.some((a) => origineAffixe(a) === famille)) famille = "";
   const visibles =
@@ -1262,6 +1269,7 @@ export function ForgeCard({
   const [error, setError] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
   const [filtreMods, setFiltreMods] = useState("");
+  const [rune, setRune] = useState("");
   const [familleMods, setFamilleMods] = useState<ForgeOrigine | "">("");
   const [erreurChargement, setErreurChargement] = useState<string | null>(null);
   // Forge en direct (idée n°14 du 29/12) : le plan se recalcule seul, en aperçu, à chaque changement.
@@ -1314,7 +1322,7 @@ export function ForgeCard({
     if (!baseId || !isTauri()) return;
     const timer = setTimeout(() => {
       commands
-        .getForgeAffixes(baseId, ilvl)
+        .getForgeAffixes(baseId, ilvl, rune || null)
         .then((a) => {
           setAffixes(a);
           // On garde les voulus encore présents à ce niveau d'objet.
@@ -1327,7 +1335,7 @@ export function ForgeCard({
         .catch((e) => setError(message(e)));
     }, 250);
     return () => clearTimeout(timer);
-  }, [baseId, ilvl]);
+  }, [baseId, ilvl, rune]);
 
   function toggle(a: ForgeAffix) {
     setResult(null);
@@ -1355,7 +1363,7 @@ export function ForgeCard({
   // Demande en cours de saisie, quand elle est calculable (au moins un mod voulu, pas de conflit).
   const demandeDirecte: ForgePlanRequest | null =
     baseId && affixes && voulus.length > 0 && conflitsVoulus(affixes.affixes, voulus).length === 0
-      ? { baseId, ilvl, voulus, exclues, objetDepart: depart?.texte ?? null }
+      ? { baseId, ilvl, voulus, exclues, objetDepart: depart?.texte ?? null, rune: rune || null }
       : null;
   const cleDirecte = demandeDirecte ? JSON.stringify(demandeDirecte) : null;
 
@@ -1393,6 +1401,7 @@ export function ForgeCard({
       voulus,
       exclues,
       objetDepart: depart?.texte ?? null,
+      rune: rune || null,
     },
   ) {
     // Un aperçu en route ne doit plus remplacer ce plan.
@@ -1436,6 +1445,7 @@ export function ForgeCard({
     if (b) setClasse(b.classe);
     setBaseId(demande.baseId);
     setIlvl(demande.ilvl);
+    setRune(demande.rune ?? "");
     setVoulus(demande.voulus);
     setExclues(demande.exclues);
     const texte = demande.objetDepart;
@@ -1608,6 +1618,7 @@ export function ForgeCard({
                 disabled={!classe}
                 onChange={(e) => {
                   setBaseId(e.target.value);
+                  setRune("");
                   setVoulus([]);
                   setDepart(null);
                 }}
@@ -1638,6 +1649,31 @@ export function ForgeCard({
                 className={`${input} w-20`}
               />
             </label>
+            {(affixes?.runes?.length ?? 0) > 0 && (
+              <label
+                className="flex flex-col gap-1 text-xs text-text-subtle"
+                title={t(
+                  "Rune d'Expedition sertie dans l'objet : ses mods d'influence s'ajoutent à ceux de la base. Elle reste sur l'objet, chaque base neuve en demande une.",
+                )}
+              >
+                {t("Rune d'influence")}
+                <select
+                  value={rune}
+                  onChange={(e) => {
+                    setRune(e.target.value);
+                    setResult(null);
+                  }}
+                  className={`${input} w-60`}
+                >
+                  <option value="">{t("aucune")}</option>
+                  {affixes?.runes?.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.nom} ({r.influence})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span className="pb-1 text-xs text-text-subtle">
               {t("{n} bases avec des poids connus", { n: bases.length })}
             </span>
@@ -1651,7 +1687,10 @@ export function ForgeCard({
               if (!d) return;
               // L'objet choisit la base et le niveau d'objet ; on garde les affixes voulus si la base ne change pas.
               setClasse(d.objet.classe);
-              if (d.objet.baseId !== baseId) setVoulus([]);
+              if (d.objet.baseId !== baseId) {
+                setVoulus([]);
+                setRune("");
+              }
               setBaseId(d.objet.baseId);
               if (d.objet.ilvl !== null) setIlvl(d.objet.ilvl);
             }}

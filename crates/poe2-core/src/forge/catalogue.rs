@@ -667,6 +667,93 @@ pub const FLUX: [Flux; 4] = [
     },
 ];
 
+/// Rune d'Expedition sertie dans l'objet (châsse d'Augment) : ses mods d'influence (« Can roll Soul
+/// modifiers ») entrent dans le pool des monnaies. La rune reste sur l'objet : une base neuve en
+/// demande une autre. Prix sous la catégorie poe.ninja `Runes`.
+#[derive(Clone, Copy, Debug)]
+pub struct RuneInfluence {
+    pub id: &'static str,
+    pub nom: &'static str,
+    /// Nom de l'influence, écrit sur les mods qu'elle ouvre (« Soul »).
+    pub influence: &'static str,
+    /// Étiquette des tables du jeu portée par ces mods (`soul`).
+    pub etiquette: &'static str,
+    /// Classes d'objet où la rune ouvre ses mods (tables des Augments : « Can roll … modifiers »).
+    pub classes: &'static [&'static str],
+}
+
+/// Classes d'armes de Thrud's Might.
+const ARMES_THRUD: &[&str] = &[
+    "Bow",
+    "Crossbow",
+    "Warstaff",
+    "One Hand Mace",
+    "Two Hand Mace",
+    "Spear",
+    "Dagger",
+    "Claw",
+    "One Hand Sword",
+    "Two Hand Sword",
+    "One Hand Axe",
+    "Two Hand Axe",
+    "Flail",
+    "Talisman",
+    "Wand",
+    "Staff",
+    "Sceptre",
+];
+
+/// Les six runes d'Expedition à influence (Augments des tables du jeu, `data/augments.json`).
+pub const RUNES: [RuneInfluence; 6] = [
+    RuneInfluence {
+        id: "medveds_tending",
+        nom: "Medved's Tending",
+        influence: "Soul",
+        etiquette: "soul",
+        classes: &["Body Armour"],
+    },
+    RuneInfluence {
+        id: "uhtreds_sidereus",
+        nom: "Uhtred's Sidereus",
+        influence: "Chronomancy",
+        etiquette: "chronomancy",
+        classes: &["Boots"],
+    },
+    RuneInfluence {
+        id: "kolrs_hunt",
+        nom: "Kolr's Hunt",
+        influence: "Marksman",
+        etiquette: "marksman",
+        classes: &["Gloves"],
+    },
+    RuneInfluence {
+        id: "katlas_gloom",
+        nom: "Katla's Gloom",
+        influence: "Decay",
+        etiquette: "decay",
+        classes: &["Gloves"],
+    },
+    RuneInfluence {
+        id: "voranas_carnage",
+        nom: "Vorana's Carnage",
+        influence: "Berserking",
+        etiquette: "berserking",
+        classes: &["Helmet"],
+    },
+    RuneInfluence {
+        id: "thruds_might",
+        nom: "Thrud's Might",
+        influence: "Destruction",
+        etiquette: "destruction",
+        classes: ARMES_THRUD,
+    },
+];
+
+/// Rune d'Expedition par identifiant.
+pub fn rune_par_id(id: &str) -> Option<&'static RuneInfluence> {
+    RUNES.iter().find(|r| r.id == id)
+}
+
 /// Monnaie de base sans aucun effet particulier (champs à compléter).
 fn sans_effet(id: &str) -> Currency {
     Currency {

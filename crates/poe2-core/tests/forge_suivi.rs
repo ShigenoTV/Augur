@@ -34,6 +34,7 @@ fn plan(textes: &[&str]) -> PlanActif {
         })
         .collect();
     let demande = DemandePlan {
+        rune: None,
         base_id: id,
         ilvl: 78,
         voulus,
@@ -142,6 +143,7 @@ mod objet_de_depart {
             })
             .collect();
         DemandePlan {
+            rune: None,
             base_id: id,
             ilvl: 78,
             voulus,
@@ -419,6 +421,7 @@ fn objectif_minion_sur_sceptre() {
     assert!(g.part > 0.0, "{g:?}");
     assert_eq!(g.paliers.len(), 4);
     let demande = DemandePlan {
+        rune: None,
         base_id: id,
         ilvl: 80,
         voulus: vec![WantedAffix {

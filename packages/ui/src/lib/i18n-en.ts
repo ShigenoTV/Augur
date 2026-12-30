@@ -622,6 +622,10 @@ export const EN: Record<string, string> = {
   "Affixes voulus incompatibles": "Incompatible wanted affixes",
   "« {a} » et « {b} » s'excluent (même groupe d'exclusion) : décoche l'un des deux.":
     "“{a}” and “{b}” exclude each other (same exclusion group): untick one of them.",
+  "Rune d'influence": "Influence rune",
+  aucune: "none",
+  "Rune d'Expedition sertie dans l'objet : ses mods d'influence s'ajoutent à ceux de la base. Elle reste sur l'objet, chaque base neuve en demande une.":
+    "Expedition rune socketed in the item: its influence mods are added to the base's. It stays on the item, so each new base needs another one.",
   Désécré: "Desecrated",
   Fossile: "Fossil",
   Voilé: "Veiled",

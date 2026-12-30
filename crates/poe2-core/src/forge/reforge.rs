@@ -246,6 +246,7 @@ pub fn classer(build: &BuildPob, emplacement: &str) -> Option<ObjetAReforger> {
                 .map(|i| a_garder(&pb.pool, i))
                 .collect();
             mods[k].demande = Some(DemandePlan {
+                rune: None,
                 base_id: b.id.clone(),
                 ilvl,
                 voulus,

@@ -163,13 +163,13 @@ export const ORIGINE_LABEL: Record<ForgeOrigine, string> = {
 /** Ordre des familles dans le filtre. */
 export const ORIGINES: ForgeOrigine[] = [
   "base",
+  "influence",
   "essence",
+  "fossile",
+  "voile",
   "desecre",
   "breach",
   "conquerant",
-  "influence",
-  "fossile",
-  "voile",
 ];
 
 /** Familles présentes parmi les mods d'une base, dans l'ordre du filtre. */

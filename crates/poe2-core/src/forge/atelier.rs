@@ -7,12 +7,12 @@
 //! accompagne chaque réponse, voir [`Attribution`]).
 
 use super::catalogue::{
-    ELEMENTS, FLUX, Flux, MARQUES, MONNAIES, OMENS, OS, actions, avec_omens, combinaisons,
-    desecration, id_combinee, marques_pour, os_pour, reforges,
+    ELEMENTS, FLUX, Flux, MARQUES, MONNAIES, OMENS, OS, RUNES, RuneInfluence, actions, avec_omens,
+    combinaisons, desecration, id_combinee, marques_pour, os_pour, reforges, rune_par_id,
 };
 use super::donnees::{
     BaseTable, ErreurPool, PoolBase, RelevePoids, SansPoids, TableBases, TableMods,
-    construire_pool, construire_pool_avec,
+    construire_pool, construire_pool_influence, depend_de,
 };
 use super::moteur::{Affix, AffixPool, Currency, CurrencyKind, GroupId, ItemState, Rarity, Slot};
 use super::objectif::{Class, Goal, Nature, WantedAffix};
@@ -252,6 +252,48 @@ pub(crate) fn pool(
     id: &str,
     ilvl: u32,
 ) -> Result<(&'static DonneesForge, PoolBase), ErreurAtelier> {
+    pool_rune(id, ilvl, None)
+}
+
+/// Rune d'Expedition demandée, si elle s'applique à cette classe d'objet.
+fn rune_pour(
+    classe: &str,
+    rune: Option<&str>,
+) -> Result<Option<&'static RuneInfluence>, ErreurAtelier> {
+    let Some(id) = rune.filter(|r| !r.is_empty()) else {
+        return Ok(None);
+    };
+    let r =
+        rune_par_id(id).ok_or_else(|| ErreurAtelier::Objectif(format!("rune inconnue : {id}")))?;
+    if !r.classes.contains(&classe) {
+        return Err(ErreurAtelier::Objectif(format!(
+            "{} ne se sertit pas sur cette classe d'objet",
+            r.nom
+        )));
+    }
+    Ok(Some(r))
+}
+
+/// Runes d'Expedition qui ouvrent au moins un mod sur cette base.
+fn runes_de(d: &DonneesForge, b: &BaseTable) -> Vec<&'static RuneInfluence> {
+    RUNES
+        .iter()
+        .filter(|r| r.classes.contains(&b.classe.as_str()))
+        .filter(|r| {
+            d.mods
+                .mods
+                .iter()
+                .any(|m| depend_de(m, &b.tags, r.etiquette))
+        })
+        .collect()
+}
+
+/// [`pool`] d'une base où est sertie la rune d'Expedition `rune` (identifiant de [`RUNES`]).
+pub(crate) fn pool_rune(
+    id: &str,
+    ilvl: u32,
+    rune: Option<&str>,
+) -> Result<(&'static DonneesForge, PoolBase), ErreurAtelier> {
     if !(1..=100).contains(&ilvl) {
         return Err(ErreurAtelier::Niveau(ilvl));
     }
@@ -266,7 +308,14 @@ pub(crate) fn pool(
         .collect();
     Ok((
         d,
-        construire_pool_avec(&d.mods, b, ilvl, &d.releve, &cibles)?,
+        construire_pool_influence(
+            &d.mods,
+            b,
+            ilvl,
+            &d.releve,
+            &cibles,
+            rune_pour(&b.classe, rune)?.map(|r| r.etiquette),
+        )?,
     ))
 }
 
@@ -351,6 +400,21 @@ pub struct AffixesBase {
     /// Poids venus du complément Craft of Exile.
     pub poids_complement: usize,
     pub attribution: Attribution,
+    /// Runes d'Expedition à influence qu'on peut sertir sur cette base (choix du panneau).
+    pub runes: Vec<RuneProposee>,
+    /// Rune sertie pour ces affixes (`None` : aucune).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rune: Option<String>,
+}
+
+/// Rune d'Expedition proposée sur une base.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuneProposee {
+    pub id: String,
+    pub nom: String,
+    /// Influence des mods qu'elle ouvre (« Soul »).
+    pub influence: String,
 }
 
 /// Préfixes d'abord.
@@ -368,8 +432,28 @@ fn pool_de(a: &Affix) -> u8 {
 
 /// Affixes que le panneau propose comme objectif.
 pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
-    let (d, pb) = pool(base_id, ilvl)?;
-    let classe = base(d, base_id)?.classe.as_str();
+    affixes_rune(base_id, ilvl, None)
+}
+
+/// [`affixes`] d'une base où est sertie la rune d'Expedition `rune` : ses mods d'influence en plus.
+pub fn affixes_rune(
+    base_id: &str,
+    ilvl: u32,
+    rune: Option<&str>,
+) -> Result<AffixesBase, ErreurAtelier> {
+    let (d, pb) = pool_rune(base_id, ilvl, rune)?;
+    let b = base(d, base_id)?;
+    let classe = b.classe.as_str();
+    let rune = rune_pour(classe, rune)?;
+    let par_id: BTreeMap<&str, &super::donnees::ModTable> =
+        d.mods.mods.iter().map(|m| (m.id.as_str(), m)).collect();
+    let d_influence = |id: &str| {
+        rune.is_some_and(|r| {
+            par_id
+                .get(id)
+                .is_some_and(|m| depend_de(m, &b.tags, r.etiquette))
+        })
+    };
     // Fracture : Rare d'au moins 4 mods (Fracturing Orb) ; Désécration : un os pour cette classe ; Essence :
     // une Essence ou un Alloy dont un mod possible est de ce groupe
     let fracturable = !pb.pool.magique_seulement && {
@@ -406,6 +490,8 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 groupes: Vec::new(),
                 origine: if a.conqueror {
                     Origine::Conquerant
+                } else if d_influence(&a.id) {
+                    Origine::Influence
                 } else if a.breach {
                     Origine::Breach
                 } else if a.desecrated {
@@ -413,7 +499,11 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 } else {
                     Origine::Base
                 },
-                influence: None,
+                influence: if d_influence(&a.id) {
+                    rune.map(|r| r.influence.to_string())
+                } else {
+                    None
+                },
             });
         ajoute_groupes(g, a);
         if !a.desecrated && !a.conqueror {
@@ -475,6 +565,15 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
         sans_poids: pb.sans_poids,
         poids_complement: pb.poids_complement,
         attribution: attribution(d),
+        runes: runes_de(d, b)
+            .into_iter()
+            .map(|r| RuneProposee {
+                id: r.id.into(),
+                nom: r.nom.into(),
+                influence: r.influence.into(),
+            })
+            .collect(),
+        rune: rune.map(|r| r.id.to_string()),
     })
 }
 
@@ -506,6 +605,7 @@ pub fn catalogue() -> Vec<EntreeCatalogue> {
     .chain(OS.iter().map(|o| e(o.id, o.nom, "os")))
     .chain(MARQUES.iter().map(|m| e(m.id, m.nom, "marque")))
     .chain(FLUX.iter().map(|f| e(f.id, f.nom, "flux")))
+    .chain(RUNES.iter().map(|r| e(r.id, r.nom, "rune")))
     .chain(
         donnees()
             .ok()
@@ -531,6 +631,10 @@ pub struct DemandePlan {
     /// neuve. Absent ou vide : base neuve.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objet_depart: Option<String>,
+    /// Rune d'Expedition à influence sertie dans l'objet (identifiant de [`RUNES`]) : ses mods
+    /// entrent dans le pool, et chaque base neuve en demande une.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rune: Option<String>,
 }
 
 impl DemandePlan {
@@ -968,7 +1072,7 @@ pub fn planifier_avec(
     essais_max: u64,
 ) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
     let direct = planifier_variante(demande, table, annuler, essais_max, None);
-    let variantes = match pool(&demande.base_id, demande.ilvl) {
+    let variantes = match pool_rune(&demande.base_id, demande.ilvl, demande.rune.as_deref()) {
         Ok((d, pb)) => match Goal::new(&pb.pool, &demande.voulus) {
             Ok(goal) => variantes_flux(d, &pb.pool, &goal, demande, table),
             Err(_) => Vec::new(),
@@ -1138,7 +1242,7 @@ fn planifier_variante(
     essais_max: u64,
     variante: Option<&VarianteFlux>,
 ) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
-    let (d, pb) = pool(&demande.base_id, demande.ilvl)?;
+    let (d, pb) = pool_rune(&demande.base_id, demande.ilvl, demande.rune.as_deref())?;
     let ilvl = u8::try_from(demande.ilvl).map_err(|_| ErreurAtelier::Niveau(demande.ilvl))?;
     let pool = Arc::new(pb.pool.clone());
     let voulus = variante.map_or(&demande.voulus, |v| &v.voulus);
@@ -1199,7 +1303,16 @@ fn planifier_variante(
             ActionKind::Abandon => true,
         });
     }
-    let (prix_base, revente) = table.base();
+    let (mut prix_base, revente) = table.base();
+    // la rune reste sertie : chaque base neuve (départ ou après un abandon) en demande une
+    if let Some(r) = rune_pour(classe, demande.rune.as_deref())? {
+        prix_base += table.prix.get(r.id).copied().ok_or_else(|| {
+            ErreurAtelier::Prix(format!(
+                "{} sans prix : saisis-le dans la table des prix",
+                r.nom
+            ))
+        })?;
+    }
     let goal_items: Vec<GoalItem> = voulus
         .iter()
         .map(|w| {
@@ -1462,6 +1575,7 @@ mod tests {
             }
         };
         let demande = DemandePlan {
+            rune: None,
             base_id: id,
             ilvl: 75,
             voulus: vec![voulu("maximum Life"), voulu("Fire Resistance")],
@@ -1509,6 +1623,7 @@ mod tests {
             .unwrap();
         assert_eq!(vie.part, 0.0);
         let demande = DemandePlan {
+            rune: None,
             base_id: b.id.clone(),
             ilvl: 80,
             voulus: vec![WantedAffix {
@@ -1571,6 +1686,7 @@ mod tests {
             .find(|g| !g.essence && g.libelle.contains("Fire Resistance"))
             .unwrap();
         let demande = DemandePlan {
+            rune: None,
             base_id: b.id.clone(),
             ilvl: 80,
             voulus: vec![
@@ -1636,6 +1752,7 @@ mod tests {
             .find(|g| g.essence && g.libelle.contains(texte))
             .unwrap_or_else(|| panic!("{texte} absent"));
         let demande = DemandePlan {
+            rune: None,
             base_id: b.id.clone(),
             ilvl,
             voulus: vec![WantedAffix {
@@ -1698,6 +1815,7 @@ mod tests {
             })
             .collect();
         let demande = DemandePlan {
+            rune: None,
             base_id: base.into(),
             ilvl,
             voulus,
@@ -1812,6 +1930,7 @@ mod tests {
             .unwrap();
         assert!(g.natures.contains(&Nature::Essence), "{:?}", g.natures);
         let demande = DemandePlan {
+            rune: None,
             base_id: id,
             ilvl: 75,
             voulus: vec![WantedAffix {
@@ -1873,6 +1992,68 @@ mod tests {
                 .filter(|g| g.desecre || g.conquerant)
                 .all(|g| g.natures.is_empty())
         );
+    }
+
+    /// Rune d'Expedition : Medved's Tending proposée sur une armure de corps, ses mods « Soul »
+    /// ajoutés au pool (famille Influence), refusée sur une autre classe ; son prix s'ajoute à la base.
+    #[test]
+    fn rune_d_influence() {
+        const CORPS: &str = "Metadata/Items/Armours/BodyArmours/FourBodyDex1";
+        let sans = affixes(CORPS, 82).unwrap();
+        let ids: Vec<&str> = sans.runes.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["medveds_tending"]);
+        assert!(sans.affixes.iter().all(|g| g.origine != Origine::Influence));
+        let avec = affixes_rune(CORPS, 82, Some("medveds_tending")).unwrap();
+        let soul: Vec<_> = avec
+            .affixes
+            .iter()
+            .filter(|g| g.origine == Origine::Influence)
+            .collect();
+        assert!(soul.len() >= 5, "{}", soul.len());
+        assert!(
+            soul.iter()
+                .all(|g| g.influence.as_deref() == Some("Soul") && g.part > 0.0)
+        );
+        assert!(avec.affixes.len() > sans.affixes.len());
+        assert!(affixes_rune(CORPS, 82, Some("kolrs_hunt")).is_err());
+        // ilvl 60 : les mods Soul (niveau 65) ne sortent pas encore
+        let bas = affixes_rune(CORPS, 60, Some("medveds_tending")).unwrap();
+        assert!(bas.affixes.iter().all(|g| g.origine != Origine::Influence));
+
+        // plan : un mod Soul voulu, la rune payée avec chaque base
+        let (_, pb) = pool_rune(CORPS, 82, Some("medveds_tending")).unwrap();
+        let a = pb
+            .pool
+            .affixes
+            .iter()
+            .find(|a| a.id == "SoulInfluenceIncreasedLifePercent")
+            .unwrap();
+        let demande = |rune: Option<&str>| DemandePlan {
+            base_id: CORPS.into(),
+            ilvl: 82,
+            voulus: vec![WantedAffix {
+                group: a.group,
+                family: a.family_id,
+                max_tier: a.tier,
+                nature: Nature::Indifferente,
+            }],
+            exclues: vec![],
+            objet_depart: None,
+            rune: rune.map(str::to_string),
+        };
+        let mut table = TablePrix::indicative();
+        let annuler = AtomicBool::new(false);
+        // sans prix pour la rune : refus clair
+        assert!(matches!(
+            planifier(&demande(Some("medveds_tending")), &table, &annuler),
+            Err(ErreurAtelier::Prix(_))
+        ));
+        table
+            .saisir(&BTreeMap::from([("medveds_tending".to_string(), 50.0)]))
+            .unwrap();
+        let (r, _) = planifier(&demande(Some("medveds_tending")), &table, &annuler).unwrap();
+        let base_ligne = r.plan.shopping.iter().find(|l| l.id == "__base").unwrap();
+        assert!(base_ligne.unit_cost >= 50.0, "{}", base_ligne.unit_cost);
     }
 
     /// Famille écrite sur chaque ligne de l'anneau : base, Essence, liche, Breach, « Conquerors ».
@@ -2473,6 +2654,7 @@ mod tests {
                 })
                 .collect();
             let demande = DemandePlan {
+                rune: None,
                 base_id: id,
                 ilvl: 80,
                 voulus,
@@ -2521,6 +2703,7 @@ mod tests {
             }
         };
         let demande = DemandePlan {
+            rune: None,
             base_id: id,
             ilvl: 80,
             voulus: vec![voulu("to all Attributes"), voulu("to Dexterity")],
@@ -2618,6 +2801,7 @@ mod tests {
             }
         };
         let demande = DemandePlan {
+            rune: None,
             base_id: id,
             ilvl: 45,
             voulus: vec![voulu("maximum Life"), voulu("Fire Resistance")],
