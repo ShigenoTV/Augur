@@ -337,8 +337,11 @@ function PlanConseille({
   prix,
   prixChanges,
   depuisObjet,
+  base,
 }: {
   plan: ForgePoe1Plan | null;
+  /** Base et niveau d'objet du calcul, pour « Acheter la base » sur les cases « Nouvelle base ». */
+  base: { baseId: string; ilvl: number } | null;
   /** Le plan repart de l'objet du joueur, pas d'un objet neuf. */
   depuisObjet: boolean;
   noms: string[];
@@ -460,6 +463,7 @@ function PlanConseille({
               formatCout={cout}
               decrire={arbre.decrire}
               depuisObjet={depuisObjet}
+              acheterBase={base ? () => commands.openBaseTradePoe1(base.baseId, base.ilvl) : undefined}
             />
           )}
           {vue === "etapes" && (
@@ -578,8 +582,11 @@ function Resultat({
   prixChanges,
   busy,
   onActualiser,
+  demande,
 }: {
   result: ForgePoe1Result;
+  /** Demande du calcul affiché (base et niveau d'objet). */
+  demande: ForgePoe1Request | null;
   prix: ForgePoe1Prices | null;
   busy: boolean;
   /** Nouvelle cote poe.ninja, puis même calcul. */
@@ -628,6 +635,7 @@ function Resultat({
         prix={prixPlan}
         depuisObjet={result.depart != null}
         prixChanges={prixChanges}
+        base={demande}
       />
       {lignes.length === 0 ? (
         <StatePanel
@@ -1386,6 +1394,7 @@ export function ForgePoe1Card() {
               JSON.stringify(prixPourPlan(prix?.prix ?? {}, saisis))
           }
           busy={busy}
+          demande={demandeCalcul}
           onActualiser={() => void actualiserEtRecalculer()}
         />
       )}
