@@ -216,3 +216,27 @@ export function useSuppressionDifferee<T>(supprimer: (x: T) => Promise<void>) {
   );
   return { masques, demander };
 }
+
+/** Demande à la fenêtre principale d'afficher une page (écouté par main.tsx). */
+export const EVENEMENT_OUVRIR_PAGE = "augur:ouvrir-page";
+export function ouvrirPage(page: string) {
+  window.dispatchEvent(new CustomEvent(EVENEMENT_OUVRIR_PAGE, { detail: page }));
+}
+
+/** Message vert après une action ; après « Suivre dans la Forge », un lien vers la page Forge. */
+export function InfoAction({ texte }: { texte: string }) {
+  const suivi = texte === t("Plan suivi dans la Forge : copie l'objet en jeu (Ctrl+Alt+C) et l'overlay donne l'étape suivante.");
+  return (
+    <p className="text-xs text-signal-gain">
+      {texte}
+      {suivi && (
+        <>
+          {" "}
+          <button type="button" onClick={() => ouvrirPage("forge")} className="font-semibold underline hover:text-text-primary">
+            {t("Ouvrir la Forge")}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}

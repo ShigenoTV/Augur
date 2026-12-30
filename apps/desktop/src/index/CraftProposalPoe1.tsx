@@ -13,6 +13,7 @@ import { coursPoe1 } from "./deviseBudget";
 import { ConversionBudget, DeviseBudgetSelect, useBudgetSaisi } from "./DeviseBudgetSelect";
 import { formatChanceBudget } from "./forge";
 import { craftSlots, formatGain, pobSlotLabel, readBudget } from "./gap";
+import { InfoAction } from "./retours";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
 const btnPrimary = `${btn} bg-accent text-accent-ink hover:bg-accent-strong`;
@@ -131,7 +132,7 @@ export function CraftProposalPoe1({ items }: { items: GapItem[] }) {
         </p>
       )}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
-      {info && <p className="text-xs text-signal-gain">{info}</p>}
+      {info && <InfoAction texte={info} />}
       {result && <Resultat p={result} onSuivre={(c) => void suivre(c)} />}
     </div>
   );

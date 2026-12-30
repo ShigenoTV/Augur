@@ -1284,6 +1284,8 @@ export const EN: Record<string, string> = {
     "9 times out of 10 at most {cout}",
   "Acheter la base":
     "Buy the base",
+  "Ouvrir la Forge":
+    "Open the Forge",
   "Ouvre le site de trade sur cette base neuve, niveau d'objet {n} ou plus, dans la ligue des Réglages.":
     "Opens the trade site on this new base, item level {n} or higher, in the league from Settings.",
   "Aucune version à un mod de moins n'a une chance sur deux de finir avec ce budget.":

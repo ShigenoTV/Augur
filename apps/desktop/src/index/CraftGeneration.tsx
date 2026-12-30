@@ -13,6 +13,7 @@ import { ConversionBudget, DeviseBudgetSelect } from "./DeviseBudgetSelect";
 import { useOutilsCraft, type Generation, type JeuCraft, type OutilsCraft } from "./craftJeu";
 import { formatChanceBudget } from "./forge";
 import { formatGain, generationSlots, pobSlotLabel, readBudget } from "./gap";
+import { InfoAction } from "./retours";
 
 const btn = "rounded-chip px-3 py-1.5 text-sm font-semibold disabled:opacity-50";
 const btnPrimary = `${btn} bg-accent text-accent-ink hover:bg-accent-strong`;
@@ -192,7 +193,7 @@ export function CraftGeneration({ items, game = "poe2" }: { items: GapItem[]; ga
       <ConversionBudget b={outils.monnaie} montant={budget} format={outils.formatBase} />
       {busy && <p className="text-xs text-text-subtle">{t("Un plan de Forge pour l'objet complet et ses versions allégées : quelques secondes.")}</p>}
       {error && <p className="text-xs text-signal-loss">{error}</p>}
-      {info && <p className="text-xs text-signal-gain">{info}</p>}
+      {info && <InfoAction texte={info} />}
       {result && (
         <Resultat g={result} outils={outils} onSuivre={(v) => void suivre(v)} onAcheterBase={() => void acheterBase()} />
       )}
