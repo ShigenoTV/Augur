@@ -306,6 +306,27 @@ pub struct GroupeAffixe {
     /// Tous les groupes d'exclusion du mod (le sien, plus ceux d'un Alloy hybride) : deux voulus qui en
     /// partagent un s'excluent, le panneau grise l'un quand l'autre est coché.
     pub groupes: Vec<GroupId>,
+    /// Famille du mod, écrite sur sa ligne dans le panneau : d'où il vient sur cette base.
+    pub origine: Origine,
+    /// Influence dont dépend un mod d'influence (PoE 1 : « Shaper », « Hunter »…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub influence: Option<String>,
+}
+
+/// Famille d'un mod : tiré sur la base, posé seulement par une Essence, mod de liche (os abyssal),
+/// mod Breach (Altered Collarbone), « Conquerors » (Bloodvial) ; PoE 1 : mod d'influence, mod de
+/// fossile (`delve`), mod voilé.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Origine {
+    Base,
+    Essence,
+    Desecre,
+    Breach,
+    Conquerant,
+    Influence,
+    Fossile,
+    Voile,
 }
 
 /// Ajoute à `g` les groupes d'exclusion d'un palier de `a`, sans doublon.
@@ -383,6 +404,16 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 paliers: Vec::new(),
                 natures: Vec::new(),
                 groupes: Vec::new(),
+                origine: if a.conqueror {
+                    Origine::Conquerant
+                } else if a.breach {
+                    Origine::Breach
+                } else if a.desecrated {
+                    Origine::Desecre
+                } else {
+                    Origine::Base
+                },
+                influence: None,
             });
         ajoute_groupes(g, a);
         if !a.desecrated && !a.conqueror {
@@ -424,6 +455,9 @@ pub fn affixes(base_id: &str, ilvl: u32) -> Result<AffixesBase, ErreurAtelier> {
                 .unwrap_or(0.0);
             g.part = if t > 0.0 { g.part / t } else { 0.0 };
             g.essence = g.paliers.iter().all(|p| p.poids == 0);
+            if g.essence && g.origine == Origine::Base {
+                g.origine = Origine::Essence;
+            }
             g.natures.sort_by_key(|n| *n as u8);
             g
         })
@@ -1838,6 +1872,33 @@ mod tests {
                 .iter()
                 .filter(|g| g.desecre || g.conquerant)
                 .all(|g| g.natures.is_empty())
+        );
+    }
+
+    /// Famille écrite sur chaque ligne de l'anneau : base, Essence, liche, Breach, « Conquerors ».
+    #[test]
+    fn familles_des_mods() {
+        let a = affixes("Metadata/Items/Rings/FourRing3", 82).unwrap();
+        let de = |o: Origine| a.affixes.iter().filter(move |g| g.origine == o).count();
+        for o in [
+            Origine::Base,
+            Origine::Desecre,
+            Origine::Breach,
+            Origine::Conquerant,
+        ] {
+            assert!(de(o) > 0, "{o:?}");
+        }
+        let infusion = a
+            .affixes
+            .iter()
+            .find(|g| g.paliers.iter().any(|p| p.texte.contains("Infusion")) && g.desecre)
+            .map(|g| g.origine);
+        assert_eq!(infusion, Some(Origine::Breach));
+        assert!(
+            a.affixes
+                .iter()
+                .filter(|g| g.essence && !g.desecre && !g.conquerant)
+                .all(|g| g.origine == Origine::Essence)
         );
     }
 

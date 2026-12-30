@@ -227,6 +227,24 @@ fn influence_ajoute_ses_mods() {
     assert!(construire_pool(ANNEAU, 86, Some("Inconnue")).is_err());
 }
 
+/// Famille écrite sur chaque ligne : mods de la base, d'influence (avec son nom) et d'Essence.
+#[test]
+fn familles_des_mods() {
+    use crate::forge::atelier::Origine;
+    let a = affixes(ANNEAU, 86, Some("Shaper")).unwrap();
+    let de = |o: Origine| a.affixes.iter().filter(move |g| g.origine == o);
+    assert!(de(Origine::Base).count() > 0);
+    assert!(de(Origine::Influence).count() > 0);
+    assert!(de(Origine::Influence).all(|g| g.influence.as_deref() == Some("Shaper")));
+    assert!(de(Origine::Base).all(|g| g.influence.is_none()));
+    assert!(
+        a.affixes
+            .iter()
+            .filter(|g| g.essence)
+            .all(|g| g.origine != Origine::Base)
+    );
+}
+
 #[test]
 fn tiers_et_affixes_proposes() {
     let a = affixes(ANNEAU, 86, None).unwrap();

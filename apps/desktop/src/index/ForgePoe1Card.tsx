@@ -13,6 +13,7 @@ import {
   type ForgePoe1Result,
   type ForgePoe1StartItem,
   type ForgeNature,
+  type ForgeOrigine,
   type ForgeWanted,
 } from "../bridge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
@@ -762,6 +763,7 @@ export function ForgePoe1Card() {
   const [affixes, setAffixes] = useState<ForgePoe1Affixes | null>(null);
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
   const [filtreMods, setFiltreMods] = useState("");
+  const [familleMods, setFamilleMods] = useState<ForgeOrigine | "">("");
   const [result, setResult] = useState<ForgePoe1Result | null>(null);
   // Demande du dernier calcul (« crafter ou acheter ») et compteur pour relire l'historique.
   const [demandeCalcul, setDemandeCalcul] = useState<ForgePoe1Request | null>(
@@ -1209,7 +1211,13 @@ export function ForgePoe1Card() {
 
       {affixes && (
         <>
-          <AffixFilter value={filtreMods} onChange={setFiltreMods} />
+          <AffixFilter
+                value={filtreMods}
+                onChange={setFiltreMods}
+                affixes={affixes.affixes}
+                famille={familleMods}
+                onFamille={setFamilleMods}
+              />
           <div className="grid grid-cols-2 gap-4">
             <AffixColumn
               slot="prefix"
@@ -1223,6 +1231,7 @@ export function ForgePoe1Card() {
               )}
               parCote={base?.maxParCote}
               filtre={filtreMods}
+                  famille={familleMods}
             />
             <AffixColumn
               slot="suffix"
@@ -1236,6 +1245,7 @@ export function ForgePoe1Card() {
               )}
               parCote={base?.maxParCote}
               filtre={filtreMods}
+                  famille={familleMods}
             />
           </div>
           <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />

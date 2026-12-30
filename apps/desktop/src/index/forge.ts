@@ -7,6 +7,7 @@ import type {
   ForgeFluxStep,
   ForgeItemSummary,
   ForgeNature,
+  ForgeOrigine,
   ForgePlan,
   ForgeSlot,
   ForgeTerminalNode,
@@ -137,6 +138,52 @@ export const NATURE_LABEL: Record<ForgeNature, string> = {
   desacralise: nt("désacralisé"),
   essence: nt("par Essence"),
 };
+
+/** Famille d'un mod : celle donnée par le moteur, sinon déduite des drapeaux (anciennes réponses). */
+export function origineAffixe(a: ForgeAffix): ForgeOrigine {
+  if (a.origine) return a.origine;
+  if (a.conquerant) return "conquerant";
+  if (a.desecre) return "desecre";
+  if (a.essence) return "essence";
+  return "base";
+}
+
+/** Nom de chaque famille de mods, écrit sur la ligne du mod et dans le filtre. */
+export const ORIGINE_LABEL: Record<ForgeOrigine, string> = {
+  base: nt("Base"),
+  essence: "Essence",
+  desecre: nt("Désécré"),
+  breach: "Breach",
+  conquerant: "Bloodvial",
+  influence: nt("Influence"),
+  fossile: nt("Fossile"),
+  voile: nt("Voilé"),
+};
+
+/** Ordre des familles dans le filtre. */
+export const ORIGINES: ForgeOrigine[] = [
+  "base",
+  "essence",
+  "desecre",
+  "breach",
+  "conquerant",
+  "influence",
+  "fossile",
+  "voile",
+];
+
+/** Familles présentes parmi les mods d'une base, dans l'ordre du filtre. */
+export function originesPresentes(affixes: ForgeAffix[]): ForgeOrigine[] {
+  const vues = new Set(affixes.map(origineAffixe));
+  return ORIGINES.filter((o) => vues.has(o));
+}
+
+/** Libellé de la famille d'un mod : le nom de l'influence pour un mod d'influence (« Shaper »). */
+export function libelleOrigine(a: ForgeAffix): string {
+  const o = origineAffixe(a);
+  if (o === "influence" && a.influence) return a.influence;
+  return t(ORIGINE_LABEL[o]);
+}
 
 /** Libellé court d'un mod de l'objectif, avec sa nature exigée : « +# to maximum Life (fracturé) ». */
 export function libelleVoulu(g: {

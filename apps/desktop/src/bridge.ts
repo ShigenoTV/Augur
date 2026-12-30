@@ -846,7 +846,21 @@ export type ForgeAffix = {
   natures?: ForgeNature[];
   /** Groupes d'exclusion du mod : deux voulus qui en partagent un s'excluent. */
   groupes?: number[];
+  /** Famille du mod, écrite sur sa ligne (absente : déduite des autres champs). */
+  origine?: ForgeOrigine;
+  /** Influence d'un mod d'influence (PoE 1 : « Shaper », « Hunter »…). */
+  influence?: string;
 };
+/** Famille d'un mod dans la Forge : d'où il vient sur cette base. */
+export type ForgeOrigine =
+  | "base"
+  | "essence"
+  | "desecre"
+  | "breach"
+  | "conquerant"
+  | "influence"
+  | "fossile"
+  | "voile";
 /** Nature exigée d'un mod voulu sur l'objet fini (absente : peu importe). */
 export type ForgeNature = "fracture" | "desacralise" | "essence";
 export type ForgeAffixes = {

@@ -20,6 +20,7 @@ import {
   type ForgeStartItem,
   type ForgeTracking,
   type ForgeNature,
+  type ForgeOrigine,
   type ForgeWanted,
 } from "../bridge";
 import {
@@ -33,6 +34,10 @@ import {
   avecNature,
   libelleVoulu,
   NATURE_LABEL,
+  ORIGINE_LABEL,
+  libelleOrigine,
+  origineAffixe,
+  originesPresentes,
   deviseSaisie,
   decrireEtat,
   etapes,
@@ -109,12 +114,23 @@ export function correspondAuFiltre(libelle: string, filtre: string): boolean {
 export function AffixFilter({
   value,
   onChange,
+  affixes,
+  famille = "",
+  onFamille,
 }: {
   value: string;
   onChange: (v: string) => void;
+  /** Mods de la base : les familles présentes deviennent des boutons de filtre. */
+  affixes?: ForgeAffix[];
+  /** Famille retenue (vide : toutes). */
+  famille?: ForgeOrigine | "";
+  onFamille?: (f: ForgeOrigine | "") => void;
 }) {
+  const familles = affixes && onFamille ? originesPresentes(affixes) : [];
+  // famille absente de cette base (autre base choisie depuis) : toutes
+  const choisie = famille && familles.includes(famille) ? famille : "";
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <input
         type="search"
         value={value}
@@ -135,7 +151,69 @@ export function AffixFilter({
           {t("Effacer")}
         </button>
       )}
+      {familles.length > 1 && (
+        <div
+          className="flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label={t("Famille de mods")}
+        >
+          {(["", ...familles] as (ForgeOrigine | "")[]).map((f) => (
+            <button
+              key={f || "toutes"}
+              type="button"
+              aria-pressed={choisie === f}
+              onClick={() => onFamille?.(f)}
+              className={`rounded-chip border px-2 py-0.5 text-[11px] ${choisie === f ? "border-accent bg-ink-800 text-text-primary" : "border-ink-700 text-text-subtle hover:bg-ink-800"}`}
+            >
+              {f ? t(ORIGINE_LABEL[f]) : t("Toutes")}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Couleur du badge de famille d'un mod (couleurs des mods en jeu quand il y en a une). */
+const COULEUR_ORIGINE: Record<ForgeOrigine, string> = {
+  base: "border-ink-600 text-text-subtle",
+  essence: "border-mod-crafted/60 text-mod-crafted",
+  desecre: "border-mod-desecrated/60 text-mod-desecrated",
+  breach: "border-mod-desecrated/60 text-mod-desecrated",
+  conquerant: "border-signal-loss/60 text-signal-loss",
+  influence: "border-mod-fractured/60 text-mod-fractured",
+  fossile: "border-mod-enchant/60 text-mod-enchant",
+  voile: "border-mod-rune/60 text-mod-rune",
+};
+
+/** Explication de chaque famille, au survol du badge. */
+const AIDE_ORIGINE: Record<ForgeOrigine, string> = {
+  base: nt("Mod de la base : tiré au hasard par les monnaies de craft"),
+  essence: nt("Posé seulement par une Essence ou un Alloy"),
+  desecre: nt(
+    "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.",
+  ),
+  breach: nt(
+    "Mod Breach : posé seulement par un Altered Collarbone (Désécration d'un bijou)",
+  ),
+  conquerant: nt(
+    "Mod « Conquerors » : posé seulement par un Bloodvial (Bloodmark puis Reforge, mod fracturé). Poids non mesurés : coût approximatif.",
+  ),
+  influence: nt("Mod d'influence : tiré seulement sur un objet de cette influence"),
+  fossile: nt("Mod de fossile : tiré ou forcé seulement par un fossile"),
+  voile: nt("Mod voilé : obtenu seulement en dévoilant un mod voilé (monnaie voilée)"),
+};
+
+/** Badge de la famille d'un mod (Base, Essence, Désécré, Breach, Bloodvial, influence…). */
+function BadgeOrigine({ a, essenceHint }: { a: ForgeAffix; essenceHint: string }) {
+  const o = origineAffixe(a);
+  return (
+    <span
+      className={`shrink-0 rounded-chip border px-1 text-[10px] leading-4 ${COULEUR_ORIGINE[o]}`}
+      title={t(o === "essence" ? essenceHint : AIDE_ORIGINE[o])}
+    >
+      {libelleOrigine(a)}
+    </span>
   );
 }
 
@@ -150,6 +228,7 @@ export function AffixColumn({
   essenceHint = nt("Posé seulement par une Essence ou un Alloy"),
   parCote,
   filtre = "",
+  famille = "",
 }: {
   slot: ForgeSlot;
   affixes: ForgeAffix[];
@@ -163,15 +242,21 @@ export function AffixColumn({
   parCote?: number;
   /** Mots cherchés dans le libellé ; les mods cochés restent toujours affichés. */
   filtre?: string;
+  /** Famille retenue (vide : toutes) ; les mods cochés restent toujours affichés. */
+  famille?: ForgeOrigine | "";
 }) {
   const liste = affixes.filter((a) => a.slot === slot);
-  const visibles = filtre.trim()
-    ? liste.filter(
-        (a) =>
-          voulus.some((v) => cleAffixe(v) === cleAffixe(a)) ||
-          correspondAuFiltre(a.libelle, filtre),
-      )
-    : liste;
+  // famille absente de cette base (autre base choisie depuis) : toutes
+  if (famille && !affixes.some((a) => origineAffixe(a) === famille)) famille = "";
+  const visibles =
+    filtre.trim() || famille
+      ? liste.filter(
+          (a) =>
+            voulus.some((v) => cleAffixe(v) === cleAffixe(a)) ||
+            (correspondAuFiltre(a.libelle, filtre) &&
+              (!famille || origineAffixe(a) === famille)),
+        )
+      : liste;
   return (
     <div className="min-w-0">
       <p className="mb-1 text-xs font-semibold text-text-muted">
@@ -182,7 +267,9 @@ export function AffixColumn({
       </p>
       {visibles.length === 0 && (
         <p className="px-1.5 text-xs text-text-subtle">
-          {t("Aucun mod ne correspond à « {filtre} ».", { filtre: filtre.trim() })}
+          {filtre.trim()
+            ? t("Aucun mod ne correspond à « {filtre} ».", { filtre: filtre.trim() })
+            : t("Aucun mod de cette famille de ce côté.")}
         </p>
       )}
       <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
@@ -227,6 +314,7 @@ export function AffixColumn({
                 )}
                 {libelleCourt(a.libelle)}
               </span>
+              <BadgeOrigine a={a} essenceHint={essenceHint} />
               {w ? (
                 <div
                   className={
@@ -270,32 +358,14 @@ export function AffixColumn({
                 </select>
               )}
                 </div>
-              ) : (
+              ) : a.part > 0 ? (
                 <span
                   className="font-mono text-[11px] text-text-subtle"
-                  title={
-                    a.conquerant
-                      ? t(
-                          "Mod « Conquerors » : posé seulement par un Bloodvial (Bloodmark puis Reforge, mod fracturé). Poids non mesurés : coût approximatif.",
-                        )
-                      : a.desecre
-                        ? t(
-                            "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.",
-                          )
-                        : a.essence
-                          ? t(essenceHint)
-                          : t("Chance d'être le prochain mod de ce côté")
-                  }
+                  title={t("Chance d'être le prochain mod de ce côté (parmi les mods de cette famille)")}
                 >
-                  {a.conquerant
-                    ? "Bloodvial"
-                    : a.desecre
-                      ? t("Os")
-                      : a.essence
-                        ? "Essence"
-                        : formatPercent(a.part)}
+                  {formatPercent(a.part)}
                 </span>
-              )}
+              ) : null}
             </li>
           );
         })}
@@ -1192,6 +1262,7 @@ export function ForgeCard({
   const [error, setError] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
   const [filtreMods, setFiltreMods] = useState("");
+  const [familleMods, setFamilleMods] = useState<ForgeOrigine | "">("");
   const [erreurChargement, setErreurChargement] = useState<string | null>(null);
   // Forge en direct (idée n°14 du 29/12) : le plan se recalcule seul, en aperçu, à chaque changement.
   const [apercu, setApercu] = useState(false);
@@ -1589,7 +1660,13 @@ export function ForgeCard({
           {baseId && !affixes && !error && <Skeleton lignes={6} />}
           {affixes && (
             <>
-              <AffixFilter value={filtreMods} onChange={setFiltreMods} />
+              <AffixFilter
+                value={filtreMods}
+                onChange={setFiltreMods}
+                affixes={affixes.affixes}
+                famille={familleMods}
+                onFamille={setFamilleMods}
+              />
               <div className="grid grid-cols-2 gap-4">
                 <AffixColumn
                   slot="prefix"
@@ -1600,6 +1677,7 @@ export function ForgeCard({
                   onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
                   filtre={filtreMods}
+                  famille={familleMods}
                 />
                 <AffixColumn
                   slot="suffix"
@@ -1610,6 +1688,7 @@ export function ForgeCard({
                   onNature={setNature}
                   parCote={baseChoisie?.maxParCote}
                   filtre={filtreMods}
+                  famille={familleMods}
                 />
               </div>
               {baseChoisie?.approximatif && (

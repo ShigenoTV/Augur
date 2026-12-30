@@ -622,6 +622,24 @@ export const EN: Record<string, string> = {
   "Affixes voulus incompatibles": "Incompatible wanted affixes",
   "« {a} » et « {b} » s'excluent (même groupe d'exclusion) : décoche l'un des deux.":
     "“{a}” and “{b}” exclude each other (same exclusion group): untick one of them.",
+  Désécré: "Desecrated",
+  Fossile: "Fossil",
+  Voilé: "Veiled",
+  Toutes: "All",
+  "Famille de mods": "Mod family",
+  "Aucun mod de cette famille de ce côté.": "No mod of this family on this side.",
+  "Chance d'être le prochain mod de ce côté (parmi les mods de cette famille)":
+    "Chance to be the next mod on this side (among mods of this family)",
+  "Mod de la base : tiré au hasard par les monnaies de craft":
+    "Base mod: rolled at random by crafting currencies",
+  "Mod Breach : posé seulement par un Altered Collarbone (Désécration d'un bijou)":
+    "Breach mod: only added by an Altered Collarbone (desecrating a jewellery item)",
+  "Mod d'influence : tiré seulement sur un objet de cette influence":
+    "Influence mod: only rolls on an item with this influence",
+  "Mod de fossile : tiré ou forcé seulement par un fossile":
+    "Fossil mod: only rolled or forced by a fossil",
+  "Mod voilé : obtenu seulement en dévoilant un mod voilé (monnaie voilée)":
+    "Veiled mod: only obtained by unveiling a veiled mod (veiled currency)",
   "Chance d'être le prochain mod de ce côté":
     "Chance of being the next mod on this side",
   Os: "Bone",
