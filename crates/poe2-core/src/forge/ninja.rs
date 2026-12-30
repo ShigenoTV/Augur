@@ -28,15 +28,25 @@ pub const DELAI_MIN_SECS: u64 = 300;
 pub const DELAI_APRES_ERREUR_SECS: u64 = 600;
 
 /// Catégories poe.ninja interrogées : monnaies, Omens (`Ritual`), Essences, Alloys (`Verisium`), os
-/// abyssaux (`Abyss`) et Fluxes (`Expedition`).
-pub const CATEGORIES: [&str; 6] = [
+/// abyssaux (`Abyss`), Fluxes (`Expedition`), runes d'Expedition à influence (`Runes`) et Liquid
+/// Emotions (`Delirium`).
+pub const CATEGORIES: [&str; 8] = [
     "Currency",
     "Ritual",
     CATEGORIE_ESSENCES,
     CATEGORIE_ALLOYS,
     CATEGORIE_OS,
     CATEGORIE_FLUX,
+    CATEGORIE_RUNES,
+    CATEGORIE_DELIRIUM,
 ];
+
+/// Catégorie des Liquid Emotions (sur joyau, comme une Perfect Essence) : reprise comme celle des
+/// Essences, sous l'identifiant poe.ninja.
+pub const CATEGORIE_DELIRIUM: &str = "Delirium";
+
+/// Catégorie des runes (runes d'Expedition à influence sertie dans l'objet).
+pub const CATEGORIE_RUNES: &str = "Runes";
 
 /// Catégorie des Fluxes (1.0).
 pub const CATEGORIE_FLUX: &str = "Expedition";
@@ -57,7 +67,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 76] = [
+pub const SOURCES: [(&str, &str, &str); 82] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -182,6 +192,12 @@ pub const SOURCES: [(&str, &str, &str); 76] = [
     ("chilling_flux", CATEGORIE_FLUX, "chilling-flux"),
     ("crackling_flux", CATEGORIE_FLUX, "crackling-flux"),
     ("void_flux", CATEGORIE_FLUX, "void-flux"),
+    ("medveds_tending", CATEGORIE_RUNES, "medveds-tending"),
+    ("uhtreds_sidereus", CATEGORIE_RUNES, "uhtreds-sidereus"),
+    ("kolrs_hunt", CATEGORIE_RUNES, "kolrs-hunt"),
+    ("katlas_gloom", CATEGORIE_RUNES, "katlas-gloom"),
+    ("voranas_carnage", CATEGORIE_RUNES, "voranas-carnage"),
+    ("thruds_might", CATEGORIE_RUNES, "thruds-might"),
     ("crimson_iron", CATEGORIE_ECHANGE_SEUL, "crimson-iron"),
     ("sanguine_iron", CATEGORIE_ECHANGE_SEUL, "sanguine-iron"),
     ("sovereign_iron", CATEGORIE_ECHANGE_SEUL, "sovereign-iron"),
@@ -281,7 +297,7 @@ pub fn extraire(
     }
     let facteur = facteur_exalted(doc)?;
     let (mut prix, mut manquants) = (BTreeMap::new(), Vec::new());
-    if categorie == CATEGORIE_ESSENCES || categorie == CATEGORIE_ALLOYS {
+    if [CATEGORIE_ESSENCES, CATEGORIE_ALLOYS, CATEGORIE_DELIRIUM].contains(&categorie) {
         for l in lignes {
             let id = l["id"].as_str();
             let v = l["primaryValue"]
@@ -485,7 +501,15 @@ mod tests {
         // les os (catégorie Abyss) et les Fluxes (Expedition) ne sont pas dans ces réponses
         let hors_os = SOURCES
             .iter()
-            .filter(|s| ![CATEGORIE_OS, CATEGORIE_FLUX, CATEGORIE_ECHANGE_SEUL].contains(&s.1))
+            .filter(|s| {
+                ![
+                    CATEGORIE_OS,
+                    CATEGORIE_FLUX,
+                    CATEGORIE_RUNES,
+                    CATEGORIE_ECHANGE_SEUL,
+                ]
+                .contains(&s.1)
+            })
             .count();
         // + le Vaal Orb (06/12/2026), absent du relevé enregistré
         assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len() - 1);

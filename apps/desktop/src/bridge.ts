@@ -846,7 +846,21 @@ export type ForgeAffix = {
   natures?: ForgeNature[];
   /** Groupes d'exclusion du mod : deux voulus qui en partagent un s'excluent. */
   groupes?: number[];
+  /** Famille du mod, écrite sur sa ligne (absente : déduite des autres champs). */
+  origine?: ForgeOrigine;
+  /** Influence d'un mod d'influence (PoE 1 : « Shaper », « Hunter »…). */
+  influence?: string;
 };
+/** Famille d'un mod dans la Forge : d'où il vient sur cette base. */
+export type ForgeOrigine =
+  | "base"
+  | "essence"
+  | "desecre"
+  | "breach"
+  | "conquerant"
+  | "influence"
+  | "fossile"
+  | "voile";
 /** Nature exigée d'un mod voulu sur l'objet fini (absente : peu importe). */
 export type ForgeNature = "fracture" | "desacralise" | "essence";
 export type ForgeAffixes = {
@@ -856,7 +870,13 @@ export type ForgeAffixes = {
   affixes: ForgeAffix[];
   sansPoids: { id: string; slot: ForgeSlot; niveau: number }[];
   attribution: ForgeAttribution;
+  /** Runes d'Expedition à influence qu'on peut sertir sur cette base. */
+  runes?: ForgeRune[];
+  /** Rune sertie pour ces affixes. */
+  rune?: string;
 };
+/** Rune d'Expedition à influence : ses mods (« Can roll Soul modifiers ») entrent dans le pool. */
+export type ForgeRune = { id: string; nom: string; influence: string };
 /** Forge PoE 1 (crates/poe2-core/src/poe1/forge, apps/desktop/src-tauri/src/forge_poe1.rs). */
 export type ForgePoe1Base = {
   id: string;
@@ -1031,7 +1051,7 @@ export type ForgePoe1History = {
 export type ForgeCatalogueEntry = {
   id: string;
   nom: string;
-  genre: "base" | "monnaie" | "omen" | "os" | "marque" | "flux" | "essence";
+  genre: "base" | "monnaie" | "omen" | "os" | "marque" | "flux" | "rune" | "essence";
 };
 export type ForgePriceSource = "joueur" | "poeNinja" | "indicatif";
 export type ForgeMarket = {
@@ -1061,6 +1081,8 @@ export type ForgePlanRequest = {
   exclues: string[];
   /** Texte d'un objet déjà en possession (Ctrl+Alt+C) d'où repartir ; absent : base neuve. */
   objetDepart?: string | null;
+  /** Rune d'Expedition à influence sertie (Medved's Tending…) ; absente : aucune. */
+  rune?: string | null;
 };
 export type ForgeItemSummary = {
   rarity: ForgeRarity;
@@ -1433,8 +1455,8 @@ export const commands = {
     invoke<ForgePoe1History>("follow_forge_poe1_entry", { id }),
   openForgePoe1BuySearch: (demande: ForgePoe1Request) =>
     invoke<ForgeBuySearch>("open_forge_poe1_buy_search", { demande }),
-  getForgeAffixes: (baseId: string, ilvl: number) =>
-    invoke<ForgeAffixes>("get_forge_affixes", { baseId, ilvl }),
+  getForgeAffixes: (baseId: string, ilvl: number, rune: string | null = null) =>
+    invoke<ForgeAffixes>("get_forge_affixes", { baseId, ilvl, rune }),
   analyzeForgeItem: (texte: string) =>
     invoke<ForgeStartItem>("analyze_forge_item", { texte }),
   openForgeBuySearch: (demande: ForgePlanRequest) =>

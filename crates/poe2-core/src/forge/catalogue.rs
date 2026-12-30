@@ -667,6 +667,121 @@ pub const FLUX: [Flux; 4] = [
     },
 ];
 
+/// Rune d'Expedition sertie dans l'objet (châsse d'Augment) : ses mods d'influence (« Can roll Soul
+/// modifiers ») entrent dans le pool des monnaies. La rune reste sur l'objet : une base neuve en
+/// demande une autre. Prix sous la catégorie poe.ninja `Runes`.
+#[derive(Clone, Copy, Debug)]
+pub struct RuneInfluence {
+    pub id: &'static str,
+    pub nom: &'static str,
+    /// Nom de l'influence, écrit sur les mods qu'elle ouvre (« Soul »).
+    pub influence: &'static str,
+    /// Étiquette des tables du jeu portée par ces mods (`soul`).
+    pub etiquette: &'static str,
+    /// Classes d'objet où la rune ouvre ses mods (tables des Augments : « Can roll … modifiers »).
+    pub classes: &'static [&'static str],
+}
+
+/// Classes d'armes de Thrud's Might.
+const ARMES_THRUD: &[&str] = &[
+    "Bow",
+    "Crossbow",
+    "Warstaff",
+    "One Hand Mace",
+    "Two Hand Mace",
+    "Spear",
+    "Dagger",
+    "Claw",
+    "One Hand Sword",
+    "Two Hand Sword",
+    "One Hand Axe",
+    "Two Hand Axe",
+    "Flail",
+    "Talisman",
+    "Wand",
+    "Staff",
+    "Sceptre",
+];
+
+/// Les six runes d'Expedition à influence (Augments des tables du jeu, `data/augments.json`).
+pub const RUNES: [RuneInfluence; 6] = [
+    RuneInfluence {
+        id: "medveds_tending",
+        nom: "Medved's Tending",
+        influence: "Soul",
+        etiquette: "soul",
+        classes: &["Body Armour"],
+    },
+    RuneInfluence {
+        id: "uhtreds_sidereus",
+        nom: "Uhtred's Sidereus",
+        influence: "Chronomancy",
+        etiquette: "chronomancy",
+        classes: &["Boots"],
+    },
+    RuneInfluence {
+        id: "kolrs_hunt",
+        nom: "Kolr's Hunt",
+        influence: "Marksman",
+        etiquette: "marksman",
+        classes: &["Gloves"],
+    },
+    RuneInfluence {
+        id: "katlas_gloom",
+        nom: "Katla's Gloom",
+        influence: "Decay",
+        etiquette: "decay",
+        classes: &["Gloves"],
+    },
+    RuneInfluence {
+        id: "voranas_carnage",
+        nom: "Vorana's Carnage",
+        influence: "Berserking",
+        etiquette: "berserking",
+        classes: &["Helmet"],
+    },
+    RuneInfluence {
+        id: "thruds_might",
+        nom: "Thrud's Might",
+        influence: "Destruction",
+        etiquette: "destruction",
+        classes: ARMES_THRUD,
+    },
+];
+
+/// Rune d'Expedition par identifiant.
+pub fn rune_par_id(id: &str) -> Option<&'static RuneInfluence> {
+    RUNES.iter().find(|r| r.id == id)
+}
+
+/// Liquid Emotions (Delirium) utilisables sur un joyau : sur un joyau Rare, un mod retiré au hasard puis
+/// le mod de l'émotion posé, comme une Perfect Essence. Le mod dépend du joyau (Ruby, Emerald, Sapphire ;
+/// Time-Lost pour les Ancient) : (identifiant poe.ninja, nom, mods possibles). Table des émotions de Craft
+/// of Exile 1.0.1.1, limitée aux mods présents dans les tables du jeu (les émotions « Potent » qui posent
+/// un mod artisanal à part, Contempt, Ferocity, Melancholy, restent hors Forge).
+#[rustfmt::skip]
+pub const EMOTIONS: [(&str, &str, &[&str]); 19] = [
+    ("diluted-liquid-ire", "Diluted Liquid Ire", &["JewelArmour", "JewelEnergyShield", "JewelEvasion"]),
+    ("diluted-liquid-guilt", "Diluted Liquid Guilt", &["JewelColdDamage", "JewelFireDamage", "JewelLightningDamage"]),
+    ("diluted-liquid-greed", "Diluted Liquid Greed", &["JewelChaosDamage", "JewelElementalDamage", "JewelPhysicalDamage"]),
+    ("liquid-paranoia", "Liquid Paranoia", &["JewelAttackDamage", "JewelAttackSpeed", "JewelCastSpeed"]),
+    ("liquid-envy", "Liquid Envy", &["JewelCooldownSpeed", "JewelLifeCost", "JewelSpellDamage"]),
+    ("liquid-disgust", "Liquid Disgust", &["JewelLifeRegeneration", "JewelLifeonKill", "JewelManaonKill"]),
+    ("liquid-despair", "Liquid Despair", &["JewelAilmentEffect", "JewelIncreasedDuration", "JewelRageonHit"]),
+    ("concentrated-liquid-fear", "Concentrated Liquid Fear", &["JewelCriticalDamage"]),
+    ("concentrated-liquid-suffering", "Concentrated Liquid Suffering", &["JewelAreaofEffect", "JewelMaximumRage", "JewelMovementSpeed"]),
+    ("ancient-diluted-liquid-ire", "Ancient Diluted Liquid Ire", &["JewelRadiusArmour", "JewelRadiusEnergyShield", "JewelRadiusEvasion"]),
+    ("ancient-diluted-liquid-guilt", "Ancient Diluted Liquid Guilt", &["JewelRadiusColdDamage", "JewelRadiusFireDamage", "JewelRadiusLightningDamage"]),
+    ("ancient-diluted-liquid-greed", "Ancient Diluted Liquid Greed", &["JewelRadiusChaosDamage", "JewelRadiusElementalDamage", "JewelRadiusPhysicalDamage"]),
+    ("ancient-liquid-paranoia", "Ancient Liquid Paranoia", &["JewelRadiusAttackDamage", "JewelRadiusAttackSpeed", "JewelRadiusCastSpeed"]),
+    ("ancient-liquid-envy", "Ancient Liquid Envy", &["JewelRadiusCooldownSpeed", "JewelRadiusLifeCost", "JewelRadiusSpellDamage"]),
+    ("ancient-liquid-disgust", "Ancient Liquid Disgust", &["JewelRadiusLifeRegeneration", "JewelRadiusLifeonKill", "JewelRadiusManaonKill"]),
+    ("ancient-liquid-despair", "Ancient Liquid Despair", &["JewelRadiusAilmentEffect", "JewelRadiusIncreasedDuration", "JewelRadiusRageonHit"]),
+    ("ancient-concentrated-liquid-fear", "Ancient Concentrated Liquid Fear", &["JewelRadiusCriticalDamage"]),
+    ("ancient-concentrated-liquid-suffering", "Ancient Concentrated Liquid Suffering", &["JewelRadiusAreaofEffect", "JewelRadiusMaximumRage", "JewelRadiusMovementSpeed"]),
+    ("ancient-potent-liquid-melancholy", "Ancient Potent Liquid Melancholy", &["JewelRadiusLargeSize"]),
+];
+
 /// Monnaie de base sans aucun effet particulier (champs à compléter).
 fn sans_effet(id: &str) -> Currency {
     Currency {

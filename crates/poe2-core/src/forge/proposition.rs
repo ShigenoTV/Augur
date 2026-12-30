@@ -522,6 +522,7 @@ fn evaluer(
                 return None;
             }
             let demande = DemandePlan {
+                rune: None,
                 base_id: p.base.id.clone(),
                 ilvl: p.ilvl,
                 voulus: c.voulus,

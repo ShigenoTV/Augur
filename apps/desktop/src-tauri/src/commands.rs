@@ -2100,8 +2100,10 @@ pub fn get_forge_bases() -> Result<Vec<poe2_core::forge::atelier::BaseForge>, Ap
 pub fn get_forge_affixes(
     base_id: String,
     ilvl: u32,
+    rune: Option<String>,
 ) -> Result<poe2_core::forge::atelier::AffixesBase, AppError> {
-    poe2_core::forge::atelier::affixes(&base_id, ilvl).map_err(crate::forge::error)
+    poe2_core::forge::atelier::affixes_rune(&base_id, ilvl, rune.as_deref())
+        .map_err(crate::forge::error)
 }
 
 /// Objet de départ collé dans le panneau Forge (Ctrl+Alt+C en jeu) : base, niveau et mods lus.

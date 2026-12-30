@@ -416,6 +416,7 @@ pub fn generer(
             })
             .collect();
         let demande = DemandePlan {
+            rune: None,
             base_id: base.id.clone(),
             ilvl,
             voulus,

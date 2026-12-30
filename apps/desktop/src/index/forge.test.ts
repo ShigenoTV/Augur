@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ForgeAffix, ForgePlan, ForgeVerify } from "../bridge";
 import {
   avecNature,
+  libelleOrigine,
+  origineAffixe,
+  originesPresentes,
   libelleVoulu,
   agePrixAnciens,
   arbre,
@@ -322,5 +325,33 @@ describe("nature d'un mod voulu", () => {
     expect(
       libelleVoulu({ label: "+(10-20) to maximum Life", nature: "fracture" }),
     ).toMatch(/\(fracturé\)$/);
+  });
+});
+
+describe("famille des mods", () => {
+  const mod = (extra: Partial<ForgeAffix>): ForgeAffix => ({
+    group: 1,
+    family: 1,
+    slot: "prefix",
+    libelle: "+# to maximum Life",
+    part: 0.1,
+    essence: false,
+    paliers: [],
+    ...extra,
+  });
+  it("prend la famille du moteur, sinon la déduit des drapeaux", () => {
+    expect(origineAffixe(mod({ origine: "breach", desecre: true }))).toBe("breach");
+    expect(origineAffixe(mod({ desecre: true }))).toBe("desecre");
+    expect(origineAffixe(mod({ conquerant: true }))).toBe("conquerant");
+    expect(origineAffixe(mod({ essence: true }))).toBe("essence");
+    expect(origineAffixe(mod({}))).toBe("base");
+  });
+  it("écrit le nom de l'influence d'un mod d'influence", () => {
+    expect(libelleOrigine(mod({ origine: "influence", influence: "Shaper" }))).toBe("Shaper");
+  });
+  it("liste les familles présentes dans l'ordre du filtre", () => {
+    expect(
+      originesPresentes([mod({ essence: true }), mod({}), mod({ origine: "breach" })]),
+    ).toEqual(["base", "essence", "breach"]);
   });
 });

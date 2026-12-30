@@ -365,6 +365,44 @@ pub fn construire_pool_avec(
     releve: &RelevePoids,
     cibles: &[&str],
 ) -> Result<PoolBase, ErreurPool> {
+    construire_pool_influence(mods, base, ilvl, releve, cibles, None)
+}
+
+/// Poids d'un mod d'influence de rune d'Expedition que ni poe2db ni Craft of Exile n'a pour cette
+/// classe : celui que Craft of Exile donne à presque tous ces mods (500, contre 1 000 pour un mod
+/// ordinaire). Approximatif.
+pub const POIDS_INFLUENCE: u32 = 500;
+
+/// Le mod ne sort que grâce à l'étiquette `etiquette` ajoutée à la base (rune d'Expedition sertie :
+/// « Can roll Soul modifiers ») : éligible avec elle, pas sans.
+pub fn depend_de(m: &ModTable, tags: &[String], etiquette: &str) -> bool {
+    let mut avec = tags.to_vec();
+    avec.push(etiquette.to_string());
+    eligible(m, &avec) && !eligible(m, tags)
+}
+
+/// Comme [`construire_pool_avec`], la base portant en plus l'étiquette d'influence `etiquette`
+/// (rune d'Expedition sertie) : ses mods d'influence entrent dans le pool normal, en familles à part.
+pub fn construire_pool_influence(
+    mods: &TableMods,
+    base: &BaseTable,
+    ilvl: u32,
+    releve: &RelevePoids,
+    cibles: &[&str],
+    etiquette: Option<&str>,
+) -> Result<PoolBase, ErreurPool> {
+    let tags_base = &base.tags;
+    let avec_influence;
+    let base = match etiquette {
+        Some(e) => {
+            let mut b = base.clone();
+            b.tags.push(e.to_string());
+            avec_influence = b;
+            &avec_influence
+        }
+        None => base,
+    };
+    let influence = |m: &ModTable| etiquette.is_some_and(|e| depend_de(m, tags_base, e));
     if mods.schema != SCHEMA_TABLES {
         return Err(ErreurPool::Schema(mods.schema));
     }
@@ -416,7 +454,8 @@ pub fn construire_pool_avec(
     // famille : (type, Désécration) — un mod de Désécration et un mod normal du même type ne sont pas des
     // paliers l'un de l'autre (pools de tirage disjoints), mais partagent le groupe d'exclusion.
     // famille : (type, liche, Breach, Conquerors)
-    type Familles<'m> = BTreeMap<(&'m str, bool, bool, bool), Vec<&'m ModTable>>;
+    // famille : (type, liche, Breach, Conquerors, influence)
+    type Familles<'m> = BTreeMap<(&'m str, bool, bool, bool, bool), Vec<&'m ModTable>>;
     let mut par_groupe: BTreeMap<&str, Familles> = BTreeMap::new();
     for m in &candidats {
         par_groupe
@@ -427,6 +466,7 @@ pub fn construire_pool_avec(
                 est_desecre(m),
                 est_breach(m),
                 est_conquerant(m),
+                influence(m),
             ))
             .or_default()
             .push(m);
@@ -508,6 +548,10 @@ pub fn construire_pool_avec(
                         Some(w)
                     }
                     (None, None) if est_breach(m) => Some(POIDS_BREACH),
+                    (None, None) if influence(m) => {
+                        poids_complement += 1;
+                        Some(POIDS_INFLUENCE)
+                    }
                     (None, None) if approximatif => Some(POIDS_UNIFORME),
                     (None, None) => None,
                 };

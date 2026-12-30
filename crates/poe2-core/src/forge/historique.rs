@@ -117,6 +117,7 @@ mod tests {
 
     fn demande(base: &str) -> DemandePlan {
         DemandePlan {
+            rune: None,
             base_id: base.into(),
             ilvl: 80,
             voulus: vec![WantedAffix {

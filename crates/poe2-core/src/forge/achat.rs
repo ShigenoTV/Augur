@@ -569,6 +569,7 @@ mod tests {
             .unwrap();
         let t2 = vie.paliers.iter().find(|p| p.tier == 2).unwrap();
         let demande = DemandePlan {
+            rune: None,
             base_id: base.id.clone(),
             ilvl: 82,
             voulus: vec![WantedAffix {

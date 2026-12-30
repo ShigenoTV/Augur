@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::forge::atelier::{GroupeAffixe, PalierAffixe};
+use crate::forge::atelier::{GroupeAffixe, Origine, PalierAffixe};
 use crate::forge::{Goal, GroupId, Nature, Rarity, Slot, WantedAffix};
 
 pub use calcul::{MethodePoe1, ResultatPoe1};
@@ -84,6 +84,17 @@ pub fn affixes(
             continue;
         }
         let w = if tirable { a.weight } else { 0 };
+        let idx = i as u16;
+        let influence = pb.influence_mods.get(i).cloned().flatten();
+        let origine = if pb.mods_voiles.iter().any(|(j, _)| *j == idx) {
+            Origine::Voile
+        } else if pb.mods_fossiles.iter().any(|(j, _)| *j == idx) {
+            Origine::Fossile
+        } else if influence.is_some() {
+            Origine::Influence
+        } else {
+            Origine::Base
+        };
         *total.entry(rang(a.slot)).or_default() += f64::from(w);
         let g = par_cle
             .entry((rang(a.slot), a.group, a.family_id))
@@ -104,6 +115,8 @@ pub fn affixes(
                     Vec::new()
                 },
                 groupes: Vec::new(),
+                origine,
+                influence: influence.clone(),
             });
         crate::forge::atelier::ajoute_groupes(g, a);
         g.part += f64::from(w);
@@ -127,6 +140,9 @@ pub fn affixes(
             let t = total.get(&rang(g.slot)).copied().unwrap_or(0.0);
             g.part = if t > 0.0 { g.part / t } else { 0.0 };
             g.essence = g.paliers.iter().all(|p| p.poids == 0);
+            if g.essence && g.origine == Origine::Base {
+                g.origine = Origine::Essence;
+            }
             g
         })
         .collect();
