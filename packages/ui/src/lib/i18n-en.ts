@@ -1576,4 +1576,32 @@ export const EN: Record<string, string> = {
     "in this window: finds a page, a setting or an action",
   "↑ ↓ pour choisir · Entrée pour lancer · Échap pour fermer":
     "↑ ↓ to choose · Enter to run · Esc to close",
+  // Plan de la Forge : vues Ligne et Arbre
+  "Affichage du plan": "Plan view",
+  Ligne: "Line",
+  "Le chemin recommandé en ligne droite, les ratés sous chaque étape":
+    "The recommended path in a straight line, misses under each step",
+  Arbre: "Tree",
+  "Toutes les situations, abandons et objectif fusionnés": "Every situation, with abandons and goal merged",
+  "Les sorties plus rares sont regroupées (+N)": "Rarer outcomes are grouped (+N)",
+  "Cacher sous": "Hide below",
+  abandon: "abandon",
+  "Chance d'abandonner l'objet à cette étape": "Chance of abandoning the item at this step",
+  "Essais en moyenne sur cette étape": "Average tries on this step",
+  "Tu es ici": "You are here",
+  "+{n} cas plus rares ({p})": "+{n} rarer cases ({p})",
+  "Suis la ligne verte : la monnaie de chaque étape, la chance de passer à la suivante, et dessous ce qu'il faut faire si ça rate. « reste » est le coût espéré pour finir depuis cette étape.":
+    "Follow the green line: the currency for each step, the chance to reach the next one, and below it what to do if it misses. \"remaining\" is the expected cost to finish from that step.",
+  "Clique une case pour voir son chemin.": "Click a box to see its path.",
+  "Revenir à la première case": "Back to the first box",
+  Recentrer: "Recenter",
+  "Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état, ✕ la chance d'abandonner l'objet. Flèches épaisses : chances élevées ; en vert vif, le chemin recommandé.":
+    "Each box is a state of the item and the currency to use; \"remaining\" is the expected cost to finish from that state, ✕ the chance of abandoning the item. Thick arrows: high chances; bright green: the recommended path.",
+  "Mini-carte de l'arbre": "Tree minimap",
+  "Le chemin recommandé en ligne droite, de la base à l'objectif ; sous chaque étape, quoi faire si ça rate.":
+    "The recommended path in a straight line, from the base to the goal; under each step, what to do if it misses.",
+  "Toutes les situations de l'objet en cases reliées : une seule case pour les abandons, le chemin recommandé en vert, des flèches plus épaisses quand la chance est grande.":
+    "Every situation of the item as linked boxes: a single box for abandons, the recommended path in green, thicker arrows when the chance is high.",
+  "Affichage du plan de la Forge": "Forge plan view",
+  "Plan de la Forge": "Forge plan",
 };

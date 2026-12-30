@@ -1,52 +1,341 @@
 import { nt, t } from "@augur/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ForgeActionNode, ForgePlan, ForgeTerminalNode } from "../bridge";
+import {
+  ABANDON,
+  BUT,
+  cheminVers,
+  etiquettes,
+  graphe,
+  ligne,
+  noeudDe,
+  passages,
+  pastille,
+  useVueArbre,
+  type Etiquette,
+  type Graphe,
+  type VueArbre,
+} from "./arbreForge";
 import { useCout } from "./devise";
-import { arbre, decrireEtat, formatCount, formatPercent, libelleVoulu, type NoeudArbre } from "./forge";
+import { decrireEtat, formatCount, formatPercent, libelleVoulu } from "./forge";
 
-const L = 210;
-const H = 76;
-const PAS_X = 290;
-const PAS_Y = 96;
-const MARGE = 16;
+const L = 224;
+const H = 112;
+const PAS_X = 286;
+const PAS_Y = 134;
+const MARGE = 18;
 
 const ZOOM_MIN = 0.3;
 const ZOOM_MAX = 1.5;
 const borner = (z: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
 
-const x = (n: NoeudArbre) => MARGE + n.col * PAS_X;
-const y = (n: NoeudArbre) => MARGE + n.row * PAS_Y;
+/** Seuils du filtre « Cacher sous » (part de chance d'une sortie). */
+const SEUILS = [0, 0.01, 0.02, 0.05, 0.1];
+
+type Noeud = ForgeActionNode | ForgeTerminalNode;
+type Contexte = {
+  plan: ForgePlan;
+  labels: string[];
+  cout: (v: number | null | undefined) => string;
+  etat: (n: Noeud) => string;
+  depuisObjet: boolean;
+};
 
 /**
- * Arbre de décision du plan (repris de l'ancienne appli de craft de Max) : une colonne par étape
- * depuis la base neuve, flèches vertes quand l'objet progresse, rouges pointillées quand il recule.
+ * Plan de la Forge (PoE 2 et PoE 1), en deux affichages au choix (Réglages ou boutons en haut) :
+ * « Ligne », le chemin recommandé en ligne droite avec les ratés sous chaque étape, et « Arbre »,
+ * toutes les situations avec les abandons et l'objectif fusionnés en une case chacun.
  */
 export function DecisionTree({
   plan,
   formatCout,
   decrire,
+  depuisObjet = false,
 }: {
   plan: ForgePlan;
   /** Format des montants (Forge PoE 1 : Chaos ou Divine) ; par défaut la monnaie choisie en PoE 2. */
   formatCout?: (v: number | null | undefined) => string;
   /** Description d'une case (Forge PoE 1 : avec le metamod) ; par défaut l'état PoE 2. */
   decrire?: (n: ForgeActionNode | ForgeTerminalNode) => string;
+  /** Le plan repart de l'objet copié (Ctrl+Alt+C) : la première case est « Tu es ici ». */
+  depuisObjet?: boolean;
 }) {
   const coutPoe2 = useCout();
-  const cout = formatCout ?? coutPoe2;
+  const [vue, setVue] = useVueArbre();
+  const [seuil, setSeuil] = useState(0.05);
+  const labels = useMemo(() => plan.goal.map(libelleVoulu), [plan]);
+  const ctx: Contexte = {
+    plan,
+    labels,
+    cout: formatCout ?? coutPoe2,
+    etat: (n) => (decrire ? decrire(n) : decrireEtat(n.state, labels)),
+    depuisObjet,
+  };
+
+  const bouton = "rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800";
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-text-subtle">
+        <span role="radiogroup" aria-label={t("Affichage du plan")} className="flex overflow-hidden rounded-chip border border-ink-600">
+          {(
+            [
+              ["ligne", nt("Ligne"), nt("Le chemin recommandé en ligne droite, les ratés sous chaque étape")],
+              ["arbre", nt("Arbre"), nt("Toutes les situations, abandons et objectif fusionnés")],
+            ] as [VueArbre, string, string][]
+          ).map(([id, nom, aide]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={vue === id}
+              title={t(aide)}
+              onClick={() => setVue(id)}
+              className={`px-2.5 py-0.5 ${vue === id ? "bg-accent text-accent-ink" : "text-text-primary hover:bg-ink-800"}`}
+            >
+              {t(nom)}
+            </button>
+          ))}
+        </span>
+        <label className="flex items-center gap-1.5" title={t("Les sorties plus rares sont regroupées (+N)")}>
+          {t("Cacher sous")}
+          <select
+            value={seuil}
+            onChange={(e) => setSeuil(Number(e.target.value))}
+            className="rounded-chip border border-ink-600 bg-ink-900 px-1 py-0.5 text-text-primary"
+          >
+            {SEUILS.map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? t("rien") : formatPercent(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Legende />
+        <span className="ml-auto">
+          {t("Coût espéré")} <b className="font-mono text-text-primary">{ctx.cout(plan.nodes[plan.rootId]?.costToGo)}</b>
+        </span>
+      </div>
+      {vue === "ligne" ? <VueLigne ctx={ctx} seuil={seuil} /> : <VueGraphe ctx={ctx} seuil={seuil} bouton={bouton} />}
+    </div>
+  );
+}
+
+function Legende() {
+  return (
+    <>
+      <span className="flex items-center gap-1.5">
+        <svg width="22" height="6" aria-hidden>
+          <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-signal-gain)" strokeWidth="3" />
+        </svg>
+        {t("progrès")}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <svg width="22" height="6" aria-hidden>
+          <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-signal-loss)" strokeWidth="2" strokeDasharray="4 3" />
+        </svg>
+        {t("recul")}
+      </span>
+      <span className="text-signal-loss">✕ {t("abandon")}</span>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cases
+
+function Pastille({ label, abandon, taille = 22 }: { label: string; abandon?: boolean; taille?: number }) {
+  const p = abandon ? { abr: "✕", couleur: "var(--color-signal-loss)" } : pastille(label);
+  return (
+    <span
+      aria-hidden
+      className="inline-flex flex-none items-center justify-center rounded-full font-bold text-accent-ink"
+      style={{ width: taille, height: taille, fontSize: taille * 0.46, background: p.couleur }}
+    >
+      {p.abr}
+    </span>
+  );
+}
+
+/** Les mauvais mods tiennent dans une seule étiquette rouge (« 2 mauvais préfixes · 1 mauvais suffixe »). */
+function regrouperMauvais(es: Etiquette[]): Etiquette[] {
+  const mauvais = es.filter((e) => e.ton === "mauvais");
+  if (mauvais.length < 2) return es;
+  return [...es.filter((e) => e.ton !== "mauvais"), { texte: mauvais.map((e) => e.texte).join(" · "), ton: "mauvais" }];
+}
+
+function Etiquettes({ ctx, n }: { ctx: Contexte; n: Noeud }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {regrouperMauvais(etiquettes(n.state, ctx.labels)).map((e, i) => (
+        <span
+          key={i}
+          className={`rounded border px-1.5 text-[10.5px] leading-[16px] ${
+            e.ton === "voulu"
+              ? "border-signal-gain/40 bg-signal-gain/10 text-signal-gain"
+              : e.ton === "mauvais"
+                ? "border-signal-loss/40 bg-signal-loss/10 text-signal-loss"
+                : "border-ink-600 bg-ink-800 text-text-muted"
+          }`}
+        >
+          {e.texte}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Contenu d'une case : monnaie à utiliser, état de l'objet, coût restant. */
+function ContenuCase({ ctx, id, pied, coin }: { ctx: Contexte; id: string; pied?: ReactNode; coin?: ReactNode }) {
+  const n = noeudDe(ctx.plan, id);
+  if (id === BUT || n?.kind === "terminal") {
+    return (
+      <>
+        <span className="font-semibold text-signal-gain">✓ {t("Objectif atteint")}</span>
+        <span className="text-text-muted">{t("{n} fois par craft en moyenne", { n: formatCount(passages(ctx.plan, BUT)) })}</span>
+      </>
+    );
+  }
+  if (!n || n.kind !== "action") return null;
+  return (
+    <>
+      <span className="flex items-center gap-2 font-semibold text-text-primary">
+        <Pastille label={n.action.label} />
+        <span className="min-w-0 flex-1 leading-tight">{t(n.action.label)}</span>
+        {n.repeat && n.repeat.expectedAttempts > 1.05 && (
+          <span className="font-mono text-text-subtle" title={t("Essais en moyenne sur cette étape")}>
+            ~{formatCount(n.repeat.expectedAttempts)}×
+          </span>
+        )}
+        {coin}
+      </span>
+      <Etiquettes ctx={ctx} n={n} />
+      <span className="mt-auto flex items-baseline justify-between text-text-subtle">
+        <span>{t("reste")}</span>
+        {pied}
+        <span className="font-mono font-semibold text-text-primary">{ctx.cout(n.costToGo)}</span>
+      </span>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vue « Ligne »
+
+function VueLigne({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
+  const stations = useMemo(() => ligne(ctx.plan, seuil), [ctx.plan, seuil]);
+  const LARG = 216;
+  const ECART = 34;
+  return (
+    <div className="overflow-x-auto rounded-panel border border-ink-700 bg-ink-950 px-4 pb-4 pt-3">
+      <div className="flex" style={{ gap: ECART, width: stations.length * (LARG + ECART) }}>
+        {stations.map((s, i) => {
+          const premier = i === 0;
+          const but = s.id === BUT;
+          return (
+            <div key={s.id} style={{ width: LARG }} className="flex-none">
+              <div className="h-4 text-[11px] font-bold text-accent">
+                {premier && (ctx.depuisObjet ? `▼ ${t("Tu es ici")}` : `▼ ${t("Départ")}`)}
+              </div>
+              {/* Rail : point de l'étape, trait vert jusqu'à la suivante, chance au-dessus. */}
+              <div className="relative h-8">
+                {s.pSuivante != null && (
+                  <>
+                    <span className="absolute left-1/2 top-[13px] h-1.5 rounded bg-signal-gain shadow-[0_0_10px_rgba(85,214,138,0.35)]" style={{ width: LARG + ECART }} />
+                    <span
+                      className="absolute top-[-6px] whitespace-nowrap rounded bg-ink-950 px-1 text-sm font-bold text-signal-gain"
+                      style={{ left: LARG + ECART / 2 - 22 }}
+                    >
+                      {formatPercent(s.pSuivante)}
+                    </span>
+                  </>
+                )}
+                <span
+                  className={`absolute left-1/2 top-[5px] h-[22px] w-[22px] -translate-x-1/2 rounded-full border-4 border-signal-gain ${but ? "bg-signal-gain" : "bg-ink-950"}`}
+                />
+              </div>
+              <div
+                className={`mt-2 flex min-h-[92px] flex-col gap-1.5 rounded-chip border px-2.5 py-2 text-xs ${
+                  but
+                    ? "border-signal-gain bg-signal-gain/10"
+                    : premier
+                      ? "border-accent bg-ink-850 shadow-[0_0_0_2px_rgba(224,176,97,0.2)]"
+                      : "border-ink-600 bg-ink-900"
+                }`}
+                title={noeudDe(ctx.plan, s.id) ? ctx.etat(noeudDe(ctx.plan, s.id)!) : undefined}
+              >
+                <ContenuCase ctx={ctx} id={s.id} />
+              </div>
+              {(s.derivations.length > 0 || s.autres) && (
+                <div className="mt-2 space-y-1.5 border-l-2 border-dashed border-signal-loss/70 pl-2.5 text-[11px] leading-snug">
+                  {s.derivations.map((d) => (
+                    <Derivation key={d.vers} ctx={ctx} vers={d.vers} p={d.p} kind={d.kind} />
+                  ))}
+                  {s.autres && (
+                    <div className="text-text-subtle">
+                      {t("+{n} cas plus rares ({p})", { n: s.autres.n, p: formatPercent(s.autres.p) })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-[11px] text-text-subtle">
+        {t("Suis la ligne verte : la monnaie de chaque étape, la chance de passer à la suivante, et dessous ce qu'il faut faire si ça rate. « reste » est le coût espéré pour finir depuis cette étape.")}
+      </p>
+    </div>
+  );
+}
+
+function Derivation({ ctx, vers, p, kind }: { ctx: Contexte; vers: string; p: number; kind: "success" | "failure" }) {
+  const n = noeudDe(ctx.plan, vers);
+  const couleur = kind === "success" ? "text-signal-gain" : "text-signal-loss";
+  let suite: string;
+  if (vers === BUT) suite = t("Objectif atteint");
+  else if (vers === ABANDON) suite = t("Abandonner l'objet");
+  else suite = n?.kind === "action" ? t(n.action.label) : "";
+  return (
+    <div title={n && vers !== ABANDON ? ctx.etat(n) : undefined}>
+      <span className={couleur}>
+        {kind === "success" ? "↗" : "✕"} <b>{formatPercent(p)}</b>
+        {n && vers !== BUT && vers !== ABANDON && <span className="text-text-muted"> · {ctx.etat(n)}</span>}
+      </span>
+      <div className="text-text-subtle">
+        → {suite}
+        {vers !== BUT && n && <span className="font-mono"> ({ctx.cout(n.costToGo)})</span>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vue « Arbre »
+
+function VueGraphe({ ctx, seuil, bouton }: { ctx: Contexte; seuil: number; bouton: string }) {
+  const { plan } = ctx;
+  const g: Graphe = useMemo(() => graphe(plan, seuil), [plan, seuil]);
   const [retours, setRetours] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pleinEcran, setPleinEcran] = useState(false);
+  const [choisie, setChoisie] = useState<string | null>(null);
+  const [defil, setDefil] = useState({ l: 0, t: 0, w: 1, h: 1 });
   const zone = useRef<HTMLDivElement>(null);
   const zoomCourant = useRef(zoom);
   zoomCourant.current = zoom;
-  const glisse = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
-  const arb = useMemo(() => arbre(plan), [plan]);
-  const labels = plan.goal.map(libelleVoulu);
-  const pos = new Map(arb.noeuds.map((n) => [n.id, n]));
-  const etat = (n: ForgeActionNode | ForgeTerminalNode) => (decrire ? decrire(n) : decrireEtat(n.state, labels));
-  const largeur = MARGE * 2 + (arb.colonnes - 1) * PAS_X + L;
-  const hauteur = MARGE * 2 + (arb.lignes - 1) * PAS_Y + H + (retours ? 40 : 0);
+  const glisse = useRef<{ x: number; y: number; sx: number; sy: number; bouge: boolean } | null>(null);
+  const pos = new Map(g.cases.map((c) => [c.id, c]));
+  const x = (id: string) => MARGE + pos.get(id)!.col * PAS_X;
+  const y = (id: string) => MARGE + pos.get(id)!.row * PAS_Y;
+  const largeur = MARGE * 2 + (g.colonnes - 1) * PAS_X + L;
+  const hauteur = MARGE * 2 + (g.lignes - 1) * PAS_Y + H + (retours ? 44 : 0);
+  const surligne = choisie ? cheminVers(g, choisie) : null;
+
+  const relireDefil = () => {
+    const el = zone.current;
+    if (el) setDefil({ l: el.scrollLeft, t: el.scrollTop, w: el.clientWidth, h: el.clientHeight });
+  };
 
   // Échap quitte le plein écran (capturé avant les autres raccourcis de la fenêtre).
   useEffect(() => {
@@ -87,38 +376,33 @@ export function DecisionTree({
     return () => el.removeEventListener("wheel", molette);
   }, []);
 
-  /** Zoom qui fait tenir tout l'arbre dans la zone visible. */
-  const ajuster = () => {
+  /** Zoom qui fait tenir tout l'arbre dans la zone (sans descendre sous `plancher`). */
+  const ajuster = (plancher = ZOOM_MIN) => {
     const el = zone.current;
     if (!el) return;
-    setZoom(borner(Math.min((el.clientWidth - 2) / largeur, (el.clientHeight - 2) / hauteur, 1)));
+    setZoom(borner(Math.max(plancher, Math.min((el.clientWidth - 2) / largeur, (el.clientHeight - 2) / hauteur, 1))));
     el.scrollTo({ left: 0, top: 0 });
+    requestAnimationFrame(relireDefil);
   };
 
-  // En entrant ou sortant du plein écran, l'arbre se recale sur la nouvelle taille de la zone.
+  // Nouveau plan, nouveau filtre ou plein écran : l'arbre se recale pour tenir dans la zone.
   useEffect(() => {
-    if (pleinEcran) requestAnimationFrame(ajuster);
-    else setZoom(1);
+    setChoisie(null);
+    requestAnimationFrame(() => ajuster(0.6));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pleinEcran]);
+  }, [plan, seuil, pleinEcran]);
 
-  const bouton = "rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800";
+  /** Recentre sur la première case (l'objet copié, ou la base neuve). */
+  const recentrer = () => {
+    setChoisie(null);
+    zone.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" });
+  };
+
+  const debordant = largeur * zoom > defil.w + 4 || hauteur * zoom > defil.h + 4;
 
   return (
     <div className={pleinEcran ? "fixed inset-0 z-50 flex flex-col gap-2 bg-ink-950 p-4" : "space-y-2"}>
-      <div className="flex flex-wrap items-center gap-4 text-xs text-text-subtle">
-        <span className="flex items-center gap-1.5">
-          <svg width="22" height="6" aria-hidden>
-            <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-signal-gain)" strokeWidth="2" />
-          </svg>
-          {t("progrès")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <svg width="22" height="6" aria-hidden>
-            <line x1="0" y1="3" x2="22" y2="3" stroke="var(--color-signal-loss)" strokeWidth="2" strokeDasharray="4 3" />
-          </svg>
-          {t("recul")}
-        </span>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-text-subtle">
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
@@ -128,17 +412,23 @@ export function DecisionTree({
           />
           {t("retours en arrière")}
         </label>
+        <span>{t("Clique une case pour voir son chemin.")}</span>
         <span className="ml-auto flex items-center gap-1">
-          {[
-            ["−", () => setZoom((z) => borner(z - 0.1)), nt("Dézoomer")],
-            [`${Math.round(zoom * 100)} %`, () => setZoom(1), nt("Taille réelle")],
-            ["+", () => setZoom((z) => borner(z + 0.1)), nt("Zoomer")],
-          ].map(([txt, f, aide], i) => (
-            <button key={i} type="button" onClick={f as () => void} aria-label={t(aide as string)} title={t(aide as string)} className={bouton}>
-              {txt as string}
+          {(
+            [
+              ["−", () => setZoom((z) => borner(z - 0.1)), nt("Dézoomer")],
+              [`${Math.round(zoom * 100)} %`, () => setZoom(1), nt("Taille réelle")],
+              ["+", () => setZoom((z) => borner(z + 0.1)), nt("Zoomer")],
+            ] as [string, () => void, string][]
+          ).map(([txt, f, aide], i) => (
+            <button key={i} type="button" onClick={f} aria-label={t(aide)} title={t(aide)} className={bouton}>
+              {txt}
             </button>
           ))}
-          <button type="button" onClick={ajuster} title={t("Faire tenir tout l'arbre dans la zone")} className={bouton}>
+          <button type="button" onClick={recentrer} title={t("Revenir à la première case")} className={bouton}>
+            {t("Recentrer")}
+          </button>
+          <button type="button" onClick={() => ajuster()} title={t("Faire tenir tout l'arbre dans la zone")} className={bouton}>
             {t("Ajuster")}
           </button>
           <button
@@ -152,147 +442,230 @@ export function DecisionTree({
         </span>
       </div>
 
-      <div
-        ref={zone}
-        className={`overflow-auto rounded-panel border border-ink-700 bg-ink-950 cursor-grab active:cursor-grabbing select-none ${
-          pleinEcran ? "min-h-0 flex-1" : "max-h-[560px]"
-        }`}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          const el = e.currentTarget;
-          glisse.current = { x: e.clientX, y: e.clientY, sx: el.scrollLeft, sy: el.scrollTop };
-          el.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const g = glisse.current;
-          if (!g) return;
-          e.currentTarget.scrollLeft = g.sx - (e.clientX - g.x);
-          e.currentTarget.scrollTop = g.sy - (e.clientY - g.y);
-        }}
-        onPointerUp={() => (glisse.current = null)}
-        onPointerCancel={() => (glisse.current = null)}
-      >
-        <div style={{ width: largeur * zoom, height: hauteur * zoom }}>
-          <div className="relative origin-top-left" style={{ width: largeur, height: hauteur, transform: `scale(${zoom})` }}>
-            <svg width={largeur} height={hauteur} className="absolute inset-0" aria-hidden>
-              <defs>
-                {(["gain", "loss"] as const).map((c) => (
-                  <marker key={c} id={`fleche-${c}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-                    <path d="M0,0 L8,4 L0,8 z" fill={`var(--color-signal-${c})`} />
-                  </marker>
-                ))}
-              </defs>
-              {arb.liens
-                .filter((l) => retours || !l.retour)
-                .map((l) => {
-                  const a = pos.get(l.de)!;
-                  const b = pos.get(l.vers)!;
-                  const c = l.kind === "success" ? "gain" : "loss";
-                  let d: string;
-                  let lx: number;
-                  let ly: number;
-                  if (l.retour) {
-                    // Arc sous l'arbre, de la sortie du nœud vers l'entrée de l'état déjà placé.
-                    const x1 = x(a) + L / 2;
-                    const x2 = x(b) + L / 2;
-                    const bas = MARGE + (arb.lignes - 1) * PAS_Y + H + 30;
-                    d = `M${x1},${y(a) + H} C${x1},${bas} ${x2},${bas} ${x2},${y(b) + H}`;
-                    lx = (x1 + x2) / 2;
-                    ly = bas - 8;
-                  } else {
-                    const x1 = x(a) + L;
-                    const y1 = y(a) + H / 2;
-                    const x2 = x(b);
-                    const y2 = y(b) + H / 2;
-                    const m = (x1 + x2) / 2;
-                    d = `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2 - 2},${y2}`;
-                    // Probabilité près de l'arrivée : les cases cibles sont espacées, les libellés ne se chevauchent pas.
-                    lx = x2 - 26;
-                    ly = y2 - 6;
-                  }
-                  return (
-                    <g key={`${l.de}>${l.vers}`}>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={`var(--color-signal-${c})`}
-                        strokeWidth={1.5}
-                        strokeDasharray={c === "loss" ? "5 4" : undefined}
-                        opacity={l.retour ? 0.6 : 0.9}
-                        markerEnd={`url(#fleche-${c})`}
-                      />
-                      <text
-                        x={lx}
-                        y={ly}
-                        textAnchor="middle"
-                        fontSize="10"
-                        fill="var(--color-text-muted)"
-                        stroke="var(--color-ink-950)"
-                        strokeWidth={3}
-                        paintOrder="stroke"
-                      >
-                        {formatPercent(l.p)}
-                      </text>
-                    </g>
-                  );
-                })}
-            </svg>
+      <div className={`relative ${pleinEcran ? "min-h-0 flex-1" : ""}`}>
+        <div
+          ref={zone}
+          className={`overflow-auto rounded-panel border border-ink-700 bg-ink-950 cursor-grab active:cursor-grabbing select-none ${
+            pleinEcran ? "h-full" : "max-h-[560px]"
+          }`}
+          onScroll={relireDefil}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            const el = e.currentTarget;
+            glisse.current = { x: e.clientX, y: e.clientY, sx: el.scrollLeft, sy: el.scrollTop, bouge: false };
+          }}
+          onPointerMove={(e) => {
+            const gl = glisse.current;
+            if (!gl) return;
+            if (!gl.bouge && Math.hypot(e.clientX - gl.x, e.clientY - gl.y) < 4) return;
+            if (!gl.bouge) e.currentTarget.setPointerCapture(e.pointerId);
+            gl.bouge = true;
+            e.currentTarget.scrollLeft = gl.sx - (e.clientX - gl.x);
+            e.currentTarget.scrollTop = gl.sy - (e.clientY - gl.y);
+          }}
+          onPointerUp={() => {
+            // Un clic sans glisser hors d'une case retire la mise en évidence.
+            setTimeout(() => (glisse.current = null));
+          }}
+          onPointerCancel={() => (glisse.current = null)}
+          onClick={(e) => {
+            if (glisse.current?.bouge) return;
+            const c = (e.target as HTMLElement).closest<HTMLElement>("[data-case]");
+            const id = c?.dataset.case ?? null;
+            setChoisie((v) => (id && v !== id ? id : null));
+          }}
+        >
+          <div style={{ width: largeur * zoom, height: hauteur * zoom }}>
+            <div className="relative origin-top-left" style={{ width: largeur, height: hauteur, transform: `scale(${zoom})` }}>
+              <svg width={largeur} height={hauteur} className="absolute inset-0" aria-hidden>
+                <defs>
+                  {(["gain", "loss"] as const).map((c) => (
+                    <marker key={c} id={`fleche-${c}`} viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4" markerHeight="4" orient="auto">
+                      <path d="M0,0 L8,4 L0,8 z" fill={`var(--color-signal-${c})`} />
+                    </marker>
+                  ))}
+                </defs>
+                {g.liens
+                  .filter((l) => retours || !l.retour)
+                  .sort((a, b) => Number(a.principal) - Number(b.principal))
+                  .map((l) => {
+                    const c = l.kind === "success" ? "gain" : "loss";
+                    let d: string;
+                    let lx: number;
+                    let ly: number;
+                    if (l.retour) {
+                      // Arc sous l'arbre, de la sortie du nœud vers l'entrée de l'état déjà placé.
+                      const x1 = x(l.de) + L / 2;
+                      const x2 = x(l.vers) + L / 2;
+                      const bas = MARGE + (g.lignes - 1) * PAS_Y + H + 34;
+                      d = `M${x1},${y(l.de) + H} C${x1},${bas} ${x2},${bas} ${x2},${y(l.vers) + H}`;
+                      lx = (x1 + x2) / 2;
+                      ly = bas - 8;
+                    } else {
+                      const x1 = x(l.de) + L;
+                      const y1 = y(l.de) + H / 2;
+                      const x2 = x(l.vers);
+                      const y2 = y(l.vers) + H / 2;
+                      const m = (x1 + x2) / 2;
+                      d = `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2 - 4},${y2}`;
+                      lx = l.principal ? m : x2 - 26;
+                      ly = l.principal ? y1 - 8 : y2 - 7;
+                    }
+                    const cle = `${l.de}>${l.vers}`;
+                    const enEvidence = surligne ? surligne.liens.has(cle) : l.principal;
+                    const estompe = surligne ? !enEvidence : false;
+                    const epaisseur = 1.2 + l.p * 6;
+                    return (
+                      <g key={cle} opacity={estompe ? 0.15 : enEvidence ? 1 : 0.6}>
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={`var(--color-signal-${c})`}
+                          strokeWidth={enEvidence ? epaisseur + 1.5 : epaisseur}
+                          strokeDasharray={c === "loss" ? "6 4" : undefined}
+                          markerEnd={`url(#fleche-${c})`}
+                          style={enEvidence ? { filter: `drop-shadow(0 0 4px var(--color-signal-${c}))` } : undefined}
+                        />
+                        <text
+                          x={lx}
+                          y={ly}
+                          textAnchor="middle"
+                          fontSize={enEvidence ? 14 : 11}
+                          fontWeight={enEvidence ? 700 : 500}
+                          fill={enEvidence ? `var(--color-signal-${c})` : "var(--color-text-muted)"}
+                          stroke="var(--color-ink-950)"
+                          strokeWidth={4}
+                          paintOrder="stroke"
+                        >
+                          {formatPercent(l.p)}
+                        </text>
+                      </g>
+                    );
+                  })}
+              </svg>
 
-            {arb.noeuds.map((n) => {
-              const but = n.node.kind === "terminal";
-              const racine = n.id === plan.rootId;
-              const autres = arb.autres[n.id];
-              return (
-                <div
-                  key={n.id}
-                  className={`absolute flex flex-col overflow-hidden rounded-chip border px-2 py-1.5 text-[11px] leading-tight ${
-                    but
-                      ? "border-signal-gain bg-ink-900 text-signal-gain"
-                      : racine
-                        ? "border-accent bg-ink-850"
-                        : "border-ink-600 bg-ink-900"
-                  }`}
-                  style={{ left: x(n), top: y(n), width: L, height: H }}
-                  title={etat(n.node)}
-                >
-                  {n.node.kind === "terminal" ? (
-                    <>
-                      <span className="font-semibold">{t("Objectif atteint")}</span>
-                      <span className="text-text-subtle">{t("{n} fois par craft en moyenne", { n: formatCount(n.node.expectedVisits) })}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="flex items-baseline gap-1">
-                        <span className="min-w-0 flex-1 truncate font-semibold text-text-primary">
-                          {n.node.action.isAbandon ? t("Abandonner l'objet") : t(n.node.action.label)}
-                        </span>
-                        {n.node.repeat && n.node.repeat.expectedAttempts > 1.05 && (
-                          <span className="font-mono text-text-subtle">~{formatCount(n.node.repeat.expectedAttempts)}×</span>
-                        )}
+              {g.cases.map((c) => {
+                const premier = c.id === g.principal[0];
+                const sur = surligne ? surligne.cases.has(c.id) : g.principal.includes(c.id);
+                const autres = g.autres[c.id];
+                const n = noeudDe(plan, c.id);
+                return (
+                  <div
+                    key={c.id}
+                    data-case={c.id}
+                    className={`absolute flex cursor-pointer flex-col gap-1 rounded-chip border px-2.5 py-2 text-[11.5px] leading-tight transition-opacity ${
+                      c.id === BUT
+                        ? "border-signal-gain bg-signal-gain/10"
+                        : premier
+                            ? "border-accent bg-ink-850 shadow-[0_0_0_2px_rgba(224,176,97,0.25)]"
+                            : sur
+                              ? "border-signal-gain/80 bg-ink-900"
+                              : "border-ink-600 bg-ink-900"
+                    } ${surligne && !sur ? "opacity-35" : ""} ${choisie === c.id ? "ring-2 ring-accent" : ""}`}
+                    style={{ left: x(c.id), top: y(c.id), width: L, height: H }}
+                    title={n && c.id !== BUT ? ctx.etat(n) : undefined}
+                  >
+                    {premier && (
+                      <span className="absolute -top-[17px] left-1 text-[11px] font-bold text-accent">
+                        ▼ {ctx.depuisObjet ? t("Tu es ici") : t("Départ")}
                       </span>
-                      <span className="truncate text-text-muted">{etat(n.node)}</span>
-                      <span className="mt-auto flex justify-between text-text-subtle">
-                        <span>
-                          {t("reste")} <span className="font-mono text-text-primary">{cout(n.node.costToGo)}</span>
-                        </span>
-                        {autres && (
+                    )}
+                    <ContenuCase
+                      ctx={ctx}
+                      id={c.id}
+                      coin={
+                        g.abandon[c.id] != null && (
+                          <span className="font-mono text-signal-loss" title={t("Chance d'abandonner l'objet à cette étape")}>
+                            ✕ {formatPercent(g.abandon[c.id]!)}
+                          </span>
+                        )
+                      }
+                      pied={
+                        autres && (
                           <span title={t("{n} résultat(s) plus rare(s) non dessiné(s)", { n: autres.n })}>
                             +{autres.n} ({formatPercent(autres.p)})
                           </span>
-                        )}
-                      </span>
-                    </>
-                  )}
-                </div>
-              );
-            })}
+                        )
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
+        {debordant && (
+          <MiniCarte
+            g={g}
+            largeur={largeur}
+            hauteur={hauteur}
+            zoom={zoom}
+            defil={defil}
+            aller={(l, h) => zone.current?.scrollTo({ left: l, top: h })}
+          />
+        )}
       </div>
       <p className="text-[11px] text-text-subtle">
-        {t("Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état. Les résultats les plus rares sont regroupés (+N) ; survole une case pour l'état complet.")}{" "}
+        {t("Chaque case est un état de l'objet et la monnaie à utiliser ; « reste » est le coût espéré pour finir depuis cet état, ✕ la chance d'abandonner l'objet. Flèches épaisses : chances élevées ; en vert vif, le chemin recommandé.")}{" "}
         {t("Glisse pour te déplacer, Ctrl + molette pour zoomer.")}
       </p>
     </div>
+  );
+}
+
+/** Mini-carte en bas à droite : toutes les cases et la partie visible ; un clic y déplace la vue. */
+function MiniCarte({
+  g,
+  largeur,
+  hauteur,
+  zoom,
+  defil,
+  aller,
+}: {
+  g: Graphe;
+  largeur: number;
+  hauteur: number;
+  zoom: number;
+  defil: { l: number; t: number; w: number; h: number };
+  aller: (left: number, top: number) => void;
+}) {
+  const W = 168;
+  const k = W / largeur;
+  const Hm = Math.max(30, hauteur * k);
+  return (
+    <svg
+      width={W}
+      height={Hm}
+      className="absolute bottom-3 right-3 cursor-pointer rounded border border-ink-600 bg-ink-900/90"
+      aria-label={t("Mini-carte de l'arbre")}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const cx = (e.clientX - r.left) / k;
+        const cy = (e.clientY - r.top) / k;
+        aller(cx * zoom - defil.w / 2, cy * zoom - defil.h / 2);
+      }}
+    >
+      {g.cases.map((c) => (
+        <rect
+          key={c.id}
+          x={(MARGE + c.col * PAS_X) * k}
+          y={(MARGE + c.row * PAS_Y) * k}
+          width={L * k}
+          height={H * k}
+          rx={1.5}
+          fill={g.principal.includes(c.id) ? "var(--color-signal-gain)" : "var(--color-ink-600)"}
+          opacity={0.8}
+        />
+      ))}
+      <rect
+        x={(defil.l / zoom) * k}
+        y={(defil.t / zoom) * k}
+        width={(defil.w / zoom) * k}
+        height={(defil.h / zoom) * k}
+        fill="none"
+        stroke="var(--color-accent)"
+        strokeWidth={1.5}
+      />
+    </svg>
   );
 }

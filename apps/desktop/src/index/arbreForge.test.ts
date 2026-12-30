@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import type { ForgePlan } from "../bridge";
+import { ABANDON, BUT, cheminPrincipal, cheminVers, graphe, ligne, lireVueArbre, pastille } from "./arbreForge";
+
+const etat = { rarity: "normal" as const, heldWanted: [], blockedWanted: [], fracturedWanted: null, badPrefixes: 0, badSuffixes: 0 };
+const action = (id: string, branches: [string, number, ("success" | "failure")?][], abandon = false) => ({
+  kind: "action" as const,
+  id,
+  stateKey: id,
+  state: etat,
+  expectedVisits: 1,
+  costToGo: 10,
+  action: { id: abandon ? "abandon" : "x", label: id, unitCost: 1, isAbandon: abandon },
+  repeat: null,
+  branches: branches.map(([to, probability, kind = "success"], i) => ({
+    id: `${id}-${i}`,
+    kind,
+    label: "",
+    probability,
+    to,
+    loopback: to === id,
+    extraCost: 0,
+  })),
+  mergedMinorProbability: 0,
+  mergedMinorCount: 0,
+});
+const terminal = (id: string) => ({ kind: "terminal", id, stateKey: id, state: etat, expectedVisits: 0.5, costToGo: 0, result: "goal", note: null });
+
+// r → a (60 %) ou b (40 %) ; a → but1 (50 %), x abandon (30 %), a lui-même (20 %) ;
+// b → but2 (70 %), y abandon (25 %), c (5 %) ; c → a.
+const plan = {
+  rootId: "r",
+  nodes: {
+    r: action("r", [["a", 0.6], ["b", 0.4, "failure"]]),
+    a: action("a", [["g1", 0.5], ["x", 0.3, "failure"], ["a", 0.2]]),
+    b: action("b", [["g2", 0.7], ["y", 0.25, "failure"], ["c", 0.05, "failure"]]),
+    c: action("c", [["a", 1]]),
+    x: action("x", [["r", 1]], true),
+    y: action("y", [["r", 1]], true),
+    g1: terminal("g1"),
+    g2: terminal("g2"),
+  },
+} as unknown as ForgePlan;
+
+describe("chemin recommandé", () => {
+  it("suit la sortie la plus probable sans abandon, jusqu'à la case unique de l'objectif", () => {
+    expect(cheminPrincipal(plan)).toEqual(["r", "a", BUT]);
+  });
+});
+
+describe("vue Ligne", () => {
+  it("liste sous chaque étape les autres sorties, abandons fusionnés", () => {
+    const l = ligne(plan);
+    expect(l.map((s) => s.id)).toEqual(["r", "a", BUT]);
+    expect(l[0]!.pSuivante).toBe(0.6);
+    expect(l[0]!.derivations).toEqual([{ vers: "b", p: 0.4, kind: "failure" }]);
+    // La boucle sur soi-même (a → a) n'est pas une dérivation.
+    expect(l[1]!.derivations).toEqual([{ vers: ABANDON, p: 0.3, kind: "failure" }]);
+    expect(l[2]!.pSuivante).toBeNull();
+  });
+
+  it("regroupe les sorties sous le seuil", () => {
+    expect(ligne(plan, 0.5)[0]!.autres).toEqual({ n: 1, p: 0.4 });
+  });
+});
+
+describe("vue Arbre", () => {
+  it("met le chemin recommandé sur la première rangée, abandons en pourcentage sur chaque case", () => {
+    const g = graphe(plan);
+    const pos = Object.fromEntries(g.cases.map((c) => [c.id, [c.col, c.row]]));
+    expect(pos.r).toEqual([0, 0]);
+    expect(pos.a).toEqual([1, 0]);
+    expect(pos[BUT]).toEqual([2, 0]);
+    expect(pos.b).toEqual([1, 1]);
+    expect(g.cases.some((c) => c.id === ABANDON || c.id === "x" || c.id === "g1")).toBe(false);
+    expect(g.abandon).toEqual({ a: 0.3, b: 0.25 });
+    // b → objectif va à la case fusionnée de l'objectif.
+    expect(g.liens.filter((l) => l.de === "b").map((l) => l.vers).sort()).toEqual([BUT, "c"].sort());
+    expect(g.liens.filter((l) => l.principal).map((l) => `${l.de}>${l.vers}`)).toEqual(["r>a", `a>${BUT}`]);
+    // c → a revient vers une colonne déjà passée.
+    expect(g.liens.find((l) => l.de === "c")!.retour).toBe(true);
+  });
+
+  it("cache les sorties sous le seuil, jamais celles du chemin recommandé", () => {
+    const g = graphe(plan, 0.1);
+    expect(g.cases.some((c) => c.id === "c")).toBe(false);
+    expect(g.autres.b).toEqual({ n: 1, p: 0.05 });
+  });
+
+  it("retrouve le chemin depuis la racine jusqu'à une case", () => {
+    const g = graphe(plan);
+    const c = cheminVers(g, "c");
+    expect([...c.cases].sort()).toEqual(["b", "c", "r"]);
+    expect([...c.liens].sort()).toEqual(["b>c", "r>b"]);
+  });
+});
+
+describe("cases et réglage", () => {
+  it("pastille d'après le nom de la monnaie", () => {
+    expect(pastille("Greater Exalted Orb").abr).toBe("Ex");
+    expect(pastille("Essence of the Infinite").abr).toBe("Es");
+    expect(pastille("Preserved Jawbone").abr).toBe("Os");
+    expect(pastille("Mystery Thing").abr).toBe("My");
+  });
+
+  it("affichage Ligne par défaut, Arbre si choisi", () => {
+    expect(lireVueArbre(null)).toBe("ligne");
+    expect(lireVueArbre("arbre")).toBe("arbre");
+    expect(lireVueArbre("n'importe")).toBe("ligne");
+  });
+});

@@ -459,6 +459,7 @@ function PlanConseille({
               plan={arbre.plan}
               formatCout={cout}
               decrire={arbre.decrire}
+              depuisObjet={depuisObjet}
             />
           )}
           {vue === "etapes" && (

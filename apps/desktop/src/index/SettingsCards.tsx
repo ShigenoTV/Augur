@@ -23,6 +23,7 @@ import {
   type Settings,
   type ShortcutSettings,
 } from "../bridge";
+import { useVueArbre, type VueArbre } from "./arbreForge";
 import { jeuActif, ligueDuJeu, ligueParDefaut } from "./game";
 import { afficherRaccourci, lireTouche, SHORTCUTS_PAR_DEFAUT } from "./shortcuts";
 
@@ -841,6 +842,46 @@ export function PriceCheckCard({ settings, onSettings }: { settings: Settings | 
           {t(error)}
         </StatePanel>
       )}
+    </div>
+  );
+}
+
+/** Affichage du plan de la Forge (PoE 2 et PoE 1) ; aussi modifiable par les boutons au-dessus du plan. */
+const VUES_ARBRE: { id: VueArbre; titre: string; aide: string }[] = [
+  {
+    id: "ligne",
+    titre: nt("Ligne"),
+    aide: nt("Le chemin recommandé en ligne droite, de la base à l'objectif ; sous chaque étape, quoi faire si ça rate."),
+  },
+  {
+    id: "arbre",
+    titre: nt("Arbre"),
+    aide: nt("Toutes les situations de l'objet en cases reliées : une seule case pour les abandons, le chemin recommandé en vert, des flèches plus épaisses quand la chance est grande."),
+  },
+];
+
+export function ForgeArbreCard() {
+  const [vue, setVue] = useVueArbre();
+  return (
+    <div className="space-y-3 text-sm">
+      <div role="radiogroup" aria-label={t("Affichage du plan de la Forge")} className="flex gap-2">
+        {VUES_ARBRE.map((v) => {
+          const actif = vue === v.id;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              role="radio"
+              aria-checked={actif}
+              onClick={() => setVue(v.id)}
+              className={`rounded-chip border px-3 py-1.5 text-sm ${actif ? "border-accent bg-accent text-accent-ink" : "border-ink-600 text-text-primary hover:bg-ink-800"}`}
+            >
+              {t(v.titre)}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-text-subtle">{t(VUES_ARBRE.find((v) => v.id === vue)!.aide)}</p>
     </div>
   );
 }
