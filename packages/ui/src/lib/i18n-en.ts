@@ -1633,4 +1633,7 @@ export const EN: Record<string, string> = {
   "L'objet devient {rarete} ?": "Item becomes {rarete}?",
   "Mauvais mod retiré ?": "Bad mod removed?",
   "Ça a marché ?": "Did it work?",
+  "Acheter une base neuve": "Buy a fresh base",
+  "Ouvre le site de trade sur la base neuve du plan, dans la ligue des Réglages.":
+    "Opens the trade site on the plan's fresh base, in the league from Settings.",
 };

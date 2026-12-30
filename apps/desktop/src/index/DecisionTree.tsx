@@ -41,7 +41,14 @@ type Contexte = {
   cout: (v: number | null | undefined) => string;
   etat: (n: Noeud) => string;
   depuisObjet: boolean;
+  /** Ouvre le trade sur la base neuve du plan (absent : pas de bouton). */
+  acheter?: () => void;
 };
+
+/** Case où l'on repart d'une base neuve (PoE 2 : abandon ; PoE 1 : « Nouvelle base (…) »). */
+export function repartDUneBase(n: Noeud | null | undefined): boolean {
+  return n?.kind === "action" && (n.action.isAbandon || n.action.label.startsWith("Nouvelle base"));
+}
 
 /**
  * Plan de la Forge (PoE 2 et PoE 1), en deux affichages au choix (Réglages ou boutons en haut) :
@@ -53,6 +60,7 @@ export function DecisionTree({
   formatCout,
   decrire,
   depuisObjet = false,
+  acheterBase,
 }: {
   plan: ForgePlan;
   /** Format des montants (Forge PoE 1 : Chaos ou Divine) ; par défaut la monnaie choisie en PoE 2. */
@@ -61,8 +69,11 @@ export function DecisionTree({
   decrire?: (n: ForgeActionNode | ForgeTerminalNode) => string;
   /** Le plan repart de l'objet copié (Ctrl+Alt+C) : la première case est « Tu es ici ». */
   depuisObjet?: boolean;
+  /** Ouvre le site de trade sur la base neuve du plan : bouton « Acheter la base » sur les cases où l'on repart d'une base. */
+  acheterBase?: () => Promise<unknown>;
 }) {
   const coutPoe2 = useCout();
+  const [erreurAchat, setErreurAchat] = useState<string | null>(null);
   const [vue, setVue] = useVueArbre();
   const [seuil, setSeuil] = useState(0.05);
   const labels = useMemo(() => plan.goal.map(libelleVoulu), [plan]);
@@ -72,6 +83,12 @@ export function DecisionTree({
     cout: formatCout ?? coutPoe2,
     etat: (n) => (decrire ? decrire(n) : decrireEtat(n.state, labels)),
     depuisObjet,
+    acheter: acheterBase
+      ? () => {
+          setErreurAchat(null);
+          acheterBase().catch((e) => setErreurAchat(e instanceof Error ? e.message : String(e)));
+        }
+      : undefined,
   };
 
   const bouton = "rounded-chip border border-ink-600 px-2 py-0.5 text-text-primary hover:bg-ink-800";
@@ -116,10 +133,12 @@ export function DecisionTree({
           </select>
         </label>
         <Legende />
+        {Object.values(plan.nodes).some(repartDUneBase) && <AcheterBase ctx={ctx} neuve />}
         <span className="ml-auto">
           {t("Coût espéré")} <b className="font-mono text-text-primary">{ctx.cout(plan.nodes[plan.rootId]?.costToGo)}</b>
         </span>
       </div>
+      {erreurAchat && <p className="text-xs text-signal-loss">{erreurAchat}</p>}
       {vue === "ligne" && <VueLigne ctx={ctx} seuil={seuil} />}
       {vue === "arbre" && <VueGraphe ctx={ctx} seuil={seuil} bouton={bouton} />}
       {vue === "organigramme" && <VueOrganigramme ctx={ctx} seuil={seuil} />}
@@ -164,6 +183,27 @@ function Pastille({ label, abandon, taille = 22 }: { label: string; abandon?: bo
   );
 }
 
+/** Bouton « Acheter la base » des cases où l'on repart d'une base neuve (sans sélectionner la case). */
+function AcheterBase({ ctx, neuve = false }: { ctx: Contexte; neuve?: boolean }) {
+  if (!ctx.acheter) return null;
+  const acheter = ctx.acheter;
+  return (
+    <button
+      type="button"
+      data-acheter-base
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        acheter();
+      }}
+      title={t("Ouvre le site de trade sur la base neuve du plan, dans la ligue des Réglages.")}
+      className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-chip border border-accent/70 bg-accent/10 px-1.5 py-px text-[10.5px] font-semibold text-accent hover:bg-accent/20"
+    >
+      {neuve ? t("Acheter une base neuve") : t("Acheter la base")} ↗
+    </button>
+  );
+}
+
 /** Les mauvais mods tiennent dans une seule étiquette rouge (« 2 mauvais préfixes · 1 mauvais suffixe »). */
 function regrouperMauvais(es: Etiquette[]): Etiquette[] {
   const mauvais = es.filter((e) => e.ton === "mauvais");
@@ -193,7 +233,17 @@ function Etiquettes({ ctx, n }: { ctx: Contexte; n: Noeud }) {
 }
 
 /** Contenu d'une case : monnaie à utiliser, état de l'objet, coût restant. */
-function ContenuCase({ ctx, id, pied, coin }: { ctx: Contexte; id: string; pied?: ReactNode; coin?: ReactNode }) {
+function ContenuCase({
+  ctx,
+  id,
+  pied,
+  coin,
+}: {
+  ctx: Contexte;
+  id: string;
+  pied?: ReactNode;
+  coin?: ReactNode;
+}) {
   const n = noeudDe(ctx.plan, id);
   if (id === BUT || n?.kind === "terminal") {
     return (
@@ -217,9 +267,10 @@ function ContenuCase({ ctx, id, pied, coin }: { ctx: Contexte; id: string; pied?
         {coin}
       </span>
       <Etiquettes ctx={ctx} n={n} />
-      <span className="mt-auto flex items-baseline justify-between text-text-subtle">
+      <span className="mt-auto flex items-baseline justify-between gap-1 text-text-subtle">
         <span>{t("reste")}</span>
         {pied}
+        {repartDUneBase(n) && <AcheterBase ctx={ctx} />}
         <span className="font-mono font-semibold text-text-primary">{ctx.cout(n.costToGo)}</span>
       </span>
     </>
@@ -312,6 +363,11 @@ function Derivation({ ctx, vers, p, kind }: { ctx: Contexte; vers: string; p: nu
       <div className="text-text-subtle">
         → {suite}
         {vers !== BUT && n && <span className="font-mono"> ({ctx.cout(n.costToGo)})</span>}
+        {(vers === ABANDON || repartDUneBase(n)) && (
+          <span className="ml-1.5 inline-block align-middle">
+            <AcheterBase ctx={ctx} />
+          </span>
+        )}
       </div>
     </div>
   );
@@ -351,8 +407,10 @@ function VueOrganigramme({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
                     <Pastille label={n.action.label} />
                     <span className="leading-tight">{t(n.action.label)}</span>
                   </span>
-                  <span className="flex justify-between text-text-subtle">
-                    {t("reste")} <b className="font-mono text-text-primary">{ctx.cout(n.costToGo)}</b>
+                  <span className="flex items-baseline justify-between gap-1 text-text-subtle">
+                    <span>{t("reste")}</span>
+                    {repartDUneBase(n) && <AcheterBase ctx={ctx} />}
+                    <b className="font-mono text-text-primary">{ctx.cout(n.costToGo)}</b>
                   </span>
                 </div>
               </div>
@@ -470,6 +528,7 @@ function VueTableau({ ctx }: { ctx: Contexte }) {
                       {n.repeat && n.repeat.expectedAttempts > 1.05 && (
                         <span className="font-mono font-normal text-text-subtle">~{formatCount(n.repeat.expectedAttempts)}×</span>
                       )}
+                      {repartDUneBase(n) && <AcheterBase ctx={ctx} />}
                     </span>
                   </td>
                   <td className="px-3 py-2">

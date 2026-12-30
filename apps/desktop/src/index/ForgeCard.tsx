@@ -1137,7 +1137,13 @@ function PlanView({
         ))}
       </div>
 
-      {vue === "arbre" && <DecisionTree plan={plan} depuisObjet={result.depart != null} />}
+      {vue === "arbre" && (
+        <DecisionTree
+          plan={plan}
+          depuisObjet={result.depart != null}
+          acheterBase={() => commands.openBaseTrade(plan.baseId, plan.ilvl)}
+        />
+      )}
 
       {vue === "etapes" && (
         <table className="w-full text-xs">
