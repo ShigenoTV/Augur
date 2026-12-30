@@ -147,6 +147,9 @@ const AUGMENTS: [(&str, &str, f64); 11] = [
     ("physical", VIVID, 15_000.0),
     ("speed", VIVID, 20_000.0),
 ];
+/// Harvest « Reforge Influence » : 5 000 Primal Lifeforce (plus 1 Sacred, non compté, comme pour les
+/// Augments ; Craft of Exile 3.30).
+const REFORGE_INFLUENCE: f64 = 5_000.0;
 pub const WILD: &str = "Wild Crystallised Lifeforce";
 /// Harvest Reforge More / Less Likely : 200 Wild Lifeforce ; poids des groupes déjà sur l'objet ×10 ou
 /// ×0,1 (émulateur de Craft of Exile, `reforgeMoreLikelyEffect` / `reforgeLessLikelyEffect`).
@@ -854,6 +857,8 @@ struct Recolte {
     augment: bool,
     #[cfg_attr(not(test), allow(dead_code))]
     requis: u64,
+    /// Reforge Influence : le mod garanti est un mod d'influence (pas une étiquette).
+    influence: bool,
 }
 
 /// Mods voilés d'un groupe d'exclusion, d'un côté, pour le dévoilement.
@@ -3908,8 +3913,29 @@ fn resoudre_interdits<'a>(
                 variante: tirages.len() - 1,
                 augment,
                 requis,
+                influence: false,
             });
         }
+    }
+
+    // Harvest « Reforge an Influenced Rare item with random modifiers, including an Influence
+    // modifier » : objet déjà influencé, un mod d'influence garanti ; seulement si un voulu en est un.
+    let voulu_influence = pool.affixes.iter().enumerate().any(|(i, a)| {
+        matches!(goal.classify(pool, i as AffixIdx), Class::Wanted(k) if cote(a.slot) == cotes[k])
+            && pb.influence_mods.get(i).is_some_and(Option::is_some)
+    });
+    if pb.influence.is_some() && !pb.sans_influence && voulu_influence {
+        let hors_influence: Vec<bool> = pb.influence_mods.iter().map(Option::is_none).collect();
+        tirages.push(tirage_requis(pool, goal, ilvl, 0, 0, &hors_influence));
+        recoltes.push(Recolte {
+            libelle: "Harvest : Reforge Influence".into(),
+            lifeforce: PRIMAL,
+            quantite: REFORGE_INFLUENCE,
+            variante: tirages.len() - 1,
+            augment: false,
+            requis: 0,
+            influence: true,
+        });
     }
 
     // Monnaies Foulborn : la moitié basse des tiers de chaque famille ne sort plus.
@@ -4557,6 +4583,9 @@ mod tests {
         let pool_foul = masquer(pool, &foul);
         let pool_foul_pur = masquer(pool, &ou);
         let pool_influence = masquer(pool, &hors);
+        // Harvest Reforge Influence : le mod garanti parmi les seuls mods d'influence
+        let hors_influences: Vec<bool> = de_l_influence.iter().map(|x| !x).collect();
+        let pool_mods_influence = masquer(pool, &hors_influences);
         let rarete_decape = |nb: usize| match nb {
             0 => Rarete::Normal,
             1 => Rarete::Magique,
@@ -4822,7 +4851,12 @@ mod tests {
                             meta: Meta::Aucun,
                             pur: o.pur,
                         };
-                        ajouter_cote(pool_tir, ilvl, &mut o, rare, 0, None, requis, &mut rng);
+                        let pool_garanti = if m.recoltes[j].influence {
+                            &pool_mods_influence
+                        } else {
+                            pool_tir
+                        };
+                        ajouter_cote(pool_garanti, ilvl, &mut o, rare, 0, None, requis, &mut rng);
                         let nb =
                             nombre_rare(&mut rng, m.mods_rare).saturating_sub(o.mods.len() as u8);
                         for _ in 0..nb {
@@ -5962,6 +5996,51 @@ mod tests {
             "solveur {} contre simulation {sim}",
             sol.cout_moyen
         );
+    }
+
+    #[test]
+    fn harvest_reforge_influence() {
+        // Armure Shaper : un mod Shaper voulu, garanti par « Reforge Influence » ; la simulation exacte
+        // tire le mod garanti parmi les seuls mods d'influence.
+        let pb = construire_pool(ARMURE, 84, Some("Shaper")).unwrap();
+        let shaper = pb
+            .pool
+            .affixes
+            .iter()
+            .enumerate()
+            .filter(|(i, a)| {
+                a.weight > 0
+                    && pb.influence_mods[*i].as_deref() == Some("Shaper")
+                    && a.req_ilvl <= 84
+            })
+            .max_by_key(|(_, a)| a.weight)
+            .map(|(_, a)| a.id.clone())
+            .unwrap();
+        let voulus = [voulu(&pb.pool, &shaper)];
+        let goal = Goal::new(&pb.pool, &voulus).unwrap();
+        let mut p = prix(&[(CHAOS, 1.0), (ALCHEMY, 0.5)]);
+        p.insert(PRIMAL.into(), 0.0001);
+        let sol = resoudre(&pb, &goal, &p).unwrap();
+        let r = sol
+            .m
+            .recoltes
+            .iter()
+            .find(|r| r.libelle == "Harvest : Reforge Influence")
+            .expect("Reforge Influence proposé");
+        assert!(r.influence && !r.augment);
+        let plan = plan_depuis(&sol);
+        eprintln!("{shaper} {} {:?}", sol.cout_moyen, plan.actions);
+        let sim = simuler(&sol, &pb, 6_000);
+        assert!(
+            (sol.cout_moyen - sim).abs() / sim < 0.05,
+            "solveur {} contre simulation {sim}",
+            sol.cout_moyen
+        );
+        // sans influence voulue : pas de Reforge Influence
+        let neutre = [voulu(&pb.pool, "IncreasedLife9")];
+        let goal = Goal::new(&pb.pool, &neutre).unwrap();
+        let sol = resoudre(&pb, &goal, &p).unwrap();
+        assert!(sol.m.recoltes.iter().all(|r| !r.influence));
     }
 
     #[test]
