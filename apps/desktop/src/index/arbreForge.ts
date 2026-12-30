@@ -234,6 +234,71 @@ export function cheminVers(g: Graphe, id: string): { cases: Set<string>; liens: 
 }
 
 // ---------------------------------------------------------------------------------------------
+// Organigramme : la question à se poser après chaque monnaie du chemin recommandé.
+
+/** Question « si / alors » entre l'étape `de` et l'étape suivante `vers` du chemin recommandé. */
+export function question(plan: ForgePlan, de: string, vers: string, labels: string[]): string {
+  if (vers === BUT) return t("Objet fini ?");
+  const a = plan.nodes[de];
+  const b = plan.nodes[vers];
+  if (!a || !b) return t("Ça a marché ?");
+  const nouveau = b.state.heldWanted.find((k) => !a.state.heldWanted.includes(k));
+  if (nouveau != null) return t("{mod} obtenu ?", { mod: labels[nouveau] ?? `#${nouveau + 1}` });
+  if (a.state.rarity !== b.state.rarity)
+    return t("L'objet devient {rarete} ?", { rarete: t({ normal: "Normal", magic: "Magique", rare: "Rare" }[b.state.rarity]) });
+  const mauvais = (x: ForgeItemSummary) => x.badPrefixes + x.badSuffixes;
+  if (mauvais(b.state) < mauvais(a.state)) return t("Mauvais mod retiré ?");
+  return t("Ça a marché ?");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tableau : une ligne par situation de l'objet, avec la monnaie à utiliser.
+
+export type LigneTableau = {
+  id: string;
+  /** Chance que la monnaie fasse avancer l'objet (vers un état moins cher à finir, ou l'objectif). */
+  avance: number | null;
+  /** Ligne du chemin recommandé. */
+  principal: boolean;
+};
+
+/**
+ * Situations du plan : en mode `chemin`, celles du chemin recommandé dans l'ordre ; sinon toutes
+ * celles qu'un craft visite au moins une fois sur cent (la première case d'abord, puis les plus
+ * visitées, les abandons à la fin), au plus `max`.
+ */
+export function tableau(plan: ForgePlan, chemin: boolean, max = 30): LigneTableau[] {
+  const principal = cheminPrincipal(plan).filter((id) => id !== BUT && id !== ABANDON);
+  const surChemin = new Set(principal);
+  const avance = (id: string): number | null => {
+    const n = plan.nodes[id];
+    if (!n || n.kind !== "action" || n.action.isAbandon) return null;
+    let p = 0;
+    for (const b of n.branches) {
+      if (b.to === id) continue;
+      const c = plan.nodes[b.to];
+      if (c && (c.kind === "terminal" || c.costToGo < n.costToGo - 1e-9)) p += b.probability;
+    }
+    return p;
+  };
+  const ids = chemin
+    ? principal
+    : [
+        plan.rootId,
+        ...Object.values(plan.nodes)
+          .filter((n) => n.kind === "action" && n.id !== plan.rootId && n.expectedVisits >= 0.01)
+          // Les abandons après les situations où l'on crafte encore.
+          .sort(
+            (a, b) =>
+              Number(a.kind === "action" && a.action.isAbandon) - Number(b.kind === "action" && b.action.isAbandon) ||
+              b.expectedVisits - a.expectedVisits,
+          )
+          .map((n) => n.id),
+      ].slice(0, max);
+  return ids.map((id) => ({ id, avance: avance(id), principal: surChemin.has(id) }));
+}
+
+// ---------------------------------------------------------------------------------------------
 // Cases : étiquettes de l'état de l'objet et pastille de la monnaie.
 
 export type Etiquette = { texte: string; ton: "neutre" | "voulu" | "mauvais" };
@@ -284,11 +349,11 @@ export function pastille(label: string): { abr: string; couleur: string } {
 // ---------------------------------------------------------------------------------------------
 // Réglage : affichage préféré, partagé entre fenêtres (événement `storage`).
 
-export type VueArbre = "ligne" | "arbre";
+export type VueArbre = "ligne" | "arbre" | "tableau" | "organigramme";
 const CLE_VUE = "augur.forge.vueArbre";
 
 export function lireVueArbre(brut: string | null): VueArbre {
-  return brut === "arbre" ? "arbre" : "ligne";
+  return brut === "arbre" || brut === "tableau" || brut === "organigramme" ? brut : "ligne";
 }
 
 function chargerVue(): VueArbre {

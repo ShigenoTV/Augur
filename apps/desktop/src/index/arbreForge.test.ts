@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ForgePlan } from "../bridge";
-import { ABANDON, BUT, cheminPrincipal, cheminVers, graphe, ligne, lireVueArbre, pastille } from "./arbreForge";
+import { ABANDON, BUT, cheminPrincipal, cheminVers, graphe, ligne, lireVueArbre, pastille, question, tableau } from "./arbreForge";
 
 const etat = { rarity: "normal" as const, heldWanted: [], blockedWanted: [], fracturedWanted: null, badPrefixes: 0, badSuffixes: 0 };
 const action = (id: string, branches: [string, number, ("success" | "failure")?][], abandon = false) => ({
@@ -95,6 +95,40 @@ describe("vue Arbre", () => {
   });
 });
 
+describe("vue Tableau", () => {
+  it("chemin recommandé : ses situations dans l'ordre, avec la chance d'avancer", () => {
+    // Coûts : r 10, a 10 → seule la sortie vers l'objectif fait avancer depuis a.
+    expect(tableau(plan, true)).toEqual([
+      { id: "r", avance: 0, principal: true },
+      { id: "a", avance: 0.5, principal: true },
+    ]);
+  });
+
+  it("toutes les situations : la première d'abord, abandons compris", () => {
+    const t = tableau(plan, false);
+    expect(t[0]!.id).toBe("r");
+    expect(t.map((l) => l.id).sort()).toEqual(["a", "b", "c", "r", "x", "y"]);
+    expect(t.find((l) => l.id === "x")!.avance).toBeNull();
+  });
+});
+
+describe("vue Organigramme", () => {
+  it("pose la question qui sépare une étape de la suivante", () => {
+    const etats = {
+      ...plan,
+      nodes: {
+        ...plan.nodes,
+        m: { ...plan.nodes.r, id: "m", state: { ...etat, rarity: "magic" } },
+        v: { ...plan.nodes.r, id: "v", state: { ...etat, rarity: "magic", heldWanted: [1] } },
+      },
+    } as unknown as ForgePlan;
+    expect(question(etats, "r", "m", ["Vie", "Feu"])).toBe("L'objet devient Magique ?");
+    expect(question(etats, "m", "v", ["Vie", "Feu"])).toBe("Feu obtenu ?");
+    expect(question(etats, "v", BUT, ["Vie", "Feu"])).toBe("Objet fini ?");
+    expect(question(etats, "r", "a", ["Vie", "Feu"])).toBe("Ça a marché ?");
+  });
+});
+
 describe("cases et réglage", () => {
   it("pastille d'après le nom de la monnaie", () => {
     expect(pastille("Greater Exalted Orb").abr).toBe("Ex");
@@ -106,6 +140,8 @@ describe("cases et réglage", () => {
   it("affichage Ligne par défaut, Arbre si choisi", () => {
     expect(lireVueArbre(null)).toBe("ligne");
     expect(lireVueArbre("arbre")).toBe("arbre");
+    expect(lireVueArbre("tableau")).toBe("tableau");
+    expect(lireVueArbre("organigramme")).toBe("organigramme");
     expect(lireVueArbre("n'importe")).toBe("ligne");
   });
 });

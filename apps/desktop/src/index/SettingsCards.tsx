@@ -858,6 +858,16 @@ const VUES_ARBRE: { id: VueArbre; titre: string; aide: string }[] = [
     titre: nt("Arbre"),
     aide: nt("Toutes les situations de l'objet en cases reliées : une seule case pour les abandons, le chemin recommandé en vert, des flèches plus épaisses quand la chance est grande."),
   },
+  {
+    id: "organigramme",
+    titre: nt("Organigramme"),
+    aide: nt("Le chemin recommandé en « si / alors » : une monnaie, puis une question sur l'objet. Oui continue à droite, Non dit quoi faire juste en dessous."),
+  },
+  {
+    id: "tableau",
+    titre: nt("Tableau"),
+    aide: nt("Une ligne par situation de l'objet : la monnaie à utiliser, la chance d'avancer et le coût restant. La ligne de ton objet est en haut."),
+  },
 ];
 
 export function ForgeArbreCard() {

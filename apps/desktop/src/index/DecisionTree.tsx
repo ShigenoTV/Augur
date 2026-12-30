@@ -11,6 +11,8 @@ import {
   noeudDe,
   passages,
   pastille,
+  question,
+  tableau,
   useVueArbre,
   type Etiquette,
   type Graphe,
@@ -82,6 +84,8 @@ export function DecisionTree({
             [
               ["ligne", nt("Ligne"), nt("Le chemin recommandé en ligne droite, les ratés sous chaque étape")],
               ["arbre", nt("Arbre"), nt("Toutes les situations, abandons et objectif fusionnés")],
+              ["organigramme", nt("Organigramme"), nt("Une monnaie, puis une question sur l'objet : Oui continue à droite, Non dit quoi faire")],
+              ["tableau", nt("Tableau"), nt("Une ligne par situation de l'objet : quoi utiliser, chance d'avancer, coût restant")],
             ] as [VueArbre, string, string][]
           ).map(([id, nom, aide]) => (
             <button
@@ -97,7 +101,7 @@ export function DecisionTree({
             </button>
           ))}
         </span>
-        <label className="flex items-center gap-1.5" title={t("Les sorties plus rares sont regroupées (+N)")}>
+        <label className={`flex items-center gap-1.5 ${vue === "tableau" ? "hidden" : ""}`} title={t("Les sorties plus rares sont regroupées (+N)")}>
           {t("Cacher sous")}
           <select
             value={seuil}
@@ -116,7 +120,10 @@ export function DecisionTree({
           {t("Coût espéré")} <b className="font-mono text-text-primary">{ctx.cout(plan.nodes[plan.rootId]?.costToGo)}</b>
         </span>
       </div>
-      {vue === "ligne" ? <VueLigne ctx={ctx} seuil={seuil} /> : <VueGraphe ctx={ctx} seuil={seuil} bouton={bouton} />}
+      {vue === "ligne" && <VueLigne ctx={ctx} seuil={seuil} />}
+      {vue === "arbre" && <VueGraphe ctx={ctx} seuil={seuil} bouton={bouton} />}
+      {vue === "organigramme" && <VueOrganigramme ctx={ctx} seuil={seuil} />}
+      {vue === "tableau" && <VueTableau ctx={ctx} />}
     </div>
   );
 }
@@ -306,6 +313,185 @@ function Derivation({ ctx, vers, p, kind }: { ctx: Contexte; vers: string; p: nu
         → {suite}
         {vers !== BUT && n && <span className="font-mono"> ({ctx.cout(n.costToGo)})</span>}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vue « Organigramme »
+
+function VueOrganigramme({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
+  const stations = useMemo(() => ligne(ctx.plan, seuil), [ctx.plan, seuil]);
+  return (
+    <div className="overflow-x-auto rounded-panel border border-ink-700 bg-ink-950 px-4 pb-4 pt-3">
+      <div className="flex items-start">
+        {stations.map((s, i) => {
+          const premier = i === 0;
+          const n = noeudDe(ctx.plan, s.id);
+          if (s.id === BUT) {
+            return (
+              <div key={s.id} className="mt-[54px] flex-none rounded-chip border border-signal-gain bg-signal-gain/10 px-3 py-2 text-xs font-semibold text-signal-gain">
+                ✓ {t("Objectif atteint")}
+              </div>
+            );
+          }
+          if (!n || n.kind !== "action") return null;
+          const suivante = stations[i + 1]?.id;
+          return (
+            <div key={s.id} className="flex flex-none items-start">
+              <div className="w-[190px] flex-none">
+                <div className="h-4 text-[11px] font-bold text-accent">
+                  {premier && (ctx.depuisObjet ? `▼ ${t("Tu es ici")}` : `▼ ${t("Départ")}`)}
+                </div>
+                <div
+                  className={`mt-[26px] flex flex-col gap-1 rounded-chip border px-2.5 py-2 text-xs ${premier ? "border-accent bg-ink-850" : "border-signal-gain/70 bg-ink-900"}`}
+                  title={ctx.etat(n)}
+                >
+                  <span className="flex items-center gap-2 font-semibold text-text-primary">
+                    <Pastille label={n.action.label} />
+                    <span className="leading-tight">{t(n.action.label)}</span>
+                  </span>
+                  <span className="flex justify-between text-text-subtle">
+                    {t("reste")} <b className="font-mono text-text-primary">{ctx.cout(n.costToGo)}</b>
+                  </span>
+                </div>
+              </div>
+              {suivante && (
+                <>
+                  <span className="mt-[66px] h-[3px] w-6 flex-none bg-signal-gain" />
+                  <div className="w-[210px] flex-none">
+                    {/* Losange de la question ; dessous, les cas « Non ». */}
+                    <div className="relative mx-auto mt-[14px] h-[110px] w-[110px]">
+                      <span className="absolute inset-[16px] rotate-45 rounded-md border-2 border-accent bg-ink-850" />
+                      <span className="absolute inset-0 flex items-center justify-center px-5 text-center text-[11px] font-semibold leading-tight text-accent">
+                        {question(ctx.plan, s.id, suivante, ctx.labels)}
+                      </span>
+                    </div>
+                    {(s.derivations.length > 0 || s.autres) && (
+                      <div className="mt-1 space-y-1.5 border-l-2 border-dashed border-signal-loss/70 pl-2 text-[11px] leading-snug">
+                        <div className="font-bold text-signal-loss">↓ {t("Non")}</div>
+                        {s.derivations.map((d) => (
+                          <Derivation key={d.vers} ctx={ctx} vers={d.vers} p={d.p} kind={d.kind} />
+                        ))}
+                        {s.autres && (
+                          <div className="text-text-subtle">
+                            {t("+{n} cas plus rares ({p})", { n: s.autres.n, p: formatPercent(s.autres.p) })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <span className="mt-[58px] flex flex-none flex-col items-center px-1 text-[11px] font-bold text-signal-gain">
+                    <span className="whitespace-nowrap">
+                      {t("Oui")} {s.pSuivante != null ? formatPercent(s.pSuivante) : ""}
+                    </span>
+                    <span className="h-[3px] w-12 bg-signal-gain" />
+                  </span>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-[11px] text-text-subtle">
+        {t("Utilise la monnaie, puis réponds à la question : Oui, passe à la case de droite ; Non, suis ce qui est écrit dessous.")}
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vue « Tableau »
+
+function VueTableau({ ctx }: { ctx: Contexte }) {
+  const [chemin, setChemin] = useState(true);
+  const lignes = useMemo(() => tableau(ctx.plan, chemin), [ctx.plan, chemin]);
+  const toutes = useMemo(() => tableau(ctx.plan, false).length, [ctx.plan]);
+  const nChemin = useMemo(() => tableau(ctx.plan, true).length, [ctx.plan]);
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2 text-xs">
+        {(
+          [
+            [true, t("Chemin recommandé ({n})", { n: nChemin })],
+            [false, t("Toutes les situations ({n})", { n: toutes })],
+          ] as [boolean, string][]
+        ).map(([v, nom]) => (
+          <button
+            key={String(v)}
+            type="button"
+            aria-pressed={chemin === v}
+            onClick={() => setChemin(v)}
+            className={`rounded-chip border px-2 py-0.5 ${chemin === v ? "border-accent bg-accent text-accent-ink" : "border-ink-600 text-text-primary hover:bg-ink-800"}`}
+          >
+            {nom}
+          </button>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-panel border border-ink-700 bg-ink-950">
+        <table className="w-full text-xs">
+          <thead className="text-left text-text-subtle">
+            <tr className="border-b border-ink-700">
+              <th className="px-3 py-2 font-normal">{t("Si l'objet est…")}</th>
+              <th className="px-3 py-2 font-normal">{t("Utilise")}</th>
+              <th className="px-3 py-2 font-normal">{t("Chance d'avancer")}</th>
+              <th className="px-3 py-2 text-right font-normal" title={t("Coût espéré pour finir depuis cet état")}>
+                {t("Reste")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lignes.map((l, i) => {
+              const n = ctx.plan.nodes[l.id];
+              if (!n || n.kind !== "action") return null;
+              const premier = l.id === ctx.plan.rootId;
+              const abandon = n.action.isAbandon;
+              return (
+                <tr
+                  key={l.id}
+                  className={`border-t border-ink-800 align-middle ${premier ? "bg-accent/10 shadow-[inset_3px_0_0_var(--color-accent)]" : ""}`}
+                  title={ctx.etat(n)}
+                >
+                  <td className="px-3 py-2">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {chemin && <span className="font-mono text-text-subtle">{i + 1}.</span>}
+                      {premier && (
+                        <b className="text-[11px] text-accent">{ctx.depuisObjet ? t("TON OBJET") : t("DÉPART")} ▸</b>
+                      )}
+                      <Etiquettes ctx={ctx} n={n} />
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className="flex items-center gap-2 font-semibold">
+                      <Pastille label={n.action.label} abandon={abandon} taille={22} />
+                      <span className={abandon ? "text-signal-loss" : "text-text-primary"}>
+                        {abandon ? t("Abandonner l'objet, repartir d'une base") : t(n.action.label)}
+                      </span>
+                      {n.repeat && n.repeat.expectedAttempts > 1.05 && (
+                        <span className="font-mono font-normal text-text-subtle">~{formatCount(n.repeat.expectedAttempts)}×</span>
+                      )}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    {l.avance == null ? (
+                      <span className="text-text-subtle">—</span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <span className="h-1.5 rounded bg-signal-gain" style={{ width: Math.max(2, l.avance * 140) }} />
+                        <b className="text-signal-gain">{formatPercent(l.avance)}</b>
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono font-semibold text-text-primary">{ctx.cout(n.costToGo)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-text-subtle">
+        {t("Trouve la ligne qui ressemble à ton objet : elle dit quelle monnaie utiliser. « Chance d'avancer » : la chance que l'objet se rapproche de l'objectif à cet essai.")}
+      </p>
     </div>
   );
 }
