@@ -128,6 +128,7 @@ mod tests {
             }],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         }
     }
 

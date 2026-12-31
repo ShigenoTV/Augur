@@ -31,6 +31,8 @@ pub enum ErreurForgePoe1 {
     Objectif(String),
     #[error("objet de départ : {0}")]
     ObjetDepart(String),
+    #[error("stock : {0}")]
+    Stock(String),
 }
 
 #[derive(Debug, Deserialize)]
@@ -249,6 +251,9 @@ pub struct PoolPoe1 {
     pub sans_influence: bool,
     /// Memory Strands de l'objet au départ (0 à 100).
     pub brins: u8,
+    /// Mode « Je n'ai que… » : quantité possédée par monnaie (nom poe.ninja). Le plan conseillé relève
+    /// alors sa chance de finir sans rien racheter ([`super::solveur::PlanPoe1::stock`]).
+    pub stock: Option<std::collections::BTreeMap<String, u32>>,
 }
 
 /// Un craft d'établi utilisable sur la base.
@@ -529,6 +534,7 @@ pub fn construire_pool(
         influence_mods,
         sans_influence: false,
         brins: 0,
+        stock: None,
     })
 }
 

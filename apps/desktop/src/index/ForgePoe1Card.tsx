@@ -18,6 +18,7 @@ import {
   type ForgeWanted,
 } from "../bridge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
+import { BilanStockVue, formatPart, garderStock, lireStock, StockSaisie, stockDemande, type Stock } from "./StockForge";
 import { DecisionTree } from "./DecisionTree";
 import {
   AffichagePoe1Context,
@@ -61,6 +62,37 @@ const input =
   "rounded-chip border border-ink-700 bg-ink-950 px-2 py-1 text-xs text-text-primary placeholder:text-text-subtle";
 const TOUT_TIER = 255;
 const CLE_PRIX = "augur.forgePoe1.prix";
+const CLE_STOCK = "augur.forgePoe1.stock";
+const CLE_MODE_STOCK = "augur.forgePoe1.modeStock";
+/** Monnaies montrées d'office dans la saisie du stock « Je n'ai que… ». */
+const MONNAIES_COURANTES = [
+  "Orb of Transmutation",
+  "Orb of Augmentation",
+  "Orb of Alteration",
+  "Regal Orb",
+  "Orb of Alchemy",
+  "Chaos Orb",
+  "Exalted Orb",
+  "Orb of Annulment",
+  "Orb of Scouring",
+  "Divine Orb",
+  "Blessed Orb",
+  "Veiled Chaos Orb",
+  "Fracturing Orb",
+  "Awakener's Orb",
+  "Eldritch Chaos Orb",
+  "Eldritch Exalted Orb",
+  "Eldritch Annulment Orb",
+  "Orb of Dominance",
+];
+
+function lireModeStock(): boolean {
+  try {
+    return localStorage.getItem(CLE_MODE_STOCK) === "1";
+  } catch {
+    return false;
+  }
+}
 
 const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
@@ -378,6 +410,7 @@ function PlanConseille({
       : null;
   return (
     <section className="space-y-2 rounded-card border border-accent/40 bg-ink-900 p-3">
+      {plan.stock && <BilanStockVue bilan={plan.stock} />}
       <p className="text-sm text-text-muted">
         {depuisObjet
           ? t("Plan conseillé depuis ton objet : environ")
@@ -597,7 +630,12 @@ function Resultat({
   nomsVoulus: string[];
   prixChanges: boolean;
 }) {
-  const lignes = chiffrer(result.methodes, prix?.prix ?? {}, saisis);
+  const chiffrees = chiffrer(result.methodes, prix?.prix ?? {}, saisis);
+  // Mode « Je n'ai que… » : la méthode la plus sûre avec le stock d'abord.
+  const avecStock = chiffrees.some((m) => m.chanceStock);
+  const lignes = avecStock
+    ? [...chiffrees].sort((a, b) => (b.chanceStock?.chance ?? 0) - (a.chanceStock?.chance ?? 0))
+    : chiffrees;
   const divine = prixEffectif("Divine Orb", prix?.prix ?? {}, saisis);
   const cout = useCoutPoe1();
   const { majDivine } = useContext(AffichagePoe1Context);
@@ -616,7 +654,7 @@ function Resultat({
       ...(result.plan?.sansPrix ?? []),
     ]),
   ].sort();
-  const meilleure = lignes[0];
+  const meilleure = chiffrees[0];
   const age = agePrixAnciens(prix?.releveA);
   return (
     <div className="space-y-3">
@@ -677,6 +715,11 @@ function Resultat({
                 >
                   {t("Essais (médian / 9 sur 10)")}
                 </th>
+                {avecStock && (
+                  <th className="font-normal" title={t("Chance de réussir avec les essais que ton stock permet")}>
+                    {t("Avec ton stock")}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -714,6 +757,24 @@ function Resultat({
                   <td className="font-mono">
                     {formatEssais(m.essaisP50)} / {formatEssais(m.essaisP90)}
                   </td>
+                  {avecStock && (
+                    <td className="pl-3 font-mono">
+                      {m.chanceStock ? (
+                        <>
+                          <span className={m.chanceStock.chance >= 0.9 ? "text-signal-gain" : m.chanceStock.chance >= 0.5 ? "text-accent" : "text-signal-warn"}>
+                            {formatPart(m.chanceStock.chance)}
+                          </span>
+                          <p className="text-[11px] text-text-subtle">
+                            {m.chanceStock.essais === 0
+                              ? t("il te manque : {nom}", { nom: m.chanceStock.limite ?? "–" })
+                              : t("{n} essais ({nom} limite)", { n: formatEssais(m.chanceStock.essais), nom: m.chanceStock.limite ?? "–" })}
+                          </p>
+                        </>
+                      ) : (
+                        "–"
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -782,6 +843,31 @@ export function ForgePoe1Card() {
   const [versionHistorique, setVersionHistorique] = useState(0);
   const [prix, setPrix] = useState<ForgePoe1Prices | null>(null);
   const [saisis, setSaisis] = useState<Record<string, number>>(lirePrixSaisis);
+  // Mode « Je n'ai que… » : seules les monnaies possédées servent (stock gardé en local).
+  const [modeStock, setModeStockEtat] = useState(lireModeStock);
+  const [stock, setStockEtat] = useState<Stock>(() => lireStock(CLE_STOCK));
+  const setModeStock = (v: boolean) => {
+    setResult(null);
+    setModeStockEtat(v);
+    try {
+      localStorage.setItem(CLE_MODE_STOCK, v ? "1" : "0");
+    } catch {
+      // Stockage indisponible : le choix vaut pour cette session.
+    }
+  };
+  const setStock = (st: Stock) => {
+    setResult(null);
+    setStockEtat(st);
+    garderStock(CLE_STOCK, st);
+  };
+  // La saisie du stock propose toutes les monnaies cotées : la cote est lue dès que le mode est choisi.
+  useEffect(() => {
+    if (!modeStock || prix || !isTauri()) return;
+    void commands
+      .getForgePoe1Prices()
+      .then(setPrix)
+      .catch(() => undefined);
+  }, [modeStock]);
   const [busy, setBusy] = useState(false);
   // Forge en direct (idée n°14 du 29/12) : méthodes recalculées seules, en aperçu.
   const [apercu, setApercu] = useState(false);
@@ -870,7 +956,7 @@ export function ForgePoe1Card() {
 
   const cleDirecte =
     baseId && affixes && voulus.length > 0 && conflitsVoulus(affixes.affixes, voulus).length === 0
-      ? JSON.stringify([baseId, ilvl, influence, voulus, saisis, depart?.texte ?? null, eldritch, sansInfluence, brins])
+      ? JSON.stringify([baseId, ilvl, influence, voulus, saisis, depart?.texte ?? null, eldritch, sansInfluence, brins, stockDemande(modeStock, stock)])
       : null;
 
   useEffect(() => {
@@ -894,6 +980,7 @@ export function ForgePoe1Card() {
             eldritch: influence ? null : eldritch,
             sansInfluence: influence1 != null && influence2 == null && sansInfluence,
             brins,
+            stock: stockDemande(modeStock, stock),
           };
           const r = await commands.planForgePoe1(demande, true);
           if (tourDirect.current !== tour) return;
@@ -937,6 +1024,7 @@ export function ForgePoe1Card() {
         sansInfluence:
           influence1 != null && influence2 == null && sansInfluence,
         brins,
+        stock: stockDemande(modeStock, stock),
       };
       setResult(await commands.planForgePoe1(demande));
       setApercu(false);
@@ -1015,6 +1103,8 @@ export function ForgePoe1Card() {
     setEldritch(d.eldritch ?? null);
     setSansInfluence(d.sansInfluence ?? false);
     setBrins(d.brins ?? 0);
+    setModeStockEtat(d.stock != null);
+    if (d.stock) setStockEtat(d.stock);
     setVoulus(d.voulus);
     setDepart(null);
     setCleDepart((k) => k + 1);
@@ -1309,6 +1399,19 @@ export function ForgePoe1Card() {
                   famille={familleMods}
             />
           </div>
+          <StockSaisie
+            actif={modeStock}
+            onActif={setModeStock}
+            stock={stock}
+            onStock={setStock}
+            articles={[...new Set([...MONNAIES_COURANTES, ...Object.keys(prix?.prix ?? {}), ...Object.keys(saisis)])]
+              .sort((a, b) => a.localeCompare(b))
+              .map((nom) => ({ id: nom, nom }))}
+            courants={MONNAIES_COURANTES}
+            note={t(
+              "Indique ce que tu possèdes : la Forge n'utilise que ces monnaies et choisit le plan qui a la meilleure chance de finir l'objet sans rien racheter ; chaque méthode de spam dit sa chance avec les essais que ton stock permet. Les bases neuves ne sont pas comptées.",
+            )}
+          />
           <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />
           <div className="flex items-center gap-3">
             <button

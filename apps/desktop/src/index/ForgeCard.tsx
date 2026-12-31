@@ -56,6 +56,7 @@ import {
   versExalts,
 } from "./forge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
+import { BilanStockVue, garderStock, lireStock, StockSaisie, stockDemande, type Stock } from "./StockForge";
 import { DecisionTree } from "./DecisionTree";
 import { AffichageContext, useCout } from "./devise";
 
@@ -68,6 +69,18 @@ const input =
 const TOUT_TIER = 255;
 /** Exclut toutes les Essences d'un calcul (même identifiant côté Rust). */
 const ESSENCES = "essences";
+/** Bases neuves en réserve dans le stock « Je n'ai que… » (même identifiant côté Rust). */
+const BASE_NEUVE = "base_neuve";
+const CLE_STOCK = "augur.forge.stock";
+const CLE_MODE_STOCK = "augur.forge.modeStock";
+
+function lireModeStock(): boolean {
+  try {
+    return localStorage.getItem(CLE_MODE_STOCK) === "1";
+  } catch {
+    return false;
+  }
+}
 
 const message = (err: unknown) => (isAppError(err) ? err.message : String(err));
 
@@ -1058,6 +1071,7 @@ function PlanView({
           apres={nt("Actualiser relance le calcul aux prix du jour.")}
         />
       )}
+      {result.stock && <BilanStockVue bilan={result.stock} nom={(id, n) => (id === BASE_NEUVE ? t("Bases neuves") : n)} />}
       {mc && (
         <BudgetChance
           cle="augur.forge.budget"
@@ -1274,6 +1288,23 @@ export function ForgeCard({
   const [affixes, setAffixes] = useState<ForgeAffixes | null>(null);
   const [voulus, setVoulus] = useState<ForgeWanted[]>([]);
   const [exclues, setExclues] = useState<string[]>([]);
+  // Mode « Je n'ai que… » : seules les monnaies possédées servent (stock gardé en local).
+  const [modeStock, setModeStockEtat] = useState(lireModeStock);
+  const [stock, setStockEtat] = useState<Stock>(() => lireStock(CLE_STOCK));
+  const setModeStock = (v: boolean) => {
+    setResult(null);
+    setModeStockEtat(v);
+    try {
+      localStorage.setItem(CLE_MODE_STOCK, v ? "1" : "0");
+    } catch {
+      // Stockage indisponible : le choix vaut pour cette session.
+    }
+  };
+  const setStock = (s: Stock) => {
+    setResult(null);
+    setStockEtat(s);
+    garderStock(CLE_STOCK, s);
+  };
   const [depart, setDepart] = useState<Depart | null>(null);
   const [result, setResult] = useState<ForgePlanResult | null>(null);
   const [demandeCalculee, setDemandeCalculee] =
@@ -1420,7 +1451,15 @@ export function ForgeCard({
   // Demande en cours de saisie, quand elle est calculable (au moins un mod voulu, pas de conflit).
   const demandeDirecte: ForgePlanRequest | null =
     baseId && affixes && voulus.length > 0 && conflitsVoulus(affixes.affixes, voulus).length === 0
-      ? { baseId, ilvl, voulus, exclues, objetDepart: depart?.texte ?? null, rune: rune || null }
+      ? {
+          baseId,
+          ilvl,
+          voulus,
+          exclues,
+          objetDepart: depart?.texte ?? null,
+          rune: rune || null,
+          stock: stockDemande(modeStock, stock),
+        }
       : null;
   const cleDirecte = demandeDirecte ? JSON.stringify(demandeDirecte) : null;
 
@@ -1459,6 +1498,7 @@ export function ForgeCard({
       exclues,
       objetDepart: depart?.texte ?? null,
       rune: rune || null,
+      stock: stockDemande(modeStock, stock),
     },
   ) {
     // Un aperçu en route ne doit plus remplacer ce plan.
@@ -1509,6 +1549,8 @@ export function ForgeCard({
     setRune(demande.rune ?? "");
     setVoulus(demande.voulus);
     setExclues(demande.exclues);
+    setModeStockEtat(demande.stock != null);
+    if (demande.stock) setStockEtat(demande.stock);
     const texte = demande.objetDepart;
     setDepart(null);
     if (texte) {
@@ -1856,6 +1898,20 @@ export function ForgeCard({
                   ))}
                 </div>
               </details>
+              <StockSaisie
+                actif={modeStock}
+                onActif={setModeStock}
+                stock={stock}
+                onStock={setStock}
+                articles={catalogue
+                  .filter((c) => c.genre !== "base" && c.genre !== "rune")
+                  .map((c) => ({ id: c.id, nom: c.nom }))}
+                courants={catalogue.filter((c) => c.genre === "monnaie").map((c) => c.id)}
+                base={depart ? undefined : BASE_NEUVE}
+                note={t(
+                  "Indique ce que tu possèdes : la Forge n'utilise que ces monnaies (et les Omens, Essences… que tu as) et choisit la méthode qui a la meilleure chance de finir l'objet sans rien racheter. Les monnaies sans quantité sont écartées.",
+                )}
+              />
               <ConflitsVoulus affixes={affixes.affixes} voulus={voulus} />
               <div className="flex items-center gap-3">
                 <button

@@ -173,3 +173,105 @@ pub(crate) fn one_trial(
     }
     (cost as f32, max_steps, abandons, true)
 }
+
+/// Un essai de [`verify_conso`] : unités consommées par ressource, et craft fini (pas interrompu).
+pub type ConsoEssai = (Vec<u32>, bool);
+
+/// Comme [`verify_policy`], mais relève ce que chaque essai consomme : `ressources[a]` liste les
+/// ressources (indices `< n_res`) qu'use une utilisation de l'action `a` (une monnaie et ses Omens),
+/// `base` la ressource d'une base neuve prise après un abandon. Mêmes essais que [`verify_policy`]
+/// pour une même graine. Sert au mode « Je n'ai que… » : chance de finir sans dépasser un stock.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_conso(
+    model: &Model,
+    sol: &Solution,
+    start: ItemState,
+    trials: u64,
+    max_steps: u32,
+    seed: u64,
+    ressources: &[Vec<usize>],
+    n_res: usize,
+    base: Option<usize>,
+) -> Vec<ConsoEssai> {
+    const CHUNK: u64 = 512;
+    let chunks = trials.div_ceil(CHUNK);
+    (0..chunks)
+        .into_par_iter()
+        .flat_map_iter(|c| {
+            let n = CHUNK.min(trials - c * CHUNK);
+            let mut rng =
+                SmallRng::seed_from_u64(seed.wrapping_add(c.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
+            (0..n)
+                .map(|_| {
+                    let mut conso = vec![0u32; n_res];
+                    let fini =
+                        one_trial_with(model, sol, start, max_steps, &mut rng, |a| match a {
+                            Some(a) => {
+                                for &r in ressources.get(a).map(Vec::as_slice).unwrap_or(&[]) {
+                                    conso[r] += 1;
+                                }
+                            }
+                            None => {
+                                if let Some(b) = base {
+                                    conso[b] += 1;
+                                }
+                            }
+                        });
+                    (conso, fini)
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// [`one_trial`] qui signale chaque monnaie consommée (`Some(action)`) et chaque abandon (`None`).
+/// Rend vrai si l'objectif est atteint avant `max_steps`.
+fn one_trial_with(
+    model: &Model,
+    sol: &Solution,
+    start: ItemState,
+    max_steps: u32,
+    rng: &mut SmallRng,
+    mut on_use: impl FnMut(Option<usize>),
+) -> bool {
+    let fresh = ItemState::new(Rarity::Normal, start.ilvl);
+    let mut item = start;
+    let mut refused = 0u32;
+    for _ in 0..max_steps {
+        if model.goal.is_met(&item) {
+            return true;
+        }
+        let act = match model.project(&item).and_then(|s| sol.id(&s)) {
+            Some(i) if sol.policy[i] != NONE => sol.policy[i] as usize,
+            _ => model
+                .actions
+                .iter()
+                .position(|a| matches!(a.kind, ActionKind::Abandon))
+                .unwrap_or(0),
+        };
+        match &model.actions[act].kind {
+            ActionKind::Abandon => {
+                on_use(None);
+                item = fresh;
+            }
+            ActionKind::Currency(c) => {
+                if model.pool.apply_pour(&mut item, c, rng, Some(&model.goal))
+                    == Outcome::NotApplicable
+                {
+                    refused += 1;
+                    if refused >= MAX_REFUSED {
+                        return false;
+                    }
+                    continue;
+                }
+                refused = 0;
+                on_use(Some(act));
+            }
+        }
+        if model.project(&item).is_none() || item.corrupted && !model.goal.is_met(&item) {
+            on_use(None);
+            item = fresh;
+        }
+    }
+    false
+}

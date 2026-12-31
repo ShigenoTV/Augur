@@ -131,6 +131,8 @@ pub enum ErreurAtelier {
     Solveur(String),
     #[error("objet de départ : {0}")]
     ObjetDepart(String),
+    #[error("stock : {0}")]
+    Stock(String),
 }
 
 fn charger() -> Result<DonneesForge, String> {
@@ -655,6 +657,12 @@ pub struct DemandePlan {
     /// entrent dans le pool, et chaque base neuve en demande une.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rune: Option<String>,
+    /// Mode « Je n'ai que… » : ce que le joueur possède (quantité par identifiant de monnaie, d'Omen,
+    /// d'Essence…, [`BASE_NEUVE`] pour les bases neuves en réserve, absente : achetées au besoin).
+    /// Le plan n'utilise que ces monnaies et vise la meilleure chance de finir sans rien racheter
+    /// ([`super::stock`]). Absent : mode normal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stock: Option<super::stock::Stock>,
 }
 
 impl DemandePlan {
@@ -694,6 +702,9 @@ pub struct ResultatPlan {
     pub attribution: Attribution,
     /// Mods de l'objet de départ tels que Forge les a compris (`None` : base neuve).
     pub depart: Option<Vec<ModLu>>,
+    /// Mode « Je n'ai que… » : chance de finir avec le stock du joueur et ce que le plan en consomme.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stock: Option<super::stock::BilanStock>,
 }
 
 /// Actions permises : les monnaies et leurs Omens que le joueur n'a pas exclus. Une combinaison dont un
@@ -1089,6 +1100,9 @@ pub fn planifier(
     table: &TablePrix,
     annuler: &AtomicBool,
 ) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
+    if demande.stock.is_some() {
+        return super::stock::planifier_stock(demande, table, annuler, ESSAIS_VERIFICATION);
+    }
     planifier_avec(demande, table, annuler, ESSAIS_VERIFICATION)
 }
 
@@ -1419,6 +1433,20 @@ fn planifier_variante(
             |_, _| true,
         )
     });
+    let bilan = match (&demande.stock, objet_mc) {
+        (Some(stock), Some(item)) => Some(super::stock::bilan(
+            &model,
+            &sol,
+            item,
+            essais,
+            max_pas,
+            GRAINE_VERIFICATION,
+            stock,
+            mods_depart.is_none(),
+            variante.map(|v| v.flux.id),
+        )),
+        _ => None,
+    };
     if let Some(v) = variante {
         ajouter_flux(&mut plan, v);
     }
@@ -1454,6 +1482,7 @@ fn planifier_variante(
         attribution: attribution(d),
         plan,
         depart: mods_depart,
+        stock: bilan,
     };
     let base_nom = base(d, &demande.base_id)?.nom.clone();
     let actif = PlanActif {
@@ -1612,6 +1641,7 @@ mod tests {
             voulus: vec![voulu("maximum Life"), voulu("Fire Resistance")],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let debut = std::time::Instant::now();
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
@@ -1665,6 +1695,7 @@ mod tests {
             }],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let annuler = AtomicBool::new(false);
         let mut table = TablePrix::indicative();
@@ -1736,6 +1767,7 @@ mod tests {
             ],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let mut table = TablePrix::indicative();
         let mut saisie: BTreeMap<String, f64> =
@@ -1794,6 +1826,7 @@ mod tests {
             }],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let mut table = TablePrix::indicative();
         table.saisir(&[(id.to_string(), prix)].into()).unwrap();
@@ -1852,6 +1885,7 @@ mod tests {
             voulus,
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let mut table = TablePrix::indicative();
         let saisie: BTreeMap<String, f64> =
@@ -1972,6 +2006,7 @@ mod tests {
             }],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
         let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
@@ -2140,6 +2175,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             rune: rune.map(str::to_string),
+            stock: None,
         };
         let mut table = TablePrix::indicative();
         let annuler = AtomicBool::new(false);
@@ -2760,6 +2796,7 @@ mod tests {
                 voulus,
                 exclues: vec![],
                 objet_depart: None,
+                stock: None,
             };
             let mut table = TablePrix::indicative();
             table.saisir(&[(alloy.to_string(), 20.0)].into()).unwrap();
@@ -2809,6 +2846,7 @@ mod tests {
             voulus: vec![voulu("to all Attributes"), voulu("to Dexterity")],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         match planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)) {
             Err(ErreurAtelier::Objectif(m)) => {
@@ -2907,6 +2945,7 @@ mod tests {
             voulus: vec![voulu("maximum Life"), voulu("Fire Resistance")],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let (r, actif) =
             planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)).unwrap();

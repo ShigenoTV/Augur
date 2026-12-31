@@ -731,6 +731,7 @@ fn proposer_objet(
                 eldritch: None,
                 sans_influence: false,
                 brins: 0,
+                stock: None,
             };
             let plan = planifier(&demande).ok()?.plan?;
             if !plan.cout_moyen.is_finite() {
@@ -1212,6 +1213,7 @@ pub fn proposer_sans_cible(
                 eldritch: None,
                 sans_influence: false,
                 brins: 0,
+                stock: None,
             };
             let plan = planifier(&demande).ok()?.plan?;
             plan.cout_moyen.is_finite().then_some(Planifie {
