@@ -267,6 +267,7 @@ pub fn generer(
             eldritch: None,
             sans_influence: false,
             brins: 0,
+            stock: None,
         };
         let plan = planifier(&demande).ok()?.plan?;
         if !plan.cout_moyen.is_finite() {

@@ -580,6 +580,7 @@ mod tests {
             }],
             exclues: vec![],
             objet_depart: None,
+            stock: None,
         };
         let r = recherche(&demande).unwrap();
         assert_eq!(r.base_nom, base.nom);

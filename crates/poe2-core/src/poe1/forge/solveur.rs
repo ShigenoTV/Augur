@@ -227,6 +227,9 @@ pub struct PlanPoe1 {
     /// Dispersion du coût : le plan suivi sur de nombreux crafts simulés. `None` si la simulation
     /// n'a rien donné.
     pub simulation: Option<SimulationPoe1>,
+    /// Mode « Je n'ai que… » : chance de finir avec le stock du joueur et ce que le plan en consomme.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stock: Option<crate::forge::stock::BilanStock>,
 }
 
 /// Crafts simulés en suivant le plan : coût médian, 9 fois sur 10, 99 fois sur 100.
@@ -969,6 +972,8 @@ struct Modele<'a> {
     monnaies: Vec<String>,
     index_monnaies: HashMap<String, usize>,
     sans_prix: Vec<String>,
+    /// Stock du joueur (mode « Je n'ai que… »), repris du pool.
+    stock: Option<BTreeMap<String, u32>>,
 }
 
 impl<'a> Modele<'a> {
@@ -3022,6 +3027,26 @@ fn ajouter_fin(
     plan.monnaies
         .sort_by(|a, b| b.quantite.total_cmp(&a.quantite));
     plan.actions.sort_by(|a, b| b.nombre.total_cmp(&a.nombre));
+    if let Some(b) = plan.stock.as_mut() {
+        // fin du craft (changement d'élément, Orb of Dominance, implicite Eldritch) : une fois par
+        // craft. Une monnaie absente de la simulation reçoit son stock dans `planifier`.
+        for &(nom, q) in monnaies {
+            match b.lignes.iter_mut().find(|l| l.id == nom) {
+                Some(l) => {
+                    l.moyenne += q;
+                    l.p90 += q.ceil() as u32;
+                }
+                None => b.lignes.push(crate::forge::stock::LigneStock {
+                    id: nom.to_string(),
+                    nom: nom.to_string(),
+                    stock: None,
+                    moyenne: q,
+                    p90: q.ceil() as u32,
+                    manque: 0.0,
+                }),
+            }
+        }
+    }
     if let Some(sim) = plan.simulation.as_mut() {
         // la fin s'ajoute à chaque craft, une fois
         sim.moyenne += cout;
@@ -3097,6 +3122,7 @@ fn plan_fini(goal: &Goal, o: &ObjetSolveur, libelle: &str, cout: f64) -> PlanPoe
         racine: 0,
         relances: Vec::new(),
         simulation: None,
+        stock: None,
     }
 }
 
@@ -3517,6 +3543,17 @@ fn plan_depuis(sol: &Solution) -> PlanPoe1 {
     let (etapes, relances) = etapes(m, g, politique, restes, &visites);
     let actions_moyennes: f64 = visites.iter().take(politique.len()).sum();
     let simulation = simuler_plan(g, politique, depart, actions_moyennes, 0x5EED_A06E);
+    let stock = m.stock.as_ref().and_then(|st| {
+        bilan_stock(
+            g,
+            politique,
+            depart,
+            actions_moyennes,
+            0x5EED_A06E,
+            &m.monnaies,
+            st,
+        )
+    });
     PlanPoe1 {
         cout_moyen,
         depart: depart_libelle,
@@ -3527,6 +3564,7 @@ fn plan_depuis(sol: &Solution) -> PlanPoe1 {
         racine: depart,
         relances,
         simulation,
+        stock,
     }
 }
 
@@ -3615,6 +3653,118 @@ fn simuler_plan(
         p90: rang(0.9),
         p99: rang(0.99),
         quantiles,
+    })
+}
+
+/// Mode « Je n'ai que… » : suit la politique comme [`simuler_plan`] (mêmes crafts pour une même
+/// graine) en comptant ce que chaque craft consomme, et le compare au stock du joueur.
+fn bilan_stock(
+    g: &Graphe,
+    politique: &[usize],
+    depart: usize,
+    actions_moyennes: f64,
+    graine: u64,
+    monnaies: &[String],
+    stock: &BTreeMap<String, u32>,
+) -> Option<crate::forge::stock::BilanStock> {
+    use crate::forge::stock::{BilanStock, LigneStock};
+    if !actions_moyennes.is_finite() || actions_moyennes <= 0.0 {
+        return None;
+    }
+    let crafts = (ACTIONS_SIMULEES / actions_moyennes).clamp(CRAFTS_MIN, CRAFTS_MAX) as u64;
+    let plafond = (actions_moyennes * 60.0).max(1_000.0) as u64;
+    let mut rng = SmallRng::seed_from_u64(graine);
+    let n = monnaies.len();
+    // (consommation par monnaie, craft fini)
+    let mut essais: Vec<(Vec<f64>, bool)> = Vec::with_capacity(crafts as usize);
+    'crafts: for _ in 0..crafts {
+        let (mut s, mut conso) = (depart, vec![0.0f64; n]);
+        for _ in 0..plafond {
+            let acts = &g.actions[s];
+            if acts.is_empty() {
+                essais.push((conso, true));
+                continue 'crafts;
+            }
+            let Some(a) = acts.get(politique[s]) else {
+                essais.push((conso, false));
+                continue 'crafts;
+            };
+            for &(i, q) in &a.conso {
+                conso[i] += q;
+            }
+            let suivant = match &a.issue {
+                Issue::Succes => {
+                    essais.push((conso, true));
+                    continue 'crafts;
+                }
+                Issue::Noeud(h) => tirer_issue(&g.noeuds[*h], &mut rng),
+                Issue::Etats(l) => tirer_issue(l, &mut rng),
+            };
+            match suivant {
+                Some(t) => s = t,
+                None => {
+                    essais.push((conso, false));
+                    continue 'crafts;
+                }
+            }
+        }
+        essais.push((conso, false));
+    }
+    let total = essais.len().max(1) as f64;
+    let limite: Vec<Option<f64>> = monnaies
+        .iter()
+        .map(|m| stock.get(m).map(|&q| f64::from(q)))
+        .collect();
+    let suffit = |c: &[f64]| {
+        c.iter()
+            .zip(&limite)
+            .all(|(q, l)| l.is_none_or(|l| *q <= l + 1e-9))
+    };
+    let reussis = essais.iter().filter(|(c, f)| *f && suffit(c)).count();
+    let finis: Vec<&Vec<f64>> = essais.iter().filter(|(_, f)| *f).map(|(c, _)| c).collect();
+    if finis.is_empty() {
+        return None;
+    }
+    let mut lignes: Vec<LigneStock> = (0..n)
+        .filter_map(|j| {
+            let mut q: Vec<f64> = finis.iter().map(|c| c[j]).collect();
+            if q.iter().all(|&x| x <= 0.0) {
+                return None;
+            }
+            q.sort_by(f64::total_cmp);
+            let moyenne = q.iter().sum::<f64>() / q.len() as f64;
+            let p90 = q[((q.len() - 1) as f64 * 0.9).round() as usize].ceil() as u32;
+            let manque = match limite[j] {
+                Some(l) => essais.iter().filter(|(c, _)| c[j] > l + 1e-9).count() as f64 / total,
+                None => 0.0,
+            };
+            Some(LigneStock {
+                id: monnaies[j].clone(),
+                nom: monnaies[j].clone(),
+                stock: stock.get(&monnaies[j]).copied(),
+                moyenne,
+                p90,
+                manque,
+            })
+        })
+        .collect();
+    lignes.sort_by(|a, b| {
+        b.manque
+            .total_cmp(&a.manque)
+            .then(b.moyenne.total_cmp(&a.moyenne))
+    });
+    let inutilisees = stock
+        .iter()
+        .filter(|(nom, q)| **q > 0 && !lignes.iter().any(|l| &l.id == *nom))
+        .map(|(nom, _)| nom.clone())
+        .collect();
+    Some(BilanStock {
+        chance: reussis as f64 / total,
+        essais: essais.len() as u64,
+        lignes,
+        ecartees: Vec::new(),
+        inutilisees,
+        plans_compares: 1,
     })
 }
 
@@ -4091,6 +4241,7 @@ fn resoudre_interdits<'a>(
         tirages,
         fossiles,
         prix,
+        stock: pb.stock.clone(),
         essences,
         metamods,
         multimod,

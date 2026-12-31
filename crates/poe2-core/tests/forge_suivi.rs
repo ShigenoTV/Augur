@@ -40,6 +40,7 @@ fn plan(textes: &[&str]) -> PlanActif {
         voulus,
         exclues: vec![],
         objet_depart: None,
+        stock: None,
     };
     planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false))
         .unwrap()
@@ -149,6 +150,7 @@ mod objet_de_depart {
             voulus,
             exclues: vec![],
             objet_depart: depart,
+            stock: None,
         }
     }
 
@@ -432,6 +434,7 @@ fn objectif_minion_sur_sceptre() {
         }],
         exclues: vec![],
         objet_depart: None,
+        stock: None,
     };
     let (r, _) = planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)).unwrap();
     assert_eq!(r.poids_reportes, 0);

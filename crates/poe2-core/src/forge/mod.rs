@@ -37,6 +37,7 @@ pub mod proposition;
 pub mod reforge;
 pub mod repartition;
 pub mod solveur;
+pub mod stock;
 pub mod suivi;
 
 pub use monte_carlo::*;

@@ -911,6 +911,8 @@ export type ForgePoe1Request = {
   sansInfluence?: boolean;
   /** Memory Strands de l'objet au départ (0 à 100). */
   brins?: number;
+  /** Mode « Je n'ai que… » : quantité possédée par monnaie (nom poe.ninja). */
+  stock?: Record<string, number> | null;
 };
 export type ForgePoe1Conso = { nom: string; quantite: number };
 export type ForgePoe1Method = {
@@ -922,6 +924,8 @@ export type ForgePoe1Method = {
   note: string;
   /** Craft d'établi qui finit l'objet, payé une fois. */
   finition: { texte: string; monnaies: ForgePoe1Conso[] } | null;
+  /** Mode « Je n'ai que… » : essais que le stock permet et chance d'en réussir un. */
+  chanceStock?: { essais: number; chance: number; limite: string | null };
 };
 /** Plan au coût moyen minimal (Regal, Exalted, Annulment, metamods, établi). */
 export type ForgePoe1Plan = {
@@ -940,6 +944,8 @@ export type ForgePoe1Plan = {
   relances: ForgePoe1Issues[];
   /** Dispersion du coût : le plan suivi sur de nombreux crafts simulés (null : pas de simulation). */
   simulation: ForgePoe1Simulation | null;
+  /** Mode « Je n'ai que… » : le plan face au stock du joueur. */
+  stock?: ForgeStockReport;
 };
 /** Crafts simulés en suivant le plan PoE 1 (coûts en Chaos, hors prix de la base). */
 export type ForgePoe1Simulation = {
@@ -1085,6 +1091,29 @@ export type ForgePlanRequest = {
   objetDepart?: string | null;
   /** Rune d'Expedition à influence sertie (Medved's Tending…) ; absente : aucune. */
   rune?: string | null;
+  /** Mode « Je n'ai que… » : quantité possédée par identifiant (`base_neuve` : bases en réserve). */
+  stock?: Record<string, number> | null;
+};
+/** Une ressource consommée par le plan, face au stock du joueur. */
+export type ForgeStockLine = {
+  id: string;
+  nom: string;
+  /** Quantité possédée ; null : sans limite (bases achetées au besoin). */
+  stock: number | null;
+  moyenne: number;
+  /** Quantité qui suffit 9 crafts sur 10. */
+  p90: number;
+  /** Part des crafts où le stock de cette ressource ne suffit pas. */
+  manque: number;
+};
+/** Mode « Je n'ai que… » : chance de finir avec le stock et ce que le plan en consomme. */
+export type ForgeStockReport = {
+  chance: number;
+  essais: number;
+  lignes: ForgeStockLine[];
+  ecartees: string[];
+  inutilisees: string[];
+  plansCompares: number;
 };
 export type ForgeItemSummary = {
   rarity: ForgeRarity;
@@ -1194,6 +1223,8 @@ export type ForgeFluxStep = {
   cost: number;
 };
 export type ForgePlanResult = {
+  /** Mode « Je n'ai que… » : le plan face au stock du joueur. */
+  stock?: ForgeStockReport;
   plan: ForgePlan;
   complet: boolean;
   sansPoids: number;

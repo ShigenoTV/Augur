@@ -20,6 +20,7 @@ pub mod plan_build;
 pub mod proposition;
 pub mod repartition;
 pub mod solveur;
+pub mod stock;
 pub mod suivi;
 
 use std::collections::BTreeMap;
@@ -188,10 +189,37 @@ pub struct DemandePoe1 {
     /// meilleurs tiers et en consomment. Un objet de départ qui en affiche les remplace.
     #[serde(default)]
     pub brins: u8,
+    /// Mode « Je n'ai que… » : quantité possédée par monnaie (nom poe.ninja). Seules ces monnaies
+    /// servent ; le plan conseillé vise la meilleure chance de finir sans rien racheter, et chaque
+    /// méthode de spam dit sa chance avec les essais que le stock permet. Absent : mode normal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stock: Option<BTreeMap<String, u32>>,
 }
 
 /// Méthodes de spam pour la demande, de la plus probable à la moins probable.
 pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
+    // Mode « Je n'ai que… » : seules les monnaies du stock ont un prix (les autres sont écartées).
+    let prix_stock;
+    let d = match &d.stock {
+        Some(st) => {
+            prix_stock = d
+                .prix
+                .iter()
+                .filter(|(nom, _)| st.get(*nom).is_some_and(|q| *q > 0))
+                .map(|(n, p)| (n.clone(), *p))
+                .collect::<BTreeMap<_, _>>();
+            if prix_stock.is_empty() {
+                return Err(ErreurForgePoe1::Stock(
+                    "indique au moins une monnaie que tu possèdes (avec un prix)".into(),
+                ));
+            }
+            &DemandePoe1 {
+                prix: prix_stock,
+                ..d.clone()
+            }
+        }
+        None => d,
+    };
     let mut pb = construire_pool(&d.base_id, d.ilvl, d.influence.as_deref())?;
     pb.eldritch = match d.eldritch.as_deref() {
         Some("exarch") => Some(Slot::Prefix),
@@ -206,6 +234,7 @@ pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
     pb.sans_influence = d.sans_influence
         && !deja_influence
         && d.influence.as_deref().is_some_and(|i| !i.contains('+'));
+    pb.stock = d.stock.clone();
     pb.brins = d
         .objet_depart
         .as_deref()
@@ -252,11 +281,21 @@ pub fn planifier(d: &DemandePoe1) -> Result<ResultatPoe1, ErreurForgePoe1> {
         None => None,
     };
     if !d.prix.is_empty() {
-        r.plan = solveur::plan_depuis_objet(&pb, &goal, &d.prix, objet.as_ref());
-        // base neuve : l'implicite Eldritch est à poser (un objet de départ le porte déjà)
-        if let (Some(plan), Some(cote), None) = (r.plan.as_mut(), pb.eldritch, objet.as_ref()) {
-            solveur::ajouter_implicite_eldritch(plan, cote, &d.prix);
-        }
+        let calculer = |prix: &BTreeMap<String, f64>| {
+            let mut plan = solveur::plan_depuis_objet(&pb, &goal, prix, objet.as_ref());
+            // base neuve : l'implicite Eldritch est à poser (un objet de départ le porte déjà)
+            if let (Some(plan), Some(cote), None) = (plan.as_mut(), pb.eldritch, objet.as_ref()) {
+                solveur::ajouter_implicite_eldritch(plan, cote, prix);
+            }
+            plan
+        };
+        r.plan = match &d.stock {
+            Some(st) => stock::plan_stock(&d.prix, st, calculer),
+            None => calculer(&d.prix),
+        };
+    }
+    if let Some(st) = &d.stock {
+        stock::methodes_stock(&mut r.methodes, st);
     }
     Ok(r)
 }

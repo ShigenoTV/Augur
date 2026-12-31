@@ -422,6 +422,7 @@ pub fn generer(
             voulus,
             exclues: vec![],
             objet_depart: texte_depart.clone(),
+            stock: None,
         };
         let Ok((r, _)) = atelier::planifier_avec(&demande, table, annuler, ESSAIS) else {
             return None;

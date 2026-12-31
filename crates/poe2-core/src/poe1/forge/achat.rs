@@ -99,6 +99,7 @@ mod tests {
             eldritch: None,
             sans_influence: false,
             brins: 0,
+            stock: None,
         }
     }
 

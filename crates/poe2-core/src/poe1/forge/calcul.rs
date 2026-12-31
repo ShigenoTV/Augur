@@ -85,6 +85,21 @@ pub struct MethodePoe1 {
     pub note: String,
     /// Craft d'établi qui finit l'objet, payé une fois (pas à chaque essai).
     pub finition: Option<Finition>,
+    /// Mode « Je n'ai que… » : chance de réussir avec les essais que le stock du joueur permet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chance_stock: Option<ChanceStock>,
+}
+
+/// Une méthode de spam face au stock du joueur.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChanceStock {
+    /// Essais que le stock permet (la monnaie la plus juste décide).
+    pub essais: u64,
+    /// Chance qu'au moins un de ces essais réussisse (0 à 1).
+    pub chance: f64,
+    /// Monnaie qui limite le nombre d'essais (ou qui manque).
+    pub limite: Option<String>,
 }
 
 /// Méthode écartée et pourquoi.
@@ -890,6 +905,7 @@ pub fn methodes(
                 monnaies: monnaies(aug),
                 note: note.clone(),
                 finition: None,
+                chance_stock: None,
             }),
             Some(_) => ecartees.push(Ecartee {
                 nom: nom.clone(),
@@ -928,6 +944,7 @@ pub fn methodes(
                         .map(|(n, q)| conso(n, f64::from(*q)))
                         .collect(),
                 }),
+                chance_stock: None,
             });
         }
 
