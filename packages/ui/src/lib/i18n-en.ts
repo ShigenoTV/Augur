@@ -657,6 +657,8 @@ export const EN: Record<string, string> = {
   "niveau {n}": "level {n}",
   "{n} mod(s)": "{n} mod(s)",
   Préfixe: "Prefix",
+  P: "P",
+  S: "S",
   Suffixe: "Suffix",
   "(fracturé)": "(fractured)",
   "non reconnu : compté comme un mauvais mod":

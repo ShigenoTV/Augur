@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ForgePlan } from "../bridge";
-import { ABANDON, BUT, cheminPrincipal, cheminVers, graphe, ligne, lireVueArbre, pastille, question, tableau } from "./arbreForge";
+import { ABANDON, BUT, cheminPrincipal, cheminVers, etiquettes, graphe, ligne, lireVueArbre, pastille, question, tableau } from "./arbreForge";
 
 const etat = { rarity: "normal" as const, heldWanted: [], blockedWanted: [], fracturedWanted: null, badPrefixes: 0, badSuffixes: 0 };
 const action = (id: string, branches: [string, number, ("success" | "failure")?][], abandon = false) => ({
@@ -162,5 +162,17 @@ describe("cases et réglage", () => {
     expect(lireVueArbre("tableau")).toBe("tableau");
     expect(lireVueArbre("organigramme")).toBe("organigramme");
     expect(lireVueArbre("n'importe")).toBe("ligne");
+  });
+});
+
+describe("étiquettes des mods", () => {
+  it("marquent préfixe / suffixe et rangent les préfixes d'abord", () => {
+    const e = etiquettes({ ...etat, rarity: "rare", heldWanted: [0, 1, 2] }, ["Crit", "Vie", "Vitesse"], ["suffix", "prefix", "suffix"]);
+    const voulus = e.filter((x) => x.ton === "voulu");
+    expect(voulus.map((x) => [x.texte, x.cote])).toEqual([
+      ["✓ Vie", "prefix"],
+      ["✓ Crit", "suffix"],
+      ["✓ Vitesse", "suffix"],
+    ]);
   });
 });

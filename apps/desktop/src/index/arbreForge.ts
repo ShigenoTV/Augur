@@ -1,6 +1,6 @@
 import { t, tn } from "@augur/ui";
 import { useEffect, useState } from "react";
-import type { ForgeActionNode, ForgeItemSummary, ForgePlan, ForgeTerminalNode } from "../bridge";
+import type { ForgeActionNode, ForgeItemSummary, ForgePlan, ForgeSlot, ForgeTerminalNode } from "../bridge";
 
 /**
  * Lecture du plan de la Forge pour ses deux affichages (PoE 2 et PoE 1) : « Ligne » (le chemin
@@ -349,17 +349,29 @@ export function tableau(plan: ForgePlan, chemin: boolean, max = 30): LigneTablea
 // ---------------------------------------------------------------------------------------------
 // Cases : étiquettes de l'état de l'objet et pastille de la monnaie.
 
-export type Etiquette = { texte: string; ton: "neutre" | "voulu" | "mauvais" };
+export type Etiquette = {
+  texte: string;
+  ton: "neutre" | "voulu" | "mauvais";
+  /** Préfixe ou suffixe du mod voulu (repère « P » / « S » dans la case). */
+  cote?: ForgeSlot;
+};
 
-export function etiquettes(s: ForgeItemSummary, labels: string[]): Etiquette[] {
+/**
+ * Étiquettes d'un état : rareté, voulus présents (préfixes d'abord, chacun avec son côté), tiers trop
+ * bas, mauvais mods. `cotes` : côté de chaque voulu, dans l'ordre de l'objectif.
+ */
+export function etiquettes(s: ForgeItemSummary, labels: string[], cotes: (ForgeSlot | undefined)[] = []): Etiquette[] {
   const nom = (k: number) => labels[k] ?? `#${k + 1}`;
+  const rang = (k: number) => (cotes[k] === "suffix" ? 1 : 0);
+  const parCote = (ks: number[]) => [...ks].sort((a, b) => rang(a) - rang(b));
   const out: Etiquette[] = [
     { texte: t({ normal: "Normal", magic: "Magique", rare: "Rare" }[s.rarity]), ton: "neutre" },
   ];
   if (s.heldWanted.length === 0 && s.badPrefixes + s.badSuffixes === 0 && s.blockedWanted.length === 0)
     out.push({ texte: t("vierge"), ton: "neutre" });
-  for (const k of s.heldWanted) out.push({ texte: `✓ ${nom(k)}`, ton: "voulu" });
-  for (const k of s.blockedWanted) out.push({ texte: t("tier trop bas : {mod}", { mod: nom(k) }), ton: "mauvais" });
+  for (const k of parCote(s.heldWanted)) out.push({ texte: `✓ ${nom(k)}`, ton: "voulu", cote: cotes[k] });
+  for (const k of parCote(s.blockedWanted))
+    out.push({ texte: t("tier trop bas : {mod}", { mod: nom(k) }), ton: "mauvais", cote: cotes[k] });
   if (s.badPrefixes > 0) out.push({ texte: tn(s.badPrefixes, "{n} mauvais préfixe", "{n} mauvais préfixes"), ton: "mauvais" });
   if (s.badSuffixes > 0) out.push({ texte: tn(s.badSuffixes, "{n} mauvais suffixe", "{n} mauvais suffixes"), ton: "mauvais" });
   return out;

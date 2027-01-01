@@ -1,6 +1,7 @@
 import { locale, t, tn } from "@augur/ui";
 /** Forge PoE 1 : coût des méthodes de spam (fonctions pures, testées). */
 import type {
+  ForgeSlot,
   ForgeActionNode,
   ForgeBranch,
   ForgeItemSummary,
@@ -244,7 +245,12 @@ export type ArbrePoe1 = {
  * Alteration qui refont l'objet) sont regroupées en une case : leurs issues entre elles deviennent
  * la relance sur place (« ~N× »). Une issue est un progrès quand il reste moins à dépenser après.
  */
-export function arbrePoe1(plan: ForgePoe1Plan, noms: string[], prix: Record<string, number>): ArbrePoe1 {
+export function arbrePoe1(
+  plan: ForgePoe1Plan,
+  noms: string[],
+  prix: Record<string, number>,
+  cotes: (ForgeSlot | undefined)[] = [],
+): ArbrePoe1 {
   // Groupes de situations à relance identique ; le représentant est la plus visitée.
   const signature = (e: ForgePoe1Etape) => (e.relance == null ? `#${e.id}` : `${e.action}|${e.relance}`);
   const issuesDe = (e: ForgePoe1Etape) => (e.relance == null ? e.issues : (plan.relances[e.relance] ?? e.issues));
@@ -355,7 +361,7 @@ export function arbrePoe1(plan: ForgePoe1Plan, noms: string[], prix: Record<stri
     plan: {
       baseId: "",
       ilvl: 0,
-      goal: noms.map((label) => ({ label, slot: "prefix", group: 0, familyId: 0, maxTier: 0 })),
+      goal: noms.map((label, i) => ({ label, slot: cotes[i] ?? "prefix", group: 0, familyId: 0, maxTier: 0 })),
       rootId: caseDe(plan.racine) ?? idEtape(plan.racine),
       nodes,
       expectedCost: plan.coutMoyen,
