@@ -58,6 +58,7 @@ import {
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
 import { BilanStockVue, garderStock, lireStock, StockSaisie, stockDemande, type Stock } from "./StockForge";
 import { DecisionTree } from "./DecisionTree";
+import { RechercheBase } from "./RechercheBase";
 import { AffichageContext, useCout } from "./devise";
 
 const btn =
@@ -1704,6 +1705,18 @@ export function ForgeCard({
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-2">
+            <RechercheBase
+              bases={bases}
+              className={`${input} w-56`}
+              onChoisir={(b) => {
+                if (b.id === baseId) return;
+                setClasse(b.classe);
+                setBaseId(b.id);
+                setRune("");
+                setVoulus([]);
+                setDepart(null);
+              }}
+            />
             <label className="flex flex-col gap-1 text-xs text-text-subtle">
               {t("Type d'objet")}
               <select

@@ -20,6 +20,7 @@ import {
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
 import { BilanStockVue, formatPart, garderStock, lireStock, StockSaisie, stockDemande, type Stock } from "./StockForge";
 import { DecisionTree } from "./DecisionTree";
+import { RechercheBase } from "./RechercheBase";
 import {
   AffichagePoe1Context,
   useCoutPoe1,
@@ -1138,6 +1139,19 @@ export function ForgePoe1Card() {
   return (
     <div ref={racine} className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
+        <RechercheBase
+          bases={bases}
+          className={`${input} w-56`}
+          libelle={(b) => libelleBase(b, bases)}
+          onChoisir={(b) => {
+            if (b.id === baseId) return;
+            if (b.classe !== classe) setInfluence(null);
+            setClasse(b.classe);
+            setBaseId(b.id);
+            setVoulus([]);
+            setDepart(null);
+          }}
+        />
         <label className="flex flex-col gap-1 text-xs text-text-subtle">
           {t("Type d'objet")}
           <select
