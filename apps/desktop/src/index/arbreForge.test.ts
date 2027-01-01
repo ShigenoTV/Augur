@@ -46,6 +46,25 @@ describe("chemin recommandé", () => {
   it("suit la sortie la plus probable sans abandon, jusqu'à la case unique de l'objectif", () => {
     expect(cheminPrincipal(plan)).toEqual(["r", "a", BUT]);
   });
+
+  it("passe par l'étape qui fait avancer (Fracturing Orb) plutôt que par l'issue voisine plus probable", () => {
+    // e (4 mods, coût restant 40) : la Fracturing Orb touche le crit voulu 1 fois sur 4 (f, reste 20) ;
+    // sinon un autre mod est fracturé (z, reste 45). Avant : le chemin allait vers z et ne montrait jamais
+    // la Fracturing Orb.
+    const avec = (n: ReturnType<typeof action>, costToGo: number) => ({ ...n, costToGo });
+    const p = {
+      rootId: "e",
+      nodes: {
+        e: avec(action("e", [["z", 0.75, "failure"], ["f", 0.25]]), 40),
+        z: avec(action("z", [["e", 0.5, "failure"], ["q", 0.5, "failure"]]), 45),
+        q: avec(action("q", [["z", 1, "failure"]]), 44),
+        f: avec(action("f", [["g1", 0.4], ["f2", 0.6, "failure"]]), 20),
+        f2: avec(action("f2", [["f", 1]]), 22),
+        g1: terminal("g1"),
+      },
+    } as unknown as ForgePlan;
+    expect(cheminPrincipal(p)).toEqual(["e", "f", BUT]);
+  });
 });
 
 describe("vue Ligne", () => {

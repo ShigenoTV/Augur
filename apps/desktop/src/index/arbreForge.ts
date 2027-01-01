@@ -41,22 +41,60 @@ function sorties(plan: ForgePlan, id: string): { vers: string; p: number; kind: 
 }
 
 /**
- * Chemin recommandé : depuis la racine, la sortie la plus probable qui ne mène ni à un abandon
- * ni à un état déjà parcouru, jusqu'à l'objectif (ou faute de suite). Ids affichés (BUT au bout).
+ * Chemin recommandé : le chemin le plus probable de la racine jusqu'à l'objectif, sans abandon (le
+ * produit des chances de ses étapes est le plus grand). Il passe donc par toutes les étapes que
+ * l'objectif exige, par exemple la Fracturing Orb d'un mod voulu fracturé, même quand à chaque case
+ * une issue voisine est plus probable. Si l'objectif n'est pas atteignable sans abandon, on suit à
+ * chaque case la sortie la plus probable qui ne mène ni à un abandon ni à un état déjà parcouru.
+ * Ids affichés (BUT au bout).
  */
 export function cheminPrincipal(plan: ForgePlan, max = 40): string[] {
+  const depart = caseDe(plan, plan.rootId);
+  if (!depart) return [];
+  const plusProbable = versLeBut(plan, depart);
+  if (plusProbable && plusProbable.length <= max) return plusProbable;
   const chemin: string[] = [];
   const vu = new Set<string>();
-  let id: string | undefined = caseDe(plan, plan.rootId) ?? undefined;
+  let id: string | undefined = depart;
   while (id && !vu.has(id) && chemin.length < max) {
     chemin.push(id);
     vu.add(id);
     if (id === BUT || id === ABANDON) break;
-    const suite = sorties(plan, id)
+    const suite: { vers: string } | undefined = sorties(plan, id)
       .filter((s) => s.vers !== ABANDON && !vu.has(s.vers))
       .sort((a, b) => b.p - a.p || cout(plan, a.vers) - cout(plan, b.vers))[0];
     id = suite?.vers;
   }
+  return chemin;
+}
+
+/** Chemin le plus probable de `depart` à BUT sans passer par un abandon (Dijkstra sur −ln p). */
+function versLeBut(plan: ForgePlan, depart: string): string[] | null {
+  const dist = new Map<string, number>([[depart, 0]]);
+  const avant = new Map<string, string>();
+  const fait = new Set<string>();
+  for (;;) {
+    let id: string | null = null;
+    let d = Infinity;
+    for (const [k, v] of dist)
+      if (!fait.has(k) && (v < d || (v === d && id !== null && cout(plan, k) < cout(plan, id)))) {
+        id = k;
+        d = v;
+      }
+    if (id === null) return null;
+    if (id === BUT) break;
+    fait.add(id);
+    for (const s of sorties(plan, id)) {
+      if (s.vers === ABANDON || s.p <= 0 || fait.has(s.vers)) continue;
+      const nd = d - Math.log(s.p);
+      if (nd < (dist.get(s.vers) ?? Infinity) - 1e-12) {
+        dist.set(s.vers, nd);
+        avant.set(s.vers, id);
+      }
+    }
+  }
+  const chemin = [BUT];
+  while (chemin[0] !== depart) chemin.unshift(avant.get(chemin[0]!)!);
   return chemin;
 }
 
