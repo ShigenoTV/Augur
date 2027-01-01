@@ -241,10 +241,10 @@ function regrouperMauvais(es: Etiquette[]): Etiquette[] {
 function Etiquettes({ ctx, n }: { ctx: Contexte; n: Noeud }) {
   return (
     <span className="flex flex-wrap gap-1">
-      {regrouperMauvais(etiquettes(n.state, ctx.labels(n.state))).map((e, i) => (
+      {regrouperMauvais(etiquettes(n.state, ctx.labels(n.state), ctx.plan.goal.map((g) => g.slot))).map((e, i) => (
         <span
           key={i}
-          className={`rounded border px-1.5 text-[10.5px] leading-[16px] ${
+          className={`inline-flex items-start gap-1 rounded border px-1.5 text-[10.5px] leading-[16px] ${
             e.ton === "voulu"
               ? "border-signal-gain/40 bg-signal-gain/10 text-signal-gain"
               : e.ton === "mauvais"
@@ -252,7 +252,15 @@ function Etiquettes({ ctx, n }: { ctx: Contexte; n: Noeud }) {
                 : "border-ink-600 bg-ink-800 text-text-muted"
           }`}
         >
-          {e.texte}
+          {e.cote && (
+            <span
+              className="mt-[2px] flex-none rounded-sm bg-current/15 px-[3px] font-mono text-[9px] font-bold leading-[12px] opacity-80"
+              title={e.cote === "prefix" ? t("Préfixe") : t("Suffixe")}
+            >
+              {e.cote === "prefix" ? t("P") : t("S")}
+            </span>
+          )}
+          <span>{e.texte}</span>
         </span>
       ))}
     </span>

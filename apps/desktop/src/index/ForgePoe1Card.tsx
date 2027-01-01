@@ -15,6 +15,7 @@ import {
   type ForgePoe1StartItem,
   type ForgeNature,
   type ForgeOrigine,
+  type ForgeSlot,
   type ForgeWanted,
 } from "../bridge";
 import { BudgetChance, PrixAnciens } from "./BudgetChance";
@@ -366,6 +367,7 @@ function Stat({
 function PlanConseille({
   plan,
   noms,
+  cotes,
   spam,
   prix,
   prixChanges,
@@ -378,6 +380,7 @@ function PlanConseille({
   /** Le plan repart de l'objet du joueur, pas d'un objet neuf. */
   depuisObjet: boolean;
   noms: string[];
+  cotes: (ForgeSlot | undefined)[];
   spam: number | null;
   /** Prix utilisés par le calcul (Chaos), pour la liste de courses. */
   prix: Record<string, number>;
@@ -386,8 +389,8 @@ function PlanConseille({
   const cout = useCoutPoe1();
   const [vue, setVue] = useState<"arbre" | "etapes" | "courses">("arbre");
   const arbre = useMemo(
-    () => (plan ? arbrePoe1(plan, noms, prix) : null),
-    [plan, noms, prix],
+    () => (plan ? arbrePoe1(plan, noms, prix, cotes) : null),
+    [plan, noms, prix, cotes],
   );
   if (!plan) {
     return (
@@ -613,6 +616,7 @@ function Resultat({
   saisis,
   onSaisie,
   nomsVoulus,
+  cotesVoulus,
   prixChanges,
   busy,
   onActualiser,
@@ -629,6 +633,8 @@ function Resultat({
   onSaisie: (nom: string, v: number | null) => void;
   /** Noms courts des mods voulus, dans l'ordre de la demande. */
   nomsVoulus: string[];
+  /** Préfixe ou suffixe de chaque mod voulu (repère dans les cases du plan). */
+  cotesVoulus: (ForgeSlot | undefined)[];
   prixChanges: boolean;
 }) {
   const chiffrees = chiffrer(result.methodes, prix?.prix ?? {}, saisis);
@@ -670,6 +676,7 @@ function Resultat({
       <PlanConseille
         plan={result.plan}
         noms={nomsVoulus}
+        cotes={cotesVoulus}
         spam={meilleure?.coutMoyen ?? null}
         prix={prixPlan}
         depuisObjet={result.depart != null}
@@ -1127,6 +1134,7 @@ export function ForgePoe1Card() {
     const a = affixes?.affixes.find((x) => cleAffixe(x) === cleAffixe(w));
     return a ? libelleCourt(a.libelle) : t("mod {n}", { n: i + 1 });
   });
+  const cotesVoulus = voulus.map((w) => affixes?.affixes.find((x) => cleAffixe(x) === cleAffixe(w))?.slot);
 
   if (!isTauri()) {
     return (
@@ -1506,6 +1514,7 @@ export function ForgePoe1Card() {
           saisis={saisis}
           onSaisie={saisir}
           nomsVoulus={nomsVoulus}
+          cotesVoulus={cotesVoulus}
           prixChanges={
             prixCalcul !== "" &&
             prixCalcul !==
