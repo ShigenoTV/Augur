@@ -489,3 +489,38 @@ export function deviseSaisie(a: Affichage): string {
   const devise = a.taux[a.devise] > 0 ? a.devise : "exalt";
   return DEVISES.find((d) => d.id === devise)!.court;
 }
+
+/** Texte sans accents ni majuscules, pour la recherche d'une base. */
+const sansAccents = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Recherche d'une base par son nom ou son type d'objet (Forge PoE 2 et PoE 1) : tous les mots
+ * doivent se trouver dans « nom + type », dans n'importe quel ordre. Les noms qui commencent par la
+ * recherche passent devant, puis ceux dont un mot commence par elle, puis les autres ; à égalité,
+ * par niveau puis par nom.
+ */
+export function chercherBases<B extends { nom: string; classe: string; niveauDrop: number }>(
+  bases: B[],
+  requete: string,
+  max = 12,
+): B[] {
+  const q = sansAccents(requete.trim());
+  const mots = q.split(/\s+/).filter(Boolean);
+  if (mots.length === 0) return [];
+  const rang = (b: B) => {
+    const nom = sansAccents(b.nom);
+    if (nom.startsWith(q)) return 0;
+    if (nom.split(/\s+/).some((m) => m.startsWith(mots[0]!))) return 1;
+    return nom.includes(mots[0]!) ? 2 : 3;
+  };
+  return bases
+    .filter((b) => {
+      const cible = `${sansAccents(b.nom)} ${sansAccents(nomClasse(b.classe))} ${sansAccents(b.classe)}`;
+      return mots.every((m) => cible.includes(m));
+    })
+    .map((b) => ({ b, r: rang(b) }))
+    .sort((x, y) => x.r - y.r || x.b.niveauDrop - y.b.niveauDrop || x.b.nom.localeCompare(y.b.nom))
+    .slice(0, max)
+    .map((x) => x.b);
+}

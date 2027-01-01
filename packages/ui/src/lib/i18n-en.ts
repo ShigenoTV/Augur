@@ -771,6 +771,9 @@ export const EN: Record<string, string> = {
   "Arrêter le suivi": "Stop tracking",
   "Type d'objet": "Item type",
   "Choisir…": "Choose…",
+  "Rechercher l'objet": "Search item",
+  "ex. cuffs, sceptre…": "e.g. cuffs, sceptre…",
+  "Aucun objet trouvé": "No item found",
   "Niveau d'objet": "Item level",
   "{n} bases avec des poids connus": "{n} bases with known weights",
   "{n} mod(s) éligibles sans poids connu : ils sont écartés, les probabilités sont approximatives.":
