@@ -184,6 +184,32 @@ function Pastille({ label, abandon, taille = 22 }: { label: string; abandon?: bo
   );
 }
 
+/**
+ * Monnaie à utiliser dans une case, mise en évidence (encadré doré, pastille plus grande, prix par
+ * essai) : c'est ce que le joueur cherche d'abord en lisant le plan.
+ */
+function Monnaie({ ctx, n, coin }: { ctx: Contexte; n: ForgeActionNode; coin?: ReactNode }) {
+  return (
+    <span className="flex items-center gap-2 rounded-chip border border-accent/60 bg-accent/10 px-2 py-1.5">
+      <Pastille label={n.action.label} taille={26} />
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-[13px] font-bold text-accent">{t(n.action.label)}</span>
+        {n.action.unitCost > 0 && (
+          <span className="block font-mono text-[10.5px] text-text-subtle">
+            {t("{montant} par essai", { montant: ctx.cout(n.action.unitCost) })}
+          </span>
+        )}
+      </span>
+      {n.repeat && n.repeat.expectedAttempts > 1.05 && (
+        <span className="font-mono font-semibold text-text-primary" title={t("Essais en moyenne sur cette étape")}>
+          ~{formatCount(n.repeat.expectedAttempts)}×
+        </span>
+      )}
+      {coin}
+    </span>
+  );
+}
+
 /** Bouton « Acheter la base » des cases où l'on repart d'une base neuve (sans sélectionner la case). */
 function AcheterBase({ ctx, neuve = false }: { ctx: Contexte; neuve?: boolean }) {
   if (!ctx.acheter) return null;
@@ -257,16 +283,7 @@ function ContenuCase({
   if (!n || n.kind !== "action") return null;
   return (
     <>
-      <span className="flex items-center gap-2 font-semibold text-text-primary">
-        <Pastille label={n.action.label} />
-        <span className="min-w-0 flex-1 leading-tight">{t(n.action.label)}</span>
-        {n.repeat && n.repeat.expectedAttempts > 1.05 && (
-          <span className="font-mono text-text-subtle" title={t("Essais en moyenne sur cette étape")}>
-            ~{formatCount(n.repeat.expectedAttempts)}×
-          </span>
-        )}
-        {coin}
-      </span>
+      <Monnaie ctx={ctx} n={n} coin={coin} />
       <Etiquettes ctx={ctx} n={n} />
       <span className="mt-auto flex items-baseline justify-between gap-1 text-text-subtle">
         <span>{t("reste")}</span>
@@ -404,10 +421,7 @@ function VueOrganigramme({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
                   className={`mt-[26px] flex flex-col gap-1 rounded-chip border px-2.5 py-2 text-xs ${premier ? "border-accent bg-ink-850" : "border-signal-gain/70 bg-ink-900"}`}
                   title={ctx.etat(n)}
                 >
-                  <span className="flex items-center gap-2 font-semibold text-text-primary">
-                    <Pastille label={n.action.label} />
-                    <span className="leading-tight">{t(n.action.label)}</span>
-                  </span>
+                  <Monnaie ctx={ctx} n={n} />
                   <span className="flex items-baseline justify-between gap-1 text-text-subtle">
                     <span>{t("reste")}</span>
                     {repartDUneBase(n) && <AcheterBase ctx={ctx} />}
@@ -522,8 +536,8 @@ function VueTableau({ ctx }: { ctx: Contexte }) {
                   </td>
                   <td className="px-3 py-2">
                     <span className="flex items-center gap-2 font-semibold">
-                      <Pastille label={n.action.label} abandon={abandon} taille={22} />
-                      <span className={abandon ? "text-signal-loss" : "text-text-primary"}>
+                      <Pastille label={n.action.label} abandon={abandon} taille={26} />
+                      <span className={abandon ? "text-signal-loss" : "text-[13px] font-bold text-accent"}>
                         {abandon ? t("Abandonner l'objet, repartir d'une base") : t(n.action.label)}
                       </span>
                       {n.repeat && n.repeat.expectedAttempts > 1.05 && (

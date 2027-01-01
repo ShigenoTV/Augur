@@ -1945,6 +1945,20 @@ mod tests {
             r.plan.expected_cost,
             libre.plan.expected_cost
         );
+        // Fracture en premier (règle de Max, 01/01/2027) : tant que le mod n'est pas fracturé, le plan ne
+        // monte jamais l'objet au-delà de 4 mods.
+        let j = serde_json::to_value(&r.plan).unwrap();
+        for (id, n) in j["nodes"].as_object().unwrap() {
+            let e = &n["state"];
+            if !e["fracturedWanted"].is_null() || n["kind"] != "action" {
+                continue;
+            }
+            let mods = e["heldWanted"].as_array().unwrap().len()
+                + e["blockedWanted"].as_array().unwrap().len()
+                + e["badPrefixes"].as_u64().unwrap() as usize
+                + e["badSuffixes"].as_u64().unwrap() as usize;
+            assert!(mods <= 4, "{id} : {mods} mods sans fracture ({e})");
+        }
     }
 
     /// Anneau : la résistance au feu voulue désacralisée passe par un os (révélation du Well of Souls).

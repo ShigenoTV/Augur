@@ -1377,6 +1377,7 @@ impl Model {
             ActionKind::Currency(_) if self.pruned[ai] => return,
             ActionKind::Currency(c) => c,
         };
+        let debut = out.len();
         let w = self.weights[ai].as_ref().unwrap();
         let mut v: Vec<(MacroState, f64)> = Vec::new();
         use CurrencyKind::*;
@@ -1894,6 +1895,21 @@ impl Model {
             _ => {}
         }
         merge(&mut v);
+        // Mod voulu fracturé : la fracture passe en premier (règle de Max, 01/01/2027). Tant que rien n'est
+        // fracturé, aucune monnaie ne monte l'objet au-delà de 4 mods, le minimum d'une Fracturing Orb :
+        // on fracture (ou on marque puis Reforge) à 4 mods, puis on bâtit autour du mod fracturé.
+        if s.frac == 0
+            && self
+                .goal
+                .wanted
+                .iter()
+                .any(|w| w.nature == Nature::Fracture)
+            && v.iter()
+                .any(|(t, _)| t.frac == 0 && t.total() > 4 && t.total() > n)
+        {
+            out.truncate(debut);
+            return;
+        }
         out.extend(v.into_iter().map(|(to, p)| Tr {
             to,
             p,
