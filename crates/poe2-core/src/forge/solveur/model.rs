@@ -1923,7 +1923,11 @@ pub struct ItemSummary {
 pub fn summarize(s: &MacroState) -> ItemSummary {
     let bits = |m: u8| (0..6u8).filter(|k| m >> k & 1 == 1).collect::<Vec<_>>();
     // `DESEC_HELD + k` (k < 6) : le k-ième voulu ; les autres codes sont des mods bloquants ou inutiles.
-    let voulu = |code: u8| (DESEC_HELD..DESEC_BLOCKED).contains(&code).then(|| code - DESEC_HELD);
+    let voulu = |code: u8| {
+        (DESEC_HELD..DESEC_BLOCKED)
+            .contains(&code)
+            .then(|| code - DESEC_HELD)
+    };
     ItemSummary {
         rarity: s.rarity,
         held_wanted: bits(s.held),
@@ -2039,6 +2043,10 @@ mod summary_tests {
         assert_eq!(r.desecrated_wanted, Some(1));
         assert_eq!(r.crafted_wanted, None, "mod crafted inutile : aucun voulu");
         s.craft = DESEC_BLOCKED;
-        assert_eq!(summarize(&s).crafted_wanted, None, "mod crafted bloquant : aucun voulu");
+        assert_eq!(
+            summarize(&s).crafted_wanted,
+            None,
+            "mod crafted bloquant : aucun voulu"
+        );
     }
 }
