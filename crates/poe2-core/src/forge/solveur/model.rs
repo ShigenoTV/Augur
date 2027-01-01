@@ -1912,17 +1912,25 @@ pub struct ItemSummary {
     pub held_wanted: Vec<u8>,
     pub blocked_wanted: Vec<u8>,
     pub fractured_wanted: Option<u8>,
+    /// Voulu présent qui est le mod désacralisé de l'objet (os abyssal), s'il y en a un.
+    pub desecrated_wanted: Option<u8>,
+    /// Voulu présent qui est le mod crafted de l'objet (Essence, Alloy…), s'il y en a un.
+    pub crafted_wanted: Option<u8>,
     pub bad_prefixes: u8,
     pub bad_suffixes: u8,
 }
 
 pub fn summarize(s: &MacroState) -> ItemSummary {
     let bits = |m: u8| (0..6u8).filter(|k| m >> k & 1 == 1).collect::<Vec<_>>();
+    // `DESEC_HELD + k` (k < 6) : le k-ième voulu ; les autres codes sont des mods bloquants ou inutiles.
+    let voulu = |code: u8| (DESEC_HELD..DESEC_BLOCKED).contains(&code).then(|| code - DESEC_HELD);
     ItemSummary {
         rarity: s.rarity,
         held_wanted: bits(s.held),
         blocked_wanted: bits(s.blocked),
         fractured_wanted: (s.frac > 0).then(|| s.frac - 1),
+        desecrated_wanted: voulu(s.desec),
+        crafted_wanted: voulu(s.craft),
         bad_prefixes: s.bad_p,
         bad_suffixes: s.bad_s,
     }
@@ -2005,5 +2013,32 @@ mod removal_tests {
         );
         let p = lowest_probs(&[&a, &a, &a]);
         assert!(p.iter().all(|x| (x - 1.0 / 3.0).abs() < 1e-12), "{p:?}");
+    }
+}
+
+#[cfg(test)]
+mod summary_tests {
+    use super::*;
+
+    /// Bug du 01/01/2027 : le résumé d'une case ne dit un voulu fracturé / désacralisé / crafted que si
+    /// l'objet le porte vraiment ainsi (un mod posé par une Exalted Orb n'est pas fracturé).
+    #[test]
+    fn resume_ne_fracture_pas_un_mod_tout_juste_pose() {
+        let mut s = MacroState::empty(Rarity::Rare);
+        s.held = 0b11;
+        s.bad_p = 1;
+        let r = summarize(&s);
+        assert_eq!(r.fractured_wanted, None);
+        assert_eq!(r.desecrated_wanted, None);
+        assert_eq!(r.crafted_wanted, None);
+        s.frac = 1;
+        s.desec = DESEC_HELD + 1;
+        s.craft = DESEC_BAD_S;
+        let r = summarize(&s);
+        assert_eq!(r.fractured_wanted, Some(0));
+        assert_eq!(r.desecrated_wanted, Some(1));
+        assert_eq!(r.crafted_wanted, None, "mod crafted inutile : aucun voulu");
+        s.craft = DESEC_BLOCKED;
+        assert_eq!(summarize(&s).crafted_wanted, None, "mod crafted bloquant : aucun voulu");
     }
 }

@@ -612,6 +612,9 @@ export const EN: Record<string, string> = {
     "Mod type on the finished item: fractured (Fracturing Orb or marking), desecrated (abyssal bone) or added by an Essence",
   "peu importe": "any",
   "par Essence": "by Essence",
+  "à fracturer": "to fracture",
+  "pas encore désacralisé": "not desecrated yet",
+  "pas encore par Essence": "not by Essence yet",
   "T{n} ou mieux": "T{n} or better",
   "Mod de liche : posé seulement par un os abyssal (Désécration). Poids non mesurés : coût approximatif.":
     "Lich mod: only added by an abyssal bone (Desecration). Weights not measured: approximate cost.",

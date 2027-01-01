@@ -1120,6 +1120,10 @@ export type ForgeItemSummary = {
   heldWanted: number[];
   blockedWanted: number[];
   fracturedWanted: number | null;
+  /** Voulu présent qui est le mod désacralisé de l'objet (absent : réponse d'avant, ou Forge PoE 1). */
+  desecratedWanted?: number | null;
+  /** Voulu présent qui est le mod crafted de l'objet (Essence, Alloy…). */
+  craftedWanted?: number | null;
   badPrefixes: number;
   badSuffixes: number;
 };

@@ -264,7 +264,7 @@ export function arbrePoe1(plan: ForgePoe1Plan, noms: string[], prix: Record<stri
     rarity: e ? RARETE[e.rarete] : "rare",
     heldWanted: e ? e.voulus : noms.map((_, i) => i),
     blockedWanted: e?.mauvaisTiers ?? [],
-    fracturedWanted: null,
+    fracturedWanted: e?.voulusFractures?.[0] ?? null,
     badPrefixes: e?.autresPrefixes ?? 0,
     badSuffixes: e?.autresSuffixes ?? 0,
   });

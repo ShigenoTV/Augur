@@ -6,6 +6,7 @@ import {
   origineAffixe,
   originesPresentes,
   libelleVoulu,
+  nomsVoulus,
   agePrixAnciens,
   arbre,
   chanceQuantiles,
@@ -325,6 +326,37 @@ describe("nature d'un mod voulu", () => {
     expect(
       libelleVoulu({ label: "+(10-20) to maximum Life", nature: "fracture" }),
     ).toMatch(/\(fracturé\)$/);
+  });
+
+  it("un voulu n'est écrit « fracturé » dans une case que s'il l'est vraiment (bug du 01/01)", () => {
+    const goal = [
+      { label: "#% increased Critical Hit Chance", nature: "fracture" as const },
+      { label: "#% increased Attack Speed" },
+    ];
+    const etat = {
+      rarity: "rare" as const,
+      heldWanted: [0, 1],
+      blockedWanted: [],
+      fracturedWanted: null,
+      badPrefixes: 1,
+      badSuffixes: 0,
+    };
+    // Après une Exalted Orb, sans Fracturing Orb : le mod est seulement « à fracturer ».
+    const avant = nomsVoulus(goal, etat);
+    expect(avant[0]).toBe("#% increased Critical Hit Chance (à fracturer)");
+    expect(avant[1]).toBe("#% increased Attack Speed");
+    expect(decrireEtat(etat, avant)).not.toContain("(fracturé)");
+    // Après la Fracturing Orb.
+    expect(nomsVoulus(goal, { ...etat, fracturedWanted: 0 })[0]).toBe(
+      "#% increased Critical Hit Chance (fracturé)",
+    );
+    // Pas encore obtenu : le nom seul.
+    expect(nomsVoulus(goal, { ...etat, heldWanted: [1] })[0]).toBe("#% increased Critical Hit Chance");
+    // Désacralisé / Essence : idem d'après l'état.
+    const g2 = [{ label: "+#% to Fire Resistance", nature: "desacralise" as const }];
+    const e2 = { ...etat, heldWanted: [0] };
+    expect(nomsVoulus(g2, e2)[0]).toContain("pas encore désacralisé");
+    expect(nomsVoulus(g2, { ...e2, desecratedWanted: 0 })[0]).toContain("(désacralisé)");
   });
 });
 

@@ -194,6 +194,35 @@ export function libelleVoulu(g: {
   return g.nature ? `${court} (${t(NATURE_LABEL[g.nature])})` : court;
 }
 
+/** Ce qu'il reste à faire sur un voulu présent dont la nature exigée n'est pas encore là. */
+const NATURE_A_FAIRE: Record<ForgeNature, string> = {
+  fracture: nt("à fracturer"),
+  desacralise: nt("pas encore désacralisé"),
+  essence: nt("pas encore par Essence"),
+};
+
+/**
+ * Noms des voulus dans un état du plan. La nature exigée (« fracturé ») n'est écrite que si l'objet
+ * la porte vraiment dans cet état : un mod tout juste posé par une Exalted Orb n'est pas fracturé,
+ * il est « à fracturer » tant que le plan n'a pas utilisé la Fracturing Orb (ou le marquage).
+ */
+export function nomsVoulus(
+  goal: { label: string; nature?: ForgeNature }[],
+  s: ForgeItemSummary,
+): string[] {
+  return goal.map((g, k) => {
+    const court = libelleCourt(g.label);
+    if (!g.nature || !s.heldWanted.includes(k)) return court;
+    const porte = {
+      fracture: s.fracturedWanted,
+      desacralise: s.desecratedWanted,
+      essence: s.craftedWanted,
+    }[g.nature];
+    const texte = porte === k ? NATURE_LABEL[g.nature] : NATURE_A_FAIRE[g.nature];
+    return `${court} (${t(texte)})`;
+  });
+}
+
 /**
  * Voulus après le choix de la nature `nature` pour l'affixe `a`. Un objet ne porte qu'un mod fracturé,
  * qu'un mod désacralisé et qu'un mod d'Essence : la même nature quitte l'autre voulu qui l'avait.

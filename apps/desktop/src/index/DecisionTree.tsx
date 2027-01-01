@@ -1,6 +1,6 @@
 import { nt, t } from "@augur/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ForgeActionNode, ForgePlan, ForgeTerminalNode } from "../bridge";
+import type { ForgeActionNode, ForgeItemSummary, ForgePlan, ForgeTerminalNode } from "../bridge";
 import {
   ABANDON,
   BUT,
@@ -19,7 +19,7 @@ import {
   type VueArbre,
 } from "./arbreForge";
 import { useCout } from "./devise";
-import { decrireEtat, formatCount, formatPercent, libelleVoulu } from "./forge";
+import { decrireEtat, formatCount, formatPercent, nomsVoulus } from "./forge";
 
 const L = 224;
 const H = 112;
@@ -37,7 +37,8 @@ const SEUILS = [0, 0.01, 0.02, 0.05, 0.1];
 type Noeud = ForgeActionNode | ForgeTerminalNode;
 type Contexte = {
   plan: ForgePlan;
-  labels: string[];
+  /** Noms des voulus dans un état (la nature exigée n'est écrite que si l'objet la porte). */
+  labels: (s: ForgeItemSummary) => string[];
   cout: (v: number | null | undefined) => string;
   etat: (n: Noeud) => string;
   depuisObjet: boolean;
@@ -76,12 +77,12 @@ export function DecisionTree({
   const [erreurAchat, setErreurAchat] = useState<string | null>(null);
   const [vue, setVue] = useVueArbre();
   const [seuil, setSeuil] = useState(0.05);
-  const labels = useMemo(() => plan.goal.map(libelleVoulu), [plan]);
+  const labels = useMemo(() => (s: ForgeItemSummary) => nomsVoulus(plan.goal, s), [plan]);
   const ctx: Contexte = {
     plan,
     labels,
     cout: formatCout ?? coutPoe2,
-    etat: (n) => (decrire ? decrire(n) : decrireEtat(n.state, labels)),
+    etat: (n) => (decrire ? decrire(n) : decrireEtat(n.state, labels(n.state))),
     depuisObjet,
     acheter: acheterBase
       ? () => {
@@ -214,7 +215,7 @@ function regrouperMauvais(es: Etiquette[]): Etiquette[] {
 function Etiquettes({ ctx, n }: { ctx: Contexte; n: Noeud }) {
   return (
     <span className="flex flex-wrap gap-1">
-      {regrouperMauvais(etiquettes(n.state, ctx.labels)).map((e, i) => (
+      {regrouperMauvais(etiquettes(n.state, ctx.labels(n.state))).map((e, i) => (
         <span
           key={i}
           className={`rounded border px-1.5 text-[10.5px] leading-[16px] ${
