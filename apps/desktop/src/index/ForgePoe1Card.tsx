@@ -1161,6 +1161,7 @@ export function ForgePoe1Card() {
               setBaseId("");
               setInfluence(null);
               setVoulus([]);
+              setDepart(null);
             }}
             className={input}
           >

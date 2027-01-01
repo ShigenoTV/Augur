@@ -237,13 +237,23 @@ export function cheminVers(g: Graphe, id: string): { cases: Set<string>; liens: 
 // Organigramme : la question à se poser après chaque monnaie du chemin recommandé.
 
 /** Question « si / alors » entre l'étape `de` et l'étape suivante `vers` du chemin recommandé. */
-export function question(plan: ForgePlan, de: string, vers: string, labels: string[]): string {
+export function question(
+  plan: ForgePlan,
+  de: string,
+  vers: string,
+  labels: string[] | ((s: ForgeItemSummary) => string[]),
+): string {
   if (vers === BUT) return t("Objet fini ?");
   const a = plan.nodes[de];
   const b = plan.nodes[vers];
   if (!a || !b) return t("Ça a marché ?");
+  // Noms des voulus tels qu'ils sont dans l'état d'arrivée (« à fracturer » tant qu'ils ne le sont pas).
+  const noms = typeof labels === "function" ? labels(b.state) : labels;
+  const nom = (k: number) => noms[k] ?? `#${k + 1}`;
   const nouveau = b.state.heldWanted.find((k) => !a.state.heldWanted.includes(k));
-  if (nouveau != null) return t("{mod} obtenu ?", { mod: labels[nouveau] ?? `#${nouveau + 1}` });
+  if (nouveau != null) return t("{mod} obtenu ?", { mod: nom(nouveau) });
+  const fracture = b.state.fracturedWanted;
+  if (fracture != null && fracture !== a.state.fracturedWanted) return t("{mod} obtenu ?", { mod: nom(fracture) });
   if (a.state.rarity !== b.state.rarity)
     return t("L'objet devient {rarete} ?", { rarete: t({ normal: "Normal", magic: "Magique", rare: "Rare" }[b.state.rarity]) });
   const mauvais = (x: ForgeItemSummary) => x.badPrefixes + x.badSuffixes;

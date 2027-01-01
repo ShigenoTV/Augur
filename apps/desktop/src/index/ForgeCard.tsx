@@ -33,7 +33,7 @@ import {
   comparerAchat,
   dateReleve,
   avecNature,
-  libelleVoulu,
+  nomsVoulus,
   NATURE_LABEL,
   ORIGINE_LABEL,
   ORIGINES,
@@ -1009,7 +1009,6 @@ function PlanView({
   const age = agePrixAnciens(releveA);
   const [vue, setVue] = useState<"arbre" | "etapes" | "courses">("arbre");
   const { plan } = result;
-  const labels = plan.goal.map(libelleVoulu);
   const mc = plan.mc;
   const vues = [
     ["arbre", nt("Arbre de décision")],
@@ -1178,7 +1177,7 @@ function PlanView({
             {etapes(plan).map((n) => (
               <tr key={n.id} className="border-t border-ink-800 align-top">
                 <td className="py-1 pr-2 text-text-muted">
-                  {decrireEtat(n.state, labels)}
+                  {decrireEtat(n.state, nomsVoulus(plan.goal, n.state))}
                 </td>
                 <td className="py-1 pr-2 text-text-primary">
                   {n.action.isAbandon
