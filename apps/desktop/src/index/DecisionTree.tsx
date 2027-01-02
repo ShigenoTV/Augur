@@ -28,7 +28,7 @@ const PAS_Y = 134;
 const MARGE = 18;
 
 const ZOOM_MIN = 0.3;
-const ZOOM_MAX = 1.5;
+const ZOOM_MAX = 2;
 const borner = (z: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
 
 /** Seuils du filtre « Cacher sous » (part de chance d'une sortie). */
@@ -140,9 +140,9 @@ export function DecisionTree({
         </span>
       </div>
       {erreurAchat && <p className="text-xs text-signal-loss">{erreurAchat}</p>}
-      {vue === "ligne" && <VueLigne ctx={ctx} seuil={seuil} />}
+      {vue === "ligne" && <VueLigne ctx={ctx} seuil={seuil} bouton={bouton} />}
       {vue === "arbre" && <VueGraphe ctx={ctx} seuil={seuil} bouton={bouton} />}
-      {vue === "organigramme" && <VueOrganigramme ctx={ctx} seuil={seuil} />}
+      {vue === "organigramme" && <VueOrganigramme ctx={ctx} seuil={seuil} bouton={bouton} />}
       {vue === "tableau" && <VueTableau ctx={ctx} />}
     </div>
   );
@@ -304,14 +304,156 @@ function ContenuCase({
 }
 
 // ---------------------------------------------------------------------------------------------
+// Zone zoomable (vues Ligne et Organigramme)
+
+/**
+ * Enveloppe une vue du plan : boutons −/%/+/Ajuster/Plein écran, Ctrl + molette pour zoomer
+ * autour du curseur, glisser pour se déplacer. La taille naturelle du contenu est mesurée
+ * (ResizeObserver) pour que le défilement suive le zoom.
+ */
+function ZoneZoom({ bouton, aide, children }: { bouton: string; aide: string; children: ReactNode }) {
+  const [zoom, setZoom] = useState(1);
+  const [pleinEcran, setPleinEcran] = useState(false);
+  const [taille, setTaille] = useState({ w: 0, h: 0 });
+  const zone = useRef<HTMLDivElement>(null);
+  const contenu = useRef<HTMLDivElement>(null);
+  const zoomCourant = useRef(zoom);
+  zoomCourant.current = zoom;
+  const glisse = useRef<{ x: number; y: number; sx: number; sy: number; bouge: boolean } | null>(null);
+
+  useEffect(() => {
+    const el = contenu.current;
+    if (!el) return;
+    const mesurer = () => setTaille({ w: el.offsetWidth, h: el.offsetHeight });
+    mesurer();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(mesurer);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!pleinEcran) return;
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setPleinEcran(false);
+      }
+    };
+    window.addEventListener("keydown", touche, true);
+    return () => window.removeEventListener("keydown", touche, true);
+  }, [pleinEcran]);
+
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return;
+    const molette = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const cx = e.clientX - r.left;
+      const cy = e.clientY - r.top;
+      const z = zoomCourant.current;
+      const nz = borner(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+      if (nz === z) return;
+      const k = nz / z;
+      zoomCourant.current = nz;
+      setZoom(nz);
+      requestAnimationFrame(() => {
+        el.scrollLeft = (el.scrollLeft + cx) * k - cx;
+        el.scrollTop = (el.scrollTop + cy) * k - cy;
+      });
+    };
+    el.addEventListener("wheel", molette, { passive: false });
+    return () => el.removeEventListener("wheel", molette);
+  }, []);
+
+  const ajuster = () => {
+    const el = zone.current;
+    if (!el || !taille.w || !taille.h) return;
+    const larg = el.clientWidth - 2;
+    const haut = pleinEcran ? el.clientHeight - 2 : Number.POSITIVE_INFINITY;
+    setZoom(borner(Math.min(larg / taille.w, haut / taille.h, 1)));
+    el.scrollTo({ left: 0, top: 0 });
+  };
+
+  return (
+    <div className={pleinEcran ? "fixed inset-0 z-50 flex flex-col gap-2 bg-ink-950 p-4" : "space-y-2"}>
+      <div className="flex flex-wrap items-center gap-1 text-xs text-text-subtle">
+        <span className="mr-auto">{t("Glisse pour te déplacer, Ctrl + molette pour zoomer.")}</span>
+        {(
+          [
+            ["−", () => setZoom((z) => borner(z - 0.1)), nt("Dézoomer")],
+            [`${Math.round(zoom * 100)} %`, () => setZoom(1), nt("Taille réelle")],
+            ["+", () => setZoom((z) => borner(z + 0.1)), nt("Zoomer")],
+          ] as [string, () => void, string][]
+        ).map(([txt, f, a], i) => (
+          <button key={i} type="button" onClick={f} aria-label={t(a)} title={t(a)} className={bouton}>
+            {txt}
+          </button>
+        ))}
+        <button type="button" onClick={ajuster} title={t("Faire tenir tout le plan dans la zone")} className={bouton}>
+          {t("Ajuster")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPleinEcran((v) => !v)}
+          title={pleinEcran ? t("Quitter le plein écran (Échap)") : t("Afficher le plan sur toute la fenêtre")}
+          className={`${bouton} ${pleinEcran ? "border-accent text-accent" : ""}`}
+        >
+          {pleinEcran ? t("Quitter le plein écran") : t("Plein écran")}
+        </button>
+      </div>
+      <div
+        ref={zone}
+        className={`overflow-auto rounded-panel border border-ink-700 bg-ink-950 cursor-grab active:cursor-grabbing select-none ${
+          pleinEcran ? "min-h-0 flex-1" : "max-h-[640px]"
+        }`}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || (e.target as HTMLElement).closest("button, a, select, input")) return;
+          const el = e.currentTarget;
+          glisse.current = { x: e.clientX, y: e.clientY, sx: el.scrollLeft, sy: el.scrollTop, bouge: false };
+        }}
+        onPointerMove={(e) => {
+          const gl = glisse.current;
+          if (!gl) return;
+          if (!gl.bouge && Math.hypot(e.clientX - gl.x, e.clientY - gl.y) < 4) return;
+          if (!gl.bouge) e.currentTarget.setPointerCapture(e.pointerId);
+          gl.bouge = true;
+          e.currentTarget.scrollLeft = gl.sx - (e.clientX - gl.x);
+          e.currentTarget.scrollTop = gl.sy - (e.clientY - gl.y);
+        }}
+        onPointerUp={() => (glisse.current = null)}
+        onPointerCancel={() => (glisse.current = null)}
+      >
+        <div style={taille.w ? { width: taille.w * zoom, height: taille.h * zoom } : undefined}>
+          <div
+            ref={contenu}
+            className="w-max origin-top-left px-4 pb-4 pt-3"
+            style={{ transform: zoom === 1 ? undefined : `scale(${zoom})` }}
+          >
+            {children}
+          </div>
+        </div>
+      </div>
+      <p className="text-[11px] text-text-subtle">{aide}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
 // Vue « Ligne »
 
-function VueLigne({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
+function VueLigne({ ctx, seuil, bouton }: { ctx: Contexte; seuil: number; bouton: string }) {
   const stations = useMemo(() => ligne(ctx.plan, seuil), [ctx.plan, seuil]);
   const LARG = 216;
   const ECART = 34;
   return (
-    <div className="overflow-x-auto rounded-panel border border-ink-700 bg-ink-950 px-4 pb-4 pt-3">
+    <ZoneZoom
+      bouton={bouton}
+      aide={t("Suis la ligne verte : la monnaie de chaque étape, la chance de passer à la suivante, et dessous ce qu'il faut faire si ça rate. « reste » est le coût espéré pour finir depuis cette étape.")}
+    >
       <div className="flex" style={{ gap: ECART, width: stations.length * (LARG + ECART) }}>
         {stations.map((s, i) => {
           const premier = i === 0;
@@ -366,10 +508,7 @@ function VueLigne({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
           );
         })}
       </div>
-      <p className="mt-3 text-[11px] text-text-subtle">
-        {t("Suis la ligne verte : la monnaie de chaque étape, la chance de passer à la suivante, et dessous ce qu'il faut faire si ça rate. « reste » est le coût espéré pour finir depuis cette étape.")}
-      </p>
-    </div>
+    </ZoneZoom>
   );
 }
 
@@ -402,10 +541,13 @@ function Derivation({ ctx, vers, p, kind }: { ctx: Contexte; vers: string; p: nu
 // ---------------------------------------------------------------------------------------------
 // Vue « Organigramme »
 
-function VueOrganigramme({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
+function VueOrganigramme({ ctx, seuil, bouton }: { ctx: Contexte; seuil: number; bouton: string }) {
   const stations = useMemo(() => ligne(ctx.plan, seuil), [ctx.plan, seuil]);
   return (
-    <div className="overflow-x-auto rounded-panel border border-ink-700 bg-ink-950 px-4 pb-4 pt-3">
+    <ZoneZoom
+      bouton={bouton}
+      aide={t("Utilise la monnaie, puis réponds à la question : Oui, passe à la case de droite ; Non, suis ce qui est écrit dessous.")}
+    >
       <div className="flex items-start">
         {stations.map((s, i) => {
           const premier = i === 0;
@@ -474,10 +616,7 @@ function VueOrganigramme({ ctx, seuil }: { ctx: Contexte; seuil: number }) {
           );
         })}
       </div>
-      <p className="mt-3 text-[11px] text-text-subtle">
-        {t("Utilise la monnaie, puis réponds à la question : Oui, passe à la case de droite ; Non, suis ce qui est écrit dessous.")}
-      </p>
-    </div>
+    </ZoneZoom>
   );
 }
 

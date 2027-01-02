@@ -562,6 +562,8 @@ export const EN: Record<string, string> = {
   Zoomer: "Zoom in",
   Ajuster: "Fit",
   "Faire tenir tout l'arbre dans la zone": "Fit the whole tree in view",
+  "Faire tenir tout le plan dans la zone": "Fit the whole plan in view",
+  "Afficher le plan sur toute la fenêtre": "Show the plan across the whole window",
   "Plein écran": "Full screen",
   "Quitter le plein écran": "Exit full screen",
   "Quitter le plein écran (Échap)": "Exit full screen (Esc)",
