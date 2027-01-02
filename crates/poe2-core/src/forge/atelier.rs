@@ -1820,10 +1820,10 @@ mod tests {
         assert!(!b.iter().any(|b| b.nom.contains("Fists of Stone")));
         // 35 + Vaal Orb et Omen of Corruption + 8 Omens de Désécration (Putrefaction comprise) et
         // Omen of Light + 11 os (Altered Collarbone compris) + 17 matières de marquage (Sanguar comprises) et 4 Fluxes (1.0)
-        // + 6 runes d'Expedition à influence
+        // + 6 runes d'Expedition à influence + Serle's Triumph, Whetstone et Vaal Blacksmith's Infuser
         assert_eq!(
             catalogue().len(),
-            35 + 2 + 8 + 11 + 17 + 4 + 6 + d.essences.len()
+            35 + 2 + 8 + 11 + 17 + 4 + 6 + 3 + d.essences.len()
         );
         assert_eq!(d.flux.len(), 15);
         assert!(d.essences.len() > 90);
