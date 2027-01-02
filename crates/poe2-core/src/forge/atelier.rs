@@ -722,6 +722,48 @@ pub struct ResultatPlan {
     /// Mode « Je n'ai que… » : chance de finir avec le stock du joueur et ce que le plan en consomme.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stock: Option<super::stock::BilanStock>,
+    /// Mod voulu « fracturé » d'un niveau plus haut qu'un autre mod voulu : conseil d'en fracturer un plus
+    /// bas (l'Omen of Whittling retire toujours le mod du plus bas niveau ; un mod de haut niveau ne
+    /// craint rien de lui, un mod bas, si).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conseil_fracture: Option<ConseilFracture>,
+}
+
+/// Conseil sur le mod à fracturer (voir [`ResultatPlan::conseil_fracture`]).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConseilFracture {
+    /// mod voulu fracturé par le joueur, et son niveau de mod
+    pub fracture: String,
+    pub niveau_fracture: u8,
+    /// mod voulu de plus bas niveau qu'il vaudrait mieux fracturer
+    pub conseille: String,
+    pub niveau_conseille: u8,
+}
+
+/// Le mod voulu fracturé est-il le plus bas en niveau des mods voulus ordinaires ? Sinon, conseil de
+/// fracturer le plus bas (niveau = celui du meilleur palier accepté).
+fn conseil_fracture(pool: &AffixPool, voulus: &[WantedAffix]) -> Option<ConseilFracture> {
+    let meilleur = |w: &WantedAffix| {
+        pool.affixes
+            .iter()
+            .filter(|a| a.group == w.group && a.family_id == w.family && a.tier <= w.max_tier)
+            .min_by_key(|a| a.tier)
+    };
+    let f = voulus.iter().find(|w| w.nature == Nature::Fracture)?;
+    let af = meilleur(f)?;
+    let bas = voulus
+        .iter()
+        .filter(|w| w.nature == Nature::Indifferente)
+        .filter_map(meilleur)
+        .filter(|a| !a.desecrated && a.req_ilvl < af.req_ilvl)
+        .min_by_key(|a| a.req_ilvl)?;
+    Some(ConseilFracture {
+        fracture: af.text.clone(),
+        niveau_fracture: af.req_ilvl,
+        conseille: bas.text.clone(),
+        niveau_conseille: bas.req_ilvl,
+    })
 }
 
 /// Actions permises : les monnaies et leurs Omens que le joueur n'a pas exclus. Une combinaison dont un
@@ -1543,6 +1585,7 @@ fn planifier_variante(
         plan,
         depart: mods_depart,
         stock: bilan,
+        conseil_fracture: conseil_fracture(&model.pool, voulus),
     };
     let base_nom = base(d, &demande.base_id)?.nom.clone();
     let actif = PlanActif {
@@ -1971,6 +2014,38 @@ mod tests {
 
     /// Anneau : la vie voulue fracturée passe par une Fracturing Orb (ou un marquage) et coûte plus cher que
     /// la vie « peu importe » ; le moteur exact (qui exige le mod fracturé) confirme le coût.
+    /// Bâton : fracturer « +5 Melee Skills » (niveau 81) plutôt que le crit (73) fait conseiller le crit.
+    #[test]
+    fn conseil_du_mod_a_fracturer() {
+        let base = "Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff3Endgame";
+        let (_, pb) = pool(base, 81).unwrap();
+        let w = |id: &str, nature: Nature| {
+            let a = pb.pool.affixes.iter().find(|a| a.id == id).unwrap();
+            WantedAffix {
+                group: a.group,
+                family: a.family_id,
+                max_tier: a.tier,
+                nature,
+            }
+        };
+        let skills = "GlobalMeleeSkillGemLevelTwoHandWeapon5";
+        let crit = "LocalIncreasedCriticalStrikeChance6";
+        let c = conseil_fracture(
+            &pb.pool,
+            &[w(skills, Nature::Fracture), w(crit, Nature::Indifferente)],
+        )
+        .unwrap();
+        assert_eq!((c.niveau_fracture, c.niveau_conseille), (81, 73));
+        assert!(c.conseille.contains("Critical Hit Chance"), "{c:?}");
+        assert!(
+            conseil_fracture(
+                &pb.pool,
+                &[w(skills, Nature::Indifferente), w(crit, Nature::Fracture)],
+            )
+            .is_none()
+        );
+    }
+
     /// Bâton, vitesse d'attaque voulue « désacralisée » sans aucun cours d'os : le message dit ce qui manque
     /// au lieu d'un simple « inatteignable ».
     #[test]

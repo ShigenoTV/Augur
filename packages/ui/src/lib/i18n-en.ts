@@ -1188,6 +1188,9 @@ export const EN: Record<string, string> = {
   "Dernière étape": "Last step",
   "{montant}, une seule fois": "{montant}, once",
   "Dernière étape : un Flux": "Last step: a Flux",
+  "Conseil : le mod à fracturer": "Tip: which mod to fracture",
+  "Fracture plutôt « {conseille} » (niveau {niveauConseille}) que « {fracture} » (niveau {niveauFracture}) : l'Omen of Whittling retire toujours le mod du plus bas niveau, il ne touchera jamais au mod de niveau {niveauFracture}.":
+    "Fracture “{conseille}” (level {niveauConseille}) rather than “{fracture}” (level {niveauFracture}): Omen of Whittling always removes the lowest level modifier, so it will never touch the level {niveauFracture} modifier.",
   "{etape}. Le plan crafte d'abord le mod sous l'autre élément ; le Flux ({montant}) est compris dans les coûts.":
     "{etape}. The plan first crafts the mod with the other element; the Flux ({montant}) is included in the costs.",
   "Objet du plan obtenu": "Plan item obtained",

@@ -1240,6 +1240,13 @@ export type ForgePlanResult = {
   attribution: ForgeAttribution;
   /** Mods de l'objet de départ tels que Forge les a compris ; null : base neuve. */
   depart: ForgeReadMod[] | null;
+  /** Mod voulu fracturé plus haut en niveau qu'un autre mod voulu : conseil d'en fracturer un plus bas. */
+  conseilFracture?: {
+    fracture: string;
+    niveauFracture: number;
+    conseille: string;
+    niveauConseille: number;
+  };
 };
 
 export type ForgeAdviceOutcome = {

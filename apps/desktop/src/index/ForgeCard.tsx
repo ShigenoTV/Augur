@@ -1129,6 +1129,20 @@ function PlanView({
         </StatePanel>
       )}
 
+      {result.conseilFracture && (
+        <StatePanel icon="info" title={t("Conseil : le mod à fracturer")} variant="info">
+          {t(
+            "Fracture plutôt « {conseille} » (niveau {niveauConseille}) que « {fracture} » (niveau {niveauFracture}) : l'Omen of Whittling retire toujours le mod du plus bas niveau, il ne touchera jamais au mod de niveau {niveauFracture}.",
+            {
+              conseille: result.conseilFracture.conseille,
+              niveauConseille: result.conseilFracture.niveauConseille,
+              fracture: result.conseilFracture.fracture,
+              niveauFracture: result.conseilFracture.niveauFracture,
+            },
+          )}
+        </StatePanel>
+      )}
+
       {plan.flux && (
         <StatePanel icon="info" title={t("Dernière étape : un Flux")} variant="info">
           {t(
