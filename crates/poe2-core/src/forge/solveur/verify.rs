@@ -57,6 +57,60 @@ pub fn verify_policy(
     seed: u64,
     mut on_progress: impl FnMut(u64, u64) -> bool,
 ) -> Option<VerifyResult> {
+    let all = run_trials(
+        model,
+        sol,
+        start,
+        trials,
+        max_steps,
+        seed,
+        &|| false,
+        &mut on_progress,
+    )?;
+    summarize(all)
+}
+
+/// Essais au plus utiles d'une vérification bornée : en dessous, pas de statistiques.
+pub const MIN_TRIALS_BORNE: usize = 100;
+
+/// [`verify_policy`] bornée : s'arrête dès que `stop` répond vrai (délai dépassé, calcul annulé) et résume
+/// les essais déjà faits, s'il y en a au moins [`MIN_TRIALS_BORNE`]. Un craft très long (des dizaines de
+/// milliers de monnaies par essai) ne bloque donc plus le plan : la vérification porte sur moins d'essais.
+pub fn verify_policy_borne(
+    model: &Model,
+    sol: &Solution,
+    start: ItemState,
+    trials: u64,
+    max_steps: u32,
+    seed: u64,
+    stop: &(dyn Fn() -> bool + Sync),
+) -> Option<VerifyResult> {
+    let all = run_trials(
+        model,
+        sol,
+        start,
+        trials,
+        max_steps,
+        seed,
+        stop,
+        &mut |_, _| true,
+    )?;
+    (all.len() >= MIN_TRIALS_BORNE)
+        .then_some(all)
+        .and_then(summarize)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_trials(
+    model: &Model,
+    sol: &Solution,
+    start: ItemState,
+    trials: u64,
+    max_steps: u32,
+    seed: u64,
+    stop: &(dyn Fn() -> bool + Sync),
+    on_progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> Option<Vec<(f32, u32, u32, bool)>> {
     const CHUNK: u64 = 512;
     const BATCH: u64 = 64;
     let chunks = trials.div_ceil(CHUNK);
@@ -72,18 +126,39 @@ pub fn verify_policy(
                     seed.wrapping_add(c.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
                 );
                 (0..n)
-                    .map(|_| one_trial(model, sol, start, max_steps, &mut rng))
+                    .map_while(|_| {
+                        (!stop()).then(|| one_trial(model, sol, start, max_steps, &mut rng))
+                    })
                     .collect()
             })
             .collect();
+        let arrete = stop();
+        // arrêt en cours de lot : chaque paquet garde autant d'essais que le plus court, pris dans l'ordre,
+        // pour ne pas favoriser les paquets tombés sur des essais courts
+        let garde = if arrete {
+            part.iter()
+                .map(Vec::len)
+                .filter(|&n| n > 0)
+                .min()
+                .unwrap_or(0)
+        } else {
+            usize::MAX
+        };
         for p in part {
-            all.extend(p);
+            all.extend(p.into_iter().take(garde));
         }
         c0 = c1;
         if !on_progress(all.len() as u64, trials) {
             return None;
         }
+        if arrete {
+            break;
+        }
     }
+    Some(all)
+}
+
+fn summarize(all: Vec<(f32, u32, u32, bool)>) -> Option<VerifyResult> {
     let censored = all.iter().filter(|r| r.3).count() as u64;
     let mut ok: Vec<&(f32, u32, u32, bool)> = all.iter().filter(|r| !r.3).collect();
     if ok.is_empty() {
