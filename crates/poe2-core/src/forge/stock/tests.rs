@@ -34,6 +34,7 @@ fn demande(stock: Option<Stock>) -> DemandePlan {
         exclues: vec![],
         objet_depart: None,
         stock,
+        finitions: Default::default(),
     }
 }
 

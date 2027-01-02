@@ -529,6 +529,7 @@ fn evaluer(
                 exclues: vec![],
                 objet_depart: Some(p.depart.clone()),
                 stock: None,
+                finitions: Default::default(),
             };
             // Objectif inatteignable (trop de mods d'un côté…) : candidat écarté.
             let Ok((r, _)) = atelier::planifier_avec(&demande, table, annuler, ESSAIS) else {

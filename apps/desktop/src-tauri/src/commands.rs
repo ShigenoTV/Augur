@@ -1047,13 +1047,15 @@ pub async fn generate_craft(
     })
 }
 
-/// Ouvre le site de trade sur une base neuve (objets normaux, niveau d'objet `ilvl` ou plus), dans la
+/// Ouvre le site de trade sur une base neuve (objets normaux, niveau d'objet `ilvl` ou plus, sans dépasser
+/// le niveau qui garde le même pool de mods, `chasses_min` châsses d'Augment au moins si donné), dans la
 /// ligue des Réglages. Renvoie l'adresse ouverte.
 #[tauri::command]
 pub fn open_base_trade(
     store: State<'_, crate::settings::SettingsStore>,
     base_id: String,
     ilvl: u32,
+    chasses_min: Option<u32>,
 ) -> Result<String, AppError> {
     let base = poe2_core::forge::atelier::bases()
         .map_err(crate::forge::error)?
@@ -1065,7 +1067,11 @@ pub fn open_base_trade(
                 format!("Base « {base_id} » inconnue de Forge."),
             )
         })?;
-    let requete = poe2_core::forge::achat::requete_base(&base.nom, ilvl);
+    // niveau d'objet maximum : au-delà, des mods que le plan n'a pas prévus deviennent tirables
+    let ilvl_max = poe2_core::forge::atelier::ilvl_max_meme_pool(&base_id, ilvl)
+        .map_err(crate::forge::error)?;
+    let requete =
+        poe2_core::forge::achat::requete_base_bornee(&base.nom, ilvl, ilvl_max, chasses_min);
     let url = crate::upgrade_search::adresse_requete(store.get().league(), &requete);
     crate::upgrade_search::ouvrir(&url)?;
     Ok(url)

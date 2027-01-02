@@ -253,6 +253,7 @@ pub fn classer(build: &BuildPob, emplacement: &str) -> Option<ObjetAReforger> {
                 exclues: vec![],
                 objet_depart: Some(d.clone()),
                 stock: None,
+                finitions: Default::default(),
             });
         }
     }

@@ -9,6 +9,7 @@ import {
   on,
   type ForgeAffix,
   type ForgeAffixes,
+  type ForgeFinitionOptions,
   type ForgeBase,
   type ForgeBuySearch,
   type ForgeCatalogueEntry,
@@ -1129,6 +1130,40 @@ function PlanView({
         </StatePanel>
       )}
 
+      {(result.finitions?.length ?? 0) > 0 && (
+        <StatePanel icon="info" title={t("Finitions")} variant="info">
+          <ul className="flex flex-col gap-1">
+            {result.finitions?.map((f) => (
+              <li key={f.id}>
+                <span className="font-medium text-text">{t(f.nom)}</span>
+                {f.cout != null && (
+                  <span className="font-mono">
+                    {" "}
+                    ({cout(f.cout)}, {f.compris ? t("compris dans le coût") : t("hors coût espéré")})
+                  </span>
+                )}
+                {" : "}
+                {f.texte}
+              </li>
+            ))}
+          </ul>
+        </StatePanel>
+      )}
+
+      {result.conseilFracture && (
+        <StatePanel icon="info" title={t("Conseil : le mod à fracturer")} variant="info">
+          {t(
+            "Fracture plutôt « {conseille} » (niveau {niveauConseille}) que « {fracture} » (niveau {niveauFracture}) : l'Omen of Whittling retire toujours le mod du plus bas niveau, il ne touchera jamais au mod de niveau {niveauFracture}.",
+            {
+              conseille: result.conseilFracture.conseille,
+              niveauConseille: result.conseilFracture.niveauConseille,
+              fracture: result.conseilFracture.fracture,
+              niveauFracture: result.conseilFracture.niveauFracture,
+            },
+          )}
+        </StatePanel>
+      )}
+
       {plan.flux && (
         <StatePanel icon="info" title={t("Dernière étape : un Flux")} variant="info">
           {t(
@@ -1314,6 +1349,8 @@ export function ForgeCard({
   const [onglet, setOnglet] = useState<"plan" | "prix" | "historique">("plan");
   const [filtreMods, setFiltreMods] = useState("");
   const [rune, setRune] = useState("");
+  const [finitions, setFinitions] = useState<ForgeFinitionOptions>({});
+  const [chassesMin, setChassesMin] = useState("");
   const [familleMods, setFamilleMods] = useState<ForgeOrigine | "">("");
   const [erreurChargement, setErreurChargement] = useState<string | null>(null);
   // Forge en direct (idée n°14 du 29/12) : le plan se recalcule seul, en aperçu, à chaque changement.
@@ -1459,6 +1496,7 @@ export function ForgeCard({
           objetDepart: depart?.texte ?? null,
           rune: rune || null,
           stock: stockDemande(modeStock, stock),
+          finitions: finitionsDemande(finitions, affixes),
         }
       : null;
   const cleDirecte = demandeDirecte ? JSON.stringify(demandeDirecte) : null;
@@ -1499,6 +1537,7 @@ export function ForgeCard({
       objetDepart: depart?.texte ?? null,
       rune: rune || null,
       stock: stockDemande(modeStock, stock),
+      finitions: finitionsDemande(finitions, affixes),
     },
   ) {
     // Un aperçu en route ne doit plus remplacer ce plan.
@@ -1547,6 +1586,7 @@ export function ForgeCard({
     setBaseId(demande.baseId);
     setIlvl(demande.ilvl);
     setRune(demande.rune ?? "");
+    setFinitions(demande.finitions ?? {});
     setVoulus(demande.voulus);
     setExclues(demande.exclues);
     setModeStockEtat(demande.stock != null);
@@ -1799,14 +1839,88 @@ export function ForgeCard({
                 </select>
               </label>
             )}
+            {(affixes?.augment || affixes?.martiale) && (
+              <fieldset className="flex flex-col gap-1 text-xs text-text-subtle">
+                <legend className="mb-1">{t("Finitions")}</legend>
+                <div className="flex flex-wrap items-center gap-3">
+                  {affixes?.augment && (
+                    <label
+                      className="flex items-center gap-1"
+                      title={t(
+                        "Serle's Triumph serti dans la châsse d'Augment : un 4e suffixe permis. Son prix est compté une fois.",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!finitions.serle}
+                        onChange={(e) => {
+                          setFinitions({ ...finitions, serle: e.target.checked });
+                          setResult(null);
+                        }}
+                      />
+                      {t("Serle's Triumph (+1 suffixe)")}
+                    </label>
+                  )}
+                  {affixes?.martiale && (
+                    <label
+                      className="flex items-center gap-1"
+                      title={t(
+                        "Whetstones jusqu'à 20 %, puis Vaal Blacksmith's Infuser jusqu'à 30 % (risque de corruption). Affiché à part, hors coût espéré.",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!finitions.qualite}
+                        onChange={(e) => setFinitions({ ...finitions, qualite: e.target.checked })}
+                      />
+                      {t("Qualité jusqu'à 30 %")}
+                    </label>
+                  )}
+                  {affixes?.augment && (
+                    <label
+                      className="flex items-center gap-1"
+                      title={t(
+                        "Vaal Orb en tout dernier pour une châsse de plus (l'objet est corrompu). Affiché à part, hors coût espéré.",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!finitions.chasseVaal}
+                        onChange={(e) => setFinitions({ ...finitions, chasseVaal: e.target.checked })}
+                      />
+                      {t("Châsse en plus (Vaal Orb)")}
+                    </label>
+                  )}
+                  {affixes?.augment && (
+                    <label
+                      className="flex items-center gap-1"
+                      title={t(
+                        "Nombre minimum de châsses de la base cherchée par « Acheter la base » (une base Exceptional en a une de plus). Vide : peu importe.",
+                      )}
+                    >
+                      {t("Châsses min.")}
+                      <input
+                        value={chassesMin}
+                        onChange={(e) => setChassesMin(e.target.value.replace(/\D/g, ""))}
+                        inputMode="numeric"
+                        className={`${input} w-12`}
+                        aria-label={t("Châsses minimum de la base")}
+                      />
+                    </label>
+                  )}
+                </div>
+              </fieldset>
+            )}
             <button
               type="button"
               disabled={!baseId}
               onClick={() => {
                 setError(null);
-                void commands.openBaseTrade(baseId, ilvl).catch((e) => setError(message(e)));
+                void commands
+                  .openBaseTrade(baseId, ilvl, chassesMin ? Number(chassesMin) : undefined)
+                  .catch((e) => setError(message(e)));
               }}
-              title={t("Ouvre le site de trade sur cette base neuve, niveau d'objet {n} ou plus, dans la ligue des Réglages.", { n: ilvl })}
+              title={t("Ouvre le site de trade sur cette base neuve, niveau d'objet {n} ou plus (sans atteindre le niveau qui ajoute des mods au pool), dans la ligue des Réglages.", { n: ilvl })}
               className={`${btnSecondary} mb-px`}
             >
               {t("Acheter la base")}
@@ -1989,4 +2103,17 @@ export function ForgeCard({
       )}
     </div>
   );
+}
+
+/** Finitions demandées, limitées à celles que la base permet ; absentes s'il n'y en a aucune. */
+function finitionsDemande(
+  f: ForgeFinitionOptions,
+  affixes: ForgeAffixes | null,
+): ForgeFinitionOptions | undefined {
+  const out: ForgeFinitionOptions = {
+    ...(f.serle && affixes?.augment ? { serle: true } : {}),
+    ...(f.qualite && affixes?.martiale ? { qualite: true } : {}),
+    ...(f.chasseVaal && affixes?.augment ? { chasseVaal: true } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : undefined;
 }

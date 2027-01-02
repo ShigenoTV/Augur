@@ -876,6 +876,10 @@ export type ForgeAffixes = {
   runes?: ForgeRune[];
   /** Rune sertie pour ces affixes. */
   rune?: string;
+  /** Châsse d'Augment (Serle's Triumph, châsse en plus par Vaal Orb). */
+  augment?: boolean;
+  /** Arme martiale (qualité par Whetstone et Vaal Blacksmith's Infuser). */
+  martiale?: boolean;
 };
 /** Rune d'Expedition à influence : ses mods (« Can roll Soul modifiers ») entrent dans le pool. */
 export type ForgeRune = { id: string; nom: string; influence: string };
@@ -1059,7 +1063,7 @@ export type ForgePoe1History = {
 export type ForgeCatalogueEntry = {
   id: string;
   nom: string;
-  genre: "base" | "monnaie" | "omen" | "os" | "marque" | "flux" | "rune" | "essence";
+  genre: "base" | "monnaie" | "omen" | "os" | "marque" | "flux" | "rune" | "qualite" | "essence";
 };
 export type ForgePriceSource = "joueur" | "poeNinja" | "indicatif";
 export type ForgeMarket = {
@@ -1093,6 +1097,17 @@ export type ForgePlanRequest = {
   rune?: string | null;
   /** Mode « Je n'ai que… » : quantité possédée par identifiant (`base_neuve` : bases en réserve). */
   stock?: Record<string, number> | null;
+  /** Étapes de finition (Serle's Triumph, qualité, châsse en plus par Vaal Orb). */
+  finitions?: ForgeFinitionOptions;
+};
+export type ForgeFinitionOptions = { serle?: boolean; qualite?: boolean; chasseVaal?: boolean };
+/** Étape de finition d'un plan ; `compris` : coût dans le coût espéré. */
+export type ForgeFinition = {
+  id: string;
+  nom: string;
+  texte: string;
+  cout: number | null;
+  compris: boolean;
 };
 /** Une ressource consommée par le plan, face au stock du joueur. */
 export type ForgeStockLine = {
@@ -1240,6 +1255,14 @@ export type ForgePlanResult = {
   attribution: ForgeAttribution;
   /** Mods de l'objet de départ tels que Forge les a compris ; null : base neuve. */
   depart: ForgeReadMod[] | null;
+  /** Mod voulu fracturé plus haut en niveau qu'un autre mod voulu : conseil d'en fracturer un plus bas. */
+  conseilFracture?: {
+    fracture: string;
+    niveauFracture: number;
+    conseille: string;
+    niveauConseille: number;
+  };
+  finitions?: ForgeFinition[];
 };
 
 export type ForgeAdviceOutcome = {
@@ -1440,7 +1463,8 @@ export const commands = {
     invoke<UpgradeSearch>("open_slot_upgrade_search", { slot, budget }),
   generateCraft: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
     invoke<CraftGeneration>("generate_craft", { slot, budget, ...options }),
-  openBaseTrade: (baseId: string, ilvl: number) => invoke<string>("open_base_trade", { baseId, ilvl }),
+  openBaseTrade: (baseId: string, ilvl: number, chassesMin?: number) =>
+    invoke<string>("open_base_trade", { baseId, ilvl, chassesMin: chassesMin ?? null }),
   planBuildCraft: (budget: number) => invoke<BuildCraftPlan>("plan_build_craft", { budget }),
   getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
   cancelBuildCraft: () => invoke<void>("cancel_build_craft"),
