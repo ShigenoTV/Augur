@@ -20,7 +20,7 @@ use super::objectif::{Class, Goal, Nature, WantedAffix};
 use super::prix::{BASE_NEUVE, REVENTE_BASE, SourcePrix, TablePrix};
 use super::solveur::{
     Action, ActionKind, CraftPlan, FluxStep, GoalItem, MacroState, Model, PlanConfig, PlanInputs,
-    ShoppingLine, SolveConfig, build_plan, solve, verify_policy,
+    ShoppingLine, SolveConfig, build_plan, solve, verify_policy_borne,
 };
 use super::suivi::{self, ErreurSuivi, ModLu, PlanActif, lire_objet};
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,8 @@ const FORGE_GZ: &[u8] = include_bytes!("../../data/forge.json.gz");
 /// Essais Monte-Carlo pour le P50 / P90 (moteur exact, graine fixe : résultat reproductible).
 const ESSAIS_VERIFICATION: u64 = 4_000;
 const GRAINE_VERIFICATION: u64 = 7;
+/// Durée au plus de la vérification sur le moteur exact (comme le solveur, 45 s).
+const DUREE_VERIFICATION: std::time::Duration = std::time::Duration::from_secs(45);
 /// Pas de moteur (monnaies appliquées) au plus pour toute la vérification.
 const PAS_VERIFICATION: f64 = 12_000_000.0;
 
@@ -1601,15 +1603,22 @@ fn planifier_variante(
     }
     let (essais, max_pas) = taille_verification(&plan.shopping);
     let essais = essais.min(essais_max.max(1));
+    // vérification bornée dans le temps : un craft très long (des dizaines de milliers de monnaies par
+    // essai) se vérifie sur moins d'essais au lieu de bloquer le plan
+    let debut_verif = std::time::Instant::now();
+    let stop = || {
+        annuler.load(std::sync::atomic::Ordering::Relaxed)
+            || debut_verif.elapsed() > DUREE_VERIFICATION
+    };
     plan.mc = objet_mc.and_then(|item| {
-        verify_policy(
+        verify_policy_borne(
             &model,
             &sol,
             item,
             essais,
             max_pas,
             GRAINE_VERIFICATION,
-            |_, _| true,
+            &stop,
         )
     });
     let bilan = match (&demande.stock, objet_mc) {
@@ -2127,6 +2136,79 @@ mod tests {
     fn plan_ids(base: &str, ilvl: u32, ids: &[&str], saisie: &[(&str, f64)]) -> ResultatPlan {
         let avec: Vec<(&str, Nature)> = ids.iter().map(|id| (*id, Nature::Indifferente)).collect();
         plan_natures(base, ilvl, &avec, saisie)
+    }
+
+    /// Craft d'arme de la vidéo du 02/01/2027 (bâton ilvl 81) : crit fracturé, +5 Melee Skills, vitesse
+    /// d'attaque désacralisée et foudre au meilleur palier. Avant : évaluation de politique refusée pour un
+    /// résidu de 1e-9, value iteration seule non convergée en 45 s (plan absurde), puis vérification sans
+    /// fin. Le plan doit converger vite et la vérification confirmer son coût.
+    #[test]
+    fn craft_du_baton_de_la_video() {
+        let base = "Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff3Endgame";
+        let ids = [
+            ("LocalIncreasedCriticalStrikeChance6", Nature::Fracture),
+            (
+                "GlobalMeleeSkillGemLevelTwoHandWeapon5",
+                Nature::Indifferente,
+            ),
+            ("LocalIncreasedAttackSpeed8", Nature::Desacralise),
+            ("LocalAddedLightningDamageTwoHand10", Nature::Indifferente),
+        ];
+        let (_, pb) = pool(base, 81).unwrap();
+        let voulus = ids
+            .iter()
+            .map(|&(id, nature)| {
+                let a = pb.pool.affixes.iter().find(|a| a.id == id).unwrap();
+                WantedAffix {
+                    group: a.group,
+                    family: a.family_id,
+                    max_tier: a.tier,
+                    nature,
+                }
+            })
+            .collect();
+        let demande = DemandePlan {
+            rune: None,
+            base_id: base.into(),
+            ilvl: 81,
+            voulus,
+            exclues: vec![],
+            objet_depart: None,
+            stock: None,
+            finitions: Default::default(),
+        };
+        let mut table = TablePrix::indicative();
+        let saisie: BTreeMap<String, f64> = [
+            ("preserved_jawbone", 3.0),
+            ("ancient_jawbone", 20.0),
+            ("gnawed_jawbone", 1.0),
+            ("omen_whittling", 300.0),
+            ("omen_greater_exaltation", 100.0),
+            ("omen_light", 20.0),
+            ("omen_dextral_necromancy", 20.0),
+            ("omen_sinistral_necromancy", 20.0),
+            ("omen_abyssal_echoes", 30.0),
+            ("omen_greater_annulment", 200.0),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), *v))
+        .collect();
+        table.saisir(&saisie).unwrap();
+        let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
+        assert!(r.plan.solver.converged, "{:?}", r.plan.solver);
+        let mc = r.plan.mc.as_ref().expect("vérification faite");
+        assert!(
+            (mc.mean_cost - r.plan.expected_cost).abs() < 0.1 * r.plan.expected_cost,
+            "solveur {} / moteur {}",
+            r.plan.expected_cost,
+            mc.mean_cost
+        );
+        let ids: Vec<&str> = r.plan.shopping.iter().map(|l| l.id.as_str()).collect();
+        assert!(ids.iter().any(|i| i.contains("omen_whittling")), "{ids:?}");
+        assert!(
+            ids.iter().any(|i| i.contains("omen_abyssal_echoes")),
+            "{ids:?}"
+        );
     }
 
     fn plan_natures(

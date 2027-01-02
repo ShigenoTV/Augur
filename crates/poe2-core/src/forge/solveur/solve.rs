@@ -540,7 +540,10 @@ fn improve_loop(
             b[i] = (c.costs[act] + acc) / d;
         });
         let mut y = x.clone();
-        let res = gmres(&a, &b, &mut y, 1e-13, 1e-10, 4000, &mut *stop);
+        // résidu relatif accepté à 1e-7 au plus : sur un craft très long (restes de 1e-9 par arrondi), la
+        // value iteration qui suit finit la précision ; plus strict, l'évaluation était refusée et le
+        // solveur retombait sur une value iteration seule, trop lente pour converger en 45 s
+        let res = gmres(&a, &b, &mut y, 1e-13, 1e-7, 4000, &mut *stop);
         if res.is_none() || y.iter().any(|t| !(t.is_finite() && *t >= 0.0)) {
             break;
         }
