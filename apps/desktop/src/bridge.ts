@@ -1440,7 +1440,8 @@ export const commands = {
     invoke<UpgradeSearch>("open_slot_upgrade_search", { slot, budget }),
   generateCraft: (slot: string, budget: number, options: { ilvl: number | null; baseId: string | null; fromCopied: boolean }) =>
     invoke<CraftGeneration>("generate_craft", { slot, budget, ...options }),
-  openBaseTrade: (baseId: string, ilvl: number) => invoke<string>("open_base_trade", { baseId, ilvl }),
+  openBaseTrade: (baseId: string, ilvl: number, chassesMin?: number) =>
+    invoke<string>("open_base_trade", { baseId, ilvl, chassesMin: chassesMin ?? null }),
   planBuildCraft: (budget: number) => invoke<BuildCraftPlan>("plan_build_craft", { budget }),
   getBuildCraftProgress: () => invoke<BuildCraftProgress>("get_build_craft_progress"),
   cancelBuildCraft: () => invoke<void>("cancel_build_craft"),

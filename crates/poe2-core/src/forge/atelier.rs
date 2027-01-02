@@ -407,6 +407,23 @@ pub(crate) fn ajoute_groupes(g: &mut GroupeAffixe, a: &Affix) {
     }
 }
 
+/// Niveau d'objet le plus haut qui garde le même pool que `ilvl` sur cette base : juste sous le niveau
+/// requis du premier mod (normal ou Désécré) qui n'est pas tirable à `ilvl`. `None` : aucun mod plus haut
+/// (tout niveau au-dessus donne le même pool). Sert à la recherche d'une base neuve : un objet de niveau
+/// plus haut ajouterait des mods non prévus par le plan (ex. bâton ilvl 82 : un palier de dégâts
+/// physiques en plus).
+pub fn ilvl_max_meme_pool(base_id: &str, ilvl: u32) -> Result<Option<u32>, ErreurAtelier> {
+    let (_, tout) = pool(base_id, 100)?;
+    Ok(tout
+        .pool
+        .affixes
+        .iter()
+        .map(|a| a.req_ilvl as u32)
+        .filter(|&n| n > ilvl)
+        .min()
+        .map(|n| n - 1))
+}
+
 /// Affixes d'une base à un niveau d'objet.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -728,6 +745,38 @@ pub(crate) fn actives(exclues: &[String], prix: &BTreeMap<String, f64>) -> BTree
         }
     }
     a
+}
+
+/// Monnaies, Omens et os abyssaux de la classe que le plan ne peut pas utiliser faute de prix (ni relevé,
+/// ni saisie), hors exclusions du joueur : noms du jeu, dans l'ordre du catalogue.
+pub(crate) fn sans_prix(
+    classe: &str,
+    ilvl: u32,
+    table: &TablePrix,
+    exclues: &[String],
+) -> Vec<&'static str> {
+    let manque = |id: &str| {
+        !exclues.iter().any(|e| e == id)
+            && !table
+                .prix
+                .get(id)
+                .is_some_and(|p| p.is_finite() && *p >= 0.0)
+    };
+    let os: Vec<&'static super::catalogue::Os> = os_pour(classe, ilvl).collect();
+    MONNAIES
+        .iter()
+        .filter(|m| manque(m.id))
+        .map(|m| m.nom)
+        .chain(
+            OMENS
+                .iter()
+                // Omens de Désécration : seulement si la classe a des os
+                .filter(|o| o.s_applique_a != CurrencyKind::Desecrate || !os.is_empty())
+                .filter(|o| manque(o.id))
+                .map(|o| o.nom),
+        )
+        .chain(os.iter().filter(|o| manque(o.id)).map(|o| o.nom))
+        .collect()
 }
 
 /// Essences et Alloys utilisables sur la classe : tous leurs mods possibles présents dans le pool, et un
@@ -1394,8 +1443,19 @@ fn planifier_variante(
             None,
         ),
     };
-    let sol = solve(&model, &[depart], &SolveConfig::default(), annuler)
-        .map_err(ErreurAtelier::Solveur)?;
+    let sol = solve(&model, &[depart], &SolveConfig::default(), annuler).map_err(|e| {
+        // objectif inatteignable : souvent faute de cours (os, Omens sans prix jamais proposés)
+        let manque = sans_prix(classe, demande.ilvl, table, &demande.exclues);
+        if e.contains("inatteignable") && !manque.is_empty() {
+            ErreurAtelier::Solveur(format!(
+                "{e}. Sans prix, donc jamais proposés : {}. Actualise les cours ou saisis leur prix dans \
+                 la table des prix",
+                manque.join(", ")
+            ))
+        } else {
+            ErreurAtelier::Solveur(e)
+        }
+    })?;
     let mut plan = build_plan(
         &PlanInputs {
             model: &model,
@@ -1911,6 +1971,41 @@ mod tests {
 
     /// Anneau : la vie voulue fracturée passe par une Fracturing Orb (ou un marquage) et coûte plus cher que
     /// la vie « peu importe » ; le moteur exact (qui exige le mod fracturé) confirme le coût.
+    /// Bâton, vitesse d'attaque voulue « désacralisée » sans aucun cours d'os : le message dit ce qui manque
+    /// au lieu d'un simple « inatteignable ».
+    #[test]
+    fn inatteignable_faute_de_prix_dit_ce_qui_manque() {
+        let base = "Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff3Endgame";
+        let (_, pb) = pool(base, 81).unwrap();
+        let a = pb
+            .pool
+            .affixes
+            .iter()
+            .find(|a| a.id == "LocalIncreasedAttackSpeed8")
+            .unwrap();
+        let demande = DemandePlan {
+            rune: None,
+            base_id: base.into(),
+            ilvl: 81,
+            voulus: vec![WantedAffix {
+                group: a.group,
+                family: a.family_id,
+                max_tier: a.tier,
+                nature: Nature::Desacralise,
+            }],
+            exclues: vec![],
+            objet_depart: None,
+            stock: None,
+        };
+        let e = planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false))
+            .err()
+            .expect("sans os, pas de mod désacralisé")
+            .to_string();
+        assert!(e.contains("Preserved Jawbone"), "{e}");
+        assert!(e.contains("Omen of Dextral Necromancy"), "{e}");
+        assert!(!e.contains("Preserved Rib"), "{e}");
+    }
+
     #[test]
     fn plan_avec_mod_voulu_fracture() {
         let base = "Metadata/Items/Rings/FourRing3";

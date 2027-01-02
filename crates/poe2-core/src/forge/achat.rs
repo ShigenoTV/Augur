@@ -325,18 +325,37 @@ pub fn recherche_objet_cible(o: &crate::cible::ObjetCible, poe1: bool) -> Recher
 /// Recherche d'une base neuve (craft généré depuis la cible) : objets normaux de cette base, au moins
 /// de ce niveau d'objet, non corrompus, en ligne, du moins cher au plus cher.
 pub fn requete_base(base_nom: &str, ilvl: u32) -> Value {
+    requete_base_bornee(base_nom, ilvl, None, None)
+}
+
+/// [`requete_base`] avec un niveau d'objet maximum (même pool de mods que le plan, voir
+/// [`super::atelier::ilvl_max_meme_pool`]) et un nombre minimum de châsses d'Augment (base Exceptional).
+pub fn requete_base_bornee(
+    base_nom: &str,
+    ilvl: u32,
+    ilvl_max: Option<u32>,
+    chasses_min: Option<u32>,
+) -> Value {
+    let mut niveau = json!({ "min": ilvl });
+    if let Some(max) = ilvl_max.filter(|&m| m >= ilvl) {
+        niveau["max"] = json!(max);
+    }
+    let mut filtres = json!({
+        "type_filters": { "filters": { "rarity": { "option": "normal" } } },
+        "misc_filters": { "filters": {
+            "ilvl": niveau,
+            "corrupted": { "option": "false" },
+        } },
+    });
+    if let Some(n) = chasses_min.filter(|&n| n > 0) {
+        filtres["equipment_filters"] = json!({ "filters": { "rune_sockets": { "min": n } } });
+    }
     json!({
         "query": {
             "status": { "option": "online" },
             "type": base_nom,
             "stats": [{ "type": "and", "filters": [] }],
-            "filters": {
-                "type_filters": { "filters": { "rarity": { "option": "normal" } } },
-                "misc_filters": { "filters": {
-                    "ilvl": { "min": ilvl },
-                    "corrupted": { "option": "false" },
-                } },
-            },
+            "filters": filtres,
         },
         "sort": { "price": "asc" },
     })
@@ -482,6 +501,23 @@ mod tests {
         assert_eq!(r["sort"]["price"], "asc");
     }
     use crate::forge::WantedAffix;
+
+    #[test]
+    fn base_neuve_bornee_au_meme_pool() {
+        // bâton Sinister Quarterstaff : à ilvl 81, le palier « 170-179% increased Physical Damage » (82)
+        // n'est pas tirable ; la recherche s'arrête donc à 81
+        let base = "Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff3Endgame";
+        assert_eq!(atelier::ilvl_max_meme_pool(base, 81).unwrap(), Some(81));
+        assert_eq!(atelier::ilvl_max_meme_pool(base, 100).unwrap(), None);
+        let r = requete_base_bornee("Sinister Quarterstaff", 81, Some(81), Some(3));
+        let f = &r["query"]["filters"];
+        assert_eq!(f["misc_filters"]["filters"]["ilvl"]["min"], 81);
+        assert_eq!(f["misc_filters"]["filters"]["ilvl"]["max"], 81);
+        assert_eq!(f["equipment_filters"]["filters"]["rune_sockets"]["min"], 3);
+        let r = requete_base("Twig Circlet", 82);
+        assert!(r["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["max"].is_null());
+        assert!(r["query"]["filters"]["equipment_filters"].is_null());
+    }
 
     #[test]
     fn recherche_de_l_objet_cible() {
