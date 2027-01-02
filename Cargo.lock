@@ -235,7 +235,7 @@ dependencies = [
 
 [[package]]
 name = "augur-desktop"
-version = "0.1.98"
+version = "0.1.99"
 dependencies = [
  "arboard",
  "augur-contracts",
