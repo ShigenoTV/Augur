@@ -318,6 +318,62 @@ pub const OMENS: [Omen; 24] = {
     ]
 };
 
+/// Serle's Triumph, rune d'Augment (« +1 Suffix Modifier allowed », `data/augments.json`).
+pub const SERLE: (&str, &str) = ("serles_triumph", "Serle's Triumph");
+/// Qualité d'une arme martiale : jusqu'à 20 %, puis au-delà (jusqu'à +10 %) avec un risque de corruption.
+pub const WHETSTONE: (&str, &str) = ("whetstone", "Blacksmith's Whetstone");
+pub const INFUSER: (&str, &str) = ("vaal_blacksmiths_infuser", "Vaal Blacksmith's Infuser");
+
+/// Classes Forge qui ont une châsse d'Augment (Serle's Triumph, châsse en plus par Vaal Orb) : les
+/// classes de Serle's Triumph dans `data/augments.json` (équipement hors bijoux, carquois et pièges).
+pub const CLASSES_AUGMENT: [&str; 26] = [
+    "Body Armour",
+    "Boots",
+    "Gloves",
+    "Helmet",
+    "Buckler",
+    "CrestShield",
+    "Targe",
+    "TowerShield",
+    "Focus",
+    "Bow",
+    "Crossbow",
+    "Warstaff",
+    "One Hand Mace",
+    "Two Hand Mace",
+    "Spear",
+    "Dagger",
+    "Claw",
+    "One Hand Sword",
+    "Two Hand Sword",
+    "One Hand Axe",
+    "Two Hand Axe",
+    "Flail",
+    "Talisman",
+    "Wand",
+    "Staff",
+    "Sceptre",
+];
+
+/// Armes martiales (Blacksmith's Whetstone, Vaal Blacksmith's Infuser) : les armes hors baguettes,
+/// bâtons de lanceur, sceptres et pièges.
+pub const CLASSES_MARTIALES: [&str; 14] = [
+    "Bow",
+    "Crossbow",
+    "Warstaff",
+    "One Hand Mace",
+    "Two Hand Mace",
+    "Spear",
+    "Dagger",
+    "Claw",
+    "One Hand Sword",
+    "Two Hand Sword",
+    "One Hand Axe",
+    "Two Hand Axe",
+    "Flail",
+    "Talisman",
+];
+
 /// Os abyssal : à quelles classes il s'applique.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TypeOs {

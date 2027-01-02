@@ -13,7 +13,7 @@
 //! poe.ninja ou saisie par le joueur.
 
 use super::atelier::ids_essences;
-use super::catalogue::{FLUX, MARQUES, MONNAIES, OMENS, OS, RUNES};
+use super::catalogue::{FLUX, INFUSER, MARQUES, MONNAIES, OMENS, OS, RUNES, SERLE, WHETSTONE};
 use super::ninja::ReleveMarche;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -115,6 +115,7 @@ pub fn identifiants() -> impl Iterator<Item = &'static str> {
         .chain(MARQUES.iter().map(|m| m.id))
         .chain(FLUX.iter().map(|f| f.id))
         .chain(RUNES.iter().map(|r| r.id))
+        .chain([SERLE.0, WHETSTONE.0, INFUSER.0])
         .chain(ids_essences())
 }
 

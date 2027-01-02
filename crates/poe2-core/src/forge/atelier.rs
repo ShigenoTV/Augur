@@ -7,9 +7,9 @@
 //! accompagne chaque réponse, voir [`Attribution`]).
 
 use super::catalogue::{
-    ELEMENTS, EMOTIONS, FLUX, Flux, MARQUES, MONNAIES, OMENS, OS, RUNES, RuneInfluence, actions,
-    avec_omens, combinaisons, desecration, id_combinee, marques_pour, os_pour, reforges,
-    rune_par_id,
+    CLASSES_AUGMENT, CLASSES_MARTIALES, ELEMENTS, EMOTIONS, FLUX, Flux, INFUSER, MARQUES, MONNAIES,
+    OMENS, OS, RUNES, RuneInfluence, SERLE, WHETSTONE, actions, avec_omens, combinaisons,
+    desecration, id_combinee, marques_pour, os_pour, reforges, rune_par_id,
 };
 use super::donnees::{
     BaseTable, ErreurPool, PoolBase, RelevePoids, SansPoids, TableBases, TableMods,
@@ -439,6 +439,10 @@ pub struct AffixesBase {
     pub attribution: Attribution,
     /// Runes d'Expedition à influence qu'on peut sertir sur cette base (choix du panneau).
     pub runes: Vec<RuneProposee>,
+    /// La base a une châsse d'Augment (Serle's Triumph, châsse en plus par Vaal Orb).
+    pub augment: bool,
+    /// Arme martiale (qualité par Blacksmith's Whetstone et Vaal Blacksmith's Infuser).
+    pub martiale: bool,
     /// Rune sertie pour ces affixes (`None` : aucune).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rune: Option<String>,
@@ -604,6 +608,8 @@ pub fn affixes_rune(
         sans_poids: pb.sans_poids,
         poids_complement: pb.poids_complement,
         attribution: attribution(d),
+        augment: CLASSES_AUGMENT.contains(&b.classe.as_str()),
+        martiale: CLASSES_MARTIALES.contains(&b.classe.as_str()),
         runes: runes_de(d, b)
             .into_iter()
             .map(|r| RuneProposee {
@@ -645,6 +651,8 @@ pub fn catalogue() -> Vec<EntreeCatalogue> {
     .chain(MARQUES.iter().map(|m| e(m.id, m.nom, "marque")))
     .chain(FLUX.iter().map(|f| e(f.id, f.nom, "flux")))
     .chain(RUNES.iter().map(|r| e(r.id, r.nom, "rune")))
+    .chain([e(SERLE.0, SERLE.1, "rune")])
+    .chain([WHETSTONE, INFUSER].map(|(id, nom)| e(id, nom, "qualite")))
     .chain(
         donnees()
             .ok()
@@ -680,6 +688,42 @@ pub struct DemandePlan {
     /// ([`super::stock`]). Absent : mode normal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stock: Option<super::stock::Stock>,
+    /// Étapes de finition choisies par le joueur (Serle's Triumph, qualité, châsse en plus).
+    #[serde(default, skip_serializing_if = "OptionsFinition::aucune")]
+    pub finitions: OptionsFinition,
+}
+
+/// Étapes de finition que le joueur ajoute au plan (craft d'arme « endgame »).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OptionsFinition {
+    /// Serle's Triumph serti dans la châsse d'Augment : un suffixe de plus permis. Son prix est compté
+    /// une fois (à sertir quand le craft est sûr, comme une finition).
+    pub serle: bool,
+    /// Qualité au-delà de 20 % sur une arme martiale (Whetstones puis Vaal Blacksmith's Infuser) :
+    /// affichée, hors coût espéré (risque de corruption non publié).
+    pub qualite: bool,
+    /// Vaal Orb en tout dernier pour une châsse de plus : affiché, hors coût espéré (pari qui corrompt).
+    pub chasse_vaal: bool,
+}
+
+impl OptionsFinition {
+    pub fn aucune(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Étape de finition d'un plan (voir [`OptionsFinition`]).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Finition {
+    pub id: String,
+    pub nom: String,
+    pub texte: String,
+    /// Coût de l'étape (au plus, pour la qualité) ; `None` : sans prix.
+    pub cout: Option<f64>,
+    /// Coût compris dans le coût espéré du plan.
+    pub compris: bool,
 }
 
 impl DemandePlan {
@@ -727,6 +771,9 @@ pub struct ResultatPlan {
     /// craint rien de lui, un mod bas, si).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conseil_fracture: Option<ConseilFracture>,
+    /// Étapes de finition demandées (Serle's Triumph, qualité, châsse en plus par Vaal Orb).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub finitions: Vec<Finition>,
 }
 
 /// Conseil sur le mod à fracturer (voir [`ResultatPlan::conseil_fracture`]).
@@ -1379,7 +1426,37 @@ fn planifier_variante(
 ) -> Result<(ResultatPlan, PlanActif), ErreurAtelier> {
     let (d, pb) = pool_rune(&demande.base_id, demande.ilvl, demande.rune.as_deref())?;
     let ilvl = u8::try_from(demande.ilvl).map_err(|_| ErreurAtelier::Niveau(demande.ilvl))?;
-    let pool = Arc::new(pb.pool.clone());
+    let classe_base = base(d, &demande.base_id)?.classe.clone();
+    let opts = &demande.finitions;
+    let prix_de = |id: &str| {
+        table
+            .prix
+            .get(id)
+            .copied()
+            .filter(|p| p.is_finite() && *p >= 0.0)
+    };
+    let prix_serle = if opts.serle {
+        if !CLASSES_AUGMENT.contains(&classe_base.as_str()) {
+            return Err(ErreurAtelier::Objectif(format!(
+                "{} ne se sertit pas sur cette classe d'objet",
+                SERLE.1
+            )));
+        }
+        Some(prix_de(SERLE.0).ok_or_else(|| {
+            ErreurAtelier::Prix(format!(
+                "{} sans prix : actualise les cours ou saisis-le dans la table des prix",
+                SERLE.1
+            ))
+        })?)
+    } else {
+        None
+    };
+    let mut pool_base = pb.pool.clone();
+    if prix_serle.is_some() {
+        // « +1 Suffix Modifier allowed » : un suffixe de plus, dès le départ du calcul
+        pool_base.cap_delta.1 += 1;
+    }
+    let pool = Arc::new(pool_base);
     let voulus = variante.map_or(&demande.voulus, |v| &v.voulus);
     let mut goal = Goal::new(&pool, voulus).map_err(ErreurAtelier::Objectif)?;
     if let Some(v) = variante {
@@ -1552,6 +1629,7 @@ fn planifier_variante(
     if let Some(v) = variante {
         ajouter_flux(&mut plan, v);
     }
+    let finitions = finitions(opts, &classe_base, prix_serle, &prix_de, &mut plan);
 
     // Prix réellement utilisés par le plan (achats moyens), avec leur source.
     let mut utilises: BTreeSet<&str> = BTreeSet::new();
@@ -1586,6 +1664,7 @@ fn planifier_variante(
         depart: mods_depart,
         stock: bilan,
         conseil_fracture: conseil_fracture(&model.pool, voulus),
+        finitions,
     };
     let base_nom = base(d, &demande.base_id)?.nom.clone();
     let actif = PlanActif {
@@ -1600,6 +1679,98 @@ fn planifier_variante(
         finition: resultat.plan.flux.clone(),
     };
     Ok((resultat, actif))
+}
+
+/// Étapes de finition du plan. Serle's Triumph : prix compté une fois dans le coût espéré, les achats et
+/// la vérification. Qualité et châsse par Vaal Orb : affichées avec leur coût, hors coût espéré (leur
+/// risque n'est pas chiffrable ou l'étape corrompt l'objet).
+fn finitions(
+    opts: &OptionsFinition,
+    classe: &str,
+    prix_serle: Option<f64>,
+    prix_de: &dyn Fn(&str) -> Option<f64>,
+    plan: &mut CraftPlan,
+) -> Vec<Finition> {
+    let mut out = Vec::new();
+    if let Some(p) = prix_serle {
+        ajouter_cout_fixe(plan, SERLE.0, &format!("{}, serti une fois", SERLE.1), p);
+        out.push(Finition {
+            id: SERLE.0.into(),
+            nom: SERLE.1.into(),
+            texte: "Serti dans la châsse d'Augment : un 4e suffixe permis. Le plan en tient compte ; à \
+                    sertir une fois le plus risqué passé (fracture), il n'est compté qu'une fois."
+                .into(),
+            cout: Some(p),
+            compris: true,
+        });
+    }
+    if opts.qualite && CLASSES_MARTIALES.contains(&classe) {
+        // au moins +1 % par Whetstone : 20 au plus pour passer de 0 à 20 %
+        let w = prix_de(WHETSTONE.0).map(|p| 20.0 * p);
+        let i = prix_de(INFUSER.0);
+        out.push(Finition {
+            id: WHETSTONE.0.into(),
+            nom: format!("Qualité : {}", WHETSTONE.1),
+            texte: "Sur la base blanche, avant la première monnaie : jusqu'à 20 % de qualité (20 \
+                    Whetstones au plus)."
+                .into(),
+            cout: w,
+            compris: false,
+        });
+        out.push(Finition {
+            id: INFUSER.0.into(),
+            nom: format!("Qualité : {}", INFUSER.1),
+            texte: "Ensuite, jusqu'à 30 % : chaque Infuser ajoute de la qualité au-delà du maximum mais \
+                    peut corrompre l'objet (chance non publiée par GGG, Augur ne la chiffre pas). Prix \
+                    d'un Infuser."
+                .into(),
+            cout: i,
+            compris: false,
+        });
+    }
+    if opts.chasse_vaal && CLASSES_AUGMENT.contains(&classe) {
+        let vaal = prix_de("vaal");
+        let omen = prix_de("omen_corruption");
+        out.push(Finition {
+            id: "vaal".into(),
+            nom: "Châsse en plus : Vaal Orb".into(),
+            texte: match (vaal, omen) {
+                (Some(_), Some(o)) => format!(
+                    "En tout dernier, l'objet fini : 1 chance sur 4 d'une châsse de plus (1 sur 3 avec \
+                     l'Omen of Corruption, {o:.0} ex de plus). 1 chance sur 4 que 1 à 3 mods soient \
+                     relancés ; l'objet est corrompu dans tous les cas."
+                ),
+                _ => "En tout dernier, l'objet fini : 1 chance sur 4 d'une châsse de plus (1 sur 3 avec \
+                      l'Omen of Corruption). 1 chance sur 4 que 1 à 3 mods soient relancés ; l'objet \
+                      est corrompu dans tous les cas."
+                    .into(),
+            },
+            cout: vaal,
+            compris: false,
+        });
+    }
+    out
+}
+
+/// Coût payé une seule fois sur l'objet réussi : ajouté au coût espéré, aux achats et à chaque essai de
+/// la vérification.
+fn ajouter_cout_fixe(plan: &mut CraftPlan, id: &str, label: &str, prix: f64) {
+    plan.expected_cost += prix;
+    plan.shopping.push(ShoppingLine {
+        id: id.to_string(),
+        label: label.to_string(),
+        expected_count: 1.0,
+        unit_cost: prix,
+        expected_cost: prix,
+    });
+    if let Some(mc) = plan.mc.as_mut() {
+        mc.mean_cost += prix;
+        mc.ci95_mean = (mc.ci95_mean.0 + prix, mc.ci95_mean.1 + prix);
+        mc.median_cost += prix;
+        mc.p90_cost += prix;
+        mc.p99_cost += prix;
+        mc.cost_quantiles.iter_mut().for_each(|q| *q += prix);
+    }
 }
 
 /// Le Flux, appliqué une fois sur l'objet réussi : son prix s'ajoute au coût espéré, aux achats et à
@@ -1745,6 +1916,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let debut = std::time::Instant::now();
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
@@ -1799,6 +1971,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let annuler = AtomicBool::new(false);
         let mut table = TablePrix::indicative();
@@ -1871,6 +2044,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let mut table = TablePrix::indicative();
         let mut saisie: BTreeMap<String, f64> =
@@ -1930,6 +2104,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let mut table = TablePrix::indicative();
         table.saisir(&[(id.to_string(), prix)].into()).unwrap();
@@ -1989,6 +2164,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let mut table = TablePrix::indicative();
         let saisie: BTreeMap<String, f64> =
@@ -2014,6 +2190,96 @@ mod tests {
 
     /// Anneau : la vie voulue fracturée passe par une Fracturing Orb (ou un marquage) et coûte plus cher que
     /// la vie « peu importe » ; le moteur exact (qui exige le mod fracturé) confirme le coût.
+    /// Bâton : Serle's Triumph ajoute un suffixe permis (4 suffixes voulus deviennent possibles) et son prix
+    /// est compté une fois ; qualité et châsse par Vaal Orb sont affichées hors coût espéré.
+    #[test]
+    fn finitions_serle_qualite_chasse() {
+        let base = "Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff3Endgame";
+        let (_, pb) = pool(base, 81).unwrap();
+        // quatre suffixes voulus, au palier le plus bas accepté (calcul rapide)
+        let voulus: Vec<WantedAffix> = [
+            "LocalIncreasedCriticalStrikeChance1",
+            "LocalCriticalMultiplier1",
+            "LocalIncreasedAttackSpeed1",
+            "Dexterity1",
+        ]
+        .iter()
+        .map(|id| {
+            let a = pb.pool.affixes.iter().find(|a| a.id == *id).unwrap();
+            let pire = pb
+                .pool
+                .affixes
+                .iter()
+                .filter(|b| b.group == a.group && b.family_id == a.family_id)
+                .map(|b| b.tier)
+                .max()
+                .unwrap();
+            WantedAffix {
+                group: a.group,
+                family: a.family_id,
+                max_tier: pire,
+                nature: Nature::Indifferente,
+            }
+        })
+        .collect();
+        let mut demande = DemandePlan {
+            rune: None,
+            base_id: base.into(),
+            ilvl: 81,
+            voulus,
+            exclues: vec![],
+            objet_depart: None,
+            stock: None,
+            finitions: Default::default(),
+        };
+        let mut table = TablePrix::indicative();
+        table
+            .saisir(&BTreeMap::from([
+                ("serles_triumph".to_string(), 500.0),
+                ("whetstone".to_string(), 1.0),
+                ("vaal_blacksmiths_infuser".to_string(), 30.0),
+                ("vaal".to_string(), 2.0),
+            ]))
+            .unwrap();
+        let annuler = AtomicBool::new(false);
+        assert!(
+            planifier(&demande, &table, &annuler).is_err(),
+            "4 suffixes sans Serle"
+        );
+        demande.finitions = OptionsFinition {
+            serle: true,
+            qualite: true,
+            chasse_vaal: true,
+        };
+        let (r, _) = planifier(&demande, &table, &annuler).unwrap();
+        let serle = r
+            .plan
+            .shopping
+            .iter()
+            .find(|l| l.id == "serles_triumph")
+            .expect("Serle's Triumph aux achats");
+        assert_eq!(serle.expected_count, 1.0);
+        let ids: Vec<(&str, bool, Option<f64>)> = r
+            .finitions
+            .iter()
+            .map(|f| (f.id.as_str(), f.compris, f.cout))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                ("serles_triumph", true, Some(500.0)),
+                ("whetstone", false, Some(20.0)),
+                ("vaal_blacksmiths_infuser", false, Some(30.0)),
+                ("vaal", false, Some(2.0)),
+            ]
+        );
+        // sur un anneau : ni châsse d'Augment ni arme martiale
+        let a = affixes("Metadata/Items/Rings/FourRing3", 82).unwrap();
+        assert!(!a.augment && !a.martiale);
+        let a = affixes(base, 81).unwrap();
+        assert!(a.augment && a.martiale);
+    }
+
     /// Bâton : fracturer « +5 Melee Skills » (niveau 81) plutôt que le crit (73) fait conseiller le crit.
     #[test]
     fn conseil_du_mod_a_fracturer() {
@@ -2071,6 +2337,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let e = planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false))
             .err()
@@ -2191,6 +2458,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let (r, _) = planifier(&demande, &table, &AtomicBool::new(false)).unwrap();
         let achats: Vec<&str> = r.plan.shopping.iter().map(|s| s.id.as_str()).collect();
@@ -2360,6 +2628,7 @@ mod tests {
             objet_depart: None,
             rune: rune.map(str::to_string),
             stock: None,
+            finitions: Default::default(),
         };
         let mut table = TablePrix::indicative();
         let annuler = AtomicBool::new(false);
@@ -2981,6 +3250,7 @@ mod tests {
                 exclues: vec![],
                 objet_depart: None,
                 stock: None,
+                finitions: Default::default(),
             };
             let mut table = TablePrix::indicative();
             table.saisir(&[(alloy.to_string(), 20.0)].into()).unwrap();
@@ -3031,6 +3301,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         match planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)) {
             Err(ErreurAtelier::Objectif(m)) => {
@@ -3130,6 +3401,7 @@ mod tests {
             exclues: vec![],
             objet_depart: None,
             stock: None,
+            finitions: Default::default(),
         };
         let (r, actif) =
             planifier(&demande, &TablePrix::indicative(), &AtomicBool::new(false)).unwrap();

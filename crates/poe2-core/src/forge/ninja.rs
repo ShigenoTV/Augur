@@ -67,7 +67,7 @@ pub const CATEGORIE_ALLOYS: &str = "Verisium";
 
 /// Identifiant Forge -> (catégorie poe.ninja, identifiant poe.ninja). La base neuve et sa revente
 /// n'ont pas de cote : elles restent saisies par le joueur.
-pub const SOURCES: [(&str, &str, &str); 82] = [
+pub const SOURCES: [(&str, &str, &str); 85] = [
     ("transmute", "Currency", "transmute"),
     (
         "transmute_greater",
@@ -198,6 +198,14 @@ pub const SOURCES: [(&str, &str, &str); 82] = [
     ("katlas_gloom", CATEGORIE_RUNES, "katlas-gloom"),
     ("voranas_carnage", CATEGORIE_RUNES, "voranas-carnage"),
     ("thruds_might", CATEGORIE_RUNES, "thruds-might"),
+    // finitions (Serle's Triumph, qualité d'une arme martiale)
+    ("serles_triumph", CATEGORIE_RUNES, "serles-triumph"),
+    ("whetstone", "Currency", "whetstone"),
+    (
+        "vaal_blacksmiths_infuser",
+        "Currency",
+        "vaal-blacksmiths-infuser",
+    ),
     ("crimson_iron", CATEGORIE_ECHANGE_SEUL, "crimson-iron"),
     ("sanguine_iron", CATEGORIE_ECHANGE_SEUL, "sanguine-iron"),
     ("sovereign_iron", CATEGORIE_ECHANGE_SEUL, "sovereign-iron"),
@@ -417,8 +425,12 @@ mod tests {
         let monnaies = fixture("ninja-currency.json");
         assert_eq!(monnaies["core"]["primary"], "divine");
         let (prix, manquants) = extraire(&monnaies, "Currency", "Forbidden Rites").unwrap();
-        // Vaal Orb ajouté le 06/12/2026, absent du relevé enregistré
-        assert_eq!(manquants, ["vaal"], "{manquants:?}");
+        // Vaal Orb (06/12/2026), Whetstone et Infuser (02/01/2027), absents du relevé enregistré
+        assert_eq!(
+            manquants,
+            ["vaal", "whetstone", "vaal_blacksmiths_infuser"],
+            "{manquants:?}"
+        );
         assert_eq!(prix.len(), 19);
         // 1 Divine = 1 / 0,001575 Exalted (≈ 635), pour l'affichage des coûts en Divine.
         assert!((prix["divine"] - 1.0 / 0.001575).abs() < 1e-6);
@@ -511,10 +523,10 @@ mod tests {
                 .contains(&s.1)
             })
             .count();
-        // + le Vaal Orb (06/12/2026), absent du relevé enregistré
-        assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len() - 1);
+        // + le Vaal Orb (06/12/2026), le Whetstone et l'Infuser (02/01/2027), absents du relevé enregistré
+        assert_eq!(r.prix.len(), hors_os - ABSENTS_DU_RELEVE_DU_07_11.len() - 3);
         let mut absents = ABSENTS_DU_RELEVE_DU_07_11.to_vec();
-        absents.push("vaal");
+        absents.extend(["vaal", "vaal_blacksmiths_infuser", "whetstone"]);
         absents.sort_unstable();
         assert_eq!(r.manquants, absents);
 
@@ -532,7 +544,10 @@ mod tests {
             (r.prix["chaos"], 1000)
         );
         assert_eq!(r2.dates["exalt"], 4600);
-        assert_eq!(r2.manquants, ["vaal"]);
+        assert_eq!(
+            r2.manquants,
+            ["vaal", "vaal_blacksmiths_infuser", "whetstone"]
+        );
 
         // autre ligue : on repart de zéro
         let r3 = releve("Standard", 4600, &[("Currency", sans_chaos)], Some(&r)).unwrap();
