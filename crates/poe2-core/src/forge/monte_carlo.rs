@@ -721,6 +721,37 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn whittling_et_erasure_retirent_le_plus_bas_de_ce_cote() {
+        // Whittling + Sinistral Erasure : le suffixe du niveau le plus bas n'est jamais retiré, seul le
+        // préfixe le plus bas l'est
+        let mut affixes = vec![
+            aff("P haut", 0, Slot::Prefix, 100),
+            aff("P bas", 1, Slot::Prefix, 100),
+            aff("S tres bas", 2, Slot::Suffix, 100),
+        ];
+        affixes[0].req_ilvl = 80;
+        affixes[1].req_ilvl = 40;
+        affixes[2].req_ilvl = 5;
+        let pool = AffixPool::new(affixes);
+        let mut rng = rand::rngs::SmallRng::seed_from_u64(13);
+        for _ in 0..200 {
+            let mut it = ItemState::new(Rarity::Rare, 80);
+            for i in [0u16, 1, 2] {
+                it.push(Mod {
+                    idx: i,
+                    fractured: false,
+                    crafted: false,
+                    desecrated: false,
+                });
+            }
+            assert!(pool.remove_random(&mut it, Some(Slot::Prefix), false, true, &mut rng));
+            assert!(it.mods().iter().any(|m| m.idx == 0));
+            assert!(it.mods().iter().any(|m| m.idx == 2));
+            assert_eq!(it.len(), 2);
+        }
+    }
+
+    #[test]
     fn omen_of_light_only_removes_desecrated_affixes() {
         let mut affixes = vec![
             aff("A", 0, Slot::Prefix, 100),

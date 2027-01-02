@@ -810,7 +810,7 @@ fn sans_effet(id: &str) -> Currency {
 
 /// Paires d'Omens utilisées ensemble (compatibles dans l'émulateur de Craft of Exile : seuls les
 /// Omens opposés, Sinistral et Dextral, s'excluent).
-pub const PAIRES: [(&str, &str); 10] = [
+pub const PAIRES: [(&str, &str); 17] = [
     ("omen_greater_exaltation", "omen_sinistral_exaltation"),
     ("omen_greater_exaltation", "omen_dextral_exaltation"),
     ("omen_greater_annulment", "omen_sinistral_annulment"),
@@ -822,6 +822,15 @@ pub const PAIRES: [(&str, &str); 10] = [
     ("omen_dextral_necromancy", "omen_sovereign"),
     ("omen_dextral_necromancy", "omen_liege"),
     ("omen_dextral_necromancy", "omen_blackblooded"),
+    // Chaos : retrait du mod de plus bas niveau d'un seul côté (Whittling + Erasure)
+    ("omen_whittling", "omen_sinistral_erasure"),
+    ("omen_whittling", "omen_dextral_erasure"),
+    // Désécration : côté forcé ou liche garantie, et options relancées une fois à la révélation
+    ("omen_sinistral_necromancy", "omen_abyssal_echoes"),
+    ("omen_dextral_necromancy", "omen_abyssal_echoes"),
+    ("omen_sovereign", "omen_abyssal_echoes"),
+    ("omen_liege", "omen_abyssal_echoes"),
+    ("omen_blackblooded", "omen_abyssal_echoes"),
 ];
 
 /// Omen du catalogue par identifiant.
@@ -976,11 +985,41 @@ mod tests {
     }
 
     #[test]
+    fn omens_combines_de_la_video() {
+        let a = actions(&tous_les_prix(1.0), None).unwrap();
+        let c = |id: &str| match &a
+            .iter()
+            .find(|x| x.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+            .kind
+        {
+            ActionKind::Currency(c) => c.clone(),
+            _ => panic!(),
+        };
+        let w = c("chaos_perfect+omen_whittling+omen_sinistral_erasure");
+        assert!(
+            w.remove_lowest_level && w.remove_slot == Some(Slot::Prefix) && w.min_mod_level == 50
+        );
+        let w = c("chaos+omen_whittling+omen_dextral_erasure");
+        assert!(w.remove_lowest_level && w.remove_slot == Some(Slot::Suffix));
+        let d = desecration(OS.iter().find(|o| o.id == "preserved_jawbone").unwrap());
+        let omens = [
+            omen_par_id("omen_dextral_necromancy").unwrap(),
+            omen_par_id("omen_abyssal_echoes").unwrap(),
+        ];
+        let d = avec_omens(&d, &omens);
+        assert!(d.reveal_twice && d.add_slot == Some(Slot::Suffix));
+        assert!(combinaisons(CurrencyKind::Desecrate).any(|v| v.len() == 2
+            && v.iter().any(|o| o.id == "omen_liege")
+            && v.iter().any(|o| o.id == "omen_abyssal_echoes")));
+    }
+
+    #[test]
     fn catalogue_complet() {
         let a = actions(&tous_les_prix(1.0), None).unwrap();
-        // 19 monnaies (Vaal Orb compris) + Vaal (Omen of Corruption) + Exalt×3 (3 Omens, 2 paires) + Chaos×3 (3 Omens) + Annul (4 Omens, 2 paires)
+        // 19 monnaies (Vaal Orb compris) + Vaal (Omen of Corruption) + Exalt×3 (3 Omens, 2 paires) + Chaos×3 (3 Omens, 2 paires) + Annul (4 Omens, 2 paires)
         // + Regal×3 (2 Omens) + Alchemy (2 Omens) + abandon ; les os (Désécration) dépendent de la classe
-        assert_eq!(a.len(), 19 + 1 + 3 * 5 + 3 * 3 + 6 + 3 * 2 + 2 + 1);
+        assert_eq!(a.len(), 19 + 1 + 3 * 5 + 3 * 5 + 6 + 3 * 2 + 2 + 1);
         let deux = a
             .iter()
             .find(|x| x.id == "exalt+omen_greater_exaltation+omen_dextral_exaltation")
